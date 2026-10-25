@@ -1,0 +1,267 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+% TITLE OF THE SUBMISSION
+\title{Discursive Signatures: A Computational Method for Mapping How Meaning Varies Across Communities}
+
+% AUTHOR AND AFFILIATION INFORMATION
+\author[1]{Mark J. Hill}[
+  orcid=0000-0001-7273-1775
+]
+\author[2]{Vince Miller}[
+  orcid=0000-0002-7193-5378
+]
+\author[3]{Tiago Moreira}[
+  orcid=0000-0002-6950-865X
+]
+
+\affiliation{1}{Department of Digital Humanities, King's College London, London, UK}
+\affiliation{2}{School of Social Policy, Sociology and Social Research, University of Kent, Canterbury, UK}
+\affiliation{3}{Department of Sociology, Durham University, Durham, UK}
+
+
+% KEYWORDS
+\keywords[eng]{computational discourse analysis, cultural analytics, social media, community-level modelling, discourse topology, mental health technology}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2026}
+\pubvolume{6}
+\pagestart{46}
+\pageend{56}
+\paperorder{5}
+\conferencename{Computational Cultural Science Workshop 2026}
+\conferenceeditors{Suzanne Mpouli, Jean-Baptiste Camps, Florian Cafiero, and Chahan Vidal-Gorène}
+\doi{10.63744/dVXq85XJAhwJ}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper presents a computational method for studying how the meaning of cultural artefacts varies across online communities. Rather than treating topic model outputs as thematic labels, we propose using full topic-proportion vectors as discursive signatures that capture meaning at both the level of individual expression and the community contexts that shape it. By aggregating these signatures at the community level, validating groupings with PERMANOVA, applying hierarchical clustering, and projecting the resulting space via PCA, we produce a topology of discourse: a spatial representation of how meaning-making varies systematically across contexts. We demonstrate the method through a case study of mental health technology discourse on Reddit (289,039 posts across 445 subreddits), showing how the same technologies are conceptualised differently depending on community context. The method is designed to be transferable to any domain where researchers seek to understand how technologies, practices, or concepts are variably constituted across online spaces.
+\end{abstract}
+
+\section{Introduction} \label{sec:intro}
+
+A persistent challenge in computational humanities and cultural analytics is reconciling scale with interpretive sensitivity. Computational methods achieve breadth (processing hundreds of thousands of documents across dozens of communities) but often flatten contextual variation that constitutes meaning. Ethnographic and discourse-analytic approaches preserve content but cannot systematically compare across many communities simultaneously. This tension is particularly acute when studying how cultural artefacts or practices are understood differently across social contexts: the same object may carry fundamentally different meanings depending on who discusses it, where, and within what norms.
+
+This paper addresses that challenge by presenting a computational method for mapping how meaning varies across online communities. Drawing on Computational Grounded Theory \cite{nelson2020computational}, which integrates computational pattern detection with interpretive analysis, we develop a pipeline that moves from corpus construction through topic modelling to a geometric representation of discourse. The key methodological move is treating topic model outputs not as categorical labels for documents but as discursive signatures in which their full topic-proportions ($\theta$-vectors) capture how a community characteristically talks about a phenomenon, including registeral and interactional features alongside substantive content \cite{aranda2021bigdata, biber2020reconceptualizing}. By aggregating, clustering, and projecting these signatures, we produce a topology of discourse in which spatial proximity encodes discursive similarity and distance encodes divergence in how meaning is framed.\footnote{While this paper presents a methodological pipeline, it is part of a broader research project examining mental health technology\cite{MOREIRA2026100818, miller_hill_2026_ai_love}.}
+
+We demonstrate the method through a case study of mental health technology (MHT) discourse on Reddit. This is a domain where the same app, platform, or artificial intelligence (AI) tool is discussed across communities organised around different conditions, identities, and needs. While this application is substantively important, it is not the paper's primary contribution. Rather, the method is a transferable framework for any domain where researchers wish to study how cultural objects are variably constructed across spaces. The pipeline's components (keyword-based corpus construction, subreddit categorisation, mixed-membership topic modelling, community-level aggregation, hierarchical clustering, and PCA) are individually presented as constituent parts of an analytical workflow for studying contextual meaning-making.
+
+Theoretically, the method treats meaning as a situated practice rather than stable reference. In this case, what a technology is (its function, its value, the kind of care it enables) is not fixed by its design but emerges through the practices of communities \cite{suchman2006human}. While this position has roots in several traditions, what unites them is an understanding that meaning is not individually-held, but emerges from, and is embedded in, social exchanges \cite{bourdieu1977outline, geertz1973interpretation, williams2011keywords}. 
+
+This foregrounds why we examine discourse at the community level, why we treat topic distributions as encoding practice rather than merely content, and why the interpretive steps (topic labelling, community categorisation, close reading of high-probability documents) are analytically central. Figure~\ref{fig:framework} outlines this integration. The content dimension (documents, topics, probability distributions) captures textual meaning; the context dimension (subreddits, subject domains, community metadata) captures the social conditions of meaning making. Similarly, the move from individual posts (micro) to topics (macro) and individual communities (micro) to subject-domain communities (macro) is not merely an aggregation procedure, but a shift in the unit of analysis. Meaning that is not legible at the level of the individual utterance becomes visible when the characteristic patterns of communities are examined as a whole.
+
+The remainder of this paper describes each stage of the pipeline, the decisions and trade-offs involved, and what the method reveals when applied to MHT discourse on Reddit. We conclude by discussing transferability, limitations, and implications for computational approaches to cultural analytics.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figure_1-data_processing_framework-bw.png}
+  \caption{Analytical pipeline showing how content (posts, topics) and context (subreddits, subject domains) dimensions are integrated through topic modelling and hierarchical clustering to produce discourse clusters.}
+  \label{fig:framework}
+\end{figure}
+
+\section{Data and Corpus Construction} \label{sec:corpus}
+
+The method begins with constructing a corpus that captures both content (what is said) and context (where it is said). We describe the approach using our case study of MHT discourse, though the principles generalise.
+
+\subsection{Source Selection: Reddit as Structured Discourse}
+
+ Reddit's architecture makes it particularly suited to this method. Discussions are organised into topic-oriented forums (subreddits) with distinct norms and moderation practices \cite{squirrell2019platform}. Subreddits themselves are often made up of users with shared identities, conditions, or interests. Each subreddit carries metadata (title, sidebar description, rules) that allow researchers to characterise its social function independently of the text it contains. This is what the method requires: a platform where documents are naturally nested within identifiable communities, providing both textual content and contextual metadata. 
+ 
+ There are additional benefits, however. Platform affordances, including anonymity and 'karma,' facilitate highly detailed and personal discussions \cite{choudhury2014mental}. It is for this reason that Reddit has been used extensively to study topics ranging from identity construction to mental health \cite{ammari2018pseudonymous, en2013gay, pilkington2017fathers, park2018examining, park2018harnessing, yang2024mentallama, goodings2024understanding}.
+
+\subsection{Keyword Design and Subreddit Selection}
+
+Corpus construction proceeds through keyword-based search followed by community-level filtering. For MHT, we developed a search vocabulary of over 140 terms spanning five categories: (1) named platforms (e.g., Daylio, Replika, BetterHelp); (2) modality descriptors (e.g., `online therapy', `therapy app'); (3) digitally mediated therapeutic techniques (e.g., `CBT app', `meditation app'); (4) AI-specific terms (e.g., `AI therapist', `therapy chatbot'); and (5) evaluative language (e.g., `therapy replacement').\footnote{Terms were expanded to account for spelling variations, hyphenation differences, and informal abbreviations.} This multi-category approach aimed to capture discourse that references specific technologies, generic categories, and evaluative framings.
+
+From initial results, subreddits were identified and manually reviewed, with communities reflecting non-target contexts (e.g., AI discussion oriented toward gaming) excluded. 445 subreddits were kept and classified into one of fourteen subject domains based on subreddit title, sidebar descriptions, and qualitative review of posts to assess perceived social function. The aim was to identify why users would choose to post in a given subreddit. This categorisation is necessary: it provides the community-level metadata against which computational patterns are subsequently validated. Table~\ref{tab:domains} provides an overview.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    Subreddit Domain & Posts & Subreddits \\
+    \midrule
+    Mental health conditions & 66,396 & 96 \\
+    Technology \& AI & 57,658 & 56 \\
+    Self-improvement & 51,584 & 70 \\
+    Knowledge-sharing \& Q\&A & 25,773 & 17 \\
+    Relationships \& family & 25,223 & 54 \\
+    Professional mental healthcare & 20,900 & 18 \\
+    Gender \& sexual identity & 18,978 & 46 \\
+    Neurodivergence & 16,953 & 30 \\
+    Physical \& medical health & 13,044 & 58 \\
+    Emotional outlet & 7,811 & 15 \\
+    Identity (cultural, generational) & 6,916 & 20 \\
+    Substance use \& addiction & 6,661 & 15 \\
+    Abuse \& trauma support & 4,301 & 22 \\
+    Medication \& pharmacology & 2,301 & 13 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Post and subreddit counts per subject domain.}
+  \label{tab:domains}
+\end{table}
+
+\subsection{Preprocessing}
+
+After removing bot-generated posts, spam, non-English content, and posts consisting entirely of search terms, the corpus comprises 289,039 documents from 218,656 unique users, spanning July 2008 to October 2025.
+
+Text pre-processing involved three decisions warranting discussion. First, statistically significant collocations were identified and merged (e.g., `ai\_therapy') to preserve multi-word concepts that single-token approaches would dissolve. Second, lemmatisation was applied to reduce inflectional variation. Third, stopword removal was conducted with theoretically motivated exceptions. Standard stopword lists remove function words, but in discourse about technology use several categories carry analytic weight: pronouns (distinguishing self-disclosure from advice-giving), common verbs describing engagement (`use', `try', `got'), and temporal markers structuring narratives (`during', `after', `before'). These were retained. Such decisions are consequential for downstream topics \cite{denny2018text} and therefore must be made with reference to a specific study.
+
+\section{Topic Modelling as Discursive Fingerprinting} \label{sec:topics}
+
+\subsection{Model Specification}
+
+We used the Structural Topic Model (STM) \cite{roberts2019stm} with Latent Dirichlet Allocation (LDA) initialisation and no covariates. While STM supports the inclusion of document-level metadata as covariates, we excluded these. The reason is methodological: we aimed to test whether community-level discursive patterns emerge from text alone, without being conditioned on metadata. We do use domain labels downstream for both interpretation and as a validity check (PERMANOVA). This allows us to test convergence between manually assigned community categories and emergent topic distributions rather than assume it, and provide stronger evidence that the patterns are discursive rather than artefacts of the model.
+
+\subsection{Model Selection}
+
+Model selection followed systematic evaluation across multiple $K$ (the number of topics), comparing held-out likelihood \cite{wallach2009evaluation}, semantic coherence, and exclusivity \cite{mimno2011optimizing, roberts2019stm}. These metrics often trade off against each other: higher $K$ increases exclusivity (topics become more distinct) but reduces coherence and risks fragmentation. Lower $K$ produces broader, more coherent topics but may conflate substantively distinct discourses.
+
+We evaluated multiple models across multiple $K = \{5 ... 30\}$. For each, we assessed: (1) held-out likelihood on a reserved document set, measuring predictive performance; (2) mean semantic coherence across topics, measuring whether high-probability words within topics co-occur in documents; and (3) mean exclusivity, measuring whether high-probability words are distinctive to their assigned topic. We selected $K = 15$ as offering the best balance: interpretable, substantively distinct topics without excessive fragmentation, and stable performance across metrics.
+
+\subsection{Topic Labelling and Interpretation}
+
+Topic labels were assigned through analysis of high-probability terms, FREX (frequent and exclusive terms), keyness statistics, and close reading of several hundred high-$\theta$ documents per topic. This yielded three categories of topic: \textit{substantive themes} (e.g., Professional therapy, AI companion platforms, Medication, Mood \& symptom tracking); \textit{registeral modes} (e.g., Support seeking, Support giving, Conversational register); and \textit{structural patterns} (e.g., Automated and/or structured responses capturing templated text, such as emergency help lines).
+
+Importantly, rather than treating the presence of registeral topics as noise we take it as analytically constitutive. In mental health discourse, the same substantive concern (e.g., therapy access) may be discussed in different communities with fundamentally different interactional modes: soliciting peer advice, providing professional guidance, or venting in distress. This framing has a theoretical basis. Following work on register as a continuous rather than categorical phenomenon \cite{biber2020reconceptualizing}, we treat topics as encoding not only what a text is about, but also how it engages with a subject: through what register, with what interactional mode, and from what subject position. 
+
+\subsection{From Topics to Discursive Signatures}
+
+This leads to the paper's central methodological claim. Standard applications of topic models assign each document to its highest-probability topic or use topics as categorical labels. We depart from this by treating each document's full $\theta$-vector (the complete probability distribution across all $K$ topics) as its discursive signature. While all posts may be generally discussing a similar topic (in our case, MHT), a post dominated by 30\% Support seeking, 25\% Medication, 20\% Mood tracking carries a different discursive character than one that is 40\% AI companion and 25\% Medication.
+
+Importantly, topics do not distribute independently: some pairs co-occur frequently (e.g., Familial relationships with Abuse support), while others rarely appear together (e.g., AI companion discourse and Professional therapy). This attraction-repulsion structure is both a useful early sense-check on categorisations, and analytically informative as it reflects the discursive organisation of the space under study.
+
+\section{Community-Level Aggregation and Clustering} \label{sec:clustering}
+
+\subsection{Aggregation}
+
+Having established document-level discursive signatures, the method moves to the community level. For each subreddit, we computed the mean $\theta$-vector across all constituent documents, producing a 15-dimensional profile characterising that community's discourse.\footnote{We compared mean and median and observed negligible differences in clustering structure and PCA geometry.} These vectors were then further aggregated to the subject-domain level (the fourteen categories assigned during corpus construction), yielding per-domain estimates of topic distribution.
+
+This two-stage aggregation serves distinct purposes. Subreddit-level profiles capture fine-grained community variation; domain-level profiles enable comparison of broader community types. Both are used in subsequent analysis.
+
+\subsection{Validation with PERMANOVA}
+
+To ensure the categorisation did not impose structure that the text does not support, we tested whether the assigned subject-domain categories correspond to genuinely distinct discursive profiles. To do this we applied PERMANOVA \cite{anderson2017permanova} to subreddit-level $\theta$-vectors grouped by domain assignment, testing whether between-group variance exceeds within-group variance. PERMANOVA confirmed statistically significant differences, providing evidence that the assigned categories capture real discursive distinctions rather than arbitrary groupings. This validation step is important: it establishes that the manual categorisation and the computational topic profiles converge, allowing for subsequent analysis that integrates both.
+
+\subsection{Hierarchical Clustering}
+
+To identify higher-order organisation among community types, hierarchical clustering was performed on domain-level mean topic-proportion vectors using Euclidean distance and Ward’s D$^2$ linkage \cite{ward1963hierarchical}. See Figure~\ref{fig:dist_bar}.\footnote{To improve readability topics stable across categories were dropped. These are: Conversational register, Therapeutic techniques, Support seeking, Support giving.}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figure-topic-dist-bar-plot.png}
+  \caption{Topic distribution by subject domain, with hierarchical clustering dendrogram (Ward's D$^2$). Bars show mean topic proportions across subreddits within each domain; dendrogram reveals how domains group by discursive similarity rather than only nominal subject matter.}
+  \label{fig:dist_bar}
+\end{figure}
+
+A six-cluster solution emerged that was both statistically and substantively interpretable.\footnote{We inspected merge heights, compared cut levels, and checked the clustering structure was stable to mean versus median aggregation. Average silhouette widths were modest and did not indicate a decisive optimum, though the six-cluster solution yielded the second-highest value among candidate cuts. We therefore retained six clusters as the best balance between quantitative separation and interpretive resolution.} These clusters were labelled Peer support, Therapy, Crisis, Somatic regulation, Executive scaffolding, and Algorithmic intimacy. Each represents distinct regimes of discourse, characterised by particular configurations of topics (See Table \ref{tab:clusters}). Importantly, these groupings emerge from topic distributions alone and are discovered through the clustering of domain-level discursive profiles. That they align with interpretable social distinctions is evidence of the method's validity.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{p{2cm}p{2.5cm}p{4.7cm}p{3.5cm}}
+    \toprule
+    Cluster & Orientation & Role of MHT & Subject domains \\
+    \midrule
+    Peer\newline support &
+      Mutual aid and informal emotional support &
+      A general resource discussed alongside broader help-seeking; communities serve as an entry point &
+      Mental health conditions, identity, knowledge-sharing \\[6pt]
+    Therapy &
+      Professionally-oriented clinical care &
+      Central to therapeutic relationships; clinical legitimacy anchors digital tools &
+      Professional mental healthcare \\[6pt]
+    Crisis &
+      Acute distress and emergency support &
+      Valued as survival infrastructure enabling access to professional help. Evaluated for access, not features or efficacy &
+      Relationships \& family, Abuse, trauma \& survivor support, Emotional outlet \& expression \\[6pt]
+    Somatic regulation &
+      Managing physical symptoms and medical recovery &
+      Lay clinical instrument: logs and metrics track illness, medication effects, and recovery under clinical oversight &
+      Medication, Physical \& medical health, Substance use \& addiction \\[6pt]
+    Executive scaffolding &
+      Compensating for impaired self-regulation &
+      External structure for daily functioning when internal executive capacity feels unreliable &
+      Neurodivergence, Self-improvement \& life management \\[6pt]
+    Algorithmic intimacy &
+      Emotional relationships with AI companions &
+      An affective platform valued for companionship (and its positive externalities), explicitly independent from clinical authority &
+      Technology \& AI \\
+    \bottomrule
+  \end{tabular}
+  \caption{Discourse clusters: orientation, function, and constituent subject domains.}
+  \label{tab:clusters}
+\end{table}
+
+\section{Principal Component Analysis and Discourse Topology} \label{sec:pca}
+
+While hierarchical clustering reveals how community types group, it does not capture the continuous structure of variation, nor does it show how individual communities within clusters relate to one another. To address this, we applied PCA to subreddit-level $\theta$-vectors, producing a low-dimensional spatial representation of discourse.
+
+\subsection{Transformation and Dimensionality Reduction}
+
+Topic proportions are compositional data (they sum to 1 for each document), which violates the assumptions of standard PCA. We therefore applied the centred log-ratio (CLR) transformation before computing principal components. Only subreddits with at least 50 posts were included, ensuring reliable mean estimates. The first two principal components explain 64.6\% of total variance, indicating strong low-dimensional latent structure.
+
+\subsection{Interpreting the Topology}
+
+PCA loadings reveal how topics relate to one another geometrically. Topics that load in the same direction co-occur across communities; topics that load in opposite directions are in tension. In our case study, this geometry proved interpretable along two axes:
+
+\textbf{PC1} (38.3\% variance) separates relational exposure and need from self-governance. Topics such as Abuse support, Professional therapy, and AI companionship load negatively; Medication, Meditation, Mood tracking, and Gamified self-improvement load positively. That is, communities on one end discuss MHT in a context of relational support; communities on the other use it as part of self-regulation or improvement practices.
+
+\textbf{PC2} (26.3\% variance) distinguishes clinical authority from platform-native care. Professional therapy, Medication, and Therapeutic techniques load negatively; AI companion platforms and Gamified self-improvement load positively.
+
+The resulting PCA plot (Figure~\ref{fig:pca}) positions each subreddit as a point, coloured by cluster membership. The six clusters are broadly spatially proximate when characterised by topic mixture alone. But the plot also reveals internal heterogeneity within clusters (subreddits within the same category may be pulled toward different regions) and boundary zones where communities from different clusters intermingle. This variation is analytically productive: it shows where meaning is contested or where discourses blend.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.95\linewidth]{pca_plot.png}
+  \caption{PCA plot (64.6\% variance) of subreddits coloured by cluster membership. Point size reflects subreddit corpus size. PC1 separates relational exposure or need (left) from self-governance (right); PC2 separates clinical authority (bottom) from platform-native care (top).}
+  \label{fig:pca}
+\end{figure}
+
+\section{Worked Example: What the Method Reveals} \label{sec:example}
+
+Applied to MHT discourse, the pipeline reveals that the same technologies are constituted differently across community contexts. The following analysis, first, makes use of qualitative readings of hundreds of $\theta$-distribution exemplar posts per category, and second, recognises differences within PCA space. 
+
+The Peer support cluster occupies a central position, mediating between the others. Its location reflects its general role as an entry point or general space for support, while its dispersion reflects the varied needs of users.
+
+The Therapy cluster, to a lesser extent, also sits centrally, reflecting the way clinical care remains central even in MHT discourse. Its opposition to Algorithmic intimacy along PC2 demonstrates that professional care and AI technology occupy opposite poles.
+
+The Crisis cluster occupies the lower-left: strongly relational and strongly tethered to clinical authority. Its diagonal opposition to Executive scaffolding marks a fundamental tension in our two dimensions: care as relational and clinically legitimate versus care that is platform-based and self-optimised. 
+
+The Somatic regulation cluster occupies the lower-right: high self-regulation combined with strong clinical oversight. Its diagonal opposition to Algorithmic intimacy is, again, instructive: here, bodies are undergoing treatment and pharmacological adjustment under clinical authority; there, affective needs are addressed through synthetic and disembodied relationships.
+
+The Executive scaffolding cluster occupies the upper-right: self-governance combined with platform-based infrastructure. 
+
+While the Algorithmic intimacy cluster moves across PC1, there is a noticeable split on the X-axis between AI model and companion focused subreddits (on the left) and a scattering of more general technology subreddits (on the right). The strong presence in the upper-left of these AI subreddits pulls the centroid in that direction. There, MHT is relational but platform-based; care is independent of clinical authority (in opposition to the Therapy cluster).
+
+What we can see here is how substantive discourse shifts between contexts, despite often speaking about the same technologies. For example, a mood tracking app discussed in Somatic regulation functions as a lay clinical instrument, where graphs and logs track various metrics related to their recoveries. The same app in the Executive scaffolding cluster, however, is used to externalise daily regulation (such as doing chores or remembering to drink water) when internal capacities are seen as unreliable. These are not merely different attitudes toward the same object. They reflect fundamentally different models of what care is, where authority resides, and how responsibility is allocated. The method makes visible this variation because it treats topic distributions as discursive signatures rather than thematic labels, and because it operates at the community and individual document level together.
+
+\section{Transferability and Limitations} \label{sec:discussion}
+
+This method is designed to be transferable beyond this specific case study. Its core logic applies wherever researchers wish to study how cultural artefacts are socially constructed across communities. 
+
+Several decisions require adaptation for new domains. Keyword design must balance recall (capturing relevant discourse) against precision (excluding false positives); the level of aggregation (subreddit, forum, hashtag community) depends on platform architecture; the number of topics requires domain-specific evaluation; and the manual categorisation of communities and analysis of exemplar posts, while labour-intensive, provides the ground-truth against which computational patterns are validated.
+
+A number of limitations are important to note. Keyword-based sampling excludes relevant discourse that does not explicitly reference target terms. Aggregation at the community level obscures individual trajectories and cross-community participation. Reddit's demographic composition limits generalisability to broader populations. The method captures synchronic structure but not temporal dynamics, such as how discursive regimes emerge, stabilise, or fragment over time. Finally, the interpretive step (reading high-$\theta$ documents, labelling topics, and clusters) remains labour-intensive and necessarily shaped by the researcher's analytic framework.
+
+\section{Conclusion}
+
+This paper has presented a computational method for studying how meaning varies across online communities. By treating topic-proportion vectors as discursive signatures and aggregating them at the community level, the method produces a topology of discourse; a spatial representation in which proximity represents discursive similarity and distance represents divergence. Applied to MHT discourse on Reddit, it reveals six distinct regimes through which technologies emerge depending on community context. The method integrates individually established techniques (topic modelling, hierarchical clustering, PCA) into a coherent analytical pipeline for studying contextual meaning-making at scale. It is transferable to other domains where cultural artefacts, technologies, or practices carry different meanings across the social spaces in which they are discussed.
+
+\printbibliography
+
+\end{document}

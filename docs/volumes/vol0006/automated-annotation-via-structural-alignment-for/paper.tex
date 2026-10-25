@@ -1,0 +1,661 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Automated Annotation via Structural Alignment for Hierarchical Classification of Classical Fiqh Texts}
+\author[1]{Hazim Baroudi}[
+  orcid=0009-0003-5824-8738
+]
+
+\author[2]{Wassim Ammar}[
+  orcid=
+]
+
+\author[2]{Farid Bouchiba}[
+  orcid=
+]
+
+\author[2]{Shadha Karoumi}[
+  orcid=
+]
+
+\author[2]{Christian Müller}[
+  orcid=
+]
+
+\author[1]{Fabrice Rossi}[
+  orcid=0000-0003-4638-1286
+]
+
+\affiliation{1}{CEREMADE, Université Paris Dauphine-PSL, CNRS, Paris, France}
+\affiliation{2}{Institut de recherche et d'histoire des textes (IRHT), CNRS, Aubervilliers, France}
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{NLP, Optimal Transport, Text Alignment, Hierarchical Classification}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2026}
+\pubvolume{6}
+\pagestart{1}
+\pageend{14}
+\paperorder{1}
+\conferencename{Computational Cultural Science Workshop 2026}
+\conferenceeditors{Suzanne Mpouli, Jean-Baptiste Camps, Florian Cafiero, and Chahan Vidal-Gorène}
+\doi{10.63744/3vPE4qhCpZkl}  
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+\firstpagefootnote{Funded by the European Union (ERC, MCILRaP, Grant No 101141682).}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+
+\begin{abstract}
+This work presents an automated pipeline for the structural organization and classification of classical Arabic legal corpora. We develop a hierarchical classification framework that segments unpunctuated legal prose into fine-grained semantic units and categorizes them according to the inherent taxonomy of Islamic jurisprudence. 
+To address the scarcity of available segment level annotations for
+Islamic texts, we use the highly structured Hanafi legal compendium
+\textit{Mukhtasar al-Qudr\={i}} as a reference. Other texts are aligned
+to this manual using optimal transport. This process is used together
+with the SAT segmenter to annotate segments, using the structure of the
+reference text (chapters and sections) as hierarchical labels. This
+enables us to train a deep learning model which incorporates
+hierarchical constraints to ensure consistency across different levels
+of legal categorization. This approach provides a scalable solution for
+the large-scale analysis of historical jurisprudence.
+\end{abstract}
+
+\section{Introduction} 
+
+This work is part of an ERC project, which investigates the evolution of legal authority in Muslim religious law. Sharia, historically perceived as timeless divine law, has been subject to adaptations in legal practice, creating a paradox between immutable rules and their practical application. To study this evolution, the project analyzes a large corpus of legal texts written between the 8th and 19th centuries, with the ultimate goal of identifying specific legal rulings and tracking their development over time.
+
+Classical Arabic presents significant challenges for automated analysis. Manuscripts and classical editions rarely utilize punctuation or short vowels, leading to frequent ambiguity at both the sentence and word levels. Furthermore, the specialized nature of religious and legal vocabulary, combined with Arabic’s rich morphology, complicates fundamental tasks such as text segmentation and term identification.
+
+In previous work, we addressed the foundational task of identifying the global structure of general treatises by focusing on the automatic alignment of chapters across legal texts \cite{alignment}. By employing partial optimal transport, we successfully mapped heterogeneous treatises onto a reference hierarchy, allowing for the automated thematic labeling of large volumes of unstructured legal text.
+
+The present paper extends this framework toward a much more granular level of analysis. While global alignment provides the thematic context of a Kitāb (section) or a Bāb (subsection), the next critical step for legal history is to categorize the underlying text at the level of the individual legal rule. Our current objective is to move beyond coarse paragraph-level blocks to segment the text into finer semantic units. This pipeline establishes the necessary groundwork for future work aimed at isolating each ruling as a complete logical unit, including its primary normative statement, its underlying conditions (shurūt), and its eventual exceptions.
+
+To achieve this, we propose an end-to-end pipeline that moves from
+global structural alignment to deep hierarchical
+classification. First, we enhance the textual granularity by employing
+a segmentation model adapted via Low-Rank Adaptation (LoRA) to handle
+the specificities of unpunctuated classical prose. Second, we leverage
+the labels generated by our structural alignment to train a
+hierarchical neural classifier. By integrating a hierarchy-guided
+objective, the model learns to navigate a complex legal taxonomy while
+respecting the inherent logical organization of Islamic
+jurisprudence. This approach provides a robust tool for researchers to
+index and query classical legal content, enabling the precise
+extraction of legal segments across different schools of thought, even
+in texts that cannot be aligned to a reference manual for instance
+because of their partial nature (focusing only on a subset of Islamic
+jurisprudence). 
+
+
+\section{Related Work}
+
+
+Several works have addressed hierarchical text classification for the Arabic 
+language using both classical machine learning and deep learning approaches.
+For a broader overview of hierarchical text classification for Arabic,
+we refer the reader to \cite{ALJEDANI2021225} and \cite{Hamzaoui2024690};
+we focus here on the works most directly related to our setting.
+
+Aljedani et al. \cite{ALJEDANI2021225} proposed the HMATC model for 
+hierarchical multi-label Arabic text classification, optimizing the HOMER 
+algorithm by combining a Label Powerset classifier with Support Vector 
+Machines and a balanced $k$-means clustering strategy over 578 hierarchical 
+labels derived from a corpus of Islamic fatwa requests. Their system achieves 
+competitive predictive performance with a multi-label accuracy of 0.758 and 
+a micro-averaged F-measure of 0.853, while significantly reducing 
+computational cost compared to flat multi-label baselines such as Binary 
+Relevance and Classifier Chains. However, their approach is designed for document-level classification
+over a broad corpus of Islamic religious content spanning jurisprudence,
+theology, and doctrine (\textit{aqida}), resulting in a label space of
+578 categories that does not align with the fine-grained jurisprudential
+taxonomy we target. 
+
+Hamzaoui et al. \cite{Hamzaoui2024690} proposed a deep learning 
+model combining BERT and BiLSTM for hierarchical Arabic text classification. 
+Evaluated on the WiHArD dataset~\cite{10783418}, a 
+Wikipedia-derived hierarchy of three top-level and nine fine-grained 
+categories, their architecture achieves a hierarchical F-score of 0.772, 
+demonstrating the superiority of transformer-based contextualized 
+representations over classical approaches such as Doc2Vec with Decision 
+Trees for capturing the structural dependencies inherent in hierarchical 
+classification. Nevertheless, their taxonomy is derived from Wikipedia and covers
+general-domain topics such as academic subjects and encyclopedic
+categories, with no relation to religious or legal Arabic. 
+
+Moreover, unlike these works which rely on manually annotated datasets, we automatically construct
+our training data through structural alignment.
+
+
+\section{Methodology}
+
+Our goal is to automatically assign each sentence-level segment of a
+classical Arabic legal treatise to one or more nodes in a predefined
+jurisprudential hierarchy. This hierarchy is derived from the
+\textit{Mukhtasar al-Qudr\={i}}, a concise and highly structured Hanafi
+legal compendium that organizes Islamic law into two levels: broad
+thematic sections (\textit{Kit\={a}bs}) covering major legal domains
+such as prayer, commercial transactions, or criminal law, and finer
+subsections (\textit{B\={a}bs}) that partition each \textit{Kit\={a}b}
+into specific legal topics. This two-level structure serves as the reference ontology against which all other treatises
+in our corpus are aligned and classified.
+
+The overall pipeline proceeds in three stages. First, we use partial
+optimal transport to automatically align chapters of heterogeneous
+treatises against this reference hierarchy, producing silver-standard
+labels at the chapter level. Second, we apply a LoRA-adapted
+segmentation model to split each chapter into sentence-level units.
+Third, we train a hierarchical neural classifier to assign each segment
+to its corresponding node in the \textit{Qudr\={i}} hierarchy, taking
+into account the parent-child relationships between \textit{Kit\={a}bs}
+and \textit{B\={a}bs}.
+
+\subsection{Structural Alignment via Partial OT}
+Following the methodology established in our previous work \cite{alignment},
+we perform an automated structural alignment between the heterogeneous
+treatises in the Maktaba Shamela (see Section
+\ref{sec:datas-corp-stat}) and our reference ontology. We represent the textual units as term-frequency vectors to capture the specific legal terminology.
+
+
+The alignment is formulated as a Partial Optimal Transport (POT) problem
+\cite{chapel,zbMATH05712742}. Optimal Transport provides a
+principled framework for comparing probability distributions by computing
+the minimum cost of transporting mass from one distribution to another. The partial variant is particularly suited to
+our task as it relaxes the constraint that all mass must be transported,
+allowing only the most relevant portions of the source text to be matched
+against the reference hierarchy while discarding chapters with no
+counterpart in the reference book.
+
+To adapt this framework to our classification needs, we compute the transport plan $T$ between the content of a source book and a reference book. Each source segment $s_i$ is then assigned the label of the reference segment $r_j$ that receives the maximum transported mass:
+
+\[
+r_i =
+\begin{cases}
+\text{label}(r_{j^*}), & \text{if } T_{ij^*} \ge \tau, \quad j^* = \arg\max_j T_{ij} \\
+\text{discarded}, & \text{otherwise}
+\end{cases}
+\]
+
+where $T_{ij}$ is the transport mass from source segment $s_i$ to reference segment $r_j$, $\text{label}(r_j)$ is the label of the reference segment, and $\tau$ is a confidence threshold. This approach produces a high-quality ``silver-standard'' dataset, where only the most reliable matches inherit a label from the reference hierarchy.
+
+The quality of the resulting silver-standard labels is validated
+against a manually annotated alignment between the
+\textit{Minh\={a}j al-T\={a}lib\={i}n} and the \textit{Mukhtasar
+al-Qudr\={i}}, which serves as our gold-standard reference for
+evaluating the alignment step.
+
+\subsection{Granular Segmentation with Adapted Learning}
+Once the chapters are aligned, we perform a refined segmentation to produce consistent training samples for the subsequent classification stage. Classical Arabic legal texts present a significant challenge for standard NLP tools due to the high density of the prose and the general absence of modern punctuation. To address this, we employ a segmentation model \cite{frohmann-etal-2024-segment} specifically designed to identify sentence and segment boundaries in unpunctuated text.
+
+Rather than using Generative AI for the entire corpus, we restricted its role to the creation of a small, high-quality reference set. We curated 80 specialized training segments from various chapters of \textit{Mukhtaṣar Khalīl} by Sheikh Khalīl ibn Isḥāq al-Jundī. These examples were generated using ChatGPT (GPT-4o) with a zero-shot expert-role prompt: \textit{"You are an expert in Islamic jurisprudence (Fiqh); segment the following text into distinct legal rules or units of the same subject, preserving the original text exactly."}
+
+This "silver-standard" data, after manual verification to ensure no structural hallucinations or text alterations occurred, served as the ground truth for fine-tuning the model via Low-Rank Adaptation (LoRA). This strategy allows the SAT model to learn specific boundary markers and transition particles typical of Fiqh discourse (e.g., specific legal formulas or introductory phrases) from a limited but semantically rich dataset. As demonstrated in \cite{frohmann-etal-2024-segment}, even a small set of 10 to 100 well-segmented training sentences is sufficient to improve segmentation performance considerably for specialized domains, effectively bridging the gap between raw classical prose and the structured input required for the HGCLR classifier.
+
+\subsection{Hierarchical Classification Model}
+
+For the final stage of our pipeline, we apply the hierarchical text
+classification model from \cite{wang-etal-2022-incorporating} to our data. The model uses a transformer-based encoder and contrastive learning to account for the hierarchical relationships among the 106 target classes, ensuring that parent-child relationships between Kitābs (sections) and Bābs (subsections) are respected.
+\section{Experimental Setup}
+\label{sec:experiments}
+
+To evaluate the effectiveness of our end-to-end pipeline, we conducted experiments focusing on both alignment accuracy and hierarchical classification performance. This section details the datasets, implementation choices, and the parameters used for the study.
+
+
+
+\subsection{Datasets and Corpus Statistics}\label{sec:datas-corp-stat}
+
+Our experimental corpus (see Table~\ref{appendix:books}) is composed of 48 classical legal treatises covering the four primary Sunni schools of jurisprudence: Hanafi, Maliki, Shafi'i, and Hanbali. We employ the \textit{Mukhtasar al-Quduri} (Hanafi) as our gold-standard reference hierarchy. This choice is motivated by the \textit{Mukhtasar's} concise and highly standardized structure, which serves as a pivot ontology for aligning more voluminous and structurally diverse works.
+
+\begin{table}[h]
+  \centering 
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Metric} & \textbf{Value} \\
+    \midrule
+    Total Reference Classes & 118 \\
+    Sections (\textit{Kitābs}) & 61 \\
+    Subsections (\textit{Bābs}) & 57 \\
+    Max Hierarchy Depth & 2 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Structural properties of the reference hierarchy (\textit{Quduri} mapping).}
+  \label{tab:hierarchy_props}
+\end{table}
+
+To evaluate the alignment quality independently of the downstream
+classification task, we use a manually annotated alignment between
+the \textit{Minh\={a}j al-T\={a}lib\={i}n} (Shafi'i school) and the
+\textit{Mukhtasar al-Qudr\={i}} (Hanafi school, reference hierarchy)
+as our gold standard. This pair was chosen because the two treatises
+share a broadly similar structure despite belonging to different legal
+schools, making the alignment non-trivial and representative of the
+general cross-school matching task.
+
+The annotated corpus is partitioned into training, validation, and test
+sets using a stratified random split. We first hold out 20\% of the data
+as the test set, then split the remaining 80\% into 90\% for training and
+10\% for validation, yielding an approximate 64/16/20 train/valid/test
+ratio (random seed fixed to 0 for reproducibility).
+
+In addition, the segments of the reference treatise (\textit{Mukhtasar
+al-Qudr\={i}}) are explicitly included in the training set, as this book
+defines the target hierarchy and provides clean, unambiguous examples for
+each jurisprudential category.The full annotated dataset, including segment-level spans and hierarchical 
+labels, will be made publicly available upon publication.
+
+\subsection{Implementation Details}
+For text segmentation, we utilized the \texttt{wtpsplit} library with the \texttt{sat-12l} model, adapted via \textbf{LoRA} (Low-Rank Adaptation) to handle the specificities of classical Fiqh prose. The final hierarchical classification task was performed using \textbf{bert-base-arabertv2} \cite{antoun2020arabert} as the backbone encoder, fine-tuned on the "silver-standard" labels with a hierarchy-guided loss function.
+
+\subsection{Hyperparameters}
+The specific configuration for the alignment (feature extraction and OT), the LoRA-adapted segmentation, and the hierarchical classifier is detailed in Table \ref{tab:params}.
+Hyperparameters for the hierarchical classifier were adopted directly
+from the original HGCLR model \cite{wang-etal-2022-incorporating},
+without additional tuning on our data. Specifically, we used the
+configuration optimized for the Web of Science (WOS) dataset, as its
+hierarchical structure in terms of depth and label space size is the closest to our jurisprudential taxonomy among the benchmarks
+reported in the original paper.
+The other datasets used in that work have significantly
+different structural properties and their corresponding hyperparameters
+were therefore not considered.
+The OT hyperparameters: the confidence threshold $\tau$ and the mass ratio
+$m\_ratio$ were tuned via a grid search, with values selected by maximizing chapter-level alignment accuracy against our annotated ground truth. Final values for all parameters are reported in Table~\ref{tab:params}.
+
+\begin{table}[h]
+  \centering 
+  \small
+  \begin{tabular}{llc}
+    \toprule
+    \textbf{Component} & \textbf{Hyperparameter} & \textbf{Value} \\
+    \midrule
+    \multirow{2}{*}{Feature Ext.} & Max Features & 5000 \\
+                                  & N-grams & (1, 1) \\
+    \midrule
+    \multirow{3}{*}{Partial OT}   & Lambda ($\lambda$) & 0.0005 \\
+                                  & Threshold & 0.002 \\
+                                  & Mass Ratio ($m\_ratio$) & 0.85 \\
+    \midrule
+    \multirow{5}{*}{Classifier}   & Base Encoder & \texttt{arabertv2-base} \\
+                                  & Learning Rate & $2 \times 10^{-5}$ \\
+                                  & Batch Size & 12 \\
+                                  & Lambda ($\lambda$) & 0.05 \\
+                                  & Threshold & 0.02 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Key hyperparameters for the alignment, segmentation, and classification stages.}
+  \label{tab:params}
+\end{table}
+
+
+\subsection{Evaluation Metrics}
+To assess the performance of our hierarchical classification pipeline, 
+we employ standard multi-label and hierarchical metrics. Given the 
+unbalanced nature of Islamic legal treatises where certain chapters 
+like \textit{Kitāb al-Salāt} (Prayer) are significantly more 
+represented than others, we prioritize \textbf{Macro-averaged F1-score} 
+to capture performance across all legal categories, alongside 
+\textbf{Micro-averaged F1-score} for overall system effectiveness.
+
+We additionally report two hierarchically-aware metrics. 
+\textbf{Exact Match Accuracy (EMA)} measures the proportion of 
+segments for which the model correctly predicts both the level-1 
+(Kitāb) and level-2 (Bāb) labels simultaneously. 
+\textbf{Path Consistency} measures the proportion of predictions 
+that are coherent with respect to the hierarchy, i.e., a predicted 
+level-2 label is only valid if its parent level-1 label is also 
+predicted. All metrics are computed at a classification threshold 
+of 0.5, meaning a label is assigned when the model's predicted 
+probability exceeds this value.
+
+Furthermore, we evaluate the model at different levels of the
+hierarchy, as reported in Table~\ref{tab:classification_results}.
+
+\begin{table}[ht]
+\centering
+\caption{Performance Metrics for Hierarchical Classification (HGCLR) 
+at Threshold 0.5}
+\label{tab:classification_results}
+\begin{tabular}{lccc}
+\hline
+\textbf{Metric} & \textbf{Score} \\ \hline
+Micro-F1 &  58.41 \\
+Macro-F1 &  42.01  \\
+Exact Match Accuracy (EMA) & 30.66 \\
+Path Consistency & 99.66 \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Results and Discussion}
+
+To provide a qualitative illustration of the classifier's behavior, 
+we analyze its predictions on a set of segments drawn from 
+\textit{Al-Ris\={a}la} by Ibn Abi Zayd Al-Qayraw\={a}n\={i}, a 
+Maliki legal treatise. This analysis aims to show that the model 
+captures meaningful thematic structure across texts, and to identify 
+cases where predictions are ambiguous or incorrect.
+
+We present two complementary visualizations. 
+Figure~\ref{appendix:heatmap1} shows a heatmap of the classifier's 
+confidence scores across 13 consecutive segments, where each row 
+corresponds to a segment and each column to a jurisprudential 
+category. This allows us to observe how the model's predictions 
+evolve across the text and whether thematic transitions are 
+correctly detected. Figure~\ref{appendix:heatmap2} provides a 
+second example focusing on a different passage, illustrating 
+a contrasting prediction pattern.
+
+The confidence scores across the 13 segments reveal a clear 
+thematic shift across the passages. Segments~1--6 relate to 
+criminal law and legal procedures: Segment~1 scores 68.0\% on 
+\textit{kit\={a}b al-jan\={a}y\={a}t} (bodily offences), 
+Segment~2 reaches 99.3\% and 98.4\% on \textit{kit\={a}b 
+al-sal\={a}t} and \textit{b\={a}b al-shah\={i}d}, and Segment~3 
+achieves 90.5\% on \textit{kit\={a}b al-jan\={a}y\={a}t}. 
+From Segment~7 onward, the classifier shifts toward family and 
+personal status law. Segment~7 scores 99.8\% on \textit{kit\={a}b 
+al-hajj} and 63.5\% on \textit{kit\={a}b al-naf\={a}q\={a}t}, 
+while Segments~9 and~10 concentrate on \textit{kit\={a}b 
+al-jan\={a}y\={a}t} (99.5\%) and \textit{b\={a}b al-hud\={u}d} 
+(99.9\%) respectively, consistent with the passages regarding 
+waiting periods (\textit{'idda}) and mourning (\textit{ihd\={a}d}). 
+Segment~6 exhibits the most distributed confidence scores 
+(63.2\% / 49.9\% / 44.5\%), as it corresponds to a transitional 
+passage located at the boundary between criminal procedure and 
+personal status rulings. These results suggest that the model 
+successfully captures the thematic organization of legal texts.
+
+\newpage
+Figure~\ref{appendix:heatmap2} presents the confidence scores of our
+hierarchical classifier across the 15 segments detailed in
+Table~\ref{appendix:segments}.
+
+Most segments receive a clearly dominant predicted label,
+Segment~13 reaches 99.0\% on \textit{kit\={a}b al-hud\={u}d}
+(criminal penalties), Segment~15 scores 99.7\% on
+\textit{kit\={a}b al-sariqah} (theft), and Segment~8 achieves
+96.2\% on \textit{kit\={a}b al-ma`\={a}qil} (collective
+responsibility for blood money). Several segments exhibit more
+distributed confidence, notably Segment~1 (55.6\% / 22.3\%) and
+Segment~11 (40.0\% / 35.4\%), which correspond to transitional
+passages straddling two adjacent legal topics.
+
+
+\section{Error Analysis}
+\label{sec:error}
+
+Table~\ref{tab:classification_results} shows that the model achieves 
+a Micro-F1 of 58.41\% and a Macro-F1 of 42.01\%. The gap between 
+these two scores reflects the class imbalance present in the corpus: 
+the model performs well on frequent categories but struggles with 
+underrepresented ones, which penalizes the Macro-F1. The Exact Match 
+Accuracy of 30.66\% indicates that simultaneous correct prediction 
+of both L1 and L2 labels remains challenging, which is expected 
+given the fine-grained nature of the jurisprudential taxonomy. 
+Notably, the Path Consistency of 99.66\% confirms that the 
+hierarchical constraints enforced by HGCLR are highly effective: 
+almost all predictions respect the parent-child relationships of 
+the label hierarchy.
+
+A primary source of error stems from the inherent limitations of the unsupervised annotation process. We relied on Partial Optimal Transport (POT) because no manually annotated labels were available for this specific corpus. However, the POT performance is highly dependent on the cost matrix calibration, which in our case was based on TF-IDF vectorization. While this approach effectively identifies broad thematic shifts at the chapter level (L1), it struggles to capture the more granular lexical distinctions required for sub-section alignment (L2). This lack of fine-grained calibration in the POT phase introduced "label noise" into our silver-standard training data, effectively capping the classifier's performance. The HGCLR model is thus trained on an imperfect teacher, which explains the moderate Exact Match scores despite the high structural consistency of the predictions.
+
+
+This section investigates two complementary sources of classification 
+error: the effect of segment length on model performance 
+(Section~\ref{sec:length}), and the distribution of correct 
+predictions across jurisprudential categories 
+(Section~\ref{sec:perclass}). Together, these analyses shed light 
+on the main limitations of the current system and suggest directions 
+for improvement.
+\subsection{Impact of Segment Length}
+\label{sec:length}
+
+We investigate whether segment length affects classification 
+performance. Our hypothesis is that very short segments lack 
+sufficient lexical context for reliable jurisprudential classification, 
+since the discriminative markers of Islamic legal discourse typically 
+require several tokens to be unambiguous. To test this, we evaluate 
+the model on subsets of the test data filtered by a minimum token 
+length threshold, ranging from 0 to the maximum observed length in 
+steps of 5 tokens. Figure~\ref{fig:length_analysis} reports Micro-F1, 
+Macro-F1, and Exact Match Accuracy (EMA) for each threshold, 
+overlaid with a histogram showing the number of segments remaining 
+at each threshold.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,keepaspectratio]{performance_vs_length.png}
+\caption{Classification performance as a function of minimum segment
+    length (left axis), overlaid with the distribution of segment 
+    lengths in the test set (right axis, gray histogram). Scores 
+    improve consistently as very short segments are excluded, 
+    confirming that longer segments provide more discriminative 
+    context for the classifier.}
+\label{fig:length_analysis}
+\end{figure}
+
+The results suggest a positive trend between segment length and classification performance, particularly for shorter units. The gray area represents the number of segments evaluated at each threshold, showing that the count decreases sharply as the threshold increases. All three metrics show modest but consistent improvements between 0 and 100 tokens, with Micro-F1 rising by approximately 3 percentage points. The curves then plateau and reach their peak around 285–290 tokens, suggesting that this range captures sufficient discriminative lexical context. Beyond 400 tokens, a slight decline is observed. While this may be partly due to the reduced number of segments available at that threshold, it could also indicate that very long segments become inherently noisier by potentially encompassing multiple legal topics, thus challenging the classifier's precision. Nevertheless, these results indicate that very short segments, which represent 9.2% of the test set and often correspond to incomplete phrases or segmentation artifacts, remain a primary source of classification errors.
+\subsection{Per-Class Analysis}
+\label{sec:perclass}
+
+We now examine which jurisprudential categories are correctly 
+predicted by the model. Table~\ref{tab:correct_matches} reports, 
+for each class, the per-class F1 score as well as the proportion 
+of examples in the test set (\% Total).
+
+At the L1 level, performance is strongly correlated with class 
+frequency: \textit{kit\={a}b al-sal\={a}t} (prayer) achieves the 
+highest F1 of 0.864, reflecting its dominance in the training data 
+(29.72\% of examples). Underrepresented categories such as 
+\textit{kit\={a}b al-khunth\={a}} (F1=0.145, 0.53\% of examples) 
+are nearly never correctly predicted. The same pattern holds at the 
+L2 level, where high-frequency subcategories achieve higher F1 
+scores while rare subcategories such as \textit{b\={a}b zak\={a}t 
+al-fid\={d}a} (F1=0.019, 0.37\% of examples) are almost never 
+recovered. These results highlight the impact of class imbalance 
+and motivate future work on balancing strategies.
+
+These per-class F1 scores are consistent with the global Micro-F1 
+of 58.41\% and Macro-F1 of 42.01\% reported in 
+Table~\ref{tab:classification_results}. The gap between these two 
+global metrics reflects the same imbalance: frequent classes achieve 
+high F1 and drive the Micro-F1 up, while rare classes pull the 
+Macro-F1 down.
+
+\section{Conclusion}
+
+This paper presented an end-to-end pipeline for the automated annotation
+and hierarchical classification of classical Arabic legal texts. By combining
+partial optimal transport for structural alignment, LoRA-adapted segmentation
+for unpunctuated prose, and a hierarchy-guided neural classifier, we
+demonstrated that it is possible to assign fine-grained jurisprudential
+labels to classical Fiqh segments without manual annotation.
+
+Experimental results show that the model achieves a Micro-F1 of 58.41 and
+a Macro-F1 of 42.01, with a path consistency of 99.66\%. These scores
+reflect not only the classification difficulty but also the quality of
+the silver-standard labels produced by the optimal transport alignment,
+any noise introduced during the annotation stage propagates directly to
+the classifier. The high path consistency nonetheless confirms that
+hierarchical constraints are effectively enforced. The confidence analysis
+further reveals that the model correctly captures the high-level thematic
+organization of legal treatises, distinguishing criminal law categories
+from personal status law despite the absence of explicit structural
+markers in the source text.
+
+Future work will focus on two complementary directions. First, we aim to
+refine the classification hierarchy itself by restructuring the label space
+around broad thematic clusters such as worship, transactions, and
+criminal law before descending to finer subsections, which should
+improve both alignment quality and classifier performance. Second, we plan
+to move beyond chapter-level classification toward the automatic
+identification of the functional components within each ruling, such as
+conditions, exceptions, causes, and legal statuses.
+Additionally, the publicly available dataset introduced by
+\cite{ALJEDANI2021225}, which provides a large-scale hierarchical
+label space for Arabic religious content, represents a promising
+resource for pre-training our classifier before fine-tuning on
+our jurisprudential taxonomy. Exploring such transfer learning
+strategies across Arabic religious datasets constitutes a natural
+direction for future work. Furthermore, our evaluation of the alignment step is currently limited
+to a single manually annotated book pair (\textit{Minh\={a}j
+al-T\={a}lib\={i}n} \textit{Mukhtasar al-Qudr\={i}}); extending
+the gold-standard annotation to additional treatises and school pairs
+constitutes a natural direction for future work.
+
+\printbibliography
+\appendix
+\section*{Appendices}     
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{process.png}
+\caption{Illustration of the alignment process.}
+\label{fig:architecture}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth, height=\textheight, keepaspectratio]{segments.png}
+    \captionof{table}{Evaluated segments from the chapter on bloodshed and prescribed punishments (\textit{B\=ab f\={\i} A\`hkam al-Dim\=a' wa-l-\=Hud\=ud})}
+    \label{appendix:segments}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth, keepaspectratio]{heatmap_2.png}
+    \caption{Confidence heatmap across 15 text segments and their predicted
+    jurisprudential categories.}
+    \label{appendix:heatmap2}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth, keepaspectratio]{heatmap_1.png}
+    \caption{Confidence heatmap across 13 text segments and their predicted 
+    jurisprudential categories.}
+    \label{appendix:heatmap1}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{3.5cm}rr}
+\toprule
+\textbf{Category (L1)} & \textbf{F1} & \textbf{\% Total} \\
+\midrule
+\textit{kit\={a}b al-sal\={a}t}        & 0.864 & 29.72\% \\
+\textit{kit\={a}b al-buy\={u}'}        & 0.823 & 9.78\%  \\
+\textit{kit\={a}b al-tah\={a}ra}       & 0.573 & 7.65\%  \\
+\textit{kit\={a}b al-hajj}             & 0.830 & 6.44\%  \\
+\textit{kit\={a}b al-zak\={a}t}        & 0.790 & 6.22\%  \\
+\textit{kit\={a}b al-s\={u}m}          & 0.535 & 2.02\%  \\
+\textit{kit\={a}b al-tal\={a}q}        & 0.564 & 2.00\%  \\
+\textit{kit\={a}b al-hud\={u}d}        & 0.584 & 1.64\%  \\
+\textit{kit\={a}b al-nik\={a}h}        & 0.573 & 1.55\%  \\
+\textit{kit\={a}b al-shah\={a}d\={a}t} & 0.632 & 1.33\%  \\
+\textit{kit\={a}b al-diy\={a}t}        & 0.469 & 1.07\%  \\
+\textit{kit\={a}b al-ij\={a}ra}        & 0.569 & 0.86\%  \\
+\textit{kit\={a}b al-jan\={a}y\={a}t}  & 0.493 & 0.75\%  \\
+\textit{kit\={a}b al-ras\={a}'}        & 0.536 & 1.21\%  \\
+\textit{kit\={a}b al-sariq} (theft)    & 0.689 & 0.64\%  \\
+\midrule
+\multicolumn{3}{c}{\textit{... remaining 46 categories (each $<$ 1\% of total)}} \\
+\midrule
+\textit{kit\={a}b al-khunth\={a}}      & 0.145 & 0.53\%  \\
+\textit{kit\={a}b al-ab\={a}q}         & 0.356 & 0.09\%  \\
+\bottomrule
+\end{tabular}
+\caption{Per-class F1 and proportion of test examples per L1 category (selection).}
+\label{tab:correct_matches}
+\end{table}
+
+\newpage
+\begin{table}[ht]
+\centering
+\small
+\captionof{table}{The full list of the 49 legal works used in our study. Each book is identified by its school, its approximate date of death of the author (AH).} 
+\label{appendix:books}
+\begin{tabular}{lll}
+\hline
+\textbf{School} & \textbf{Date (AH)} & \textbf{Book (Shamela Identifier)} \\
+\hline
+\textbf{Hanafi} & 0428 & \textbf{0428\_Quduri\_Mukhtasar (Reference)} \\
+ & 0189 & 0189\_Saybani\_Asl \\
+ & 0483 & 0483\_Sarakhsi\_Mabsut \\
+ & 0587 & 0587\_Kasani\_Badaic \\
+ & 0593 & 0593\_Marghinani\_Hidaya \\
+ & 0593 & 0593\_Marghinani\_Bidaya \\
+ & 0683 & 0683\_Musali\_Ikhtiyar \\
+ & 0786 & 0786\_IBabarti\_InayaSharhHidaya \\
+ & 0861 & 0861\_IHumam\_FathQadir \\
+ & 0970 & 0970\_INujaym\_BahrRaiq \\
+ & 1078 & 1078\_ShaykhZadeh\_MajmaAnhur \\
+ & 1252 & 1252\_IAbidin\_RaddMuhtar \\
+ & 1298 & 1298\_Maidani\_Lubab \\
+\hline
+\textbf{Maliki} & 0386 & 0386\_IAZaydQayrawani\_NawadirCMbab \\
+ & 0422 & 0422\_QadiAWahhab\_Talqin \\
+ & 0453 & 0453\_Maziri\_SarhTalqin \\
+ & 0463 & 0463\_IAbdBarr\_Kafi \\
+ & 0684 & 0684\_Qarafi\_Tanqih \\
+ & 0684 & 0684\_Qarafi\_Dhakhira \\
+ & 0776 & 0776\_Jundi\_Tawdih \\
+ & 0897 & 0897\_Aabdari\_TajIklil \\
+ & 0995 & 0995\_Manjur\_SharhManhajMuntakhab \\
+ & 1122 & 1122\_Zarqani\_SharhMuwatta \\
+ & 1230 & 1230\_Dasuqi\_SharhKabir \\
+ & 1335 & 1335\_Azhari\_ThamrDani \\
+\hline
+\textbf{Shafi'i} & 0204 & 0204\_Safii\_Umm \\
+ & 0415 & 0415\_IMahamili\_Lubab \\
+ & 0450 & 0450\_Mawardi\_Hawi \\
+ & 0505 & 0505\_Ghazali\_Wasit \\
+ & 0676 & 0676\_Nawawi\_Minhaj \\
+ & 0804 & 0804\_IMulaqqin\_UjalatMuhtaj \\
+ & 0829 & 0829\_TaqiDinHisni\_Kifayat \\
+ & 0973 & 0973\_Huthaymi\_Tuhfat \\
+ & 1004 & 1004\_Ramli\_NihayatMuhtaj \\
+ & 1204 & 1204\_SulaymanJamal\_Hashiya \\
+ & 1310 & 1310\_Dimyati\_Hashiya \\
+\hline
+\textbf{Hanbali} & 0311 & 0311\_ABakrKhallal\_Wuquf \\
+ & 0334 & 0334\_Khiraqi\_Mukhtasar \\
+ & 0428 & 0428\_Hashimi\_Irshad \\
+ & 0458 & 0458\_QadiAYacla\_Masail \\
+ & 0597 & 0597\_IJawzi\_TahqiqAhadith \\
+ & 0620 & 0620\_IQudama\_Mughni \\
+ & 0763 & 0763\_IMuflih\_FurucTashih \\
+ & 0884 & 0884\_IMuflih\_MubdiSharhMuqni \\
+ & 0972 & 0972\_INajjarHanbali\_Muntaha \\
+ & 1051 & 1051\_Bahuti\_RawdMurbic \\
+ & 1206 & 1206\_IAWahhab\_MajmuHadith \\
+ & 1319 & 1319\_IYasinLabadi\_HashiyaNaylMaarib \\
+\hline
+\end{tabular}
+\end{table}
+
+\end{document}
