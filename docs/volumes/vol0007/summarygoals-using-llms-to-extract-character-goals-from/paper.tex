@@ -1,0 +1,383 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{tcolorbox}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{SummaryGoals: Using LLMs to Extract Character Goals from Narrative Summaries}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Julian Häußler}[
+  orcid=0000-0001-7490-8570
+]
+
+\author[1]{Evelyn Gius}[
+  orcid=0000-0001-8888-8419
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+%\author[2]{Author Three}[
+%  orcid=
+%]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{\textit{fortext lab}, Technical University of Darmstadt, Darmstadt, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{characters, goals, LLMs, narrative summaries, Computational Narratology}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2313}
+\pageend{2325}
+\paperorder{119}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/ZneaJKevGqeL}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+SummaryGoals is a workflow for extracting characters and their goals from narrative summaries of fiction, intended as a contribution to Computational Narratology. Its underlying goal concept draws on a cognitive science approach to knowledge representation by Schank and Abelson. We compare human and LLM performance in extracting character goals using three evaluation approaches: lexical comparison of manual extraction and LLM output, qualitative evaluation of LLM output and benchmarking through question answering. Our evaluation data consist of 30 German-language summaries of short stories from Wikipedia. Our results show limited lexical agreement between humans (F1 = 0.42) and between expert extraction and LLM output (best F1 = 0.3), highlighting the interpretative challenges of the task. While the qualitative evaluation reveals difficulties in distinguishing goals from plans and scripts, it also shows that LLMs can successfully identify character goals. In the question-answering evaluation, the models achieve promising results (accuracy = 0.78–0.87). Taken together, these findings demonstrate the potential of LLMs for analyzing implicit narrative information while highlighting the importance of task-specific evaluation.
+\end{abstract}
+
+\section{Introduction} 
+\label{sec:introduction}
+
+In this paper, we investigate how a literary character's goals can be analyzed computationally. Specifically, we are interested in an approach, which is able to tackle phenomena pertaining to a narrative's \textit{histoire}, i.e., the \textit{what?} of narration, as opposed to the \textit{discours}, the \textit{how?} of narration, and can thus contribute to Computational Narratology. We follow the understanding of character by Eder, Jannidis and Schneider, who define characters in fictional worlds as ``recognisable fictional being[s], to which the ability to think and act is ascribed'' \cite[p. 10]{ederCharactersFictionalWorlds2010}. This may also include non-human characters, such as robots or talking animals in fairytales. We understand goals as the aims or intentions of a character, which get gradually specified throughout a narrative. However, as literary texts are inherently open to interpretation, character goals aren't always presented in a straight forward fashion. They might be ambiguous, cloudy or reported by an unreliable narrator. Franz Kafka’s \textit{The Judgement} is an example of such an unclear goal. The text never makes explicit why the protagonist enters his father’s room; it even states that there is no reason to do so, since they see each other daily at work. Interpretation is therefore required: Scheffel \cite{scheffelUrteilErzahlungOhne2002} argues that the protagonist seeks his father’s confirmation of his life plan. A computational approach to goal extraction must thus make implicit knowledge explicit while remaining open to different interpretations.
+
+We tackle this by combining expert analysis of character goals with LLMs. We use LLMs instead of classical machine learning approaches because we understand character goal extraction as an open-ended task, rather than one that matches textual cues to predefined labels. Moreover, we also take advantage of the LLM's possibility to consider each text in its entirety rather than focusing on individual textual segments. Given the open-ended and interpretative nature of character goal extraction, a rigorous expert-based evaluation is essential to assess the system's performance and identify its limitations. To this end, we employ a threefold evaluation of LLM output: i)  lexical comparison between manual analysis and LLM output, ii)  qualitative evaluation of LLM output and iii)  a question-answering benchmark.
+
+\section{Theory and Related Work}
+\label{sec:related_work}
+
+\subsection{Knowledge Representation and Character Goals in Literary Analysis}
+\label{sec:schema_theory}
+
+To address the challenge of representing implicit information, we draw on \textit{Scripts, Plans, Goals and Understanding} by Schank and Abelson \cite{schankScriptsPlansGoals1977} -- a cognitive science approach to knowledge representation rooted in what is now known as classical symbolic AI or GOFAI (good old-fashioned artificial intelligence). Their approach is based on conceptual dependency theory, which focuses on  representing the meaning of sentences unambiguously. Schank and Abelson use four central concepts (scripts, plans, goals and themes), which work in a hierarchical fashion to represent different kinds of knowledge. Their model can be briefly outlined as follows: A script is a typical sequence of actions in a specific context, such as the usual steps one follows when eating out in a restaurant (situational script, see \cite[p. 42-46]{schankScriptsPlansGoals1977}). When no such specific context applies,  sequences of general steps, so-called plans, come into play. E.g., when someone wants to persuade someone else to give them something (a book), they might follow the plans `ask', `inform reason' and `bargain favor' (see \cite[p. 84]{schankScriptsPlansGoals1977} for the full example). Plans are guided by goals, which Schank and Abelson organize into a ``modest taxonomy'' of main goal categories (i.e., satisfaction, enjoyment, achievement, preservation, crisis handling) \cite[p. 111]{schankScriptsPlansGoals1977}. Themes, as the most abstract level in the hierarchy, explain an actor's goals and can be categorized into role themes (e.g., the waiter role), interpersonal themes (e.g., love) and life themes (e.g., being rich). 
+
+While Schank and Abelson aimed to program computers to be `intelligent' and process human knowledge, their comprehensive framework can also be used as a theoretical basis for analyzing implicit knowledge in literary texts. For example, Cook's \textit{Discourse and Literature} \cite{cookDiscourseLiteratureInterplay1995} uses the model as an analytical framework to explicate implicit knowledge in literary and nonfiction texts. While acknowledging the limitations of Schank and Abelson's model, he highlights its advantages: it is detailed, well-known and concerned with both text production and text processing \cite[p. 80]{cookDiscourseLiteratureInterplay1995}. Cook's example is Lady Macbeth in Shakespeare's \textit{Macbeth}, who wants to maintain her current status and, therefore, requires her husband to wash the blood of his hands to avoid being detected \cite[p. 88]{cookDiscourseLiteratureInterplay1995}. As mentioned before, goals are more abstract  than plans and scripts and provide the impetus that sets off plans and scripts. Goals are therefore oriented towards a specific outcome, but do not describe details of how such a outcome may be achieved. Cook's example shows, how a goal (`further own status'), initiates a series of plans, ending in a context-specific script. However, it also illustrates, as Cook acknowledges, how such reasoning remains open to alternative interpretations. Possibly, Lady Macbeth's goal is not to further her own status, but simply to protect her husband out of love. Using Schank and Abelson's model as an analysis framework for such cases is advantageous for two main reasons: we can discuss which goals, plans and scripts are alluded to in a literary passage using a shared kind of `grammar', and the framework requires us to make our reasoning and our assumptions explicit (e.g., whether Lady Macbeth is motivated by an interest in status or love).
+
+We base our understanding of goals on Cook's work and conceive of a goal as \textbf{an outcome, a character desires, which said character may achieve through a general or specific course of action.} Following this definition, `further her own status', in the case of Lady Macbeth, is a goal, as it may be achieved through the above mentioned plans and script. `Washing hands', however, is not a goal, but rather a specific course of action (or, in the language of Schank and Abelson, an instrumental script). Cook demonstrates the analytical framework through several examples, including a nonfiction text (an advertisement) and the opening of Dostoevsky's \textit{Crime and Punishment}. We will follow Cook's style of noting down character goals, including his limitation of goal descriptions to a couple of keywords. In \textit{Discourse and Literature} goals are noted down as pairs consisting of a `viewpoint' (i.e., the character) and a `name’ (i.e., the goal itself), e.g., (`landlady',`stay solvent') or (`young man', `avoid rent')\footnote{Cook differentiates between goals and sub-goals. For the sake of simplicity we leave out the idea of sub-goals for now.}
+
+To exemplify this approach, we present an analysis of a summary of Stefan Zweig's short story \textit{Moonbeam Alley}, which is part our data, a corpus of narrative summaries \cite{hatzelTellMeAgain}: The summary brings into focus three characters: the narrator, a man and his wife. The narrator observes their relationship, encountering both in a bar and learning about their relationship from the man. The summary ends with an the narrator seeing the man entering the bar with something that might be a knife, but choosing not to intervene because the narrator wants to catch his train. The goals we identified can be found in \autoref{tab:goals_zweig}. Notably, the summary does not explicate the man's motive behind entering the bar (likely to murder or threaten his wife), but only the concrete actions he performs in procuring the knife and informing the narrator about it. The full summary, as translated in \cite{hatzelTellMeAgain}, can be found in \autoref{appdx:A}.
+
+\begin{table}
+  \centering 
+    \begin{tabular}{cc}
+    \toprule
+    \textbf{Character} & \textbf{Goal description}\\
+    \midrule
+    Narrator & Bridge time \\
+    Man & Let wife beg \\
+    Man & Reunite with wife \\
+    Narrator & Help man \\
+    Narrator & Catch the train \\
+    \bottomrule
+  \end{tabular}
+  \caption{Goals in Stefan Zweig's \textit{Moonbeam Alley}.}
+  \label{tab:goals_zweig}
+\end{table}
+
+\subsection{Evaluating LLMs in Narrative Analysis}
+\label{sec:evaluation_LLMs}
+
+Evaluating LLMs on tasks involving implicit narrative information raises the question of how to assess interpretations that may not have a single correct answer. Several studies have approached the evaluation of LLMs' ability to infer implicit information about characters, particularly their beliefs, motivations and behavior, through question-answering benchmarks. Xu et al. \cite{xuOpenToMComprehensiveBenchmark2024} use short LLM-generated stories depicting Sally-Anne test-like situations (two characters being in a shared space with an object, unknown to only one of the characters, this object at some point gets removed). Based on these stories, they generate binary and ternary questions about the character's perception and belief  in the stories and test several LLMs on their capability of answering them. Yong et al. \cite{yongMOTIVEBENCHHowFar2025} work with character descriptions and generate behavior and reasoning questions based on them, finding that some types of questions are easier for LLMs to answer than others. Other studies instead use brief dialogues (e.g., Kim et al. \cite{kimFANToMBenchmarkStresstesting2023}, Zhou et al. \cite{zhouCharacterBenchBenchmarkingCharacter2025}). Regarding knowledge extraction with LLMs in the field of Computational Narratology, the study by Graciotti et al. \cite{graciottiLlamasDontUnderstand2025} is particularly relevant. They use LLMs to extract a specific type of events (character deaths) from full texts as well as LLM-generated summaries and compare the LLM-extractions with manual annotations of events and presentation modes.
+
+Narrative benchmarking more broadly is discussed by Hamilton, Wilkens and Piper \cite{hamilton_narrabench_2026}. Although they do not explictly discuss goals, they address the related concept of motivation. They understand motivation as either a local, discrete and perspectival concept (subsumed under the question \textit{``Why is the character doing this right now?''}) or a global, progressive and perspectival concept (\textit{``What motivates this character?''}). Here, `discrete' and `progressive' refer to what they call the mode of the aspect, i.e., whether the answer is a single, token-based value or a time series. They argue that current benchmarks on LLM-based analysis of character motivation do not reflect these theoretical distinctions. They criticize the benchmarks they discuss (\cite{xuOpenToMComprehensiveBenchmark2024,kimFANToMBenchmarkStresstesting2023,yongMOTIVEBENCHHowFar2025,zhouCharacterBenchBenchmarkingCharacter2025}) mainly because they are holistic (i.e., one comprehensive answer in natural language instead of a time series) and deterministic instead of perspectival (i.e., they give a single, correct answer, instead of multiple, plausible answers).
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Corpus Selection}
+\label{sec:data}
+
+The data for our study are taken from the `Tell me again!' dataset \cite{hatzelTellMeAgain}, which is a multilingual dataset of summaries from Wikipedia. We chose summaries because their manageable length facilitates the analysis of multiple narratives and because we expect them to already make explicit implicit information to some degree. The dataset covers a total of 29,505 literary works and movies. All summaries are in English, German and, if available, Italian, French and Spanish. The dataset contains rich metadata, including a sentence-tokenized version of each summary as well as the respective number of sentences per summary. Given our background in Modern German Literary Studies, we selected all German-language summaries, whose Wikidata id is an `instance of' the Wikidata id `literary work' (Q7725634) and which are of `form of creative work' `short story' (Q49084). This filtering resulted in a subset of 317 summaries from which we draw a random sample of 30 summaries. However, due to inconsistencies in Wikidata, not all Wikidata items that are an instance of `literary work' do contain the `form of creative work' property, which may have excluded relevant summaries.
+%In the final, 317 summaries the mean summary length in sentences is XX, the median XX, the shortest summary is one sentence long and the longest summary is XX sentences long.
+
+\subsection{Manual Character Goal Extraction}
+\label{sec:manual_analysis}
+
+The random sample of 30 summaries of short stories was manually analyzed by a PhD researcher (first author) and a student assistant with a background in Digital Humanities and literary studies. They extracted characters and goals in two rounds, discussing difficulties in between rounds. For each summary, the characters and their respective goals were manually extracted, following the operational definition given in \autoref{sec:schema_theory}. The summaries were first read in full, then the extracted goals were noted down. The analysis aimed to provide a comprehensive account of the narrative outlined in each summary. Additionally, the following rules were imposed:
+\begin{itemize}
+    \item Characters shall always be referred to  with the same name. If possible, their full name. If they don't have a name, a clear identifier shall be used (e.g., `man'). If a character's name changes throughout the summary, the final name shall be used.
+    \item If a group of characters gets mentioned in the summary, it shall be named as such (siblings, students, etc.).
+    \item The length of the summary does not have to be proportional to the number of  extracted goals. Summaries can also not represent goals and only plan- or script-like action.
+    \item Goal descriptions must not exceed four words. Verbs in the goal descriptions must be written in the infinitive.
+    \item If a specific character's goal gets referenced multiple times, but it does not change and it does not get resolved, it must only be mentioned once. Multiple characters (who are not introduced as a group; see above) can have the same goal.
+    \item The goals are explicated in the order of how they are mentioned in the summary. They do not get ordered afterwards based on the intra-diegetic timeline.
+    \item Interpretations, comments on translation, notes on different versions etc. are ignored.
+\end{itemize}
+
+Across the 30 summaries, the first author extracted 155 (character,goal) pairs with an average of 5.17 pairs per summary and the student assistant extracted in total 129 (character,goal) pairs with an average of 4.3 pairs per summary.
+
+\subsection{Goal Extraction with LLMs}
+\label{sec:goal_extraction}
+
+In accordance with Graciotti et al. \cite{graciottiLlamasDontUnderstand2025}, we use the open weights LLMs llama3.1:70b and Deepseek-R1-Distill\_llama-70B. Both can be run locally and their selctions allows us to compare the performance of a standard instruct model with a reasoning model. To examine the influence of the prompt on the results, we compare a basic prompt containing our operational definition of goals, detailed instructions and the output format, with an extensive prompt, that also includes an example of a summary and extracted goals. The example is the Wikipedia summary of Judith Hermann's short story \textit{Sommerhaus, später}, which is not part of the `Tell me again!' dataset.\footnote{The prompts can be found in \autoref{appdx:C}. They include a working definition of goals, which differs from the one in \autoref{sec:schema_theory}.} \autoref{fig:workflow} outlines our three-fold evaluation approach, which is explained in detail in the following sections.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=0.8\linewidth]{images/fig_workflow.PNG}
+  \caption{Three-fold evaluation in SummaryGoals: Lexical and qualitative evaluation based on manual analysis and LLM output, as well as an evaluation through question-answering based on questions generated from the manual analysis.}
+  \label{fig:workflow}
+\end{figure}
+%A figure can be cited as Figure~\ref{fig:example}.
+
+\subsection{Lexical Evaluation of Extracted Goals}
+\label{sec:lexical_evaluation}
+
+In a first step, we compare two goal extraction sets using token-level F1 score. A goal extraction set is defined as the list of (character,goal) pairs for one summary. We first calculate the token-level F1 score for each summary and subsequently calculate the macro average across all summaries. We compare the extraction of the first author (hereafter,the 'expert extraction') with either the extraction of the student assistant or the LLM-generated goal extractions.
+
+To calculate the token-level F1 score for two goal extraction sets referring to the same summary, we first identify the characters that occur in both sets. To simplify this step, character references were harmonized manually.\footnote{We thank the anonymous reviewer for prompting this refinement of our evaluation approach.} For each shared character, we calculate the token-level F1 score between every goal in set A (i.e., expert extraction) and every goal in set B (i.e. student assistant or LLM). We then identify  pairings with the highest F1 scores, using each goal at most once. If the sets contain different numbers of goals, the remaining goals stay unmatched. E.g., if a character has three goals in set A and only two goals in set B, we identify the two goals in set A that are most similar to the two goals in set B. The overall similarity score is the mean F1 across all matched pairs from all shared characters. Characters that appear in only one set and unmatched goals do not enter this average, so the score reflects how similar the corresponding goals are, not how completely the sets cover each other.\footnote{To make coverage transparent, we additionally report the number of unique characters in each set and the number of unmatched goals per set, defined as all goals that are not part of a matched pair. These values can be found in the Jupyter Notebooks (see \autoref{appdx:D}).} 
+
+\subsection{Qualitative Evaluation of Extracted Goals}
+\label{sec:qualitative_evaluation}
+
+For the qualitative evaluation, we compare the LLM-generated goal extraction, the manual analysis (`expert extraction') and, in cases of doubt, the corresponding summary. We categorized each (character,goal) pair extracted by the LLM as either `acceptable' (a valid goal, consistent with the goal definition in \autoref{sec:schema_theory}), `partially acceptable' ( a borderline case, too specific to constitute a typical goal) or `not acceptable' (the LLM-extracted goal does not conform to our goal definition, e.g., because it describes a character trait rather than a character goal or because it is incorrect information).
+
+\subsection{Question-Answering Evaluation of Extracted Goals}
+\label{sec:question_answering}
+
+Following Kim et al. \cite{kimFANToMBenchmarkStresstesting2023}, who generate question-answer pairs based on dialogues to benchmark  LLMs, we generate two single-choice questions per summary based on the first author's manual analysis using llama3.1:70b. The translated prompt can be found in \autoref{appdx:C}. All questions are manually checked for completeness. In a subsequent step, LLMs are provided with each summary and its corresponding questions and asked to answer them. We then calculate the accuracy to assess their performance. 
+
+\section{Results}
+
+\textbf{Lexical evaluation:} The  macro token-level F1 score of the comparison between the two human extractions amounts to 0.42. The macro token-level F1 scores between the expert extraction and the LLM-based goal extraction are shown in \autoref{tab:evaluation_human_LLM}. The best-performing model-prompt combination is Deepseek-R1-Distill\_llama-70B with the extensive prompt (i.e., including the example), achieving an average F1 score of 0.3 across all summaries. 
+
+\begin{table}
+  \centering 
+    \begin{tabular}{ccc}
+    \toprule
+    \textbf{Model} & \textbf{Basic prompt} & \textbf{Extensive prompt}\\
+    \midrule
+    llama3.1:70b & 0.27 & 0.28 \\
+    Deepseek-R1-Distill\_llama-70B & 0.29 & 0.3\\
+    \bottomrule
+  \end{tabular}
+  \caption{Token-level F1 scores between manual analysis and LLMs.}
+  \label{tab:evaluation_human_LLM}
+\end{table}
+
+\textbf{Qualitative evaluation}: We  systematically analyzed the LLM-based goal extraction by llama3.1:70b and Deepseek-R1-Distill\_llama-70B using the extensive prompt. The results are shown in \autoref{tab:qualitative_evaluation}. These results paint a slightly different picture from the token-level F1 scores: Of 265 (character,goal) pairs extracted using Deepseek-R1-Distill\_llama-70B, 39.25\% are either acceptable or partially acceptable. The LLM-generated output generally contained more (character,goal) pairs per summary than the manual analysis: an average of 8.84 for Deepseek-R1-Distill\_llama-70B, compared to 5.17 for the goal extraction by the first author. The LLMs tend to include many edge cases, where it becomes difficult to adjudicate whether a (character,goal) pair is a proper goal or rather a plan in service of a goal. In Andersen's fairy tale \textit{The Wild Swans}, for example, humans only extracted the one goal of the protagonist to change the swans back into humans. The LLM extracted multiple goals, (`save brothers' and `knit shirts'), where the latter is rather the execution of the former than an entirely new goal. However, the LLM also included several unacceptable (character,goal) pairs, of which two thirds are made up of proper misunderstandings.
+
+\begin{table}
+  \centering 
+    \begin{tabular}{cccc}
+    \toprule
+    \textbf{Model} & \textbf{Acceptable} & \textbf{Partially acceptable} & \textbf{Not acceptable}\\
+    & \textbf{(n,\%)} & \textbf{(n,\%)} & \textbf{(n,\%)}\\
+    \midrule
+    llama3.1:70b & (70) 30.84\% & (70) 30.84\% & (87) 38.33\%\\
+    Deepseek-R1-Distill\_llama-70B & (104) 39.25\% & (95) 35.85\% & (66) 24.91\%\\
+    \bottomrule
+  \end{tabular}
+  \caption{Results of the qualitative evaluation for the extensive prompt.}
+  \label{tab:qualitative_evaluation}
+\end{table}
+
+\textbf{Question-answering evaluation:} For the 30 summaries, we generated two single-choice questions each using llama3.1:70b. We then provided llama3.1:70b and Deepseek-R1-Distill\_llama-70B with the summaries and corresponding questions and asked them to answer the questions. The results are shown in \autoref{tab:question_answering}. Llama3.1:70b answered 47 questions correctly, resulting in an accuracy of 0.78. Deepseek-R1-Distill\_llama-70B answered 52 questions correctly, resulting in an accuracy of 0.87.
+
+\begin{table}
+  \centering 
+    \begin{tabular}{cc}
+    \toprule
+    \textbf{Model} & \textbf{Accuracy}\\
+    \midrule
+    llama3.1:70b & 0.78\\
+    Deepseek-R1-Distill\_llama-70B & 0.87\\
+    \bottomrule
+  \end{tabular}
+  \caption{Results of the question-answering evaluation.}
+  \label{tab:question_answering}
+\end{table}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+With this work, we have explored the issue of explicating implicit information about characters and their goals in narrative summaries using LLMs. Furthermore, we have demonstrated how the cognitive science approach to knowledge representation by Schank and Abelson can be used in Computational Narratology. Our threefold evaluation of LLM output revealed considerable differences between the evaluation approaches: While lexical agreement between manual analysis and LLM output was low, the qualitative evaluation showed that LLMs were able to identify some character goals correctly, and the question-answering evaluation yielded substantially better results. This suggests that answering targeted questions about character goals and independently extracting a comprehensive set of goals pose different challenges for LLMs. The qualitative evaluation further revealed a particular difficulty in distinguishing goals from plans and scripts, indicating that LLMs often fail to clearly differentiate between desired outcomes and the actions taken to achieve them. The relatively low lexical agreement between the two humans also highlights the challenges of evaluating an open-ended interpretative task against a single reference extraction. Taken together, these findings underline the importance of combining different evaluation approaches to assess LLM performance in Computational Narratology.
+
+The resulting dataset of (character,goal) pairs for 30 narrative summaries, which can be found along with the code and other data in the project repository (see \autoref{appdx:D}), may also serve as a basis for an in-depth study of common types of goals or combinations of character types and goals.
+
+Future work should focus on refining the workflow to enable a more extensive and fine-grained evaluation. Given the possibility of multiple correct interpretations of the same narrative (see \autoref{sec:introduction}), which Hamilton, Wilkens and Piper \cite{hamilton_narrabench_2026} discuss in terms of deterministic vs. perspectival results,  evaluation should also be able to accommodate multiple correct answers. Future evaluation should also distinguish more systematically between the validity of individual extracted goals and the completeness of the extracted goal sets.
+
+\section{Acknowledgments}
+
+We would like to thank Alina Klein for analyzing our data set and our anonymous reviewers for valuable feedback.
+
+\section{AI Usage Declaration}
+
+During the production of this work, Claude Sonnet 5 was used for coding. All code was manually checked. ChatGPT 6 was used for proofreading.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Summary \textit{Moonbeam Alley}} 
+\label{appdx:A}
+
+The narrator, a young German, has landed in a small French port town and bridges the waiting time for the missed night train to Germany with a walk through the moonlit alleys of the harbor district. He enters an entertainment venue, where the waitress orders a beer and sits next to the guest. A second guest is treated rather harshly by the prostitute, who speaks good German, and is called a miser. The narrator becomes overwhelmed by the increasingly harsh attacks on the guest, and he leaves the restaurant. Outside in the moonlight alley, the guest approaches the narrator and tells him his story. The waitress is his wife. Four years ago, they lived together in the Geratzheim in Hesse. At that time the man was still rich and had married the very poor woman. She had to ask him for every dress, for every little thing. He had enjoyed it, and he had made her beg for money again and again. Then one day she escaped to Berlin with a soldier. Her lover had left her. The man then followed her to Berlin and later waited in Amsterdam for her return from Argentina. They reconciled, but over a trifle - again over money - they got into an argument, and she left him for the second time. Months later, the husband found his wife in the port city. With the last of his money, he bought himself a knife. He shows it to the narrator and asks him to talk to the waitress. The narrator can't find his way back to the moonlight in daylight. But as he walks from the hotel to the night train in the moonlight, he passes the alley. The man's waiting outside the diner again. The narrator remembers his request and wants to help him. But at the last moment, he hesitates: he wants to catch his train. As he walks toward the station, he sees the man storming into the bar with something flashing in his hands.
+
+\section{Corpus}
+\label{appdx:B}
+
+\begin{itemize}
+    \item Q11883 \textit{Die wilden Schwäne} (\textit{The Wild Swans})     
+    \item Q1112623 \textit{Stadt ohne Namen} (\textit{The Nameless City})
+    \item Q1130590 \textit{Das Fass Amontillado} (\textit{The Cask of Amontillado})
+    \item Q1134252 \textit{Der gefälschte Kupon} (\textit{The Forged Coupon})
+    \item Q1138091 \textit{Einbruch der Nacht} \textit{Nightfall})
+    \item Q1140678 \textit{Der blaue Karfunkel} (\textit{The Adventure of the Blue Carbuncle})
+    \item Q1148668 \textit{Harry-Potter-Prequel} (\textit{Harry Potter prequel})
+    \item Q1157371 \textit{Dagon} (\textit{Dagon})
+    \item Q1167993 \textit{Das Geheimnis der Marie Rogêt} (\textit{The Mystery of Marie Rogêt})
+    \item Q1168338 \textit{Das Geschenk der Weisen} (\textit{The Gift of the Magi})
+    \item Q1197639 \textit{Der Tunnel (Dürrenmatt)} (\textit{The Tunnel})
+    \item Q1199243 \textit{Der kleine Däumling} (\textit{Hop-o'-My-Thumb})
+    \item Q1199885 \textit{Der zweite Fleck} (\textit{The Adventure of the Second Stain})
+    \item Q1210939 \textit{Die Affenpfote} (\textit{The Monkey's Paw})
+    \item Q1212384 \textit{Die Farbe aus dem All} (\textit{The Colour Out of Space})
+    \item Q1213811 \textit{Die Killer} (\textit{The Killers})
+    \item Q1215659 \textit{Die Ratten im Gemäuer} (\textit{The Rats in the Walls})
+    \item Q1216839 \textit{Die Toten} (\textit{The Dead})
+    \item Q1269280 \textit{Wieviel Erde braucht der Mensch?} (\textit{How Much Land Does a Man Need?})
+    \item Q1305275 \textit{Ein Traum} (\textit{A Dream})
+    \item Q1305308 \textit{Ein Vorposten des Fortschritts} (\textit{An Outpost of Progress})
+    \item Q1351849 \textit{Schakale und Araber} (\textit{Jackals and Arabs})
+    \item Q1354634 \textit{Erinnerung} (\textit{Memory})
+    \item Q1409704 \textit{Madame Butterfly} (\textit{Madame Butterfly})
+    \item Q1581974 \textit{Der ewige Adam} (\textit{The Eternal Adam})
+    \item Q1627727 \textit{Hopp-Frosch} (\textit{Hop-Frog})
+    \item Q1628694 \textit{Unordnung und frühes Leben} (\textit{Disorder and Early Sorrow})
+    \item Q10406207 \textit{Allerliebste Schwester} (\textit{Most Beloved Sister})
+    \item Q10476462 \textit{Der Drache mit den roten Augen} (\textit{The Dragon with Red Eyes})
+    \item Q13219015 \textit{Das Ende von Etwas} (\textit{The End of Something})
+\end{itemize}
+
+\section{Prompts}
+\label{appdx:C}
+
+\begin{tcolorbox}[title=Basic prompt.]
+    Please analyze the attached text and provide a list of the goals of all the characters. \\
+
+    DEFINITION:\\
+    A goal is a desired outcome, which a character may achieve through a general or specific course of action.\\
+
+    A goal is specified with a 'name' and a 'description.' The 'name' corresponds to the name of a character or a designation for a group of characters. The name is given without an article and, if possible, consists of a first and last name. The 'description' describes the goal in no more than four words. Verbs are listed in the infinitive form in the description.\\
+
+    INSTRUCTIONS:\\
+    1. Read the text carefully. If any interpretations or other comments have been added to the summary, please ignore them.\\
+    2. Identify the goals of all the characters or groups of characters mentioned, and create a list of their goals in the order they appear in the text. \\
+    3. Output your answer in the JSON format specified below. Output only the answer in JSON format and do not include any additional information. \\
+
+    OUTPUT FORMAT:
+    \begin{verbatim}        
+    {
+    	"Goals": [
+            {
+                "Name": "Name",
+                "Description": "Description"
+            },
+            {
+                "Name": "Name",
+                "Description": "Description"
+            }
+        ]
+    }
+    \end{verbatim}
+
+    TEXT:
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Extensive prompt.]
+    EXAMPLE TEXT: \\
+
+    A group of men and women is interested in buying an old house outside Berlin. On the drive there — during which the music selection changes depending on the type of road — a disagreement arises because one of the passengers keeps wanting to take breaks to practice taekwondo. Later, a newspaper article reveals that this passenger had bought and renovated the house, but has now vanished without a trace. \\
+
+    EXAMPLE GOALS:
+    \begin{verbatim}    
+    {
+        "Name": "Group",
+        "Description": "Buy a house"
+    },
+    {
+        "Name": "Group",
+    	"Description": "Drive to the house"
+    },
+    {
+        "Name": "Passenger",
+        "Description": "Do Taekwondo exercises"
+    }
+    \end{verbatim}
+
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Question generation prompt.]
+Please create two single-choice questions based on the information provided. \\
+
+INSTRUCTIONS: \\
+1. Read the attached JSON file. It contains a list of characters and their goals. \\
+2. Create two single-choice questions based on this list. Each question has three possible answers, one of which is correct. \\
+3. Return the questions in the format specified below. Return only the questions. Do not include any introduction or comments. \\
+
+OUTPUT FORMAT: \\
+Question 1: \\
+Answer A: \\
+Answer B: \\
+Answer C: \\
+
+Question 2: \\
+Answer A: \\
+Answer B: \\
+Answer C: \\
+
+ATTACHMENT:
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Answering prompt.]
+Attached you will find a plot summary and two single-choice questions. Answer the questions correctly. \\
+
+INSTRUCTIONS: \\
+1. Read through the plot summary and the questions. \\
+2. Answer both questions correctly. \\
+3. For each question, provide the letter corresponding to the correct answer. Provide only the two letters. Do not include any introduction or comments. \\
+
+ATTACHMENT: \\
+\end{tcolorbox}
+
+\section{Online Resources}
+\label{appdx:D}
+
+Data and code can be found here: \url{https://github.com/forTEXT/SummaryGoals}.
+
+\end{document}

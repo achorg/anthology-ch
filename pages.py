@@ -4,7 +4,7 @@ from pathlib import Path
 
 from TexSoup import TexSoup
 
-VOLUME = 6
+VOLUME = 7
 PAGE_START = 1
 
 

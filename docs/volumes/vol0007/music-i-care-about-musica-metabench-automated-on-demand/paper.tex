@@ -1,0 +1,982 @@
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\title{Music I Care About (MusICA-MetaBench): Automated On-Demand Multimodal Music Perception Benchmarking of LLMs}
+
+  \author[1]{Tom\'{a}\v{s} Sourada}[orcid=0009-0003-6792-825X]
+  \author[2]{Katia Vendrame}[orcid=0009-0009-1659-0459]
+  \author[1]{Jan Haji\v{c} jr.}[orcid=0000-0002-9207-567X]
+  \affiliation{1}{Institute of Formal and Applied Linguistics, Charles University, Prague, Czech Republic}
+  \affiliation{2}{Speech@FIT, Brno University of Technology, Brno, Czech Republic}
+
+\keywords[eng]{benchmark, music perception, LLMs, multimodality, automated benchmarking, evaluation methods, digital musicology}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1926}
+\pageend{1946}
+\paperorder{97}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/T6WL7ugR2a4O}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+\ExecuteBibliographyOptions{maxbibnames=999}
+
+\usepackage{amsmath,url}
+\usepackage{tabularx}
+
+\usepackage{xcolor}
+\usepackage{cleveref}
+\usepackage{multirow}
+\usepackage{enumitem} 
+
+\newcommand{\musicabench}[0]{MusICA-MetaBench}
+\newcommand{\metaq}[0]{question template}
+\newcommand{\default}[1]{\texttt{default=#1}}
+
+\newcommand{\noinput}[0]{\texttt{no-input}}
+\newcommand{\noiseinput}[0]{\texttt{noise-input}}
+
+\newcommand{\qsPerSubcategory}[1]{\fpeval{3 * 5 * #1}}
+
+\newcommand{\implement}[1]{{\color{orange}Implement: #1}}
+
+\definecolor{lightblue}{RGB}{173,216,230}
+\definecolor{lightgreen}{RGB}{200,230,200}
+\definecolor{lightyellow}{RGB}{255,250,205}
+\definecolor{lightred}{RGB}{250,200,200}
+\definecolor{lightpurple}{RGB}{230,210,250}
+\definecolor{lightgray}{RGB}{240,240,240}
+\definecolor{lightcyan}{RGB}{210,245,245}
+\definecolor{lightmint}{RGB}{220,255,240}
+\definecolor{lightlime}{RGB}{230,255,200}
+\definecolor{lightorange}{RGB}{255,230,200}
+\definecolor{lightpeach}{RGB}{255,218,185}
+\definecolor{lightpink}{RGB}{255,220,230}
+\definecolor{lightrose}{RGB}{255,200,220}
+\definecolor{lightlavender}{RGB}{240,230,255}
+\definecolor{lightindigo}{RGB}{220,220,255}
+\definecolor{lightteal}{RGB}{200,240,235}
+\definecolor{lightbrown}{RGB}{235,220,200}
+
+
+
+
+
+
+
+
+\newcommand{\footnoteref}[1]{\textsuperscript{\ref{#1}}}
+
+\newcommand{\note}[1]{\textcolor{blue}{#1}}
+\newcommand{\ideal}[1]{\textcolor{darkgray}{IDEALLY - #1}}
+
+
+\newcommand{\cradd}[1]{{\color{blue}#1}}
+\newcommand{\crreplace}[2]{{\color{blue}#2}}
+\newcommand{\generalB}[1]{{\color{red}#1}}
+\renewcommand{\cradd}[1]{#1}
+\renewcommand{\crreplace}[2]{#2}
+\renewcommand{\generalB}[1]{#1}
+\def\a#1{\textcolor{black}{#1}}
+
+
+\newcommand{\reakceNaR}[1]{\textcolor{blue}{#1}}
+
+\renewcommand{\reakceNaR}[1]{#1}
+
+\usepackage[normalem]{ulem}
+\definecolor{chrbrown}{RGB}{140,70,20}
+\newcommand{\chradd}[1]{{\color{chrbrown}#1}}
+\newcommand{\chrdel}[1]{\sout{#1}}
+\newcommand{\chrreplace}[2]{\chrdel{#1} \chradd{#2}}
+\renewcommand{\chradd}[1]{#1}
+\renewcommand{\chrdel}[1]{}
+\renewcommand{\chrreplace}[2]{#2}
+
+\newcommand{\revadd}[1]{{\color{blue}#1}}
+\newcommand{\revdel}[1]{{\color{chrbrown}\sout{#1}}}
+\newenvironment{revaddblock}{\color{chrbrown}}{}
+\renewcommand{\revadd}[1]{#1}
+\renewcommand{\revdel}[1]{}
+\renewenvironment{revaddblock}{}{}
+
+\definecolor{rblue}{RGB}{0,70,200}
+\newcommand{\radd}[1]{{\color{rblue}#1}}
+\newcommand{\rdel}[1]{\sout{#1}}
+\newcommand{\rreplace}[2]{\rdel{#1} \radd{#2}}
+
+\newcommand{\fullBenchmarkSizeOneModality}[0]{4,222}
+\newcommand{\fullBenchmarkSizeAllModalities}[0]{12,666}
+
+\newcommand{\shorten}[1]{}
+\newcommand{\replaced}[1]{}
+
+\let\citet\cite
+\let\citep\cite
+
+\DeclareRobustCommand{\paragraph}[1]{%
+  \textbf{#1}%
+}
+
+\newcommand{\toFinalSubmission}[1]{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Music represents a cornerstone of human culture, existing digitally across diverse modalities, including audio, symbolic encodings (e.g., MIDI, MusicXML), and sheet music. Despite the advancement of Multimodal Large Language Models (MLLMs), current music benchmarks face three major limitations. First, large static benchmarks are resource-intensive to evaluate, and it remains unclear how their results transfer to diverse kinds of music beyond those included in the benchmark. Second, benchmarks claiming to measure ``music understanding'' often fail to require music perception. Third, they do not support systematic performance comparisons across musical modalities. To overcome these issues, we introduce the Music I Care About Meta-Benchmark (MusICA-MetaBench), a framework that automatically derives on-demand benchmarks directly from user-provided data, that is, from the repertoire one actually works with. By leveraging structured symbolic representations (e.g., MusicXML) and our pre-defined question templates, we build multiple-choice question-answer pairs that probe music perception competencies, aligned with music pedagogy, across audio, music notation images, and symbolic files. We demonstrate our framework with the ChoraleBricks and ChoralSynth datasets, and experimentally determine benchmark sizes that ensure statistically reliable model comparisons for this setup.
+ At the selected size of 300 questions, evaluating one model on one benchmark instance across all three modalities cost between 0.04 and 58.40 USD, and take between 16 min and 12 hours. By comparing against text-only and white-noise baselines, we show our questions do measure music perception. Ultimately, MusICA-MetaBench represents a significant advancement in the cross-modal assessment of music perception for MLLMs. By proposing a dataset-specific benchmarking paradigm, it enables efficient on-demand evaluation of music perception capabilities on the music one actually cares about, turning the choice of a model for a given collection into an empirical question rather than an act of trust in a global benchmark leaderboard.
+
+\leavevmode
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{images/visual-abstract.pdf}
+    \caption{\musicabench{} in use. A user supplies their own piece-aligned
+    musical collection (here ChoraleBricks and ChoralSynth; a collection
+    providing \texttt{MusicXML} with aligned audio and/or score images can be employed, see \Cref{sec:guidelines-for-custom-datasets} for further specification);
+    the framework generates a benchmark instance from it; the instance is run
+    against MLLMs through an API (8 models in this paper: Gemini, GPT,
+    Mistral, Qwen); the resulting per-model accuracy and cost answer which
+    model can be trusted on \textit{that} collection. The results shown are an
+    excerpt of \Cref{tab:res-choralebricks-overall}, and the highlighted model (Gemini 3.1 FL) was selected as an example of trade-off between accuracy and cost.
+    \Cref{fig:pipeline-schema} opens up the generation step.}
+    \label{fig:visual-abstract}
+\end{figure}
+
+Multimodal large language models (MLLMs) have opened up immense possibilities for the computational humanist,
+especially when text, images, or speech are involved. What about music?
+Music is an essential part of all human societies \cite{mehr_universality_2019}, and it represents a layer of human diversity separate from language or genetics \cite{passmore_global_2024}, and musical data is abundant in the digital domain: MLLMs could be just as useful a tool for the computational musicologist as for a literary scientist.
+But are they? The honest answer is: we do not know, because \textit{we do not even have appropriate tools to know}.
+
+Suppose a scholar wants to know whether a general-purpose MLLM can be trusted on the specific music they study:
+whether it can transcribe their recordings into notation, read the scanned pages
+of an edition, or answer analytical questions about a piece directly. A library
+or archive holding a music collection faces the same question before delegating
+description or transcription to such a model. What one does in such cases is turn to literature: look at well-constructed and validated benchmarks used to evaluate model performance (e.g., the WMT competition~\cite{wmt-2025-1} in machine translation, the CIFAR leaderboard,\footnote{\url{https://www.codesota.com/benchmark/cifar-100}} etc.), and if the top performers come close to the requirements of one's use-case, then it is worth testing further. It is a practical question. But for musical skills of MLLMs, no published benchmark provides a truly practical, reliable answer.
+ 
+
+This has three main reasons.
+First, the repertoire may be distinct: the diversity of musical practice
+across societies is immense~\cite{list_nonuniversality_1971}, 
+so an accuracy
+score obtained on some data may not transfer.
+ 
+
+Second, the modality in which music is represented can also differ: The same musical piece may be at hand in different modalities: as a symbolic encoding
+(\texttt{MusicXML}, \texttt{MIDI}, ABC notation, etc.), as a scan of the printed score or just a rendered score (PNG, PDF), or as an audio
+recording (WAV), and a model that can understand one need not understand the others.
+
+Third, the answer has a shelf life. General-purpose models have become
+reliable on text and competent on images and
+speech~\cite{openai2024gpt4ocard,comanici2025gemini25pushingfrontier,xu_qwen3-omni_2025}.
+Music is an outstanding case, and MLLMs still fall short of specialised
+systems on musical tasks~\cite{DBLP:conf/ismir/MaLYBM25}, but we do not expect
+this to last indefinitely. However, given the diversity of musical material, it will probably not change for every repertoire or every
+digital representation of music at the same moment, which a static leaderboard~\cite{liang_holistic_2023,wang_audiobench_2025} cannot capture.
+
+Published benchmarks fail on each of these counts. They fix a
+repertoire, so the reported accuracy may not transfer beyond the styles and
+genres included. They fix a representation: most cover a single modality ---
+audio~\cite{weck_muchomusic_2024,zang_are_2025,weck_hummusqa_2026}, sheet music
+images~\cite{mundada_wildscore_2025,chen_musixqa_2025}, or symbolic
+encodings~\cite{zhao_abc-eval_2025,yuan_chatmusician_2024} --- with only a few
+recent exceptions spanning
+two~\cite{wang_towards_2025,dai_musical_2025,zhao_museagent-1_2026}, so the same
+question is never put to a model in the several forms in which a piece is
+actually held, and it remains open whether poor performance on music reflects
+modality-specific perceptual limitations or deeper conceptual deficits
+independent of representation. And they are static: accuracy figures age as new
+models are released, benchmark items can leak into later training corpora, and
+ground truth is either expensive to annotate by hand or of uncertain quality
+when an LLM produced it. A fourth problem cuts across all three: some benchmarks
+that claim to measure music \textit{understanding} can be solved from textual
+cues alone, without perceiving any music at
+all~\cite{zang_are_2025,yue_mmmu-pro_2025}. We survey this literature in
+\Cref{sec:related_work}.
+
+To address these limitations, we introduce the \textit{Music I Care About
+Meta-Benchmark} (\musicabench{}, see \Cref{fig:visual-abstract} for a summary of the workflow). Rather than a fixed benchmark,
+\musicabench{} automatically generates on-demand benchmarks from
+user-provided musical data. It is a
+\textit{meta}-benchmark: what we release is not a set of questions for fixed musical pieces,
+but a generator of them.
+Given a piece in symbolic representation
+(MusicXML), we programmatically extract ground-truth answers for predefined
+piece-level question templates using the \texttt{music21}
+library~\citep{DBLP:conf/ismir/CuthbertA10}, yielding question--answer pairs grounded in
+that specific piece. \revadd{This requires a MusicXML encoding of every piece (see \Cref{sec:guidelines-for-custom-datasets}).} 
+Because the ground truth is derived from the symbolic
+encoding, the identical question and
+answer can be posed over an aligned recording or an image of the score, which is
+what makes cross-modal comparison on the same musical content possible. Each
+choice answers one of the objections above: the collection is the user's own, so
+the repertoire is no longer somebody else's; the same question is asked in every
+representation the user actually holds; and because an instance is generated
+rather than published, it can be regenerated whenever the models change, and
+\revdel{there is nothing fixed to leak into a training corpus}\revadd{its questions and ground truth cannot have leaked into a training corpus (the pieces themselves may have)}.
+
+We calibrate benchmark size experimentally, seeking instances large
+enough to support statistically meaningful comparison yet small enough to run
+quickly and cheaply
+(\Cref{sec:exps-10times-methodology-calibration-of-benchmark-size}). We verify
+that solving the benchmark requires musical perception by comparing performance
+against a \noinput{} condition (question only, no musical file) and a
+\noiseinput{} condition (random noise in place of the musical file,
+\Cref{sec:normal-no_input-noise_input}). We then demonstrate the framework on
+two piece-aligned datasets, ChoraleBricks~\cite{balke_choralebricks_2025} and
+ChoralSynth~\cite{narang_choralsynth_2023}, evaluating 8 state-of-the-art MLLMs
+on the generated benchmarks (\Cref{sec:test-drive}).
+We find that on these datasets, accuracy(symbolic) > accuracy(image) > accuracy(audio) and that \chradd{the strongest model is already competent on symbolic
+encodings, while all models remain far weaker on the recording and the notated
+page --- the forms in which music is usually held. The ranking also does not
+carry over from one of the two choral corpora to the other.}
+We release all code and generated benchmarks.\footnote{\url{https://github.com/tomsouri/MusICA-MetaBench/releases/tag/chr2027}}
+
+The rest of this paper is organized as follows:
+\Cref{sec:related_work} surveys recent music benchmarks for LLMs;
+\Cref{sec:methodology} describes the question templates and benchmark
+generation pipeline; \Cref{sec:datasets} describes the datasets used for the benchmark generation;
+\Cref{sec:exps-10times-methodology-calibration-of-benchmark-size} details
+benchmark-size calibration;
+\Cref{sec:normal-no_input-noise_input} demonstrates that perception is
+required to solve the benchmark;
+\Cref{sec:test-drive} demonstrates practical usage and provides guidelines
+for custom datasets; and
+\Cref{sec:discussion} concludes with contributions, limitations, and future
+directions.
+
+\section{Related Work}
+
+\label{sec:related_work}
+
+Recent benchmarks for music understanding (2024–2025) predominantly evaluate (M)LLMs via question answering (QA)~\cite{weck_muchomusic_2024,zang_are_2025,koh_jamendo-qa_2025,dai_musical_2025,mundada_wildscore_2025,chen_musixqa_2025,wang_towards_2025,zhao_abc-eval_2025}, with multiple-choice (closed QA) being the dominant format.
+
+A known weakness of closed QA is that some benchmarks can be partially solved without perceiving any musical content, through reasoning over answer options alone~\cite{zang_are_2025,yue_mmmu-pro_2025}. \citet{zang_are_2025} demonstrated that a text-only LLM reaches 56\% accuracy on MuChoMusic, far above the 25\% random baseline. 
+Proposed mitigations include filtering out questions solvable by text-only LLMs~\cite{yue_mmmu-pro_2025} and systematic distractor (incorrect option) generation designed to match the plausibility of the correct answer~\cite{zang_are_2025}.
+
+Most benchmarks assess a single musical modality: audio~\cite{weck_muchomusic_2024,zang_are_2025,koh_jamendo-qa_2025,lin_factual_2025}, visual notation (PDF/JPG score)~\cite{mundada_wildscore_2025,chen_musixqa_2025,yue_mmmu_2024,yue_mmmu-pro_2025}, or symbolic representation, either ABC notation~\cite{yuan_chatmusician_2024,zhao_abc-eval_2025} or multiple symbolic formats (ABC, Humdrum, MEI, MusicXML)~\cite{pond_teaching_2025}. A few recent benchmarks cover two modalities: SSMR-bench~\cite{wang_towards_2025} and MSU-bench~\cite{dai_musical_2025} jointly target symbolic and visual notation, while MuseBench~\cite{zhao_museagent-1_2026} covers audio, sheet images, and textual knowledge questions, though cross-modality performance is not comparable due to differing question types. To our knowledge, no benchmark evaluates MLLMs across more than two musical modalities.
+
+Benchmark construction involves a trade-off between scale and quality. Human-curated benchmarks are small (e.g., 9 questions in~\citet{pond_teaching_2025}; 372 QAs in MusicTheoryBench~\cite{yuan_chatmusician_2024}), costly to produce, and may still be solvable without perception~\cite{weck_hummusqa_2026}. An alternative to manual annotation are automated approaches, such as converting caption datasets to QA via LLMs~\cite{weck_muchomusic_2024}, using predefined templates with manual~\cite{dai_musical_2025,zhao_museagent-1_2026} or programmatic ground truth~\cite{wang_towards_2025}, or generating questions from synthetic musical data~\cite{chen_musixqa_2025}, which yield larger benchmarks (e.g., MusiXQA with 130k QAs~\cite{chen_musixqa_2025}), but raise questions about validity of the QAs (when LLMs are involved in their creation) or transferability to real music (when synthetic musical data is used). Benchmark size is rarely discussed explicitly: human-curated sets are too small for stable estimates, while automatically generated sets are often too large to permit cost-effective evaluation of expensive models.
+
+Finally, all existing benchmarks are static. Results may not transfer to music beyond the included examples, benchmark content can leak into future models' training data invalidating comparisons, and large benchmarks are resource-intensive to run --- a significant problem given how quickly new MLLMs are released. For a domain as diverse as music, a truly universal benchmark may be unattainable; even if one were constructed, new models would likely emerge faster than they could be evaluated.
+
+    
+    
+
+    
+
+    
+
+\section{Methodology}
+\label{sec:methodology}
+
+\begin{table*}[t]
+\centering
+\small
+\newlength{\tablelinespace}
+\setlength{\tablelinespace}{0.2em}
+
+\begin{tabularx}{\textwidth}{@{} p{1.7cm} @{\hspace{0.35em}} X p{3.0cm} @{}}
+\toprule
+\textbf{Skill} & \textbf{Question Example} & \textbf{Options Examples} \\
+\midrule
+
+\multirow{2}{=}{Pitch} &
+\textbf{Q1.} What is the pitch name of the \textbf{4th} \textbf{soprano} note in the provided excerpt? &
+C\#, G, D, B$\flat$ \\
+\addlinespace[\tablelinespace]
+
+&
+\textbf{Q2.} How many times is the note \textbf{F} present in the \textbf{alto} line? &
+12, 3, 5, 8 \\
+\midrule
+
+\multirow{2}{=}{Interval} &
+\textbf{Q3.} What is the \textbf{2nd} interval in the \textbf{bass} line? &
+Minor Third, Major Second \\
+\addlinespace[\tablelinespace]
+
+&
+\textbf{Q4.} How many times is the interval \textbf{Perfect Fourth} present in the \textbf{tenor} line? &
+2, 0, 5, 3 \\
+\midrule
+
+\multirow{2}{=}{Rhythmic} &
+\textbf{Q5.} What is the rhythmic notation of the \textbf{10th} \textbf{soprano} note (or rest)? &
+whole, eighth, sixteenth \\
+\addlinespace[\tablelinespace]
+
+&
+\textbf{Q6.} What is the total count of \textbf{whole}-note units in the \textbf{soprano} line? &
+4, 0, 7, 2 \\
+\midrule
+
+\multirow{2}{=}{Temporal Proportion} &
+\textbf{Q7.} What is the temporal relationship (e.g., 2:1, 3:1) between the \textbf{3rd} note (or rest) and the next one in the \textbf{alto} line? &
+1:2, 2:3, 1:1, 3:1 \\
+\addlinespace[\tablelinespace]
+
+&
+\textbf{Q8.} How many rhythmic figures with a strict \textbf{1:2} proportionality are there in the \textbf{bass} line? &
+1, 4, 7, 0 \\
+\midrule
+
+\multirow{3}{=}{Harmonic} &
+\textbf{Q9.} What is the \textbf{tonic} harmony of the primary key of this piece? &
+G Major, C Minor, D Major \\
+\addlinespace[\tablelinespace]
+
+&
+\textbf{Q10.} What is the chord at the \textbf{5th} position considering all the voices? &
+Minor Sixth, Diminshed triad \\
+\addlinespace[\tablelinespace]
+
+&
+\textbf{Q11.} What is the chord progression between the \textbf{8th} chord and the next one? &
+V~--~I, IV~--~V, ii~--~V, vi~--~IV \\
+
+\bottomrule
+\end{tabularx}%
+ \caption{Taxonomy of feature-recognition (perception) skills/categories and corresponding question examples (\textbf{bold} = variable values), with example answer options (final benchmark item contains 5 options always, see \cref{sec:evaluation-methodology}).}
+\label{tab:meta-question-table}
+\end{table*}
+
+\musicabench{} is organized around a predefined set of \metaq{}s (\Cref{tab:meta-question-table}), each with an implemented function that extracts the ground truth and distractor options from a \texttt{MusicXML}. The resulting question-option pairs apply across symbolic files, sheet images, and audio, provided the dataset contains piece-aligned data in those formats, enabling cross-modal performance comparison.
+
+Unlike SSMR-bench~\cite{wang_towards_2025}, which also programmatically extracts ground truth from symbolic notation (ABC notation), \musicabench{} does not produce a single static benchmark. Instead, it is a pipeline for benchmark instance generation over arbitrary user-provided data, and extends evaluation to the audio modality. 
+
+\subsection{MusICA-MetaBench Design Principles}
+
+Question templates are grounded in music-theory feature-recognition skills
+(see \Cref{tab:meta-question-table}), framing music perception as the
+identification and relation of pitch and rhythmic patterns, cross-culturally universal features~\cite{doi:10.1073/pnas.1414495112,mcbride_convergent_2023,jacoby_integer_2017}.
+
+When input data is multimodal and piece-aligned (the same piece represented
+simultaneously as audio, sheet music image, and symbolic file), the same
+question can be posed across all three modalities with an identical
+ground-truth answer, enabling direct cross-modal comparison on the same
+underlying musical content.
+
+We experimentally determine optimal benchmark sizes to be large enough to yield
+statistically significant comparisons at a desired effect size, yet small
+enough to keep evaluation fast and inexpensive. \chradd{The reduction is
+substantial: ChoraleBricks yields \fullBenchmarkSizeOneModality{} items per
+modality unreduced, against \qsPerSubcategory{20} at the size we determine, at
+which evaluating a single model on a single benchmark instance cost between 0.04
+and 58.40 USD (\Cref{tab:res-choralebricks-overall}).} By comparing model
+performance against a \noinput{} condition (question only, no musical file)
+and a \noiseinput{} condition (random noise in place of the musical file),
+we verify that solving the benchmark requires musical perception.
+
+We demonstrate \musicabench{} by applying it to two multimodal datasets,
+ChoraleBricks~\cite{balke_choralebricks_2025} and
+ChoralSynth~\cite{narang_choralsynth_2023}, and evaluating 8 state-of-the-art
+MLLMs on the generated benchmarks.
+
+The intended use of \musicabench{} is \textit{not} objective MLLM comparison \reakceNaR{(as is usual in benchmarks with global leaderboards~\cite{liang_holistic_2023,wang_audiobench_2025})}, but
+actionable diagnostics for stakeholders applying MLLMs to their own musical
+data, for example, \chradd{a musicologist testing whether a model can be trusted
+on the corpus under study --- and on the form in which that corpus is actually
+consulted, which may be a scan of the printed edition or a recording rather than
+the encoding the ground truth is drawn from; a library or archive weighing
+automated description of a music collection; an educator checking which
+perceptual skills a model has; or a music information retrieval (MIR)} researcher assessing model readiness for a specific task. By enabling evaluation on user-provided repertoire, \musicabench{}
+reveals not only whether MLLMs fail, but where: across modalities, perceptual
+dimensions, and repertoires.
+
+The pipeline (benchmark generation and response
+evaluation) is fully programmatic (LLM-independent), ensuring
+controllability and interpretability, and restricting the role of (M)LLMs
+solely to that of evaluation subjects.
+
+We regard this as a first step rather than a complete solution, but believe
+this paradigm makes MLLM evaluation on music faster, cheaper, domain-flexible,
+and more interpretable. 
+
+\subsection{Question Template Design}
+
+We ground our question templates in music theory, specifically in the foundational knowledge that marks the transition from intuitive listening to formalized structural awareness \cite{sloboda1985}. This analytical threshold, corresponding to the ``analysis'' level in Bloom's taxonomy \cite{bloom1956}, is central to major music pedagogy systems (Kodály \cite{Dobszay1972}, ABRSM,\footnote{Associated Board of the Royal Schools of Music, see \url{https://www.abrsm.org/}} GCSE)\footnote{General Certificate of Secondary Education, see \url{https://www.bbc.co.uk/bitesize/subjects/zpf3cdm}} and provides a shared vocabulary for musical communication. 
+
+One author with formal musical training selected skills reflecting standard music learning evaluation structures (see \Cref{tab:meta-question-table}), then designed \metaq{}s satisfying four requirements: (i) answerable from all modalities (audio, image, symbolic); (ii) ground truth programmatically extractable from \texttt{MusicXML}; (iii) instantiable into multiple questions per piece; (iv) piece-level, i.e., answerable with the whole piece as context.
+
+\reakceNaR{The skill categories also carry diagnostic value: e.g., low accuracy on audio pitch recognition makes successful audio-to-score transcription unlikely, while high accuracy on pitch and interval recognition suggests the model may be capable of full melody transcription. Analogously, performance on the image modality may indicate OMR capability, etc.}
+
+\reakceNaR{Using template-filling for question generation (instead of LLM generation \citep{mundada_wildscore_2025,weck_muchomusic_2024}) is deliberate. No (M)LLM participates in benchmark construction or response scoring: there is no hallucinated ground truth, no model-generated distractors, no LLM-as-judge. Models appear only as subjects of evaluation.} \revadd{One of the authors with formal musical education manually verified a subset of the generated items and checked their validity.}
+
+\subsection{Meta-Benchmark Generation Pipeline}
+\label{sec:meta-benchmark-pipeline}
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=1\textwidth]{images/pipeline-new3.pdf}
+    \caption{Detail of the generation step in \Cref{fig:visual-abstract}.
+    \musicabench{}: pipeline of constructing a benchmark instance. Inputs: (i) provided by us (orange): ontology, question templates with implementations of ground truth (GT) and distractor extraction methods; (ii) user-provided (blue): dataset. MCQ = multiple-choice question. Number of intermediate items for benchmark generation from ChoraleBricks dataset (see \Cref{sec:case-study-instance-for-chorale-bricks}) is shown in green boxes. For subsampling, desired target size $s=\qsPerSubcategory{20}$ is displayed, as used in \Cref{sec:model-comparison-on-choralebricks}.}
+    \label{fig:pipeline-schema}
+\end{figure*}
+
+The pipeline (see \Cref{fig:pipeline-schema}) takes three inputs: the set of predefined \metaq{}s (provided by us, see \Cref{tab:meta-question-table}), an ontology (a dictionary of possible values for evaluated musical elements),\footnote{The ontology for tonal system datasets is automatically generated from \texttt{music21} library objects, mapping internal element names to the formal nomenclature used in questions and answer options.} and most importantly, the musical data from which the benchmark is built \reakceNaR{(music the user \textit{cares} about)}. 
+
+\paragraph{In step 1}, \metaq{}s are instantiated into questions by replacing wildcards with all combinations of ontology values.
+
+\paragraph{In step 2}, a Cartesian product of questions and musical pieces is formed. For each (question, piece) pair, a \texttt{Python} extraction function receives the piece's \texttt{MusicXML} representation and the instantiating ontology values, and returns a ground truth answer and a pool of distractor options.\footnote{Distractors are drawn from the piece itself (e.g., pitches of subsequent soprano notes when querying the first soprano pitch); ontology-defined distractors serve as a fallback when too few options are available.}
+
+\paragraph{In step 3}, filtering removes invalid items (e.g., those querying a note index that does not exist in a given piece), subsampling balances the benchmark by skill/category and reduces the benchmark size (see \cref{sec:exps-10times-methodology-calibration-of-benchmark-size}), and finally, each (question, piece) pair is crossed with all modalities — symbolic (\texttt{ABC}), audio, and sheet image — so the same question is posed with the musical material in each modality, enabling direct cross-modal performance comparison.
+
+Each benchmark item is a 4-tuple: (question, musical file, correct answer, 4 distractor options),\footnote{Distractors are sampled randomly from the piece-specific distractor pool.} where musical files are unimodal — no item combines, e.g., audio and image simultaneously.
+
+\subsection{Evaluation Methodology}\label{sec:evaluation-methodology}
+
+We adopt a closed-question multiple-choice paradigm (reliability and reproducibility) while partially mitigating cue-reliance via a ``none of the other options is correct'' (NOTA, from ``none of the above'') option.
+
+All experiments use 5 options (1 true, 3 distractors + NOTA). NOTA is the correct answer in 20\% of questions (matching the $1/5$ uniform prior), where ground truth is replaced by an additional distractor. Options are shuffled randomly at generation time \cite{weck_muchomusic_2024,weck_hummusqa_2026}, as (M)LLMs are sensitive to option ordering \cite{lin_hearing_2026}. Responses are parsed to options (A–E) using regex matching and prompt formatting from MMMU-Pro \cite{yue_mmmu-pro_2025}. \revadd{Details are in \Cref{appdx:evaluation-details}.}
+
+\reakceNaR{Each item (benchmark question) is musically unimodal --- symbolic (ABC), audio, or sheet image — but the same question appears across all three modalities, enabling cross-modal comparison.} \revadd{Each item is sent in a separate API request, so no answer carries over between modalities.}
+
+\reakceNaR{ABC was preferred over MusicXML 
+after prohibitively long prediction running times with MusicXML on input in preliminary experiments. We think this may be attributed to the verbosity of MusicXML compared to ABC:\footnote{Compare the representations of Bach's piece \textit{Ich Steh An Deiner Krippe} \citep{balke_choralebricks_2025} with 74,666 characters in MusicXML and only 1038 characters in ABC} we observed that when the model received such a long input, it tended to also produce long output, which took a long time to generate. ABC is also the main symbolic format used in LLMs~\cite{notagen_2025}.}
+
+\newcommand{\model}[1]{#1}
+
+Models were selected for ease of use, performance, modality coverage, cost, and speed, and accessed primarily via the OpenRouter API
+(except Qwen3 Omni 30B, run locally). The evaluated MLLMs are: Gemini 2.0 FL, 2.5 FL, 3.1 FL (Flash Lite; 3.1 in preview), Gemini 3.1 Pro (preview), and Qwen3 Omni 30B (Qwen3 Omni 30B A3B Thinking). For GPT and Mistral, which lack a single model covering all modalities, we use complementary pairs reported as unified systems prefixed ``agg-'': \model{agg-GPT-4o} (\texttt{gpt-4o-audio-preview} / \texttt{gpt-4o}), \model{agg-GPT-5} (\texttt{gpt-audio-mini} / \texttt{gpt-5-image-mini}), and \model{agg-Mistral} (\texttt{voxtral-small-24b-2507} / \texttt{mistral-small-3.2-24b-instruct}), where the first model handles audio and the second handles visual/symbolic input.
+
+
+    
+
+    
+
+        
+        
+
+\section{Datasets}
+\label{sec:datasets}
+
+\subsection{ChoraleBricks}
+\label{sec:case-study-instance-for-chorale-bricks}
+
+We use the ChoraleBricks dataset \cite{balke_choralebricks_2025} as input for \musicabench{} for most of the experiments. It includes multitrack recordings of ten chorales, each with soprano, alto, tenor, and bass parts played by a variety of wind instruments, along with sheet music in MusicXML and PNG, ideal for \musicabench{}. For generating a \musicabench{} instance from ChoraleBricks, we use MusicXML for ground truth extraction, convert it to ABC notation\footnote{Python \texttt{abc\_xml\_converter} library.} for symbolic modality, and use reference mixes for audio, and sheet music PNGs for visual modalities.\footnote{Both can be accessed at \url{https://audiolabs-erlangen.de/resources/MIR/2025-ChoraleBricks}} See \Cref{fig:pipeline-schema} for a pipeline schema, showing item counts in ChoraleBricks benchmark generation.
+
+\subsection{ChoralSynth}
+\label{sec:datasets-choralsynth}
+
+\reakceNaR{As a proof-of-concept, to show that \musicabench{} pipeline can be applied to datasets beyond ChoraleBricks, we further employ
+ChoralSynth \cite{narang_choralsynth_2023}, a synthetic multitrack choral singing dataset
+(20 pieces). 
+}
+
+\reakceNaR{
+ChoralSynth is structurally similar to ChoraleBricks (also multitrack chorales, available piece-aligned in symbolic and audio modality, with the option to render image from symbolic) with several differences: it is singing, not instrumental, the audio is synthetic, some pieces have more than 4 voices.
+}
+
+Ground truth and distractors are extracted from the provided MusicXML, which is converted to ABC notation
+for evaluation in the symbolic modality. We mix the individual audio tracks to a single recording per piece;\footnote{Valid
+because the synthesized tracks are perfectly aligned.} and render a PDF score from
+MusicXML via MuseScore and concatenate into a single PNG per piece.
+
+\reakceNaR{
+We acknowledge the limitation of showcasing \musicabench{} pipeline on two datasets only, especially both including chorales. See \Cref{sec:guidelines-for-custom-datasets} for guidelines on applying it to custom datasets.
+}
+
+\section{Calibration of Benchmark Size}
+\label{sec:exps-10times-methodology-calibration-of-benchmark-size}
+
+The full ChoraleBricks-derived benchmark would contain
+\fullBenchmarkSizeAllModalities{} items (\fullBenchmarkSizeOneModality{} $\times$ 3
+modalities), making exhaustive evaluation computationally impractical.
+Selecting an appropriate benchmark size requires balancing statistical power against
+evaluation cost. Because MusICA-MetaBench targets real-world model selection rather
+than fine-grained comparison, users need not detect arbitrarily small accuracy
+differences—price, speed, and openness also inform choice. We therefore frame the
+problem as: for a user-defined minimum relevant effect size $E$ (e.g., $E = 5\%$),
+what is the smallest benchmark size that reliably detects a difference of $E$
+percentage points? 
+
+\subsection{Calibration Methodology}
+
+For each candidate size $s \in \{\qsPerSubcategory{1}, \qsPerSubcategory{5},
+\qsPerSubcategory{10}, \qsPerSubcategory{20}, \qsPerSubcategory{50},
+\qsPerSubcategory{100}\}$ (1, 5, 10, 20, 50, or 100 questions per category-modality combination), we
+draw 10 random subsets without replacement using distinct random
+seeds.\footnote{Subsets are balanced by categories, and such that each question appears in all modalities or none. Average pairwise overlap: 1.8\% for $s=\qsPerSubcategory{1}$, 5\% for $s=\qsPerSubcategory{20}$, 15.9\% for $s=\qsPerSubcategory{100}$.}
+Evaluating several models on these subsets yields 10 accuracy measurements per model
+per size. Normality is verified by Shapiro-Wilk test \cite{shapiro_analysis_1965},
+vast majority of cases passing.
+
+To assess detectability, we shift the accuracy vector of the hypothesised superior
+model so that the mean gap equals exactly $E$~\% while preserving the original
+variance structure, then apply a paired $t$-test to the shifted values, and repeat this every ordered model pair across
+$E \in \{1, 2, \dots, 20, 25, 30\}$~pp. For each $E$, we identify the smallest $s$
+at which all pairwise tests are significant ($\alpha = 0.05$, Bonferroni-corrected).
+
+\begin{table}
+    \centering
+    \begin{tabular}{lllllll}
+  \toprule
+  benchmark size & \qsPerSubcategory{1} & \qsPerSubcategory{5} & \qsPerSubcategory{10} & \qsPerSubcategory{20} & \qsPerSubcategory{50} & \qsPerSubcategory{100} \\
+  min effect (pp) & 30 & 12 & 8 & 6 & 3 & 2 \\
+  \bottomrule
+\end{tabular}%
+     \caption{Minimum detectable effect size (in \% of model accuracy
+    difference) for each benchmark size $s$. 
+    }
+    \label{tab:effect-size-to-benchmark-size}
+\end{table}
+
+\subsection{Calibration Results}
+\label{sec:size-calibration-results}
+
+We used 6 MLLMs for (see \Cref{fig:stddev-by-size-across-10-runs}
+and \Cref{sec:evaluation-methodology}).
+\Cref{tab:effect-size-to-benchmark-size} shows the minimum detectable
+effect size per benchmark size. A size of $s = \qsPerSubcategory{20}$ suffices for a 6\% effect size. Validation on observed model differences confirms this: all accuracy gaps of at least 6\% are significant at $s = \qsPerSubcategory{20}$.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/stddevs3.png}
+    \caption{Standard deviation of model accuracy across 10 randomly subsampled
+    benchmark instances for each benchmark size. Costly and time-consuming models were excluded for larger
+    sizes, and two models (Gemini 3.1 Pro and agg-GPT-5) were excluded from this analysis completely, due to long running times and high costs.
+    X-axis is log-scaled. Size $s=15$ is excluded from the plot to improve readability, as the stddev for that size was too noisy.}
+    \label{fig:stddev-by-size-across-10-runs}
+\end{figure}
+
+\Cref{fig:stddev-by-size-across-10-runs} reports accuracy standard deviation across
+10 subsampled instances per model-size combination. 
+Standard deviation decreases as benchmark size grows, while mean
+accuracy remains stable, supporting the hypothesis that a practically small benchmark
+yields a reliable estimate of full-benchmark performance.
+
+\section{Is Perception Required?}
+\label{sec:normal-no_input-noise_input}
+
+To validate our distractor generation, we test whether answering benchmark questions
+requires perception of the musical content; that the benchmark does not suffer
+from the ``not really listening'' problem \citep{zang_are_2025}, extended to ``not looking at the image'' and ``not reading the symbolic score'' in our multimodal setup). 
+We compare MLLM performance against two ablation setups:
+
+\begin{itemize}[noitemsep,nosep]
+    \item \noinput{} (text-only): the musical file is omitted entirely; compatible with
+    both MLLMs and text-only LLMs (cf.\ \citep{zang_are_2025}).
+    \item \noiseinput{}: 
+    Gaussian noise replaces audio/image, and a structurally valid but lexically nonsensical ABC score replaces the
+    symbolic modality.
+\end{itemize}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{images/size-20-mean-over-seeds-normal-vs-textonly-vs-white-noise_OVERALL.png}
+    \caption{Robustness test results: is perception required? Normal setup vs. \noinput{} (no musical file is sent) and \noiseinput{} (Gaussian noise is sent instead of the musical file). Average accuracy over two MLLMs (Gemini 2.0 FL and Gemini 3.1 FL) on 10 independent instances of the benchmark of size $s=\qsPerSubcategory{20}$ reported.}
+    \label{fig:normal-vs-textonly-vs-whitenoise}
+\end{figure}
+
+In \Cref{fig:normal-vs-textonly-vs-whitenoise} we observe a clear performance drop when switching from the normal setup to \noinput{} or \noiseinput{}. Both baseline setups are above random chance, however, which indicates 
+we could do better in the choice of distractors: e.g., using the methodology from \cite{zang_are_2025}.
+
+\section{Results: Benchmark Test-Drive}
+\label{sec:test-drive}
+
+We demonstrate \musicabench{} in practice on the ChoraleBricks and ChoraleSynth datasets (see \Cref{sec:datasets}).
+
+\subsection{Model Comparison Results on ChoraleBricks}
+\label{sec:model-comparison-on-choralebricks}
+
+We set the minimum effect size of interest to 6~\% and consider three modalities:
+audio recording, sheet image (PNG), and symbolic (ABC notation). Based on the findings from
+\Cref{sec:size-calibration-results}, this requires $s = \qsPerSubcategory{20}$
+(300 questions total, 100 per modality). We generate one benchmark instance using
+a fresh random seed\revadd{ (52)} and evaluate 8 MLLMs for overall (\Cref{tab:res-choralebricks-overall}), per-modality accuracy (\Cref{tab:res-choralebricks-overall} and \Cref{fig:results-bars-choralebricks-cross-modalities}), and per-skill accuracy (\Cref{fig:results-spider-choralebricks-cross-categories}).
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=1\linewidth]{images/submodality-chorale-bricks_s20_seed52_selected-models_grouped_by_modalities.png}
+    \caption{Per-modality results visualization, \textbf{ChoraleBricks}, $s = \qsPerSubcategory{20}$,
+    one benchmark instance.}
+    \label{fig:results-bars-choralebricks-cross-modalities}
+\end{figure*}
+
+\begin{table}
+    \centering
+
+        
+
+\begin{tabular}{lllllrr}
+\toprule
+Model & Overall & Audio & ABC & Image &  Time & Price (\$) \\
+\midrule
+Gemini 3.1 Pro & 59.0 & 46 & 86 & 45 & 12 h & 58.4 \\
+Qwen3 Omni 30B & 46.3 & 33 & 66 & 40  & 2 h & N/A \\
+Gemini 3.1 FL & 45.7 & 33 & 63 & 41 & 18 m & 0.3 \\
+agg-GPT-5 & 42.0 & 12 & 75 & 39 & 91 m & 1.3 \\
+agg-GPT-4o & 41.0 & 34 & 49 & 40 & 21 m & 2.6 \\
+Gemini 2.5 FL & 41.0 & 31 & 57 & 35 & 90 m & 0.6 \\
+Gemini 2.0 FL & 40.3 & 33 & 47 & 41 & 16 m & 0.04 \\
+agg-Mistral & 39.3  & 36 & 43 & 39  & 89 m & 0.5 \\
+\midrule
+Random Baseline & 20.0 & 20 & 20 & 20 & N/A & N/A \\
+\bottomrule
+\end{tabular}
+
+     \caption{Results on \textbf{Chorale-bricks}: accuracy (\%) overall and per-modality (audio, symbolic ABC, image), runtime, and cost,
+    $s = \qsPerSubcategory{20}$, one benchmark instance.
+    Qwen3 is run locally. Random baseline: 20.0 \%.}
+    \label{tab:res-choralebricks-overall}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/subcategory-chorale-bricks_s20_seed52_all.png}
+    \caption{Per-skill results, \textbf{ChoraleBricks}, $s = \qsPerSubcategory{20}$ (60 items per skill),
+    one benchmark instance. Accuracy axes capped at 80\%. Skills correspond to \Cref{tab:meta-question-table} (``proportion'' is Temporal proportion).}
+    \label{fig:results-spider-choralebricks-cross-categories}
+\end{figure}
+
+Gemini 3.1 Pro (released in preview on Feb 19th, 2026) is the clear winner in terms of accuracy.
+Its margin of improvement suggests that music perception skills previously out of
+reach for MLLMs \cite{DBLP:conf/ismir/MaLYBM25} may soon become attainable --- reinforcing
+the need for flexible, actionable benchmarking as
+we may be entering a period of time where \textit{some} MLLMs will become competitive for \textit{some} music perception applications, 
+and decision-making between specialised
+models and MLLMs may grow more complex.
+
+Gemini 3.1 Pro is, however, astronomically expensive and slow compared to all other
+models. If speed matters, Gemini 3.1 FL is the likely choice, though the benchmark
+should be re-run at a larger size before concluding: the accuracy gap between
+Gemini 3.1 FL and the next fast competitor, GPT-4o, is not safely significant
+at $s = \qsPerSubcategory{20}$ (see \Cref{tab:effect-size-to-benchmark-size}).
+
+This is the trade-off the scholar mentioned in Introduction faces:
+58.4~USD and 12~hours per instance for Gemini 3.1 Pro against 0.3~USD and
+18~minutes for Gemini 3.1 FL --- a choice their own benchmark settles, not a
+global leaderboard. \revadd{These numbers compare models with each other; which accuracy is sufficient for the scholar's task depends on that task, and is theirs to set.}
+
+Cross-modal results (see \Cref{tab:res-choralebricks-overall} for quantitative comparison and \Cref{fig:results-bars-choralebricks-cross-modalities} for visual comparison in a plot) show
+that most performance variation across models stems from the symbolic modality. In
+audio, all models perform similarly except Gemini 3.1 Pro and GPT-5, the latter
+failing to reach random-chance performance. Image modality scores are closely
+clustered across models. Averaged across models,
+$\text{accuracy}(\text{symbolic}) > \text{accuracy}(\text{image}) >
+\text{accuracy}(\text{audio})$.
+
+Comparison across skills (\Cref{fig:results-spider-choralebricks-cross-categories}) suggests that (specifically for the most capable model, Gemini 3.1 Pro) rhytmic questions are the most simple, followed by interval and pitch recognition, then harmonic recognition, with temporal proportion recognition falling short. Temporal proportion recognition is also the only skill where Gemini 2.5 FL dominates Gemini 3.1 Pro.
+
+\subsection{Generalisation to Another Dataset: ChoralSynth}
+
+To verify that \musicabench{} can be applied also to other dataset beyond ChoraleBricks, we apply it to ChoralSynth, 20-pieces of synthetic multitrack singing chorales (see \Cref{sec:datasets-choralsynth}).
+
+Repeating the 10-run size calibration (2 models: Gemini 2.0 FL and Gemini 3.1 FL),
+standard deviation decreases with benchmark size as on ChoraleBricks, but is
+slightly higher at fixed sizes, which we attribute to greater item variance arising
+from the larger number of distinct pieces in ChoralSynth (20, compared to 10 in ChoraleBricks).
+
+On a single benchmark instance ($s = \qsPerSubcategory{20}$) with the same 8 MLLMs, the normal setup
+achieves 28\% mean accuracy versus 17\% for \noinput{} and 20.1\% for \noiseinput{}
+(both near the random baseline of 20\%), confirming perception is required.
+
+Full results are in \Cref{tab:results-choralsynth-overall}. Gemini 3.1 Pro is again
+the top model, but with lower accuracy compared to ChoraleBricks. Some models go even below the random choice baseline (agg-Mistral in audio and image modalities, agg-GPT-5 in audio), and the overall performance is substantially lower than on ChoraleBricks.
+Performance drops are most pronounced in the audio and image modalities. For images,
+the likely cause is that concatenated scores sometimes span multiple pages, making
+them impractical to read. For audio, voice-specific labels (e.g.,
+``Bassus~Ch1-F4'') may be impossible to identify from a mixed recording.
+
+\begin{table}
+    \centering
+
+\begin{tabular}{lllll}
+    \toprule
+    Model & All & Audio & ABC & Image \\ 
+    \midrule
+    Gemini 3.1 Pro & 47.0 & 31 & 75 & 35 \\ 
+    Gemini 3.1 FL & 33.3 & 23 & 49 & 28 \\ 
+    Gemini 2.5 FL & 32.0 & 22 & 47 & 27 \\ 
+    Qwen3 Omni 30B & 31.7 & 30 & 40 & 25 \\ 
+    agg-GPT-5 & 31.3 & 15 & 54 & 25 \\ 
+    Gemini 2.0 FL & 31.0 & 31 & 34 & 28 \\ 
+    agg-GPT-4o & 24.0 & 23 & 28 & 21 \\ 
+    agg-Mistral & 22.0 & 17 & 33 & 16 \\
+    \midrule 
+    Random Baseline & 20.0 & 20 & 20 & 20  \\
+    \bottomrule
+\end{tabular}
+
+     \caption{Accuracy (\%) overall and per modality on \textbf{ChoralSynth},
+    $s = \qsPerSubcategory{20}$.}
+    \label{tab:results-choralsynth-overall}
+\end{table}
+
+\section{Discussion and Conclusions}
+\label{sec:discussion}
+
+\musicabench{} is a programmatic pipeline that generates QA benchmarks from
+user-provided musical data, targeting musical perception across modalities
+(audio, sheet images, symbolic formats) and scalable to an optimal size. What we
+release is not a set of questions over fixed musical pieces, but a generator of
+them: the repertoire and the representations are the user's own, an instance can
+be regenerated whenever the models change, and \revdel{there is nothing fixed to leak}\revadd{the questions and ground truth of a new instance cannot have leaked}
+into a training data of later models~\cite{balloccu_leak_2024}. \revadd{The instances we release are examples of a generated benchmark, not a fixed test set to evaluate on.} Ground truth and distractors are extracted
+programmatically from \texttt{MusicXML}, which restricts the role of (M)LLMs to
+that of evaluated objects, and which lets the identical question be posed over
+an aligned recording or an image of the score. We calibrated benchmark size
+experimentally (at $s = \qsPerSubcategory{20}$, or 300 items, a 6~\%
+effect size on ChoraleBricks can be reliably detected regardless of which specific question-answer pairs are generated), verified against the \noinput{} and \noiseinput{}
+conditions that solving the benchmark requires musical perception, and
+demonstrated the framework on two piece-aligned datasets with 8 state-of-the-art
+MLLMs. The total cost of the LLM experiments was 730 USD, dominated by
+leading-edge models.
+
+The test-drive yields findings of its own. Averaged across models,
+$\text{accuracy}(\text{symbolic}) > \text{accuracy}(\text{image}) >
+\text{accuracy}(\text{audio})$ on both datasets. Gemini 3.1 Pro is the clear
+winner in terms of accuracy, reaching 59.0~\% overall on ChoraleBricks against 46.3~\% for the
+runner-up. On the symbolic modality it reaches 86~\% --- indicating
+that the situation in which relevant music perception skills are uniformly out of reach
+for MLLMs~\cite{DBLP:conf/ismir/MaLYBM25} may be coming to an end, at least for
+symbolic encodings of simple tonal music (four-part chorales); on audio and image modalities, it is also the first model to convincingly outperform random baselines. Yet the same model reaches
+only 47.0~\% on ChoralSynth, where some models fall below the random
+baseline, so even a verdict as coarse as ``this model is usable'' does not
+transfer from one choral corpus to another, let alone to repertoires further
+from Western tonal music. We state these findings as local to the two datasets
+we ran, which is precisely the claim \musicabench{} is built to make cheap.  (The total cost of the test drive for each dataset was 64 USD, dominated again by 58.4 USD for Gemini 3.1 Pro.)
+
+The pattern of failures matters for cultural heritage contexts in particular.
+Models are weakest in exactly the two modalities in which music is actually
+used by musicians, musicologists, librarians and archivists: the
+recording and the notated page. The symbolic encoding, on which models do best,
+is the representation least often available for heritage collections, and the
+one that already presupposes the repetitive transcription work one might hope to delegate to a model.
+If general-purpose models are to support musical culture rather than replace it,
+they have to meet that culture in the forms in which it survives; a system that
+can only read what has already been manually transcribed adds relatively little.
+ 
+Our per-modality results let practitioners check that gap on
+their own material.
+
+These findings, however, are just a snapshot. The top model was in preview at the time of experimentation,
+and the ranking above will most likely be out of date by the time this paper is
+presented. \revadd{Preliminary experiments with a recent model (Gemini 4 Argon, released Oct 13, 2026) on the 300-item ChoraleBricks benchmark suggest a notable step towards better performance, exceeding 90~\% on the symbolic and 60~\% on both the image and the audio modality.} We regard this as an argument for shifting to a continuous assessment  paradigm. A large static benchmark answers the question once, at the price
+of a full evaluation run per model on somebody else's repertoire, and new models
+arrive faster than such evaluation can keep pace. Generating a small calibrated
+instance on the collection one actually holds cost, in our setup, between 0.04
+and 58.40 USD and between 16 minutes and 12 hours per model
+(\Cref{tab:res-choralebricks-overall}), and can be repeated whenever a model or
+a corpus changes.
+
+\subsection{Guidelines for Custom Datasets and Formats}
+\label{sec:guidelines-for-custom-datasets}
+
+\musicabench{} is expected to run  without large modification on classical tonal repertoire in which
+every part is a single monophonic voice (choral, strings, winds);\footnote{However, it has been verified on 2 datasets only, both chorales. Therefore, one should rather expect the need for small adjustments and debugging of the ground-truth extraction methods implementations.} for such
+datasets the ontology mapping the system's chords, intervals and rhythms is
+generated automatically using \texttt{music21}. Data for polyphonic instruments,
+where one staff carries several simultaneous notes (piano, guitar, organ), is
+currently out of scope: both the question formulations and the ground-truth extraction
+assume that a voice is a line of single notes. Non-tonal harmonic systems is expected to
+require an ontology file defining the system's chords, intervals and rhythms and
+mapping them to \texttt{music21} objects.
+
+MusicXML is required for every piece, as the ground truth is extracted from it.
+\revadd{For collections that do not have a MusicXML representation yet, the pipeline may still be useful: libraries and archives digitising large collections of scanned scores can transcribe a small sample and measure the usefulness and cost of different MLLMs on it before employing them at large scale.}
+Other symbolic formats (MIDI, ABC notation, LilyPond, Humdrum, etc.) may also
+work for ground-truth extraction but have not been verified and may require adjustments; we recommend
+verifying the extracted ground truth on a handful of pieces before generating a full benchmark
+instance in such case. Non-symbolic modalities must be piece-aligned with the MusicXML source
+(same piece, same key, etc.). Modalities can vary in format and quality (e.g.,
+rendered, printed scan, or handwritten scan of a score) and can be compared as
+submodalities, provided all are aligned to the same MusicXML file. Missing
+modalities may be synthesised (e.g., rendering a score image or converting to
+ABC notation) --- though, as our ChoralSynth results show, a careless synthesis,
+such as a score rendered as eight concatenated pages, measures the rendering as
+much as the model. New question templates can be added, but each requires
+implementing the corresponding ground-truth extraction
+method.\footnote{For technical details on custom datasets, formats, and new
+templates, see the corresponding README in the GitHub repository.}
+
+\subsection{Limitations}
+
+Distractor difficulty may be slightly overestimated in the \noinput{} condition:
+the prompt instructs models to analyse a provided musical work, causing some to
+refuse when no file is present; a prompt such as ``try to guess the correct
+answer'' would be more appropriate.\footnote{The \noiseinput{} setup is
+unaffected.} Both ablation conditions also remain above random chance, which
+leaves room for improvement in distractor selection. 
+ChoraleBricks also consists of well-known chorales, so part of the performance may reflect training data leakage rather than perception.
+\revadd{We evaluate the MLLMs as they are, without tool calling, running scripts, web search or other agentic abilities (\Cref{appdx:evaluation-details}). The reported accuracy may therefore strongly underestimate what a model can achieve in a realistic user setup, where the user does not restrict the model's use of tools.}
+
+Our validation covers two
+datasets only, both of them multi-part chorales, which sit on the easier side of
+rhythmic and harmonic complexity; extending the pipeline to other repertoires
+may require adjusting the ground-truth extraction methods. \revadd{The applicable repertoire is therefore narrow at present: the question templates come from Western tonal music theory and pedagogy, polyphonic instruments would require adapting both the question formulations and the ground-truth extraction, and non-tonal systems also an ontology of their own chords, intervals and rhythms (\Cref{sec:guidelines-for-custom-datasets}). Further, it is currently unclear whether this pipeline could be adapted to musical traditions without a symbolic representation (e.g., Korean folk songs with \textit{sigimsae}, ornaments and pitch inflections involving continuous, often microtonal pitch movement that is hard to capture with the discrete notes of MIDI or MusicXML).} Our results stay at
+the level of aggregate accuracy: we report where models fail (which modality,
+which skill), but we do not provide a qualitative error analysis of the
+individual cases in which even the best models fail. Individual skill scores are
+not yet mapped to grading schemes such as ABRSM.\footnote{Associated Board of the Royal Schools of Music, see \url{https://www.abrsm.org/}}
+
+
+The results also rest on a single instance, sized for model selection at a
+6~\% difference; reliable comparisons between individual skills would need a
+larger, costlier benchmark. 
+
+\subsection{Future Work}
+
+Future work includes harder distractor selection~\cite{zang_are_2025},
+open-ended question formats, an extended \metaq{} set, a qualitative error
+analysis of the cases in which the best models fail, musically multimodal
+questions requiring simultaneous perception of audio and notation, questions
+with multimodal answer options (e.g., multiple audio clips), and adaptation of
+the question formulations and ground-truth extraction to polyphonic instruments
+(piano) and to music beyond the tonal system\revadd{, a full transcription task, the dependence of results on the symbolic format (MIDI, MusicXML, ABC), and a comparison with human experts on the same questions to actually interpret the model scores}.
+
+More broadly, we do not believe a single static benchmark can settle evaluation in
+a domain this diverse: musical practice varies immensely across
+societies~\cite{list_nonuniversality_1971}, and ``Can these models do what I
+need?'' will be asked of many repertoires, representations, and moments in time.
+We therefore propose evaluation generated on demand and shared like datasets:
+instances, collections, and templates are portable, and templates contributed for
+one repertoire extend what everyone can measure. This is a first step, not finished
+infrastructure --- but pooling resources is the direction we believe the problem
+requires.
+
+
+
+\vspace{12pt}
+
+As the musical capabilities of MLLMs grow, assessing what they can and cannot do
+in individual use-cases is becoming an important part of both scholarly practice
+and music processing system design. We believe the paradigm of \musicabench{}
+will be a practical way to obtain actionable insights on what ``AI'' really is
+(and isn't) capable of in the diverse domain of music.
+
+\section{AI Usage Statement}
+Large language models were used in three capacities in this work. First, as coding 
+assistants during development of the \musicabench{} pipeline, including code 
+drafting, debugging, and refactoring. Second, as writing assistants for drafting 
+and rewriting portions of this manuscript. All AI-assisted outputs were critically 
+reviewed, edited, and verified by the authors, who take full responsibility for 
+the content of this paper. Third, and most centrally to this work, 
+(M)LLMs served as the \textit{subjects of evaluation}: the models assessed by 
+\musicabench{} are themselves large language models, evaluated on their 
+music perception capabilities as described in the experimental sections.
+The pipeline itself (both benchmark generation and response evaluation) is programmatic and LLM-independent.
+
+\section{Ethics Statement}
+
+\paragraph{Data and copyright.}
+\musicabench{} is demonstrated on the ChoraleBricks and ChoralSynth datasets, 
+both of which are publicly available research datasets distributed under open licences. A key motivation of our framework is precisely to avoid 
+the copyright concerns inherent in large static benchmarks: by enabling researchers 
+to generate benchmarks from their own data, \musicabench{} shifts responsibility 
+for data licensing to the end user, who evaluates models on material they are 
+already authorised to use.
+
+\paragraph{Bias and generalisability.}
+Our question templates are grounded in Western tonal music theory and pedagogy 
+(e.g., Kod\'{a}ly, ABRSM, GCSE frameworks). The framework therefore reflects a 
+culturally specific analytical tradition and may not generalise to non-Western 
+musical systems, microtonal music, or oral traditions. Users should be aware of 
+this scope when drawing conclusions about model capabilities.
+
+\paragraph{Intended and unintended use.}
+\musicabench{} is intended as a diagnostic tool for \chrreplace{MIR researchers}{researchers and practitioners working with musical sources} assessing
+MLLM readiness for specific tasks, not as a definitive ranking of model quality.
+Misuse of benchmark results to make broad claims about model superiority, or to 
+guide high-stakes deployment decisions without additional validation, is 
+discouraged.
+
+\paragraph{Environmental cost.}
+Total API costs for the reported experiments were approximately 730~USD, dominated 
+by frontier models. We encourage users to apply the benchmark-size calibration 
+procedure described in this paper to minimise unnecessary inference compute.
+
+\paragraph{Human subjects.}
+No human subjects were involved in this research. No personally identifiable
+information was collected or processed.
+
+\section*{Acknowledgements}
+This work was supported by the project ``Human-centred AI for a Sustainable and Adaptive Society'' (reg. no.: CZ.02.01.01/00/23\_025/0008691), co-funded by the European Union, and partially by the SVV project number 260 821.
+The work described herein has been using services provided by the LINDAT/CLARIAH-CZ Research Infrastructure (https://lindat.cz), supported by the Ministry of Education, Youth and Sports of the Czech Republic (Project No. LM2023062).
+The work was supported by Ministry of Education, Youth and Sports of the Czech Republic (MoE) through the OP JAK project ``Linguistics, Artificial Intelligence and Language and Speech Technologies: from Research to Applications'' (ID:CZ.02.01.01/00/23\_020/0008518).
+
+\printbibliography
+
+\appendix
+\begin{revaddblock}
+\section{Evaluation Details}\label{appdx:evaluation-details}
+
+All models received the same user prompt and no system prompt. The formatting
+instructions are adopted from MMMU-Pro~\cite{yue_mmmu-pro_2025}. \texttt{<FORMAT>}
+is replaced by a description of the input: ``an audio recording (WAV format)'',
+``a rendered score (PNG format)'', or ``a musical score (ABC notation format)'';
+\texttt{<QUESTION>} and \texttt{<OPTIONS\_TEXT>} by the item's question and its
+lettered options. In the \noinput{} condition, no file is attached.
+
+\begin{verbatim}
+You are a specialist in the analysis and interpretation of musical
+materials. You are provided with a musical work as <FORMAT>. Analyze
+the material carefully. Then, given a question and a set of options,
+choose the most appropriate option.
+Question:
+<QUESTION>
+Options:
+<OPTIONS_TEXT>
+
+Answer with the option letter from the given choices. The last line
+of your response should be of the following format: 'Answer: $LETTER'
+(without quotes) where LETTER is one of options.
+\end{verbatim}
+
+\paragraph{Musical input.} The prompt and the musical file are sent in one user
+message, as two parts: first the prompt, then the file. The score image (PNG) and
+the audio (WAV) are encoded in base64; the ABC notation is passed as plain text,
+preceded by the line \mbox{\texttt{--- Attached Symbolic Data ---}}.
+
+\paragraph{Answer parsing.} The option letter is extracted from the whole
+response by an adapted MMMU-Pro parser~\cite{yue_mmmu-pro_2025}:\footnote{\url{https://github.com/tomsouri/MusICA-MetaBench/blob/chr2027/src/mmmu_eval_utils.py}}
+\begin{enumerate}
+  \item Trailing characters other than letters and parentheses are removed. If the
+  last remaining character is an option letter, it is the answer.
+  \item Otherwise, an option letter in parentheses, e.g.\ ``(B)'', is searched for.
+  \item If there is none, a standalone option letter surrounded by spaces is
+  searched for.
+  \item If there is none and the response is longer than five words, the texts of
+  the options are searched for in the response.
+  \item If several candidates are found, the one occurring last in the response is
+  the answer; if none is found, the response is unparsable.
+\end{enumerate}
+Unparsable responses and API errors count as incorrect answers. Unlike the
+original parser, which picks a random option when nothing is found, ours does
+not guess.
+
+\paragraph{Inference settings.} Each item is sent as a separate API request.
+Temperature and reasoning settings are not set, so each model runs with its
+provider's defaults. Each request includes a new random seed, drawn from a
+generator initialised with seed 42, to make the evaluation more reproducible.
+Only some providers support the seed, and for the proprietary models the runs
+were not reproducible even so.
+
+\paragraph{API and data retention.} Models other than Qwen3 Omni are accessed via
+the OpenRouter API.\footnote{\url{https://openrouter.ai/}} Where at least one
+provider of a model offered an endpoint with zero data retention, the requests
+were routed only to such endpoints. This was not the case for the Mistral and GPT
+models, for which we only denied the use of the data for training. The
+availability changes over time: while preparing this camera-ready version, not
+even Gemini 3.1 Flash Lite had an endpoint with zero data retention.
+
+\paragraph{Experiment dates.} All the experiments were executed in March--May 2026, with the exception of the preliminary experiments with Gemini 4 Argon, which were executed in November 2026.
+
+\paragraph{No tools.} The requests define no tools and enable no plugins (such as
+web search), and only the text of the model's single response is evaluated. The
+models therefore cannot call tools, run scripts, search the web, or act as agents.
+
+\end{revaddblock}
+
+\end{document}

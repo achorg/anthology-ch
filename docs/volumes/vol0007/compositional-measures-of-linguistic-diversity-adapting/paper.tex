@@ -1,0 +1,399 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Compositional Measures of Linguistic Diversity - Adapting Jensen-Shannon Distance and Earth Mover's Distance to a Digital Linguistic Context}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+
+\author[1]{Hannes Essfors}[
+ orcid=0009-0002-7419-9713
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{TU Wien Informatics, \\
+  Favoritenstraße 9-11,\\
+  1040 Vienna, Austria  \\
+  \texttt{hannes.essfors@tuwien.ac.at}}
+
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{digital linguistic diversity, Jensen-Shannon divergence, earth mover's distance, Wikipedia, computational humanities}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1746}
+\pageend{1775}
+\paperorder{88}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/aA4Wb3heseO8}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+In this paper, the application of two probability-based measures of compositional similarity from computer science in a linguistic diversity context is suggested: the Jensen-Shannon Distance and the Earth Mover's Distance. We situate the measures within the literature on measuring linguistic diversity and exemplify their application using empirical data on European Wikipedia language use. Through a hierarchical cluster analysis, we find that Jensen-Shannon Distance primarily captures patterns of political legacy on digital language use, suggesting that former members of political unions remain highly linguistically dependent on former major partners. Earth Mover's Distance under a phylogenetic implementation is found to capture general patterns similar to Jensen-Shannon distance, but groups countries better following a structural understanding of language, making it highly relevant in contexts where language identification models infer language labels. Notably, both measures identify a group of small countries relying on the English-language Wikipedia to supplement their national languages, in turn measuring high in diversity according to the Leinster-Cobbold framework. When excluding microstates, this association is confirmed through a Spearman's rank correlation test between population size and diversity, suggesting that measures of high digital linguistic diversity might signal a lack of cultural sovereignty. All in all, the results demonstrate the measures as flexible tools in computational humanities research for exploring and understanding patterns of diversity.
+\end{abstract}
+
+\section{Introduction} 
+ Quantifying cultural diversity has become an increasingly important objective in the computational humanities, where linguistic diversity frequently serves as an observable proxy for broader cultural processes. It is thus no wonder that, as computational methods are increasingly used in the humanities, quantitative methods from the natural sciences have been borrowed and applied to cultural and linguistic diversity. For example, last year at the Computational Humanities Research Conference (CHR25), unseen species models were applied to musicology \cite{moss2025rest} and chivalric literature \cite{macedo2025modeling} to statistically account for unobserved instances contributing to diversity. Furthermore, we saw multiple adaptations of ecological measures quantifying diversity, such as Faith's Phylogenetic Diversity metric \cite{Faith1992, wevers2025quantifying} and the Leinster-Cobbold Framework \cite{Leinster_Cobbold_2012, Essfors_2025}.
+
+The latter and other commonly employed measures of diversity mainly seek to summarize the within-population categorical composition of any given community to a single number along the dimensions of richness, evenness, and distance to be able to conclude if, e.g., community A is more diverse than community B \cite{Ginsburgh_Weber_2020, Civico, Grin_Furst_2022}. However, this computational process disregards the populations' categorical compositions. Imagine population $A$ speaking three languages: Swedish, Finnish, and English; population $B$ speaking two languages: Spanish and Quechua; and population $C$ speaking two languages: Spanish and Guaraní. For the sake of simplicity, assume that all languages have the same relative abundance within their population and are equally dissimilar from one another. Then, measures of diversity would conclude that population A (three languages) is more diverse than population B and C (two languages each), which are equally diverse. However, the numerical comparison of $3 > 2$ is indifferent to the actual linguistic composition: populations $B$ and $C$ both contain speakers of Spanish, making them more similar to each other than either $B$ or $C$ is to $A$. We might say that the language distributions $B$ and $C$ have a similarity of 0.33 (33 \% of the union of languages are shared, i.e., Jaccard similarity), while the language distribution of $A$ has a similarity of 0 to both $B$ and $C$ (no languages in common). This insight does not change the conclusion that $A$ is more diverse than both $C$ and $B$. Instead, it provides a complementary perspective that we consider an important factor behind patterns of diversity: if some communities measure low in diversity, this might be because they share a dominant category that has out-competed other categories. In our illustrative example, this would have been Spanish, displacing indigenous languages as a result of European colonization. Still, the question remains: how can we best operationalize this notion of categorical overlap for cultural diversity analytics, and what can we learn from it? Measuring the overlap using Jaccard similarity, as above, will ignore any differences in evenness and distance between categorical compositions, which are certain to exist in an empirical reality. 
+
+To resolve this, we propose the application of two measures from the ecological and information science literature: the Jensen-Shannon Distance (JSD) and the Earth Mover's Distance (EMD). In this paper, we focus on linguistic diversity, but note that the methods, as with diversity measures in general, can be generalized to any aspect of culture. To introduce the literature in which our work situates itself, we first give a general overview of approaches towards measuring linguistic diversity. Then, we present the two measures of compositional similarity, and highlight their potential for analyzing linguistic diversity. Finally, we conclude with a case study of digital linguistic diversity in Europe, where we apply the compositional measures parallel to diversity measures from the Leinster-Cobbold framework to (1) test the general association between both groups of measures, and (2) explore cross-country patterns of digital language behavior. 
+
+\section{On Measuring Linguistic Diversity}
+\subsection{Diversity Measures}
+\label{lingdiv}
+In 1956, Greenberg proposed his A-Method, more generally known as the \textit{Index of linguistic diversity} \cite{Greenberg_1956}. He defined diversity as the probability of two speakers in a given population speaking different native languages. If the probability is 1, diversity is maximized---everyone speaks a different language; if the probability is 0, diversity is minimized---everyone speaks the same language. Formally, if $P$ is a discrete probability distribution describing speakers in a population, and $P(l)$ is the probability of randomly sampling a speaker of language $l$ from that population, then 
+
+\begin{equation}
+    A(P) = 1 - \sum_{l \in L}P(l)^2,
+    \label{greenberg}
+\end{equation}
+\noindent where $L$ is the set of languages spoken in the population. Since language plays a central role in society, this measure has also been used as a proxy for ethnic and cultural diversity in, e.g., economics research \cite{Ginsburgh_Weber_2020, Weber_Ginsburgh_2026}. Greenberg's index of linguistic diversity is, however, only one approach to measuring diversity, mainly accounting for evenness among the dominant languages in the population.\footnote{Note that the squaring of probabilities results in more abundant languages contributing more to the index.} Other approaches have operationalized diversity as language richness \cite{Nettle_1998, Gavin_2013, Cardillo_Bromham_Greenhill_2015, Hua_Greenhill_Cardillo_Schneemann_Bromham_2019}, in turn ignoring evenness. The concept of entropy from information theory \cite{shannon} offers a compromise between the approaches. This yields a balanced measure accounting for both richness and evenness \cite{Civico}, used to e.g., model urban linguistic diversity \cite{Vaisanen_Jarv_Toivonen_Hiippala_2022, Hiippala_Vaisanen_Toivonen_Jarv_2020, Vaisanen_2024}. Formally, if $P(l)$ again is the probability of randomly sampling a speaker of language $l$ in a given population, then Shannon entropy is defined as 
+\begin{equation}
+    H(P) = -\sum_{l \in L}(P(l) \times ln(P(l))
+    \label{shannon}
+\end{equation}
+\noindent where $ln$ is the natural logarithm, $L$ the set of languages spoken, and $P$ the discrete probability distribution describing the relative abundance of languages spoken in the population.
+
+It is clear from the formulae that these measures of diversity are related; all three can be derived given only a discrete probability distribution of languages $P$. Therefore, adaptations of frameworks from Ecology, such as the Hill numbers framework \cite{Hill1973}, have been proposed by, e.g., \cite{Grin_Furst_2022}, generalizing diversity to a function of richness and evenness, parametrized by a variable $q$ that specifies the sensitivity to dominant languages. Formally, 
+\begin{equation}
+    ^qD(P) = (\sum_{l \in L}P(l)^q)^{\frac{1}{1-q}},
+    \label{hill}
+\end{equation}
+\noindent where $q$ is the sensitivity to dominant languages. For different values of $q$, the framework reduces to established measures of diversity. E.g., for $q = 0$, the framework yields richness; for $q = 1$, the framework yields the exponent of the Shannon entropy derived in Equation (\ref{shannon}); and for $q = 2$, the framework yields a monotonic transformation of Greenberg's A-method from Equation (\ref{greenberg}). While unifying multiple perspectives of diversity into one interpretable framework, the approach establishes the unit of diversity as the effective number of equally abundant types, or, in the case of linguistic diversity, languages \cite{Grin_Furst_2022}. However, for this to make sense empirically, the categories over which diversity is measured must be sufficiently partitioned such that any two categories are perceived as completely different from one another. In linguistics, the lack of a universally established taxonomy makes this assumption questionable, as there exists no consensus on whether closely related standard varieties such as Serbian, Bosnian, and Croatian should be viewed as three distinct languages or as one Serbian-Bosnian-Croatian language. Therefore, measuring linguistic diversity using the hill-numbers framework in a community where closely related varieties are spoken might bias the estimated diversity \cite{Essfors_2025}. 
+
+Since languages exist on a continuum, the incorporation of a distance function between all linguistic varieties under study has been suggested, such that the presence of similar varieties contributes less to diversity \cite{Greenberg_1956, Goren_2013, Ginsburgh_Weber_2020, Civico, Grin_Furst_2022}. Certainly, 
+ecological research has yielded the Leinster-Cobbold framework \cite{Leinster_Cobbold_2012}, a generalization of the already discussed Hill numbers framework with the addition of a similarity matrix under some operationalization of dissimilarity. Formally, given the discrete probability distribution $P$, and the similarity matrix $Z$, then
+
+\begin{equation}
+    ^qD^Z(P) = (\sum_{l_1 \in L}P(l_1) \times (ZP)_{l_1}^{q-1})^\frac{1}{1-q},
+    \label{LC}
+\end{equation}
+
+\noindent where
+
+\begin{equation}
+    (ZP)_{l_1} = \sum_{l_2 \in L}Z_{l_1l_2} \times P(l_2),
+\end{equation}
+
+\noindent $Z_{l_1l_2}$ is the similarity between the two languages $l_1$ and $l_2$ and $P(l)$ the relative abundance of language $l$. The unit of diversity is the effective number of equally abundant and completely dissimilar languages. Naturally, it is important how similarity is operationalized, e.g., based on relatedness in a language phylogeny, or actual observed similarity between linguistic dimensions such as lexicon or grammar \cite{Grin_Furst_2022, Essfors_2025, Ginsburgh_Weber_2020}. Either way, the Hill-numbers framework in Equation (\ref{hill}) becomes a special case of the Leinster-Cobbold framework where the similarity matrix $Z$ is substituted by the identity matrix $I$ \cite{Leinster_Cobbold_2012}, i.e., all languages are assumed to be completely dissimilar. 
+
+The distinction between these frameworks reflects two competing operationalizations of language \cite{Hammarstrom_2016}. Under a political definition, language labels constitute socially meaningful categories irrespective of structural similarity. Under a structural definition, linguistic distance becomes relevant because closely related varieties may function almost identically. The choice between these perspectives is therefore not merely methodological but theoretical, and should also be reflected by measures of compositional similarity.
+
+\subsection{Composition Measures}
+\label{lingcompmeasure}
+A first exploration of compositional measures in a linguistic diversity context was given by \cite{Grin_Furst_2022}, who adopted a multilevel approach, decomposing the pooled total diversity ($\gamma$) into average within-population diversity ($\bar\alpha$) and between-population diversity ($\beta$) as $\gamma = \beta \times  {\bar\alpha}$. This $\beta$ diversity does convey something about the average compositional dissimilarity, e.g., if $\beta = 1$, all populations are identical, and if $\beta = \gamma$, then all populations are completely distinct, but a $\beta$ diversity of, say, 1.5 effective languages does not have a clear-cut interpretation. Unsurprisingly, $\beta$ diversity has generally been considered a confusing concept in ecology \cite{Anderson_2011}.
+
+We argue that a more intuitive approach to analyzing compositional differences is given by first acknowledging that the underlying object on which any linguistic diversity measure operates is a discrete probability distribution of languages. The dissimilarity between any two discrete probability distributions is then precisely the dissimilarity of the linguistic composition they represent. Here, information-theoretical approaches offer a straightforward and well-established measure of distance in the form of the Jensen-Shannon Distance (JSD) \cite{lin_91}, a version of the perhaps more well-known Kullback-Leibler Divergence (KL) \cite{cover_91}. JSD---unlike KL---has the for our purposes useful mathematical property of being a true metric \cite{Endres2003}, i.e., the distance from itself is zero, always positive, symmetric, and satisfies the triangle inequality. Formally, if we compare two speaker populations $A$ and $B$ represented by the discrete probability distributions of languages $P_A$ and $P_B$ over the union of languages $L$ in the two populations, then the compositional distance between them is
+
+\begin{equation}
+    JSD(P_A, P_B) = \sqrt{\frac{\sum_{l \in L}P_A(l) \times log_2(\frac{P_A(l)}{M(l)} + \sum_{l \in L}P_B(l) \times log_2(\frac{P_B(l)}{M(l)})}{2}},
+    \label{jsd}
+\end{equation}
+
+\noindent where $M$ is the mixture distribution of $P_A$ and $P_B$ i.e., $\frac{P_A + P_B}{2}$. In terms of Kullback-Leibler divergences, the measure is equivalent to 
+
+\begin{equation}
+    \sqrt{\frac{D(P_A ||M) + D(P_B||M)}{2}},
+\end{equation}
+
+\noindent i.e., the square root of the average divergence from the mixture distribution. Under this specific implementation, the measure is bounded between 0 and 1, i.e., if population $A$ contains no languages of $B$, their distance is 1; if the language composition of $A$ and $B$ is identical w.r.t. both languages and their relative abundance, the distance is 0. As a constructed example, let $A$ be a city where 25\% of the population speaks Spanish, 50\% speak Mandarin, and 25\% speak Danish. Let $B$ be a city where 50\% speak Spanish, 10\% speak Japanese, and 40\% speak Swedish. We construct two relative abundance vectors to describe the probability distributions: $P_A = [0.25, 0.5, 0.25, 0, 0]$, $P_B = [0.5, 0, 0, 0.10, 0.4]$. Then, the mixture distribution is $M = [0.375, 0.25, 0.125, 0.05, 0.2]$. Plugging the values into Equation (\ref{jsd}) then yields $JSD(A, B) \approx 0.81$, i.e., fairly dissimilar. If the linguistic landscape of $A$ changes; say all Danish speakers migrate away and an equal amount of Spanish speakers migrate into the city, then the linguistic composition of $A$ becomes $P_A = [0.5, 0.5, 0, 0, 0]$, and $JSD(A, B) \approx 0.707$, i.e., the linguistic composition of the cities is more similar than previously.
+
+This measure is not new, but its application in the humanities remains shy. While it has seen some use in corpus linguistics (cf. \cite{lu-etal-2020-diverging}), dialectometry (cf. \cite{donoso-sanchez-2017-dialectometric}) and semantic change (cf. \cite{giulianelli-etal-2020-analysing}, it has not been utilized in the explicit context of linguistic diversity (where it finds a natural home). However, as discussed at the end of Section \ref{lingdiv}, languages are not independent labels, but exist on a continuum. Just as the Hill numbers framework would consider a city where 50\% speak Bosnian and a further 50\% speak Croatian as having a diversity of 2 and not 1, JSD would conclude that a city where 100\% of the population are speakers of Bosnian and another city where 100\% are speakers of Croatian have a distance of 1, although in the structural sense, everyone speaks the same language.
+
+For this reason, we propose the application of a second measure, the Wasserstein distance \cite{kantorovich1960mathematical}, or the Earth Mover's Distance (EMD) \cite{emd}, accounting for compositional similarity in the structural sense. EMD, similar to JSD, quantifies the dissimilarity between two probability distributions, but utilizes a notion of distance between probability masses \cite{panaretos2019statistical}. Defining a distance function $d$, e.g., phylogenetic relatedness or lexical dissimilarity, this can be considered the difficulty of turning the probability of one language into another. Thus, considering two speaker populations $A$ and $B$ represented by the discrete probability distributions $P_A$ and $P_B$, where $l_1$ and $l_2$ are languages in the union of languages in $P_A$ and $P_B$, $L$, and the similarity between $l_1$ and $l_2$ is defined by the function $d(l_1,l_2)$. Then, EMD is given by finding the optimal transport plan, i.e., the set of flows between $l_1 \in L$ and $l_2 \in L$, i.e., the amount of probability mass to move from each language in $P_A$ to each language in $P_B$, such that the cost of turning $P_A$ into $P_B$ is minimized. If we let $f(l_1, l_2)$ be the flow between $l_1$ and $l_2$ in the optimal transportation plan for the two probability distributions, then
+
+\begin{equation}
+    EMD(P_A, P_B) = \sum_{l_1 \in L} \sum_{l_2 \in L}f(l_1, l_2)\times d(l_1,l_2).
+    \label{emd}
+\end{equation}
+
+\noindent 
+Naturally, the optimal transport plan between any two probability distributions is not universally defined, but is found by solving an optimization problem. While the original definition of EMD \cite{emd} includes a normalization factor equaling the sum of all flows, we exclude it since the sum of all probability masses necessarily equals one.
+
+As an illustrative example, consider two probability distributions $P_A$ = [Bosnian: 0.5, Croatian: 0.5] and $P_B$ = [Bosnian: 0.25, Croatian: 0.75]. A possible transport plan would be: flow(Bosnian, Bosnian) = 0.25; flow(Bosnian, Croatian) = 0.25; flow(Croatian, Bosnian) = 0; flow(Croatian, Croatian) = 0.5. Modeling the languages as completely dissimilar, i.e., a linguistic distance of 1, EMD would be $0 * 0.25 + 1 * 0.25 + 1 * 0 + 0 * 0.5 = 0.25$; 0.25 probability mass needs to be moved from Bosnian to Croatian with a difficulty of 1. Ergo, the distance between the probability distributions is 0.25. Defining the distance between Croatian and Bosnian as 0, i.e., effectively the same language, instead yields: $0 * 0.25 + 0 * 0.25 + 0 * 0 + 0.5 * 0 = 0$.
+
+How to define the similarities between languages is again a modeling decision since there is no universally accepted notion of linguistic distance. In the next section, however, we will implement the above measures in an empirical case study on linguistic diversity to showcase their application and usefulness.
+
+\section{Digital Linguistic Diversity of European Wikipedia Use}
+While linguistic landscapes have primarily been studied in the physical world \cite{gorter2013linguistic, gorter2018linguistic}---i.e., if we walk the streets of London, what percentage of signs are written in English compared to Hindi or Mandarin?---more and more communication takes place in the digital space over e.g., messaging apps, social media, and chatbots, making virtual spaces a vital part of the global language ecology. While this has prompted investigations into language use on online platforms anchored in very local geographical settings \cite{biro2021speak, yao2023metrolingualism, Hiippala_Hausmann_Tenkanen_Toivonen_2019}, knowledge about broader patterns of digital language use is limited. Certainly, language use on social media in Finland has been studied extensively \cite{Hiippala_Vaisanen_Toivonen_Jarv_2020}, but the focus has persisted on urban settings \cite{Vaisanen_Jarv_Toivonen_Hiippala_2022, Vaisanen_2024}.
+
+In a global context, we might ask: where does English find extensive digital use? Where are local languages marginalized, and where do they thrive? What general patterns of digital diversity and digital language use exist? Jonathan Dunn provides a first inquiry by suggesting a methodology and some infrastructure \cite{Dunn_2020, Dunn_Coupe_Adams_2020}, but these questions have not been explored further. Since this is primarily a methodological contribution, we limit our inquiry to a descriptive analysis, identifying broad European patterns of digital language use according to 1) a political definition of language, and 2) a fuzzy similarity-based structural definition. 
+
+\subsection{Data}
+We utilize a recently published dataset on digital language use, WikiLingDiv \cite{essfors-baumann-2026-wikilingdiv-dataset}. The dataset contains the number of yearly page views directed to 340 different language editions of Wikipedia in 239 countries from 2015 to 2024. Thus, we consider digital linguistic diversity indicated by \textit{user activity} according to the taxonomy of \cite{Gerrand_2007}. Certainly, this is only one aspect of digital language use and not representative of all internet traffic. While Wikipedia has been used as an indicator of available language technology infrastructure \cite{Kornai_2013, Joshi_Santy_Budhiraja_Bali_Choudhury_2020}, its use represents a certain type of digital behavior, namely information finding \cite{Singer_Lemmerich_West_Zia_Wulczyn_Strohmaier_Leskovec_2017}, which corresponds to language use in the formal domain. The reason people read and engage with Wikipedia, or any other digital platform, varies across languages and cultures \cite{lemmerich2019world}, and for some speakers, reading and editing is more about community building and active language preservation than information finding \cite{Minhas_Salawu_Anh_2026}. As a result, using Wikipedia data might be biased against certain demographic groups not using Wikipedia extensively and against languages primarily used in more informal contexts, such as on private messaging platforms, e.g., WhatsApp \cite{Jongbloed-Faber_VandeVelde_2016}. However, Wikipedia is multilingual per default, openly available, and globally one of the most widely used websites. Thus, we consider it a decent indicator of trends in digital language choice. To limit the scope of the study, we focus on Europe, creating a socioeconomically fairly homogeneous sample of 56 countries and territories with across-the-board high internet penetration rates.
+
+For simplicity, we disregard the temporal layering of the data and summarize the total number of page views directed to the respective Wikipedia within each country and then generate a discrete probability distribution of languages.\footnote{All calculations and analyses were conducted in R \cite{R}. The code and data are available at \url{https://github.com/Eszettfors/JSD_EMD}} For example, 54\% of Vatican City Wikipedia page views between 2015 and 2024 were directed toward the Italian Wikipedia. Hence, the probability of Italian in the Vatican City is 0.54. 0 page views were directed toward the Welsh Wikipedia; hence, the probability of Welsh in the Vatican City is 0. A visualization of such probability distributions is shown in Figure \ref{fig:prob_plots} comparing, on one hand, Italy and the Vatican City, and on the other hand Serbia and Croatia.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=1\linewidth]{images/prob_plots.png}
+    \caption{Two examples of language probability distributions from the WikiLingDiv data showing languages receiving more than 1\% of page views. Vatican City (naive Diversity = 5.2) is quantified as more diverse than Italy (naive diversity = 1.82) due to the almost complete dominance of Italian in Italy, while the German, French, and even Latin Wikipedia receive a substantial proportion of page views from Vatican City. Serbia and Croatia are both dominated by English, followed by the national languages of Croatian and Serbian, respectively. The distributions are somewhat similar (JSD = 0.57) if one views Croatian and Serbian as different languages, and almost identical if not (Phylogenetic EMD = 0.09).}
+    \label{fig:prob_plots}
+\end{figure}
+
+\subsection{Methods}
+\label{methods}
+Based on these probability distributions, two measures of diversity are calculated for each country according to the Leinster-Cobbold framework (Equation (\ref{LC}). We first set q to 1 and calculate 1) a naive diversity using the identity matrix, i.e., we assume all languages are completely dissimilar, and 2) a diversity based on phylogenetic relatedness. In the naive case, the measure is equivalent to the exponent of the Shannon entropy of the probability distribution, i.e., a more even distribution corresponds to higher diversity. In the non-naive case, we define a measure of phylogenetic relatedness based on tree-topology similarity. We retrieve classification vectors from Glottolog 5.2 \cite{hammarstrom2025glottolog} containing all branching nodes from the root to the leaf of each language in the Glottolog tree. We then define the tree-topology similarity, $TTS$, between a pair of language $l_1$ and $l_2$ as the Jaccard similarity between their classification vectors $V_{l_1}$ and $V_{l_2}$ such that
+
+\begin{equation}
+    TTS(l_1, l_2) = \frac{V_{l_1} \cap V_{l_2}}{V_{l_1} \cup V_{l_2}}.
+    \label{tts}
+\end{equation}
+\noindent
+Thus, if two languages are not on the same tree, i.e., not demonstrably related, they have a similarity of 0. Two languages that branched very late and thus are likely to share linguistic features will instead have a similarity closer to 1. By measuring the pairwise similarities between all 340 languages in the data, we arrive at a phylogenetic similarity matrix that, for each country, enters Equation (\ref{LC}) together with the respective probability distribution to yield a measure of phylogenetic diversity corresponding to the effective number of unrelated languages. 
+
+Then, we compute diversity distances between all countries in our sample. First, we compute the distance between the previously described diversity measures simply as the absolute difference between the raw values. If country A has a diversity of 5.2, and country B has a diversity of 1.8, their diversity distance is 3.4. Second, we apply the linguistic composition measures introduced in Section \ref{lingcompmeasure}, i.e., we calculate pairwise Jensen-Shannon Distance (Equation (\ref{jsd})) between all language probability distributions. If the Wikipedia page views of two countries are directed to the same language editions to a similar extent, the measure yields values close to 0. If different languages dominate the distributions, it is closer to 1. We then use the tree-topology similarity function from Equation (\ref{tts}) to generate distances between languages as 1 minus their similarity. This then becomes the difficulty of converting the probability mass of one language into the other. Unrelated languages, e.g., Hungarian and English, have the maximal difficulty of 1, while closely related languages, such as Turkish and Azerbaijani, are closer to zero (here 0.13). For each pair of countries, EMD from Equation (\ref{emd}) is calculated, where the optimal transport plan, i.e., the optimal flow between each probability distribution, is found using the shortsimplex-algorithm from the Transport-package in R \cite{transport, R}. We refer to this measure as \textit{phylogenetic EMD}. 
+
+Based on the above-derived measures, all pairwise country distances are correlated using Pearson's $r$ to empirically show that the linguistic composition measures capture different dimensions compared to established diversity measures, i.e., two countries being equally diverse does not imply that the languages composing that diversity are the same. Then, we analyze the geographical distribution of the measures by plotting choropleth maps to find and interpret general patterns of digital diversity and language use. Finally, hierarchical clustering with average linkage is conducted to explore how groupings of countries based on the two distance matrices differ. Since the measures are already metric distances defined between all pairs of countries, hierarchical clustering is employed. The resulting tree structure also does not require a predefined number of clusters, fitting the exploratory nature of the analysis well (see the Appendix \ref{appdx:clustering} for a more exhaustive methods section on clustering). 
+
+
+\subsection{Analysis}
+
+\subsubsection{Correlation of Measures}
+Considering the correlation matrix of the pairwise distances displayed in Figure \ref{fig:corr_matrix}, the correlation analysis confirms that diversity measures and compositional measures capture largely independent dimensions of linguistic variation. The estimated correlation between JSD and naive diversity distance is statistically insignificant and magnitudinally negligible ($r = -0.031, p > 0.05$). The same goes for the correlation with phylogenetic diversity distances ($r = -0.025, p > 0.05$). Interestingly, a somewhat weak and statistically significant correlation is found between phylogenetic EMD and phylogenetic diversity distance ($r = 0.123$, $p < 0.001$), possibly a residual of both measures incorporating phylogenetic information. 
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=1\linewidth]{images/correlations.png}
+    \caption{A correlation matrix displaying the distribution of pairwise distances between language distributions across European Countries in the WikiLingDiv dataset. The diagonal displays the density plots of each variable, the lower triangle hex-scatterplots with a linear smoothing function, and the upper triangle the corresponding correlation coefficients measured using Pearson's r. Asterisks denote statistical significance: * = 0.05, ** = 0.01, *** = 0.001 }
+    \label{fig:corr_matrix}
+\end{figure}
+
+We find a strong but not perfect association between JSD and Phylogenetic EMD ($r = 0.866, p < 0.001$), suggesting that the measures, at least in a European context, capture different information. An example here is the distributions of Serbia and Croatia seen in Figure \ref{fig:prob_plots}. Both distributions are similar in the sense that English Wikipedia is the most visited, followed by the Serbian in Serbia and the Croatian in Croatia, while the Serbo-Croatian Wikipedia sees use in both countries, albeit proportionally more in Serbia compared to Croatia. Since the distributions are topologically similar, i.e., similar evenness, richness, and inter-language similarity, they are considered almost equally diverse (Naive Diversity(Serbia, Croatia) = [4.00; 3.73]; Phylogenetic Diversity(Serbia, Croatia) = [2.24; 2.13]). If Serbian and Croatian are modeled as completely different languages, then the compositions are considerably distant (JSD = 0.57), as two different languages make up about one-third of the respective distributions. If we account for their relatedness, however, then the linguistic compositions are considered almost identical (Phylogenetic EMD = 0.09). As argued at the end of Section \ref{lingdiv}, one of the measures is not necessarily a more correct model of reality than the other, but depends on how one views language. Indeed, the Croatian and Serbian Wikipedias are physically not the same entity, and the observed distributions of page views result from individuals systematically deciding (or being chaperoned by search engines) to use one over the other. While it certainly would be interesting to consider if this behavior is shaped by algorithmic bias, feelings of nationalism, or preference for reading a certain script, it does not sit right to claim that the distributions are substantially dissimilar from a structural language view: The populations of Croatia and Serbia consult the same language systems to an approximately equal extent to retrieve information from Wikipedia.
+
+\subsubsection{Geographical Patterns of Digital Language Use}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{images/div_maps_2.png}
+    \caption{Four choropleth maps of Europe depicting the diversity of Wikipedia language use in Europe. A) displays the magnitude of linguistic diversity in each country according to the Leinster-Cobbold framework, assuming that all languages are completely dissimilar while striking a balance between richness and evenness. In B), the same measure as in A) is employed, but using a similarity matrix based on phylogenetic relatedness, such that the presence of two closely related languages contributes less to diversity compared to two more distantly related languages. C) colours each country according to the most widely used language edition of Wikipedia across the entire period of 2015 - 2024. D) shows the second most widely used language edition of Wikipedia across the same period.}
+    \label{fig:div_maps}
+\end{figure}
+
+Considering the choropleth maps in Figure \ref{fig:div_maps}A and \ref{fig:div_maps}B, some geographical patterning is clear. For example, large, population-rich countries such as the UK, Italy, Poland, Russia, etc., show signs of low diversity, while smaller nations in the Nordics, South East Europe, and the Caucasus protrude as clusters of high digital linguistic diversity. Furthermore, countries that are characterized by multilingualism, such as Switzerland, Luxembourg, and Belgium, are highly diverse in the digital space as well. Generally, countries that score high in naive diversity, tends to score high in phylogenetic diversity, and a test of rank correlation yields a Spearman's $\rho$ of 0.85 (p < 0.001), i.e., a very strong correlation. Some countries rank substantially higher according to the phylogenetically aware diversity measure, such as Estonia, Finland, and Georgia, while others, such as Ukraine and Bosnia and Herzegovina rank lower (see Appendix \ref{appdx:naivs_vs_phyl_div}).
+
+To explain the emergence of these diversity patterns, the languages making up the distribution should be considered. Since the most dominant languages will have the largest impact on diversity, one approach is to colour code the countries according to most widely used languages (c.f. \cite{essfors-baumann-2026-wikilingdiv-dataset}), e.g., the first and second largest bar in the language distribution from Figure \ref{fig:prob_plots}, which can be seen for all countries in Figure \ref{fig:div_maps}C and \ref{fig:div_maps}D. We see, for example, that in some of the former soviet republics, Russian is the most widely used language digitally (Russia, Belarus, Ukraine, and Moldova), while in Azerbaijan, Armenia, and Latvia, Russian is the second most used language. The observed distribution is consistent with a persistent influence of Russian as the former lingua franca of the Soviet Union on former member states and is currently competing with the national language and English as a digital lingua franca; possibly due to the large size of the Russian Wikipedia, leaving previous minor partners of the union asymmetrically interdependent with their former political sovereign. In the Caucasus, however, Wikipedias in the national languages of Georgia, Armenian, and Azerbaijani receive the most attention in the form of page views. In contrast to Armenia and Azerbaijan, though, English remains the second most visited Wikipedia in Georgia, while the English Wikipedia dominates all of the Baltic states. All of these states are members or aligned with the EU, suggesting that their digital language use is more reflective of current political opinions, rather than historical institutional molding.
+
+Across the rest of Europe, we find a substantial influence of English, being either the most widely used or the second most widely used language (Belgium being an exception: French is most widely used, followed by Dutch). Particularly, we find that a substantial part of countries with a small population, such as Iceland, Norway, Denmark, and most of the Balkan countries, use the English Wikipedia more than the national language one (in Bosnia and Herzegovina, the Bosnian Wikipedia is neither the most widely used nor the second most widely used Wikipedia). One could hypothesize that due to their smaller population sizes, there is less demographic demand for developing digital technology in the national languages, creating an excessive reliance on content in English and other languages. This would explain why higher levels of digital diversity are measured in these countries. A test of rank-correlation using Spearman's $\rho$ between digital linguistic diversity and population estimates from the rnaturalearthdata package \cite{Rnaturalearth} suggests a weak negative correlation (naive: $\rho = -0.26$, $p = 0.051$, phylogenetic: $\rho = -0.14$, $p = 0.29$, see visualizations in Appendix \ref{appdx:population}) that is not statistically significant at an alpha-level of 5\%. However, our sample includes several microstates sharing an official language with a much larger country, such as Monaco, Liechtenstein, Malta, San Marino, etc. Their population sizes then contribute minimally to the total demand for content in the official languages, possibly distorting the relationship. If we excluded these outliers, we do indeed find a statistically significant negative correlation between diversity and population size (naive: $\rho$ = -0.61, $p$ < 0.001; phylogenetic: $\rho$ = -0.46, $p$ = 0.0018) that is moderately strong.
+
+\subsubsection{Clustering with JSD: Political Legacy}
+As seen above, considering linguistic composition is vital to explaining patterns of diversity. However, the approach using choropleth maps does not scale well beyond the two most dominant languages, ignores further information encoded in the language probability distributions (e.g., the relative magnitude of the dominant categories). Instead, we cluster the countries based on the two linguistic composition measures and explore the groupings (Figure \ref{fig:dendrograms}; see Appendix \ref{appdx:clustering} for methodological details). Topologically speaking, the dendrograms are fairly similar, but the dendrogram based on the JSD-similarity matrix (Figure \ref{fig:dendrograms}A) yields groupings that join together quite close to the root at a larger distance compared to the dendrogram based on Phylogenetic EMD (Figure \ref{fig:dendrograms}B). This suggests that distances between clusters based on JSD are larger than those of phylogenetic EMD.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \subcaption{Hierarchical clustering using JSD}
+        \includegraphics[width=\textwidth]{images/dendrogram_jsd.png}
+        \label{fig:plot1}
+    \end{subfigure}
+    \hfill % Adds horizontal space between plots
+    \begin{subfigure}[b]{0.48\textwidth}
+        \subcaption{Hierarchical clustering using Phylo. EMD}
+        \includegraphics[width=\textwidth]{images/dendrogram_phyl.png}
+        \label{fig:plot2}
+       
+    \end{subfigure}
+    \caption{Two dendrograms resulting from hierarchical clustering with complete linkage based on (a), Jensen-Shannon distance between language distributions based on Wikipedia language use for all European countries, and (b), Phylogenetic Earth Mover's Distance based on the same language distributions but using a linguistic similarity function to reduce the distance between closely related languages. The trees were cut into the displayed clusters by evaluating the average silhouette width of the clusters for different k, and visually exploring the best candidate partitions.}
+    \label{fig:dendrograms}
+\end{figure}
+
+Furthermore, we note that the JSD-based dendrogram is characterized by the sizeable cluster 3, containing countries where the English Wikipedia is dominant, i.e., Northern and Southeastern Europe. Interestingly, the Baltic states together with Georgia constitute a subcluster within cluster 3a instead of joining the Russian-aligned cluster 10a. This highlights the political split between EU-influenced and Russia-influenced Soviet states. One can suspect that, given the war in Ukraine, Ukraine might move towards this group in the future. Looking into the data, the Russian Wikipedia received 63\% of Ukrainian page views in 2015. In 2024, the proportion had reduced to 48\%. Within cluster 3a, we find a fairly tight subcluster of countries with English as an official language, e.g., the UK, Malta, and Ireland. This subcluster is then joined with Denmark and the former Danish dependencies of Iceland and the Faroe Islands, which both mostly use the English Wikipedia (75\% and 70\%). The national languages of Danish and Icelandic only receive 11 and 4\% of page views, respectively. Other Nordic countries are also found in the cluster, but are isolated; i.e., there are similarities in language use, but these are not prominent. Another significant subcluster is that of the former Yugoslavia, excluding Slovenia. This is presumably due to these countries using, on the one hand, the English Wikipedia, and on the other hand, Serbo-Croatian and its standardized varieties.
+
+Thus, we generally observe that JSD groups countries strongly according to the language dominating the distribution. Clusters 1a and 2a join together late and form a Franco-German-Dutch supercluster, with cluster 2a containing countries with German as an official language, i.e., the monolingual Germany, Austria, and Liechtenstein that cluster close together, and the multilingual countries of Switzerland and Luxembourg, both using the French, German, and English Wikipedia extensively. Cluster 1a contains French- and Dutch-speaking countries, bridged by Belgium, where both languages are official and see extensive Wikipedia use. Certainly, this observed similarity in language practices reflects the multilingual and shared history of the Benelux region as a melting pot of German, Dutch, and French, rather than linguistic similarities.
+
+We also see that countries where the national language is dominant, in this country and this country only, form singleton outlier-clusters, e.g., Portugal (Portuguese 54\%), Finland (Finnish 57\%), Turkey (Turkish 72\%), Hungary (Hungarian 64 \%), and Poland (Polish 77\%). Finland and Portugal then join the English-dominated cluster 3a, reflecting that their national languages are less dominant compared to other singletons. Interestingly, Slovakia and the Czech Republic form a cluster, both of which mostly use Wikipedia in their national languages according to the data. While Slovak and Czech are structurally very similar languages, this can by definition not be mechanically reflected by the measure. Instead, similarity in Wikipedia use reflects their shared history as Czechoslovakia. Looking at the language distributions, we find that 68\% of Czech page views are directed towards the Czech Wikipedia, while the Slovak Wikipedia only receives 0.7\% of page views. In Slovakia, however, the Czech Wikipedia receives an entire 11\% of page views; significantly more than the Slovak Wikipedia in the Czech Republic. Thus, this too constitutes the legacy of a political union, where the former minor partner remains culturally and functionally dependent on the major partner. While this results in a higher measured diversity (4.45 naive diversity in Slovakia compared to 2.95 in Czechia), this is by itself not necessarily positive. One possible interpretation is that exceptionally high digital diversity reflects dependence on externally produced knowledge resources rather than balanced multilingualism. Under this interpretation, linguistic diversity may in some contexts serve as an indicator of limited digital self-sufficiency rather than cultural pluralism. Testing this hypothesis, however, requires independent evidence beyond Wikipedia usage, and we thus refrain from making this claim. We encourage further research to explore this question further.
+
+
+\subsubsection{Clustering with Phylogenetic EMD: Linguistic Similarity}
+Considering the dendrogram produced by clustering according to Phylogenetic EMD in Figure \ref{fig:dendrograms}B, the topological similarity of the trees is evident, but clusters are more well defined, with few singleton outliers. Prominently, the clusters are drawn primarily on linguistic rather than political grounds.
+
+The general topological agreement can be quantitatively supported by correlating their cophenetic distances, yielding $r = 0.844$, i.e., a strong correlation. We see that clusters 3b and 4b are a breakup of cluster 3a into a Baltic and South-Slavic cluster, and a Germanic and Greco-Albanian cluster. Estonia and Finland, both using Finno-Ugric languages, form their own cluster. Interestingly, they are not joined by Hungary, which mainly uses the distantly related but still Finno-Ugric language of Hungarian. This is likely a combination of reduced Hungarian use of the English Wikipedia and too weak a phylogenetic signal.
+
+The German-dominated cluster remains intact, but is positioned in the same supercluster as countries dominated by other Germanic languages due to their phylogenetic relatedness. The French-Dutch cluster is now only French-speaking as the Netherlands joined the Germanic cluster, while the French-dominated countries joined the now Portuguese-Spanish and Italian clusters, all Romance languages highly similar to French. The Russian-dominated cluster is mainly intact, but has been left by Azerbaijan to form a cluster with its linguistic neighbor, Turkey. It is thus clear that while phylogenetic EMD generally captures broad patterns of digital language use similar to JSD, specific groupings are more reflective of linguistic similarity, rather than socio-political legacies. 
+
+
+\section{Conclusion}
+In this paper, we have conducted a quantitative analysis of diversity in European digital language use proxied by Wikipedia page views. We applied two measures of compositional similarity from information theory, JSD and EMD, and compared them to measures of diversity from the Leinster-Cobbold framework to explore patterns of digital linguistic diversity. Notably, we found that countries with smaller populations tend to measure higher in digital diversity. We hypothesize the observed pattern to be driven by smaller population sizes creating lower demographic demand for digital content, resulting in lower use. Instead, a digital lingua franca offering more utility is adopted as a supplement, primarily from a political hegemon or former sovereign. In that case, high diversity might indicate lack of digital self-sufficiency, rather than sustainable multilingualism. We urge future research to test this hypothesis further, ideally also using data representing other aspects of language use, such as social media to see if the observed pattern remains consistent.
+
+The analysis demonstrated that linguistic diversity and linguistic composition represent complementary rather than competing analytical perspectives. Whereas diversity indices summarize the internal structure of individual language distributions, compositional distances quantify relationships between them. The main difference between applying JSD and phylogenetic EMD lies in the extent to which they capture political influence or linguistic similarity. As such, which measure to use depends on how one defines language and what aspects of digital language use one is interested in. The clustering presented in Figure \ref{fig:dendrograms}A might suit a sociolinguist better than Figure \ref{fig:dendrograms}B, and a linguistic typologist \textit{vice versa}. In the end, one has to consider the research question at hand: In the case of digital linguistic diversity, we see that English takes on a special role as a digital \textit{lingua franca}, and its relatedness to the languages it competes with is not necessarily of importance. For example, collapsing Serbian, Croatian, Bosnian, and Serbo-Croatian into one language might prevent us from detecting meaningful differences in digital linguistic behavior. At the same time, these categories are primarily meaningful due to their labels being predefined by Wikipedia. If the context instead were geotagged Tweets, as in \cite{Vaisanen_Jarv_Toivonen_Hiippala_2022}, the labels would stem from language identification models, which are known to be unreliable for closely related and structurally similar varieties \cite{Fedorova_Arefyev_Buljan_Helcl_Oepen_Ronningstad_Scherrer_2026}. This could severely bias JSD, making phylogenetic EMD a better measure in that context.
+
+While we have only conducted exploratory analysis, further research could utilize the temporal layering of the WikiLingDiv dataset in combination with the measures to study whether language distributions converge or diverge over time. This could be modeled as a time series using indicators such as internet-penetration rate, years of schooling, population size, digital support of official and minority languages, etc. Such an endeavor would yield further insights into not only what the digital language ecology looks like, but also how it functions. 
+
+
+\section*{Acknowledgements}
+This research was funded by WWTF (grant number ICT23-012).
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+% You can include an appendix using the following command
+\appendix
+
+\section{First Appendix Section}
+\label{appdx:first}
+
+\subsection{Rank relationship between phylogenetic and naive digital linguistic diversity}
+\label{appdx:naivs_vs_phyl_div}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{images/phyl_vs_naive_scatter.png}
+    \caption{A scatterplot displaying the relationship between naive and phylogenetic digital linguistic diversity based on Wikipedia page views in European countries. A higher rank indicates that a country measures higher in diversity compared to other countries. The black line is the identity line. Countries falling far away from the line see more rank shifts between the measures. Countries above the line are perceived as more diverse under a phylogenetic similarity-sensitive interpretation of diversity compared to the naive case.}
+    \label{fig:phyl_vs_naive_scatter}
+\end{figure}
+
+
+\subsection{Population vs Diversity}
+\label{appdx:population}
+We explore a possible relationship between country population size and digital linguistic diversity as suggested by Figure \ref{fig:div_maps} in the main text. From a mechanistic point of view, we would expect that countries with a small population present lower economic demand to develop digital resources for the commonly spoken languages, resulting in a lower supply of content and subsequent digital use of the language, pushing a higher reliance on content in foreign languages, resulting in higher measured diversity. We test this relationship by ranking all countries according to their digital linguistic diversity as measured in the main text and population estimates from 2019, i.e., the middle point of the time period on which the diversity figures are based (2015 - 2024), and correlate the ranks using Spearman's $\rho$. A visualization of the relationship is seen in Figure \ref{fig:pop_vs_div}. While there are some signs of a negative linear association, this is not significant at an alpha level of 5\% (naive diversity: $\rho$ = -0.26, $p$ = 0.051, phylogenetic diversity: $\rho$ = -0.14, $p$ = 0.29). However, we note that the countries ranking the lowest in population size exhibit quite a lot of variation in measured diversity. For example, Andorra, the Vatican City, and Monaco rank among the highest in diversity, while Jersey, Guernsey, and San Marino are among the lowest. Certainly, if the diversity is dependent on the demographic demand for content, these states all represent potential outliers, as they contribute very little to the total demand for language in their content, if the official language is shared by a much larger country. E.g., the demand for content in Italian is driven mainly by the population of Italy and not San Marino and the Vatican City. If we exclude these microstates, we instead get the relationship observed in Figure \ref{fig:pop_vs_div_no_micro}, where a very clear negative association between digital linguistic diversity and population size can be observed and measured (naive: $\rho = -0.61$, $p < 0.001$; phylogenetic: $\rho = -0.46$, $p = 0.0018$).
+
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{1\textwidth}
+        \subcaption{Naive Diversity vs Population size}
+        \includegraphics[width=\textwidth]{images/pop_vs_div.png}
+
+        
+    \end{subfigure}
+    \vfill 
+    \begin{subfigure}[b]{1\textwidth}
+        \subcaption{Phylogenetic Diversity vs Population size}
+        \includegraphics[width=\textwidth]{images/pop_vs_div_phyl.png}
+
+    \end{subfigure}
+    \caption{Scatterplots visualizing the relationship between digital linguistic diversity and population size in Europe based on the Wikipedia language edition used between 2015 and 2024. (a) employs a naive diversity, modeling all languages as equally different, while (b) accounts for the phylogenetic relatedness of the languages.}
+    \label{fig:pop_vs_div}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[a]{1\textwidth}
+        \subcaption{Naive Diversity vs Population size}
+        \includegraphics[width=\textwidth]{images/pop_vs_div_no_micro.png}
+
+    \end{subfigure}
+    \vfill
+    \begin{subfigure}[b]{1\textwidth}
+        \subcaption{Phylogenetic Diversity vs Population size}
+        \includegraphics[width=\textwidth]{images/pop_vs_div_phyl_no_micro.png}
+
+    \end{subfigure}
+    \caption{The same plot as in Figure \ref{fig:pop_vs_div}, but excluding any microstates sharing an official language with a much larger state.}
+    \label{fig:pop_vs_div_no_micro}
+\end{figure}
+
+
+
+\subsection{Clustering}
+\label{appdx:clustering}
+To find patterns among countries based on their linguistic compositional similarities, we apply hierarchical clustering as outlined in Section \ref{methods}. Specifically, we use the hclust-function from the stats-package. Each object being clustered corresponds to a country, with the distance between each pair of countries given by either the JSD of their language probability distribution or phylogenetic EMD as defined in the main text. The algorithm assigns each country to its own cluster and then iteratively joins the two most similar clusters to create a nested hierarchy of clusters. To decide on a linkage method for joining clusters, we first generate trees based on the commonly used linking methods: single, average, complete, and Ward's method. For each tree, we calculate the cophenetic distances, i.e., the height at which two countries join the same cluster in the tree, and correlate them with the original distance matrices using Pearson's $r$. A higher correlation indicates that the original distances are better preserved by the tree, and thus the clustering is of higher quality. The cophenetic correlations can be observed in Table \ref{tab:cophen_corr}, indicating that average-linkage is the most suitable method for both JSD and phylogenetic EMD.
+
+\begin{table}
+    \centering
+    \begin{tabular}{r|c|c|c|c|c}
+         Distance measure & Single  & Average & Complete & Ward \\
+         \hline
+         JSD & 0.74 & 0.90 & 0.86 & 0.68  \\
+         Phylogenetic EMD & 0.67 & 0.82 & 0.76 & 0.64 \\
+    \end{tabular}
+    \caption{Table displaying correlations between the original pairwise JSD and Phylogenetic EMD distances, and the cophenetic distances of dendrograms constructed using hierarchical clustering with different linking methods.}
+    \label{tab:cophen_corr}
+\end{table}
+
+The resulting dendrograms are displayed in Figure \ref{fig:dendrograms} in the main text. To aid analysis, we cut both trees into k clusters for increasing numbers of k from 1 to 30. For each k, we evaluate the quality of the clustering by means of the average Silhouette width and plot the value against k as seen in Figure \ref{fig:silhouette}. We then identify local maxima indicating the optimum number of clusters at that resolution, and inspect the cut dendrograms. Given the number of countries (54), we find the most suitable number of clusters to be 12 for JSD, and 13 for phylogenetic EMD, since this strikes a balance between overly large and excessively small clusters. The dendrograms cut into the respective clusters can be seen in Figures \ref{jsd_7}, \ref{jsd_18}, \ref{jsd_27}, \ref{emd_7}, \ref{emd_21}, and \ref{emd_26}.
+
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[a]{1\textwidth}
+        \subcaption{Average silhouette width for increasing number of clusters, JSD}
+        \includegraphics[width=1\linewidth]{images/silhouette_width_jsd.png}        
+        \label{f}
+    \end{subfigure}
+    \vfill
+    \begin{subfigure}[b]{1\textwidth}
+        \subcaption{Average Silhouette width for increasing number of clusters, Phylogenetic EMD}
+        \includegraphics[width=1\linewidth]{images/silhouette_width_emd.png}
+    \end{subfigure}
+    \caption{Evaluation of cluster quality when cutting the final dendrogram based on (a) JSD and (b) Phylogenetic EMD for increasing numbers of clusters. A larger average silhouette width indicates better cluster partitioning.}
+    \label{fig:silhouette}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{images/hclust_k_7.png}      
+    \caption{Resulting dendrogram based on hierarchical clustering of JSD, cut into 7 clusters.}
+    \label{jsd_7}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/hclust_k_18.png}
+    \caption{Resulting dendrogram based on hierarchical clustering of JSD, cut into 18 clusters.}
+    \label{jsd_18}
+\end{figure}
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/hclust_k_24.png}
+    \caption{Resulting dendrogram based on hierarchical clustering of JSD, cut into 24 clusters.}
+    \label{jsd_27}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/phyl_clust_7.png}
+    \caption{Resulting dendrogram based on hierarchical clustering of phylogenetic EMD, cut into 7 clusters.}
+    \label{emd_7}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/phyl_clust_21.png}
+    \caption{Resulting dendrogram based on hierarchical clustering of phylogenetic EMD, cut into 21 clusters.}
+    \label{emd_21}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/phyl_clust_26.png}
+    \caption{Resulting dendrogram based on hierarchical clustering of phylogenetic EMD, cut into 26 clusters.}
+    \label{emd_26}
+\end{figure}
+
+
+
+\end{document}

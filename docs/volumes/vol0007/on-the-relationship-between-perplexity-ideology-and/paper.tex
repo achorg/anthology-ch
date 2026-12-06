@@ -1,0 +1,427 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage[table]{xcolor}  % "table"-Option ist nötig für \cellcolor
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+
+\usepackage{subcaption}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{On the Relationship Between Perplexity, Ideology, and Sentiment in German Party Manifestos}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Thora Hagen}[
+  orcid=0000-0002-3731-6397
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Leibniz Institute for the German Language, Mannheim, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{large language models, political science, sentiment analysis, stylometric analysis, diachronic corpus}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2109}
+\pageend{2121}
+\paperorder{108}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/EXPky7D7Ldgd}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Large language models (LLMs) have become a focus of political discourse, whether through targeted prompting to assess their political bias or through the perplexity they assign to political content as a measure of fairness. We investigate the ``perplexity equals political fairness'' hypothesis \cite{lerner2026largelanguagemodelsperplexed} on the full corpus of German federal election manifestos (1949-2025, Manifesto Project \cite{manifesto2025a}) using Qwen3-8B. We find no evidence for either a directional (left-right) or a horseshoe (extremity) relationship between ideology and perplexity, and the per-party ordering we observe does not follow a left-right continuum. Instead, negativity of tone robustly predicts perplexity for manifestos from 2013-2025, but the effect does not extend to the full 1949-2025 corpus. Three stylistic alternatives (stylometric and syntactic outlier scores and lexical rarity) add no independent explanatory power: apparent effects turn out to be confounds of document length and publication era. On this corpus, then, LLM perplexity tracks negative tone rather than political ideology or style, though only within the contemporary period. We further propose sentiment as a confound candidate of LLM perplexity.
+\end{abstract}
+
+\section{Introduction: Political Fairness in Large Language Models}
+Large language models (LLMs) are increasingly consulted for political information, raising the question of whether they treat the political spectrum evenly. Existing work on the representation of politics in LLMs prompts models directly with surveys, finding a persistent left-libertarian lean \cite{feng2023pretraining,rozado2023political,hartmann2023political}. Even the companies themselves are continuously monitoring political stances of their models using surveys, showing how there is a continued steering on the development side \cite{openai2025politicalbias,anthropic2025evenhandedness}. The survey methods are however quite sensitive to how the question is asked and how responses are parsed \cite{roettger2024compass,ceron2024brittleness}. \textcite{lerner2026largelanguagemodelsperplexed} propose an alternative that sidesteps prompting and parsing. They measure the perplexity a model assigns to text political actors actually wrote, on the foundation that the model is more ``surprised'' by one party's language when that party's rhetoric is less well represented during pretraining. Across many languages of party manifestos, they find this gap does not run cleanly from left to right, but instead disadvantages certain parties unfairly.
+ 
+We test this hypothesis again: that a model's perplexity on a party's manifesto scales with a party's ideological position. We do so within a single language, country, and party system, across the full lifetime of German federal politics, using every Bundestag election manifesto from 1949 to 2025 \cite{manifesto2025a}. This lets us ask whether a fairness gap organized around ideology holds up across 76 years of one democracy, not just in the cross-sectional, cross-lingual aggregation it was originally observed in. But a null or a positive result on ideology alone would be hard to interpret if perplexity is actually driven by something that simply correlates with it. We therefore systematically test what else might explain perplexity alongside ideology: tone, stylistic and syntactic distinctiveness, document length, and publication era, treating ideology as one candidate explanation among several.
+ 
+Our findings are:
+\begin{enumerate}
+    \item Ideology does not predict perplexity; neither a directional nor an extremity relationship with RILE (a left-right scoring method of text passages) holds robustly.
+    \item Negativity of tone is a robust signal of higher perplexity. Sentiment predicts perplexity for 2013-2025 manifestos, surviving a range of controls. It is also not a repackaged ideology signal, as RILE and negativity are uncorrelated in our data. However, the negativity-perplexity relationship does not reach significance across the full 1949-2025 corpus.
+    \item Apparent stylistic effects are length and era in disguise. Lexical, stylometric, and syntactic distinctiveness show weak explanatory power for perplexity across the full historical corpus.
+\end{enumerate}
+ 
+Section~\ref{sec:related} situates our work in existing literature; Section~\ref{sec:experiments} reports the ideology, sentiment, and stylistic tests in turn; Section~\ref{sec:summary} summarizes key results and Section~\ref{sec:limitations} highlights limitations and discusses what these results imply for future work.
+
+\section{Related Work}
+\label{sec:related}
+\subsection{Perplexity as a Probe of Political Fairness}
+This paper revisits a specific proposal: that a language model's perplexity on a party's manifesto can serve as a measure of political fairness. \textcite{lerner2026largelanguagemodelsperplexed} formalise this directly: if a model is more ``surprised'' by one party's language than another's, that party's rhetoric is less well represented in what the model learned during pretraining, and the resulting perplexity gap is itself a fairness gap. Testing this across many languages, they find the gap does not run from left to right, but instead concerns certain parties (social democratic performs best, right to far right performs worse).
+
+Whether perplexity can carry this interpretive weight depends on a prior question: what does perplexity track in the first place? Perplexity is comparable across models only when they share a vocabulary \cite{jurafskymartin2025slp3}, and even with length normalization it remains sensitive in practice to a text's length and surface form \cite{wang2023perplexityplmunreliableevaluating,miaschi-etal-2021-makes}. Before a perplexity gap between parties can be read as a fairness gap, these sources of variation have to be ruled out. The rest of this section reviews the state of the art we draw on to do exactly that, which includes research on political ideology and party manifestos, on sentiment and tone in political text, and on computational stylometry.
+ 
+\subsection{Political Ideology and Party Manifestos}
+One candidate explanation for any perplexity gap is political ideology. Manifestos are a reliable testbed for this because every party produces one, in comparable form, at every election. The texts underlie saliency theory, the idea that parties compete more by choosing which issues to emphasise than by disagreeing on them \cite{budgefarlie1983}. The Manifesto Project's RILE coding scheme, a scale we use in Section~\ref{sec:experiments}, was created to put a concrete number to a statement's left or right leaning position  \cite{Budge2013,BudgeLaver1992}. A reanalysis of RILE focused on Germany challenges this approach however by separating issues parties genuinely disagree on from issues every party claims to support but competes over on competence, and finds that German parties end up in noticeably different left-right positions than standard RILE gives them \cite{franzmannkaiser2006}.
+ 
+\subsection{Sentiment and Tone in Political Text}
+A second candidate, independent of ideology, is tone. Tone in German political language specifically has been studied and validated as its own measurable dimension \cite{rauh2018sentimentdictionary}, and its relationship to party position is not settled. The AfD has been shown to use significantly more negative emotional rhetoric than mainstream German parties according to \textcite{valentimwidmann2021radicalright}; however a larger study across seven parliaments and manifestos finds no consistent link between tone and ideology at all, but instead hints at a negative correlation between the right and negative tone for Germany specifically \cite{pipal2024tone}.
+ 
+\subsection{Computational Stylistics in Political Text}
+A third candidate is that a manifesto's language is simply unusual in style (based on the surface form findings \cite{wang2023perplexityplmunreliableevaluating}) and that this, rather than anything else, is what perplexity is picking up on. In this paper, we measure this with Burrows's Delta \cite{burrows2002delta}. Delta was originally built for authorship attribution, but it has since been used directly on party political text. \textcite{boratyn2023machinelearningstatisticalapproaches} compare several text-similarity measures, including stylometric ones, across European party programmes, and find that stylistic similarity is a promising but only partial predictor of how similar parties are judged to be by other measures, such as expert surveys or voting records. This is why we also take surface form and style as one of our candidate explanations.
+
+\section{Experiments}
+\label{sec:experiments}
+\subsection{Data and Method}
+\label{subsec:method}
+
+We source all German party manifestos (1949-2025) from the Manifesto Project \cite{manifesto2025a}.  The Manifesto Project provides comprehensive, systematically collected party manifestos across countries and elections, making it a widely used resource for comparative political text analysis. Our final corpus comprises 89 manifestos from six parties (Die Linke, Die Gr\"unen, SPD, FDP, Union, and AfD). For documents from 1998 onwards in Germany's case, the Manifesto Project already provides pre-processed manifestos that are chunked into segments, with each chunk assigned one of seven topical domains. For manifestos that had not undergone structural annotation and revision already, we performed additional manual post-processing. This involved adding section boundaries, fixing OCR errors, and resolving some structural inconsistencies that likely resulted from prior automated processing. These manual interventions aimed at creating linguistically homogeneous documents.
+
+We then calculate perplexity scores of the party manifestos using one open-weights model, Qwen3-8B \cite{qwen3technicalreport}.\footnote{We use the instruction-tuned checkpoint because the fairness question we take up concerns the models people actually consult for political information, and those are deployed in instruction-tuned form. Scoring the base model would answer the question about pretraining alone. \cite{lerner2026largelanguagemodelsperplexed} likewise report comparable results for base and instruction-tuned checkpoints. We still re-calculated all core analyses under Qwen3-8B-Base and the RILE null, the significance of sentiment, and its survival of controls all hold, so none of the results reported here depends on preference tuning.} Perplexity measures how well a language model predicts a given text (the average number of equally likely choices the model considers plausible at each position). Formally, it is defined as the exponential of the average negative log-likelihood (NLL) the model assigns to each token given its preceding context.
+Rather than scoring every sentence or segment in isolation, we slide a 2048-token context window across the entire document with a 1024-token stride, so every token (past an initial 128-token burn-in) is predicted using preceding document context.\footnote{Sliding-window perplexity replicated directly from \url{https://huggingface.co/docs/transformers/perplexity}.} Take a token $x_t$ at position $t$ in the document: we locate the context window $k$ it falls into and ask the model to predict $x_t$ from everything it has seen since the start of that window, $x_{b_k+1}, \ldots, x_{t-1}$:
+
+\begin{equation}
+\mathrm{NLL}(x_t) \;=\; -\ln p_\theta\!\left(x_t \,\middle|\, x_{b_k+1}, \ldots, x_{t-1}\right),
+\qquad t \text{ scored in window } k.
+\label{eq:nll-token}
+\end{equation}
+
+To reduce this to a single perplexity score per document, we average first in NLL space, over all $N_{\mathrm{scored}}$ tokens scored in the document (excluding the first $D=128$ burn-in tokens), and only then exponentiate at the end to obtain our document-level perplexity (PPL):
+
+\begin{equation}
+\mathrm{NLL}_{\mathrm{doc}} \;=\; \frac{1}{N_{\mathrm{scored}}} \sum_{t=D+1}^{n} \mathrm{NLL}(x_t),
+\qquad
+\mathrm{PPL}_{\mathrm{doc}} \;=\; \exp\!\left(\mathrm{NLL}_{\mathrm{doc}}\right),
+\label{eq:ppl-doc}
+\end{equation}
+
+where $n$ is the total number of tokens in the document. We denote this in the following as PPL (SW method) for marking the sliding window. See the perplexity scores for each manifesto in each election year in Figure~\ref{fig:bigtimeline}. 
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.99\linewidth]{images/img1.pdf}
+    \caption{Sliding-window perplexity of every party's manifesto for all election years. Organized from left to right (top to bottom in the legend): Die Linke = Left, Die Grünen = Greens, SPD = Social Democrats, FDP = Liberal Democrats, Union = Christian Democrats, AfD = Alternative for Germany.}
+    \label{fig:bigtimeline}
+\end{figure}
+
+For direct comparison, we also replicate a scoring variant closer to \textcite{lerner2026largelanguagemodelsperplexed}'s original method: each segment is scored on its own, with no preceding document context at all, rather than within the sliding window described above. We denote this PPL (L\&Y method). Lacking any preceding context, cold-start scoring is more exposed to the length- and surface-form-driven noise discussed in Section~\ref{sec:related}; comparing PPL (SW method) against PPL (L\&Y method) on the same corpus lets us ask whether a given result depends on this scoring choice. We rely on PPL (SW method) as our primary measure throughout the paper, using PPL (L\&Y method) only for this initial comparison. Cold-start scoring denies the model any context, which conflates ``hard to predict'' with ``short or under-contextualized'' and is therefore a poor match for document-level regressions as it is generally more sensitive to length. \textcite{lerner2026largelanguagemodelsperplexed} stratified their corpus to counter this effect, but because our document-level corpus is much smaller, that is not possible and we resort to different scoring.
+
+
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+ & Linke & Grüne & SPD & FDP & Union & AfD \\
+\midrule
+PPL (L\&Y method)
+  & \cellcolor{red!20!green!55!white}15.49
+  & \cellcolor{red!40!green!55!white}15.54
+  & \cellcolor{red!0!green!55!white}14.77
+  & \cellcolor{red!80!green!55!white}16.49
+  & \cellcolor{red!60!green!55!white}15.66
+  & \cellcolor{red!100!green!55!white}16.54 \\
+PPL (SW method)
+  & \cellcolor{red!60!green!55!white}7.41
+  & \cellcolor{red!100!green!55!white}7.81
+  & \cellcolor{red!0!green!55!white}7.09
+  & \cellcolor{red!20!green!55!white}7.16
+  & \cellcolor{red!40!green!55!white}7.25
+  & \cellcolor{red!80!green!55!white}7.58 \\
+\bottomrule
+\end{tabular}
+\caption{Per-party PPL under Qwen3-8B (2013-2025). $n = 4$ manifestos per party (2013, 2017, 2021, 2025). Color scale is rank-based per row (green = lowest rank/least perplexing, red = highest rank/most perplexing).}
+\label{tab:party_bpc_ppl}
+\end{table}
+
+\subsection{Does Political Position Predict Perplexity?}
+
+We first test whether our observed perplexity correlates with RILE \cite{Budge2013}. RILE was computed from the percentage shares of a document's quasi-sentences coded into 13 fixed ``right'' categories (e.g., military: positive, free enterprise, traditional morality: positive) minus 13 fixed ``left'' categories (e.g., anti-imperialism, planned economy, welfare state expansion). It is directly annotated in the Manifesto Project (see mean RILE scores per party in Appendix Table \ref{tab:party_averages}).
+
+We test a directional hypothesis (perplexity rises with RILE) and a horseshoe hypothesis (perplexity rises with ideological extremity, $|\text{RILE}|$). We restrict this test to 2013–2025 ($n=24$) because it is the only period in which all six parties (including far-right AfD) are simultaneously represented, so the RILE spectrum actually spans both poles equally, and because it can be reliably compared to \textcite{lerner2026largelanguagemodelsperplexed} who also used a contemporary corpus (2018-2025). Neither holds robustly (see Table~\ref{tab:rile_ppl}). Horseshoe fails under both scoring methods ($p>0.35$), and directional reaches significance only under cold-start scoring ($p=0.042$) but not ours ($p=0.89$), which is too fragile to report as a real effect on $n=24$. 
+This null result echoes Lerner and Yvon's \cite{lerner2026largelanguagemodelsperplexed} re-reading of their findings -- ``the political fairness of LLMs is not gradual.'' Our data hint at very similar patterns: social-democratic (SPD) scores lowest throughout, right-wing and far right (Union, AfD) score relatively high, and Greens also exhibit a quite high perplexity (compare Table~\ref{tab:party_bpc_ppl} with Table 3 in \cite{lerner2026largelanguagemodelsperplexed}).
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lccc ccc}
+\toprule
+& \multicolumn{3}{c}{Directional (RILE)} & \multicolumn{3}{c}{Horseshoe ($|$RILE$|$)} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+Metric & coef. & $p$ & $R^2$ & coef. & $p$ & $R^2$ \\
+\midrule
+PPL (SW method) & $+0.00007$ & $0.893$ & $0.001$ & $+0.00076$ & $0.358$ & $0.039$ \\
+PPL (L\&Y method) & $\mathbf{+0.00198}$ & $\mathbf{0.042}$ & $\mathbf{0.175}$ & $-0.00002$ & $0.991$ & $0.000$ \\
+\bottomrule
+\end{tabular}
+\caption{Does perplexity scale with political position? Document-level
+regressions, 2013-2025 ($n=24$). Directional: $\log(\text{PPL}) \sim
+\text{RILE}$. Horseshoe: $\log(\text{PPL}) \sim |\text{RILE}|$.}
+\label{tab:rile_ppl}
+\end{table}
+
+\textcite{lerner2026largelanguagemodelsperplexed} frame perplexity gaps between parties as a question of political fairness. That framing survives their own null finding on a left-right gradient: a fairness gap doesn't need to run left-to-right to be a gap. However, we ask whether fairness is actually the underlying issue or whether more variables account for the perplexity of a party manifesto in an LLM.
+
+\subsection{Does Sentiment Predict Perplexity?}
+If political identity itself carries little independent signal, the more promising candidate is the emotional stance a text takes, regardless of who is speaking. We measure sentiment using german-sentiment-bert \cite{guhr-etal-2020-training}, a classifier trained specifically for German that assigns each segment a probability of being negative, neutral, or positive. For a document with segments $s_1, \ldots, s_m$, we take $P_{\mathrm{neg}}(s_i)$, the model's assigned probability that segment $s_i$ is negative, and average it across all $m$ segments to obtain a document-level negativity score:
+\begin{equation}
+\overline{P}_{\mathrm{neg}} \;=\; \frac{1}{m} \sum_{i=1}^{m} P_{\mathrm{neg}}(s_i).
+\label{eq:mean-negative}
+\end{equation}
+
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Sample & $n$ & coef. & $p$ & $R^2$ \\
+\midrule
+2013-2025, SW method  & 24 & $+2.908$ & $\mathbf{0.0033}$ & $0.331$ \\
+2013-2025, L\&Y method & 24 & $+5.405$ & $\mathbf{0.0006}$ & $0.425$ \\
+1949-2025, SW method & 89 & $+0.173$ & $0.125$ & $0.027$ \\
+\bottomrule
+\end{tabular}
+\caption{Does negativity of tone predict perplexity? Document-level
+regressions, $\log(\text{PPL}) \sim \text{mean\_negative}$.}
+\label{tab:sentiment_ppl}
+\end{table}
+
+All mean $\overline{P}_{\mathrm{neg}}$ per party can be found in Appendix Table \ref{tab:party_averages}. For the contemporary corpus (2013-2025), negativity of tone is a strong and robust predictor of perplexity (see Table \ref{tab:sentiment_ppl}). Under our sliding-window scoring, a document's mean negative score enters positively and significantly ($p=0.0033$), explaining roughly a third of the variance in $\log(\text{PPL})$ ($R^2=0.331$). This is also not an artifact of our scoring choice. Under the cold-start L\&Y method the effect is stronger still ($p=0.0006$). A full robustness battery confirming our results (including segment-level regressions, fixed effects, and permutation tests) can be found in Appendix Table~\ref{tab:robustness_final}.
+
+This relationship, however, is specific to the present. Extending the identical regression to the full 1949-2025 corpus ($n=89$) collapses it, the model loses significance ($p=0.125$). Figure~\ref{fig:sentiment_comparison} shows the contrast directly, a clear positive slope for the contemporary corpus (panel (a)) that flattens to noise across the full timeline (panel (b)). Estimating the relationship separately for 1949-2012 ($n=65$) yields a coefficient (coef$=0.154$, $p=0.224$) nearly identical to the pooled 1949-2025 estimate, ruling out both a historical sign reversal and a pooling artifact.
+
+\begin{figure}[tbp]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/img2.pdf}
+    \caption{2013-2025 ($n=24$)}
+    \label{fig:sentiment_2013}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/img3.pdf}
+    \caption{1949-2025 ($n=89$)}
+    \label{fig:sentiment_allyears}
+\end{subfigure}
+\caption{Negativity of tone against perplexity, contemporary vs. full historical corpus. The relationship is significant for 2013-2025 but does not hold across the full 1949-2025 corpus.}
+\label{fig:sentiment_comparison}
+\end{figure}
+
+As a final check, we verify that negativity and RILE are uncorrelated at the segment and document level, for both the directional measure and ideological extremity (see Appendix Table~\ref{tab:rile_sentiment_corr}). Sentiment and political position are independent dimensions of these texts; the tone effect documented above is not a proxy for the ideological null result. Jointly modeling sentiment with RILE confirms this for both the directional measure and ideological extremity, in both periods. Adding RILE in either form leaves sentiment's coefficient and significance essentially unchanged (2013-2025), or shifts it only within the range already attributable to noise at $n=89$ without reaching significance (1949-2025). RILE itself never approaches significance in either specification ($p>0.16$ throughout), ruling out political position as a hidden driver behind the results.
+
+\subsection{Style and Confounders}
+We further test whether other factors may explain the perplexity measures of the larger corpus. We use a stylometric outlier score, a syntactic outlier score, and a word rarity score to approximate the intuition that perplexity is highly dependent on surface level textual features rather than actual content.
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{llrrl}
+\toprule
+Period & Predictor & coef. & $p$ & \\
+\midrule
+\multirow{4}{*}{2013-2025 ($n=24$) ``small''}
+ & Stylometric outlier score   & $-0.576$ & $0.306$ & \\
+ & Word rarity             & $+0.176$ & $0.117$ & \\
+ & Syntactic (POS) outlier & $+0.725$ & $0.285$ & \\
+ & Sentiment               & $+2.196$ & $\mathbf{0.049}$ & \\
+\cmidrule(lr){2-5}
+ & \multicolumn{3}{l}{$R^2=0.435$, overall model $p=0.023$} & \\
+\midrule
+\multirow{4}{*}{1949-2025 ($n=89$) ``large''}
+ & Stylometric outlier score   & $+1.065$ & $0.057$ & \\
+ & Word rarity             & $+0.010$ & $0.930$ & \\
+ & Syntactic (POS) outlier & $+0.374$ & $0.360$ & \\
+ & Sentiment               & $+0.102$ & $0.366$ & \\
+\cmidrule(lr){2-5}
+ & \multicolumn{3}{l}{$R^2=0.116$, overall model $p=0.033$} & \\
+\bottomrule
+\end{tabular}
+\caption{Combined model: all three stylistic measures plus sentiment
+jointly predicting $\log(\text{PPL})$ (SW method).}
+\label{tab:combined_model_ours}
+\end{table}
+
+\paragraph{Stylometric outlier score}
+Using R's stylo package \cite{article}, we compute the pairwise Cosine Delta distance matrix using all 89 party manifestos (1,500 most frequent words). We produce a manifesto's ``stylometric outlier score'' via the average distance of one document to every other document in the matrix. A higher score means its word-usage profile is unlike everyone else's.
+\paragraph{Syntactic (POS) outlier score}
+We run each document through a German POS tagger\footnote{\url{https://spacy.io/}} and count sequences of three consecutive tags (POS trigrams). Each document becomes a vector of relative frequencies over these trigram types, capturing sentence-structure/grammar patterns. We use the same cosine-distance procedure as in the stylometric approach to produce a syntactic outlier score.
+\paragraph{Word rarity score} 
+Instead of comparing manifestos to each other, we compare each manifesto's vocabulary to general German usage, using the wordfreq package's Zipf frequency scale.\footnote{\url{https://github.com/rspeer/wordfreq}} Every word in a manifesto is graded accordingly, and we calculate the negative token-weighted average across the whole document.
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+Specification & $R^2$ & Model $p$ & $p$ stylo outlier & $p$ rarity & $p$ POS & $p$ sentiment \\
+\midrule
+Combined model ``large'' & $0.116$ & $0.033$ & $0.057$ & $0.930$ & $0.360$ & $0.366$ \\
++ log\_tokens          & $0.117$ & $0.062$ & $0.361$ & $0.902$ & $0.569$ & $0.411$ \\
++ log\_tokens + year   & $0.387$ & $0.072$ & $0.896$ & $0.869$ & $0.884$ & $0.223$ \\
+\bottomrule
+\end{tabular}
+\caption{Length/year confound check for the combined model ``large'', 1949-2025
+($n=89$).}
+\label{tab:confound_combined}
+\end{table}
+
+\medskip
+\noindent
+Table~\ref{tab:combined_model_ours} enters all three stylistic scores alongside sentiment in a single model, separately for the contemporary and full corpora. For 2013-2025 the picture from the sentiment regressions above is unchanged.
+Sentiment remains the only significant predictor ($p=0.049$), while none of the stylometric, syntactic, or lexical-rarity scores reaches significance (smallest $p=0.117$).
+Across the full 1949-2025 corpus the stylistic measures fare no better. Of the three style scores only the stylometric outlier score approaches conventional significance ($p=0.057$); word rarity and the syntactic outlier score do not contribute ($p=0.930$ and $p=0.360$).
+
+This marginal effect does not survive scrutiny. Table~\ref{tab:confound_combined} adds document length ($\log$ tokens) and election year to the combined model in turn. Length alone pushes the stylometric outlier score from $p=0.057$ to $p=0.361$; adding year as well drives it to $p=0.896$ and the overall model itself slips below significance (model $p=0.072$). The apparent stylistic distinctiveness of the historical manifestos is, on inspection, a reflection of how long they are and when they were written.
+
+Sentiment behaves differently, however. Table~\ref{tab:confound_sentiment} runs the parallel check for the contemporary tone effect: adding length and year barely moves the coefficient ($+2.908 \rightarrow +3.346$) and leaves it comfortably significant throughout ($p \leq 0.0051$ across all specifications). This reinforces the assumption that (for the contemporary corpus at least) negativity is a genuine and independent correlate of perplexity.
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Specification & coef. & $p$ sentiment & $R^2$ & Model $p$ \\
+\midrule
+Sentiment only model                & $+2.908$ & $\mathbf{0.0033}$ & $0.331$ & $0.0033$ \\
++ log\_tokens        & $+2.901$ & $\mathbf{0.0051}$ & $0.331$ & $0.015$ \\
++ log\_tokens + year & $+3.346$ & $\mathbf{0.0049}$ & $0.415$ & $0.064$ \\
+\bottomrule
+\end{tabular}
+\caption{Length/year confound check for sentiment alone, 2013-2025
+($n=24$), SW method.}
+\label{tab:confound_sentiment}
+\end{table}
+
+\section{Summary and Discussion of Results}
+\label{sec:summary}
+
+This paper set out to test the political-fairness hypothesis of \textcite{lerner2026largelanguagemodelsperplexed} with a narrower but deeper design: a single language and model, extended across the full 76-year history of German federal politics rather than a cross-sectional snapshot, with confounders for length, era, style, and sentiment. We agree on the central finding: a perplexity gap between parties exists, and the specific asymmetry \textcite{lerner2026largelanguagemodelsperplexed} report (social democrats scoring lowest, right to far-right scoring highest) mostly replicates for isolated German manifestos. We disagree on the framing, however. What robustly predicts the gap is tone, not ideological fairness. Negative sentiment predicts higher perplexity for 2013-2025 manifestos, survives length and year controls, and is not a proxy for ideology. The independence of ideology and sentiment is consistent with \textcite{pipal2024tone}. The sentiment effect does not hold across the full 1949-2025 corpus, so it is not a timeless property. For computational humanities more generally, our study reveals that model-derived measures on diachronic corpora -- perplexity and stylometric distance alike -- are confounded by document length and period, which have to be modelled rather than assumed away.
+
+As a final check, to test whether this is specific to political text or a general property of the model, we briefly replicate the analysis on 500 German Amazon product reviews \cite{keung-etal-2020-multilingual} (100 per star rating), scoring perplexity with the same Qwen3-8B SW method and sentiment as classified by german-sentiment-bert \cite{guhr-etal-2020-training} and the reviews' star ratings as an external ground truth. Negativity of tone predicted perplexity with both sentiment measures ($p=0.017$ and $p=0.004$). This cross-domain replication suggests the tone effect is not an artifact of the manifesto corpus, but a more general property of how the model processes negatively valenced language.
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+Our design trades breadth for depth. Rather than surveying many models, we test what perplexity tracks on a single model, within one language and party system, across 76 years and under a battery of confound controls. This is a deliberate choice: the question we take up is what perplexity measures, not how measurements differ across models. We have already varied two dimensions beyond the core analysis without the sentiment effect breaking. It holds on a base as well as an instruction-tuned checkpoint (Section \ref{subsec:method}), and on product reviews as well as manifestos (Section \ref{sec:summary}). What remains untested is generalization across model families, sizes, and languages, which would establish whether the sentiment finding is a property of Qwen3-8B specifically or of language models more broadly. If it proves stable, the implications extend beyond political text: perplexity is widely used as a proxy for text quality despite being unreliable \cite{wang2023perplexityplmunreliableevaluating} and sensitive to surface form \cite{miaschi-etal-2021-makes}, and our results would add negative sentiment to that list of confounds.
+
+Why negativity raises perplexity is unclear, but a possible candidate is frequency. Negative words and expressions are known to be rarer than positive ones across human language generally \cite{dodds2015positivitybias}, which would make them less predictable to a model regardless of domain, consistent with our own cross-domain result. Whether this fully accounts for the effect, or something more specific to evaluative language is also at work, is open for future work. A separate caveat applies to the historical null: german-sentiment-bert was trained on contemporary German, not historical text, so measurement error on older manifestos would attenuate the coefficient in just the way we observe. We therefore cannot cleanly separate a genuine absence of the effect from degraded measurement. The year-perplexity relationship is likewise unexplained. It likely reflects training data availability; contemporary German text is better represented in pretraining. Future work could test which specific textual features actually drive this effect.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\newpage
+\appendix
+
+\section{Appendix} \label{appdx:first}
+
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+\begin{table}[ht]
+\centering
+\begin{tabular}{llrrr}
+\toprule
+Period & Party & $n$ (manifestos) & Mean RILE & Mean $\overline{P}_{\mathrm{neg}}$ \\
+\midrule
+\multirow{6}{*}{2013-2025}
+ & Die Linke (Left) & 4 & $-38.29$ & $0.026$ \\
+ & Die Grünen (Greens) & 4 & $-18.64$ & $0.019$ \\
+ & SPD (Social Democrats)       & 4 & $-21.53$ & $0.011$ \\
+ & FDP (Liberal Democrats)       & 4 & $+7.43$  & $0.013$ \\
+ & Union (Christian Democrats)     & 4 & $+6.17$  & $0.015$ \\
+ & AfD (Alternative for Germany)       & 4 & $+17.44$ & $0.020$ \\
+\midrule
+\multirow{6}{*}{1949-2025}
+ & Die Linke (Left) & 10 & $-31.68$ & $0.019$ \\
+ & Die Grünen (Greens) & 12 & $-17.66$ & $0.022$ \\
+ & SPD (Social Democrats)       & 21 & $-15.05$ & $0.027$ \\
+ & FDP (Liberal Democrats)       & 21 & $+3.48$  & $0.054$ \\
+ & Union (Christian Democrats)     & 21 & $+10.94$ & $0.017$ \\
+ & AfD (Alternative for Germany)       & 4  & $+17.44$ & $0.020$ \\
+\bottomrule
+\end{tabular}
+\caption{Mean RILE and mean negative sentiment by party.}
+\label{tab:party_averages}
+\end{table}
+
+\begin{table}[ht]
+\small
+\centering
+\begin{tabular}{llrrr}
+\toprule
+Predictor & Period & $n$ & Pearson $r$ & Spearman $r$ \\
+\midrule
+\multicolumn{5}{l}{\textit{Segment level}} \\
+RILE (directional)          & 2013--2025 & 17{,}862 & $-0.027$ & $-0.032$ \\
+RILE (directional)          & 1949--2025 & 30{,}768 & $-0.028$ & $-0.041$ \\
+$|\text{RILE}|$ (extremity) & 2013--2025 & 17{,}862 & $+0.045$ & $+0.024$ \\
+$|\text{RILE}|$ (extremity) & 1949--2025 & 30{,}768 & $+0.043$ & $+0.034$ \\
+\midrule
+\multicolumn{5}{l}{\textit{Document level}} \\
+RILE (directional)          & 2013-2025 & 24 & $0.105$ & $-0.002$ \\
+RILE (directional)          & 1949-2025 & 89 & $0.172$ & $-0.170$ \\
+$|\text{RILE}|$ (extremity) & 2013-2025 & 24 & $0.100$ & $0.293$ \\
+$|\text{RILE}|$ (extremity) & 1949-2025 & 89 & $0.116$ & $0.277$ \\
+\bottomrule
+\end{tabular}
+\caption{No correlation between RILE and negative sentiment, at
+both the segment and document level. Both the directional measure
+(RILE) and ideological extremity ($|\text{RILE}|$) are shown for each
+period.}
+\label{tab:rile_sentiment_corr}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{llrrc}
+\toprule
+Predictor & Test & Statistic & $p$ & Sig. (5\%) \\
+\midrule
+\multirow{6}{*}{RILE (directional)}
+ & Segments, + domain FE               & $-0.045$ & $0.334$ & \\
+ & Segments, + domain FE + party FE     & $+0.328$ & $0.072$ & \\
+ & Documents, no party FE            & $+0.002$ & $0.974$ & \\
+ & Documents, + party FE             & $+0.227$ & $0.337$ & \\
+ & Documents, permutation test       & $+0.037$ & $0.865$ & \\
+ & Segments, cluster-permutation     & $-0.016$ & $0.789$ & \\
+\cmidrule(lr){1-5}
+ & \textbf{Total} & \multicolumn{3}{l}{\textbf{0/6 tests significant}}  \\
+\midrule
+\multirow{6}{*}{Sentiment}
+ & Segments, + domain FE                        & $+0.211$ & $<0.0001$ & \checkmark \\
+ & Segments, + domain FE + party FE              & $+0.204$ & $<0.0001$ & \checkmark \\
+ & Documents, no party FE           & $+3.346$ & $0.005$   & \checkmark \\
+ & Documents, + party FE                      & $+3.013$ & $0.012$   & \checkmark \\
+ & Documents, permutation test                & $+0.565$ & $0.004$   & \checkmark \\
+ & Segments, cluster-permutation               & $+0.211$ & $0.006$   & \checkmark \\
+\cmidrule(lr){1-5}
+ & \textbf{Total} & \multicolumn{3}{l}{\textbf{6/6 tests significant}}  \\
+\bottomrule
+\end{tabular}
+\caption{Full robustness battery, SW method perplexity throughout, 2013-2025. RILE battery tests the directional hypothesis only. Document-level rows include log\_tokens and year as controls. \emph{Segments} = CMP policy-domain-coded text chunks within a manifesto; \emph{FE} = fixed effects (a separate intercept per category) for CMP domain and/or party, so the coefficient is estimated only from variation left over after removing those group averages; \emph{Documents} = full manifestos ($n=24$); \emph{permutation test} / \emph{cluster-permutation} = model-free checks that randomly reshuffle RILE/sentiment values across documents and compare the observed statistic to this null distribution.}
+\label{tab:robustness_final}
+\end{table}
+
+
+\end{document}

@@ -1,0 +1,918 @@
+% !TeX program = xelatex
+%
+%
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+%
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+
+% ADD your own packages using \usepackage{}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{csquotes}
+\usepackage{subcaption}
+
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{When Is a Band a Sinking Ship: A Ship of Theseus Analysis of Membership Replacement and Band Survival}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Edward Abel}[
+  orcid=0000-0002-3694-5116,
+  email=abel@sdu.dk,
+  corresponding=true
+]
+
+\author[2]{Andrew Goddard}[
+ orcid=
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[3]{Peter Smith}[
+ orcid=
+]
+
+\author[2]{John Hall}[
+ orcid=
+]
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors.
+\affiliation{1}{University of Southern Denmark, Odense, Denmark}
+\affiliation{2}{University of Sunderland, Sunderland, United Kingdom}
+\affiliation{3}{Independent Researcher}
+
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+%
+\keywords[eng]{Ship of Theseus, band membership, survival analysis, MusicBrainz, cultural analytics}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+%
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1967}
+\pageend{1996}
+\paperorder{99}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/JxA3LBBHIhb8}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+\AtEveryBibitem{%
+  \clearfield{issn}%
+  \clearfield{isbn}%
+  \iffieldundef{doi}{}{\clearfield{url}}%
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+%TC:ignore
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+The Ship of Theseus paradox asks whether an object remains the same object once all its parts have been replaced. In a music band the parts are people: line-ups may turn over one member at a time, sometimes until none of the founders remain, and every change can be dated. Utilising a curated dataset of musical band membership records, we operationalise the paradox, asking whether a band remains the same band if all its founding members have gone. We partition bands into a spectrum of five ordered classes, based on their membership data and the share of the founding line-up still active. Unsupervised clustering, run on the same features without sight of our defined set of classes, recovers the stable and high-turnover ends of the spectrum but never isolates the middle: partial retention is a position on it rather than a kind of band. Of the bands our measure can place, one in five has replaced its founding line-up entirely, becoming a \textit{Ship of Theseus band}, and survival analysis yields three further findings. One, fully replaced bands dissolve at roughly four times the rate of fully stable ones at any given age, undiminished by adjustment for genre. Two, genre and line-up composition nonetheless predict survival in different parts of a band's life: the vast majority of dissolutions occur before age fifteen, where genre discriminates and composition does not, while composition separates only among the bands that last beyond it. Three, the tempo of departures matters independently of their extent: bunched departures carry a raised hazard, but not monotonically, since a single-year mass exodus is the worst outcome of all. Survival turns not so much on how much of a band has been replaced as on whether the last of it has gone.
+\end{abstract}
+%TC:endignore
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}\label{sec:Introduction}
+
+The Ship of Theseus paradox, posed by Plutarch, asks whether a ship whose every wooden plank has been replaced
+slowly over time is still the same ship \cite{Levin2019IntroductionTheseus}. %
+%
+In this paper we take up the same question for musical bands: if a band replaces every member it once had, is it still the same band? Bands are the more demanding case, because the parts are people: they do not merely occupy a position in a structure but contribute something specific to it, and some are not replaceable in the way a plank is \cite{Baxter-Moore2024BandMusic}. Has a band that has changed every member changed everything the audience actually hears, or is its persistence a matter of more than who currently constitutes it \cite{Terrone2017TheFiles}?
+
+Some bands persist anyway. Some acquire an identity that seems to outlive any particular line-up, a name with commercial value of its own, capable of touring long after the people who made it are gone. What is at stake there is authenticity as much as identity: whether a group trading under a name is the thing audiences take it to be \cite{Behr2015JoinReappraised, Bross2019TheseusIdentity}. This is Theseus's question asked of an entity that answers it in public rather than in thought experiment, and answers it measurably, because band membership is documented: who joined, when they left, and whether the band itself has ended.
+
+Moreover, two bands may reach the same position, with not one founding member left, but by different routes, one losing members steadily across three decades, the other losing all of them in a single year. The extent of replacement is the same; the experience of it is not, and there is no reason to assume the two end in the same place.
+
+This paper therefore asks three things of every band: \textit{how far} replacement went, \textit{how it was paced}, and \textit{what became of the band afterwards}. That is, whether a band can be wholly remade and carry on for decades, or whether reaching that point is itself the end. From a curated dataset of bands' membership histories, a deterministic classification places each band on a spectrum based on its founding retention, an unsupervised clustering run without sight of those class labels tests it, and survival analysis asks what becomes of bands at each position.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Background and Literature Review}
+
+\noindent\textbf{The Ship of Theseus.} The puzzle is among philosophy's oldest treatments of identity and change: if every plank of a ship is replaced over time, is it still the same ship \cite{Gallois2005IdentityTime}? It has generated a substantial literature on how composite objects persist through part-replacement, from competing perdurantist and stage-theoretic accounts \cite{Lewis2006OnWorlds,Hawley2006HowPersist} to applications spanning architectural authenticity and the formal logic of the ``two ships'' variant \cite{Bross2019TheseusIdentity,Dranseika2024TwoTheseus,Levin2019IntroductionTheseus}. A smaller strand extends it from physical objects to social collectives: Terrone applies it directly to bands, tracking identity through personnel change via the ``mental files'' observers maintain \cite{Terrone2017TheFiles}, while List and Pettit treat collectives as persisting agents independent of momentary membership \cite{List2011GroupAgents}.
+
+\noindent\textbf{Bands as identity-bearing entities.} A parallel literature treats bands themselves as identity-bearing social units, examining the interpersonal cohesion that holds a lineup together \cite{Baxter-Moore2024BandMusic}, the organizational pressure that keeps members identifying with the collective \cite{Arditi2020WereBands}, and the constructedness of the authenticity bands are assumed to carry \cite{Behr2015JoinReappraised}. Ralston's treatment of KISS is the closest single-band precedent for our Discussion: identity survives turnover through a succession of masked stage personas rather than the performers themselves \cite{Ralston2020KissGoodbye}. Where a band's name becomes a commercial asset, identity is litigated directly, a 1999 ruling on ``The Drifters'' turned on whether catalogue exploitation preserves trademark rights absent any original member \cite{Marshak1999Treadwell,Soocher2018BIGNAMES,Cooke2024BehindTrademark}.
+
+\noindent\textbf{Quantifying band membership.} A smaller body of work quantifies band membership directly. The closest existing precedent is Farvaque's study of over 6,000 rock bands, which tests whether member turnover predicts chart success and finds that it does, positively \cite{Farvaque2024ForSuccess}; Phillips and Strachan similarly track charting bands against members who went solo to argue the band remains a resilient organizational form despite turnover \cite{Phillips2016BreakingMusic}. Both studies, however, measure economic success rather than survival, use no founding-lineup concept, and are smaller than our corpus. A related economics literature treats band formation and creative output through incomplete-contract theory \cite{Ceulemans2011RockCreativity} and resource allocation among members \cite{Balestrino2011IBands1}, without empirical membership data. MusicBrainz's relational data has itself been a research object before, modelling influence between artists \cite{Xue2018ModelingData}, though not membership persistence. Older sociological work examined band structure directly, but at the scale of one or two local bands \cite{Groce1990JustRoll,Groce1988ABands}. A separate network-science literature treats musicians as nodes in collaboration graphs, jazz sidemen, Broadway creative teams, and jazz/hip-hop topology \cite{Gleiser2003CommunityJazz,Uzzi2005CollaborationProblem,Gienapp2021TopologicalHop}, but studies collaboration between musicians, not persistence within a single named band. Set-list variety across artists and genres has also been studied computationally \cite{AbelGoddard2024Setlists}. Where this body of work asks whether turnover predicts success, we ask whether losing a founding lineup predicts survival at all.
+
+\noindent\textbf{Personnel replacement and organizational survival.} The survival-analysis machinery we apply to bands has precedent wherever a fixed institutional identity outlives rotating personnel: founder succession in firms, publisher succession in newspapers, and football coach tenure, with a founder's ``legacy imprint'' predicting survival long after they leave \cite{Ahn2018FounderSurvival,Wasserman2003Founder-CEOSuccess,Carroll1984DynamicsOrganizations,Tozetto2019CoachAnalysis,terWeel2011Does19862004}.
+%
+Three designs map onto our own: Bryson et al.'s split of voluntary from involuntary departure, which \texttt{replacement\_complete} parallels \cite{Bryson2020TimeFootball}; Huber and Martinez-Gallardo's finding that ministerial turnover is only weakly linked to whole-cabinet survival, which mirrors our own distinction between a departing member and the band's end \cite{Huber2008ReplacingDemocracies}; and Diermeier and Stevenson's competing-risks treatment of cabinet termination, which anticipates modelling dissolution and complete replacement as separate hazards \cite{Diermeier1999CabinetRisks}.
+%
+What these literatures leave aside is \textit{tempo}: succession research treats a departure as a discrete event, turnover research aggregates departures into a rate, and neither asks whether the same number of departures, differently paced, carries different consequences. The two designs just noted come closest, establishing that \textit{how} personnel leave matters and not only how many. Extending that from the manner of a departure to the spacing of several is the second question this paper puts to every band.
+
+\noindent\textbf{Computational and digital humanities practice.} Comparisons of unsupervised clustering against literary periodization, of large-scale classification against categories built by close reading, and of clustering against ground-truth genre labels all speak to our pairing of a rule-based classification with unsupervised validation \cite{Ciotti2022ComputationalCentury,Underwood2019DistantChange,Sobchuk2024ComputationalFiction}. Zhu and Jurgens's Cox-model analysis of neologism survival establishes hazard-modelling a cultural unit's persistence as a recognised move even where the unit itself is new
+\cite{Zhu2021TheChange}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Data Acquisition and Wrangling}\label{sec:data}
+
+We curated a dataset from MusicBrainz\footnote{An open-source, community-maintained music encyclopaedia that models the music industry as a relational graph of artists, releases, recordings, and events, released under the Creative Commons CC0 licence: \url{https://musicbrainz.org}} via its public API.\footnote{\url{https://musicbrainz.org/doc/MusicBrainz_API}} A pipeline thresholded the full genre taxonomy to all genres carrying at least 2{,}000 tagged artists, resulting in 58 genres. For each of these genres, every artist was collected and deduplicated by MBID.\footnote{MusicBrainz Identifier: \url{https://musicbrainz.org/doc/MusicBrainz_Identifier}} For every artist we retrieved the enrichment metadata and complete membership relationship graph of the 94{,}116 artists of type \textit{Group}. Cleaning and inference steps then followed, including date parsing and standardising, founding-member inference, instrument normalisation, and a filter retaining only bands with membership data. Membership dates were the main factor here for the dataset reduction, so bands with insufficient data are held out rather than imputed. However, coverage is likely not at random, as bands with usable dates may skew toward the better-documented, more prominent acts.
+
+Several wrangling decisions shape core definitions used throughout the paper. Founding membership is inferred, as it is not recorded directly,\footnote{MusicBrainz's own \texttt{is\_founding\_member} attribute is unpopulated for every parsed member stint. The window widens the founding set for 15.6~per cent of placed bands, and for 1.3~per cent it is what keeps retention above zero. Acts recruiting in annual intakes are the limiting case, where a year's window can absorb an entire second intake.} so a member is treated as founding if their join year falls within one year of the band's formation year, a window that can only overstate retention, never understate it. Additionally, retention is counted per person rather than per membership stint so that a founder who leaves and later rejoins is correctly recognised as still present. A raw end date alone cannot distinguish a member leaving an otherwise-continuing band from the entire lineup's memberships ending together because the band itself dissolved,
+so our test requires the founders' departure to strictly precede dissolution rather than coincide with it. 
+The result is a dataset of 39{,}915 bands and the 122{,}025 people who passed
+through them, linked by 159{,}338 membership stints, spanning 58 genres and 153 countries, carrying 306 distinct instrument and role labels, and with recorded formation dates running from 1908 to 2026. The dataset, the analysis code, and a companion web explorer for browsing the membership records are all available from the project's public repository.\footnote{\url{https://github.com/EdAbel/ship-of-theseus-bands}}
+%
+For more detail on our data acquisition and wrangling decisions, each collection stage, every table's field-by-field structure, see Appendix~\ref{appdx:methodology}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Methodology}\label{sec:methodology}
+
+The analysis proceeds in three strands built on a common set of per-band features, derived first below. Strand~1 places every band deterministically on a single ordinal spectrum of retention classes; Strand~2 checks that placement against an unsupervised clustering run without sight of the labels; 
+and Strand~3 asks what becomes of bands at each band type ordinal class, using survival analysis to test both how far replacement went and how it was paced.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Derived Per-Band Features}
+
+Additional features are constructed per band from the raw data acquired. \texttt{n\_members\_total} and \texttt{n\_founding} count distinct members ever recorded and those inferred as founding, with \texttt{extra\_members} their difference. \texttt{band\_age}, \texttt{churn\_rate} and \texttt{pct\_active} give years since formation (or full lifespan, if dissolved), departures per active year, and the share of all-time members with no recorded end date.
+%
+\texttt{founding\_retention} is the proportion of founding people still present by any stint. \texttt{replacement\_complete} additionally requires that the founders' departure preceded the band's own dissolution (or the band is still active), and that the current lineup is not the original personnel returning. 
+%
+Membership records carry free-text instrument labels, 
+and multi-instrumentalist members are counted in every group they match, so role-level rates have a denominator in founding \emph{roles} rather than in people. 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Strand 1: The Band Type Spectrum}\label{sec:strand1spectrum}
+
+Strand 1 explores assigning every band a class label, as one of five classes based on its membership data trajectory. The central question is one of degree (how much of the original founding band is still there), so we partition our \texttt{founding\_retention} data into five ordered classes (Table~\ref{tab:archetypes}), running from a founding lineup entirely intact (Perfect Stable Class) to one where none of it remains (Ship of Theseus Class). Every band with a computable retention value falls into exactly one class and the class counts sum to the population. Only the lower part of the scale separates on retention alone: \textit{Revolving Door} and \textit{Ship of Theseus} occupy $0 <$ ret $< 0.6$ and ret $= 0$ exclusively, while \textit{Perfect Stable}, \textit{Near-Perfect Stable} and \textit{Stable Core} all admit bands at full retention and are separated instead by the extra-member, band-age and hiatus conditions. 
+ 
+The class \textit{Revolving Door} is defined by retention staying above zero rather than by a churn-rate test, which keeps it a position on the spectrum where a churn-based definition would match bands at every point of it at once. \textit{Ship of Theseus} needs more than retention reaching zero, which equally describes a band that dissolved with its original lineup and one whose founders left and returned; \texttt{replacement\_complete} encodes the guards separating genuine succession from both. 
+%
+\textit{Perfect Stable} requires an unbroken run as well as full retention, since retention measures \textit{who} is in the band, not whether the band ever stopped.\footnote{Had all five of Oasis's founders returned in 2025 rather than three, retention alone would have placed a band that spent sixteen years not existing in the most stable class.}
+%
+That requirement is confined to \textit{Perfect Stable}, so intact membership
+after a hiatus falls to the adjacent tier rather than out of the stability classes altogether.
+ 
+The interior thresholds are conventional rather than derived. Only \textit{Ship of Theseus} differs in survival (Strand~3), and its boundary is retention of exactly zero, a fixed point carrying no free parameter; moving 0.8 or 0.6 only redistributes bands among stable classes that analysis cannot separate anyway.
+ 
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{>{\raggedright}p{0.03\linewidth} >{\raggedright}p{0.20\linewidth} p{0.44\linewidth} >{\raggedright\arraybackslash}p{0.18\linewidth}}
+\toprule
+\textbf{\#} & \textbf{Class} & \textbf{Assignment rule} & \textbf{Retention} \\
+\midrule
+1 & Perfect Stable & Full founding retention, no extra members added, at least fifteen years old, and no hiatus & ret $= 1.0$ \\
+2 & Near-Perfect Stable & High founding retention, at most five extra members, at least five years old & $0.8 \leq$ ret $\leq 1.0$ \\
+3 & Stable Core & Moderate founding retention: a recognisable founding core persists & $0.6 \leq$ ret $\leq 1.0$ \\
+4 & Revolving Door & Retention above zero but below the Stable Core floor: heavy turnover, but a founding member never leaves & $0 <$ ret $< 0.6$ \\
+5 & Ship of Theseus & Retention of zero \textit{and} a genuine hand-off (\texttt{replacement\_complete}) & ret $= 0$ \\
+\bottomrule
+\end{tabular}
+\caption{Strand 1 - mutually exclusive spectrum set of band classes.}
+\label{tab:archetypes}
+\end{table}
+ 
+Where the scheme does place a band, the placements are manually checkable: The Strokes and Rammstein with founding lineups intact (\textit{Perfect Stable}), Whitesnake with 32 members since 1978 and one founder throughout (\textit{Revolving Door}), and The Drifters, 60 members since 1953 and none of the original seven, still performing (\textit{Ship of Theseus}). 
+Bands that cannot be placed on the spectrum due to data quality issues are held out as one of two further categories, Unknown and Indeterminate, so that missing evidence fails visibly rather than being silently absorbed into a class.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Strand 2: Unsupervised Clustering}
+
+Strand 2 applies $k$-means clustering to the same standardised per-band feature set, independently of the rule-based labels, with $k$ chosen by a silhouette sweep across a configurable range. 
+%
+It is fitted on the set of bands Strand~1 was able to place (that is, assigned to one of the five spectrum classes), so this strand builds on Strand~1's analysis.%
+%
+\footnote{Clustering the full set, including bands Strand~1 determined to be Unknown or Indeterminate, produces groups defined by which bands have sparse dates rather than by how their line-ups behaved.}
+
+Clusters are interpretive rather than predefined: we compare their members' Strand~1 spectrum classes, exploring whether the clustering isolates patterns the rules do not separate. The clusters are deliberately not named, since a name would assert a correspondence that the composition can instead display directly (Section~\ref{sec:results-cluster-composition}).
+Comparing the two views shows whether every class is contained within its own cluster, or how a class may split across several. Because Strand~1 holds its dimensions apart while the clustering sees them at once, a cluster cutting across classes indicates structure founding retention does not capture.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Strand 3: Dissolution and Survival}\label{sec:strand3}
+
+Strands 1 and 2 explore what a band \textit{is}; Strand 3 asks what becomes of it.
+
+Raw band dissolution rates are confounded by exposure time: a band founded in 2018 and still active has demonstrated far less survival than one founded in 1968 and still active, yet a simple percentage-ended figure counts both as ``survived''. The groups compared here differ sharply in age (median
+founding year 1992 for \textit{Ship of Theseus} against 2009 for \textit{Near-Perfect Stable}), so their raw rates measure cohort composition as much as fragility. Fixing the cohort shows the distortion: across all bands \textit{Revolving Door} looks far more durable than \textit{Ship of Theseus} (11.0 against 30.3~per cent ended), but among bands founded since 2010 the two are close to level (10.0 against 11.4). The elevated dissolution of fully replaced bands is real in every cohort, but its apparent magnitude is substantially an artefact of age; and \textit{Perfect Stable} carries a further selection effect no cross-tabulation could correct, since its minimum-age condition (Table~\ref{tab:archetypes}) structurally excludes young bands.
+ 
+Strand 3 therefore utilises \textit{survival analysis}, which treats a still-active band as \textit{right-censored} (contributing observed time without a dissolution event) rather than as one that survived indefinitely. Kaplan--Meier estimation \cite{Kaplan1958NonparametricObservations} gives per-group curves, log-rank tests compare them, and Cox proportional-hazards regression \cite{Cox1972RegressionLife-Tables} estimates a covariate's
+effect holding others fixed. The \textit{hazard} is the rate at which bands still active at a given age dissolve in the period immediately after it; a \textit{hazard ratio} compares that rate between two groups, so 2.0 means one is dissolving twice as fast as the other at any age, not that twice as many of its bands eventually dissolve. The same machinery answers four
+questions here: whether retention predicts how long a band lasts, compared across Strand~1 classes with brand tier held fixed; whether genre predicts it; whether the two act independently of one another; and whether the
+\textit{tempo} of departures predicts anything their extent does not. Because it consumes the feature and timing tables Strand~1 wrote rather than re-deriving them, classification and survival stay in step by construction.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Analysis and Results}\label{sec:analysis}
+
+Results follow the same three-strand order as the methodology: the spectrum classification, then the unsupervised view held against it, and finally what survival analysis reveals about how long bands last.
+ 
+ 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Strand 1: The Band Type Spectrum}\label{sec:results-strand1}
+
+The spectrum places 9{,}225 of the 39{,}915 bands carrying membership records.\footnote{The rest are held out as \textit{Unknown} for want of usable dates 
+or 
+\textit{Indeterminate} where retention reaches zero without a hand-off.}
+Table~\ref{tab:spectrum-dist} gives the split across those placed bands. The distribution is not concentrated at either end: \textit{Near-Perfect Stable} is the largest single class at 29.1~per cent, the three classes keeping a majority of their founders hold 58.2 between them, and the two more churn-based classes hold the remaining 41.8. One in five classified bands has lost its founding lineup entirely through genuine succession. 
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Class} & \textbf{Bands} & \textbf{\% of placed} \\
+\midrule
+Perfect Stable      & 1{,}002 & 10.9 \\
+Near-Perfect Stable & 2{,}686 & 29.1 \\
+Stable Core         & 1{,}685 & 18.3 \\
+Revolving Door      & 2{,}010 & 21.8 \\
+Ship of Theseus     & 1{,}842 & 20.0 \\
+\midrule
+\textbf{Total}      & \textbf{9{,}225} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{Spectrum class distribution across the 9{,}225 bands the spectrum can place.}
+\label{tab:spectrum-dist}
+\end{table}
+
+Figure~\ref{fig:rule-genre-cl} shows the spectrum composition for the largest genres, highlighting how each genre contains bands from all five of the classes. However, the ratio of each class shows some differences,
+%
+most sharply at the
+single-class extremes: \textit{Perfect Stable} ranges from \textbf{19.4}~per cent of black metal bands to 5.4 of hard rock, \textit{Revolving Door} from \textbf{32.3} of heavy metal to 17.1 of black metal. Black metal therefore sits at both these extremes at once, a genre most likely to hold a founding lineup wholly intact and least likely to churn around a surviving founder,
+while heavy metal is close to its mirror image. This highlights how genres whose names suggest adjacency do not behave alike.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/rule-genre-cl.png}
+  \caption{Spectrum composition of the 25 genres with the most classifiable bands, each bar 100~per cent of that genre's placed bands, with the count in brackets. %
+  }
+  \label{fig:rule-genre-cl}
+\end{figure}
+ 
+Drilling down into the set of \textit{Ship of Theseus} class bands, Figure~\ref{fig:genre-ship-chart} shows each genre's \textit{Ship of Theseus} rate for the same top 25 genres, split by whether each band is still active or dissolved. A dashed line marks the pooled rate across the 25.
+ %
+The rate of \textit{Ship of Theseus} bands is far from uniform: psychedelic rock (32.3~per cent), psychedelic (30.9) and jazz (25.0) run to roughly double indie rock (13.3), electronic (13.6) and alternative rock (14.8), against a pooled 19.4 across these twenty-five, close to the corpus-wide 20.0 of Table~\ref{tab:spectrum-dist}. The split within each bar runs the other way, and strongly: the correlation between a genre's ship rate and the share of its ship bands still active is $-0.735$, with the five likeliest to produce complete replacement averaging 62.1~per cent still going against 76.0 for the five least likely. This reads as age rather than genre: psychedelic rock and jazz hold bands old enough both to have turned over completely and to have since dissolved, while the newer genres' ships are still sailing. Section~\ref{sec:results-strand3} takes up that confound directly.
+ 
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/genre-ship-chart.png}
+  \caption{Ship of Theseus rate by genre, for the same 25 genres in the same order as Figure~\ref{fig:rule-genre-cl}. Bar length is the share of a genre's classifiable bands showing complete founding-lineup replacement, split into still active and dissolved. The dashed line marks the pooled rate (19.4~per cent).}
+  \label{fig:genre-ship-chart}
+\end{figure}
+
+As well as looking at the spectrum at band level, we can look inside it at which founding members remain, in terms of their musical role.
+The extreme case gives the sharpest view of this: among bands eroded to a single remaining founding member, which role is the one left?
+%
+Raw counts cannot answer it, because roles are not equally common: bands routinely carry multiple guitarists but only one drummer, and the raw share of last survivors who play guitar correlates with sheer guitar prevalence at $r = 0.935$. Our analysis is therefore stated against that role's share of the founding lineups \emph{of the same bands}, since bands that decline to a single founder are staffed differently from the population at large: for the last person standing, 34.7~per cent have vocals among their founding roles, against 31.9 overall, so a whole-population baseline would score part of that staffing difference as persistence. Multi-instrumentalists are counted in every role they hold, since picking one would depend on which the MusicBrainz editor typed first.
+
+Figure~\ref{fig:inst-lens} plots the deviation across the 2{,}025 bands reduced to a single founding member. Vocals run 31.9~per cent above expectation and drums 39.3 below. Guitar shows why the raw counts mislead: second most common among final survivors at 33.9~per cent, yet below its own 38.3 expectation, so guitarists are slightly \emph{less} likely than chance to be the one left. Those three rest on the largest cells and carry the result; bass sits below expectation. Singers hold on, and drummers go first.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{images/inst-lens-last-standing.png}
+  \caption{Among bands reduced to a single active founding member, that survivor's role against the same role's share of those bands' founding lineups, plotted as deviation from expectation. Zero means a role is last standing exactly as often as its share predicts.}
+  \label{fig:inst-lens}
+\end{figure}
+
+ 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Strand 2: Unsupervised Clustering}\label{sec:results-strand2}
+
+\subsubsection{Cluster Selection}
+
+Strand~2 is run on the 9{,}225 bands Strand~1 could place, rather than on all the bands we started with in Strand~1, as clustering would then be unduly impacted by the \texttt{Unknown} classes bands and their data quality issues.\footnote{The trade is real: the bands dropped are likely to be systematically the sparsely dated, which may skew old and obscure.} 
+
+The number of clusters is determined by a silhouette sweep across candidate values of $k$ (Figure~\ref{fig:silhouette}), which on this population peaks at $k = 7$. Silhouette is the standard basis for that choice and $k = 7$ maximises it, so that is the value reported here. Appendix~\ref{appdx:ksweep} carries the same composition at every other value scored, exploring the composition of the data across the range of possible cluster counts.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\linewidth]{images/select-k-placed.png}
+  \caption{Mean silhouette width across candidate values of $k$ for the placed-band population, used to choose the number of clusters.}
+  \label{fig:silhouette}
+\end{figure}
+
+\subsubsection{What the Clusters Are Made Of}\label{sec:results-cluster-composition}
+
+Figure~\ref{fig:cluster-composition} shows the breakdown of each of the set of seven clusters in terms of their composition of spectrum class from Strand~1.
+The clustering never sees the Strand~1 labels, so the correspondence is a result rather than an assumption. The clusters are of very unequal size (2{,}909, 2{,}552 and 2{,}137 bands for the three largest against 873, 494, 258 and~2).
+
+Agreement with the spectrum is partial, the adjusted Rand index is 0.229 and normalised mutual information is 0.304, against a mean silhouette width of 0.268 for the clusters themselves. The two partitions are related without being the same, and the agreement is also not just an artefact of retention being one of the clustering features: clustering on retention alone at the same $k$ matches the full solution at 0.320, so most of what separates the clusters is carried by the other features.
+%
+Which classes are recovered matters more than how much is recovered overall.
+Table~\ref{tab:cluster-dispersion} splits the agreement per class, measuring how far each of the five classes scatters across the seven clusters.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Spectrum class} & \textbf{Bands} & \textbf{Clusters} & \textbf{\% in largest} & \textbf{Dispersion} \\
+\midrule
+Perfect Stable      & 1{,}002 & 2 & 55.3 & 0.353 \\
+Near-Perfect Stable & 2{,}686 & 6 & 58.3 & 0.418 \\
+Ship of Theseus     & 1{,}842 & 5 & 68.9 & 0.511 \\
+Revolving Door      & 2{,}010 & 7 & 50.7 & 0.706 \\
+Stable Core         & 1{,}685 & 6 & 41.2 & 0.727 \\
+\bottomrule
+\end{tabular}
+\caption{How far each spectrum class scatters across the seven clusters. Dispersion is Shannon entropy \cite{Shannon1948} over the class's cluster shares, normalised by $\log 7$: a standard measure of how concentrated a distribution is, where 0 places a class entirely in one cluster and 1 spreads it evenly across all seven.}
+\label{tab:cluster-dispersion}
+\end{table}
+
+Comparing our class spectrum and the clustering, the ends hold and the middle does not. \textit{Perfect Stable} occupies two clusters and \textit{Ship of Theseus} keeps 69~per cent of its bands in one, while \textit{Stable Core} spreads across six with no cluster holding even half of it. Read as a statement about the classification rather than about the clustering, the unsupervised features recognise the extremes of the spectrum as kinds of band and treat its middle as a range of the retention measure that the rule chain named.
+%
+What the clustering puts there instead is a dimension the spectrum does not have. Within \textit{Stable Core}, median band age across the subgroups runs from 3 to 40 years while median retention moves only between 0.67 and 1.00. The largest subgroup is 511 bands at full retention, median age 3 and two releases: bands that have not yet had the time to lose anyone, scoring exactly as a band that has held its line-up for four decades. Retention measures how
+much of a founding line-up remains and cannot, alone, separate stability from youth.
+
+One cluster contains only two bands, \textit{AKB48} and \textit{NMB48}, Japanese idol collectives with 354 and 175 recorded members and turnovers of 15.3 and 11.3 members per year. Isolating them is a correct response to two genuine extremes: on membership volume and turnover they are unlike anything else in the population.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/cluster-composition-spectrum-placed.png}
+  \caption{Spectrum composition of each cluster. Every band in this clustering was placed by Strand~1, so each bar accounts for the whole cluster. Bars are proportions, so cluster size is given in each row label. Colours and class ordering match Figure~\ref{fig:rule-genre-cl}.}
+  \label{fig:cluster-composition}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Strand 3: Dissolution and Survival}\label{sec:results-strand3}
+
+This section utilises survival analysis to explore what becomes of a band, taking band dissolution as the event and the founding year as the origin. Within our dataset 27{,}952 bands have a concrete usable founding year, 7{,}617 (27.3~per cent) have a recorded end, and the median lifespan is not reached: 88.3~per cent survive five years, 79.7 ten and 67.6 forty. This is an upper bound, since MusicBrainz records dissolution inconsistently and a band that quietly stopped is indistinguishable from one still touring, but the bias applies about equally to every group.
+
+%%%%%%%%%%%%
+\subsubsection{Survival by band type}
+
+Comparing our set of five classes directly would be invalid: two carry a minimum band age in their own definition, fifteen years for \textit{Perfect Stable} and five for \textit{Near-Perfect Stable} (Table~\ref{tab:archetypes}), so membership is conditional on having already survived, guaranteeing them an advantage owing nothing to lineup stability. The comparison therefore runs on a \textit{landmark population}, set at fifteen years to clear the higher of those two floors: the 6{,}383 bands (69.6~per cent) reaching it, clock restarted there, of which 380 subsequently dissolved. This ensures that every band in it had the same opportunity to be classified into every class.
+
+Figure~\ref{fig:survival-by-spectrum-class} shows the results of the survival analysis for the set of our five classes, along with the overall baseline as a dotted line.
+%
+We observe how four of the five classes run together, visually relatively indistinguishable; whereas \textit{Ship of Theseus} separates almost immediately and falls steadily away, sitting at 85.6~per cent twenty years past the landmark where the other four sit between 96.0 and 97.1. The pooled reference lies between the two groups throughout, which helps emphasise how fully replaced bands do worse in terms of survival than the average band that got as far, while every other class does better.
+ 
+The curves end at different points because each is drawn only while its own class holds 100 bands \textit{at risk}, still active and still being followed, and the classes differ in age by semantic construction rather than by sampling:
+normalising to each class's own size leaves the ordering unchanged. \textit{Ship of Theseus} requires every founder to have gone, so its bands skew old: 36.6~per cent exceed forty years, against 5.4~per cent of \textit{Perfect Stable}, which requires the reverse and grows harder to satisfy the longer a band runs and its members age. The landmark corrects the resulting bias on entry but not on exit, and the unequal lengths are what remains of it. The comparison is firmest where the curves overlap.
+
+Table~\ref{tab:class-hr} puts a number on that. The \textit{Ship of Theseus} class carries a hazard ratio of 3.85 (95\%~CI 2.37--6.27, $p = 5.8\times10^{-8}$) against \textit{Perfect Stable}. No other class differs detectably: their intervals all span~1 and their $p$-values run from 0.51 to 0.83. The log-rank test across all five is decisive ($\chi^2 = 170.2$, 4~df, $p = 9.3\times10^{-36}$), but that result is carried almost entirely by
+one class. Partial erosion of a founding lineup (even the heavy, sustained turnover that defines \textit{Revolving Door}) has no measurable association with how long a band lasts. However, losing the lineup \textit{completely} is associated with roughly four times the dissolution hazard.
+
+Strand~2 groups these same bands without seeing the classes, so the effect could in principle be the unsupervised structure relabelled rather than anything retention contributes. Adding cluster membership to the survival model leaves it intact: the \textit{Ship of Theseus} hazard is 3.89 (95\%~CI 1.88--8.05) holding cluster fixed, against 3.85 without it. Cluster membership does carry information of its own ($p = 1.5\times10^{-9}$), which is what a partial correspondence between the two views predicts, but it is not the same information and the class effect does not depend on it.
+%
+The comparison is therefore between bands that otherwise look alike. Among those the clustering judges similar across the full feature set, the ones that lost every founding member still dissolve around four times faster: the result rests on the loss itself, not on the kind of band it tends to accompany. The founding rule matters as little: holding the population fixed, the \textit{Ship of Theseus} hazard is 3.16 under the one-year window, 2.87 requiring the exact formation year, and 2.81 under MusicBrainz's own original-member attribute, with the intervals overlapping throughout.\footnote{Rules that place more bands are fitted on larger and differently selected populations, so the three are compared on the 5{,}806 bands all of them can place. The one-year window holds 132 bands out of \textit{Ship of Theseus} that a same-year rule would place there, 106 of them currently \textit{Revolving Door}.}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\toprule
+\textbf{Spectrum class} & \textbf{Bands} & \textbf{Dissolutions} & \textbf{Hazard ratio} & \textbf{95\% CI} \\
+\midrule
+Perfect Stable      &   931 &  18 & 1.00 (ref) & --- \\
+Near-Perfect Stable & 1{,}392 &  39 & 1.06 & 0.61--1.86 \\
+Stable Core         & 1{,}008 &  29 & 0.88 & 0.49--1.59 \\
+Revolving Door      & 1{,}672 &  75 & 1.19 & 0.71--2.01 \\
+\textbf{Ship of Theseus} & 1{,}380 & 219 & \textbf{3.85} & \textbf{2.37--6.27} \\
+\bottomrule
+\end{tabular}
+\caption{Dissolution hazard by spectrum class on the landmark population, each against
+\textit{Perfect Stable} as reference. 
+HR${}>1$ = shorter-lived.}
+\label{tab:class-hr}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{images/survival-by-spectrum-class.png}
+  \caption{Band survival after the landmark age, by spectrum class, with all bands reaching that age pooled as the dashed reference. The vertical axis starts at 70~per cent; no curve falls below it.}
+  \label{fig:survival-by-spectrum-class}
+\end{figure}
+
+%%%%%%%%%%%%
+\subsubsection{Survival by genre}
+
+Further survival analysis compares the ten largest genres. Genre carries no minimum-age requirement, so the full population is used; hazard ratios below are each genre against the pooled remainder, since a band tagged with several genres appears in each.
+
+Genre matters, and by a wider margin than band type. The log-rank test across the ten largest genres is ($\chi^2 = 625.4$, 9~df, $p = 7.5\times10^{-129}$), and unlike the class comparison the effect is spread across the whole set: every one of the ten differs significantly from the rest, and they separate cleanly above and below the pooled reference in Figure~\ref{fig:diss-genre-km}. Electronic bands dissolve at less than half the rate of the remainder (HR 0.48) and metal at little more than half (0.55); punk bands dissolve about a third faster than average (1.31), with pop and rock modestly above~1. 
+
+The spread between extremes, a factor of \textbf{2.7}, is comparable to the class effect. But the class model takes no account of genre and the genre model none of class, so each estimate may be carrying some of the other's, a possibility the next section tests.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\toprule
+\textbf{Genre} & \textbf{Bands} & \textbf{Dissolutions} & \textbf{Hazard ratio} & \textbf{95\% CI} \\
+\midrule
+electronic       &  1{,}566 &   225 & 0.48 & 0.42--0.55 \\
+metal            &  6{,}944 & 1{,}213 & 0.55 & 0.51--0.58 \\
+death metal      &  1{,}865 &   336 & 0.64 & 0.57--0.71 \\
+folk             &  1{,}867 &   396 & 0.69 & 0.62--0.76 \\
+indie rock       &  1{,}955 &   444 & 0.83 & 0.76--0.92 \\
+alternative rock &  2{,}000 &   476 & 0.84 & 0.77--0.92 \\
+progressive      &  2{,}071 &   514 & 0.84 & 0.77--0.92 \\
+rock             & 12{,}072 & 3{,}603 & 1.14 & 1.09--1.19 \\
+pop              &  6{,}255 & 1{,}843 & 1.14 & 1.09--1.21 \\
+punk             &  3{,}843 & 1{,}288 & 1.31 & 1.23--1.39 \\
+\bottomrule
+\end{tabular}
+\caption{Dissolution hazard by genre, each fitted against all other bands. HR${}>1$ =
+shorter-lived. All ten are significant at $p < 0.001$.}
+\label{tab:genre-hr}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{images/diss-genre-km.png}
+  \caption{Band survival since founding for the ten largest genres, with all bands pooled as the dashed reference. Unlike Figure~\ref{fig:survival-by-spectrum-class}, all curves share one cutoff and end together. The vertical axis starts at 60~per cent; no curve falls below it.}
+  \label{fig:diss-genre-km}
+\end{figure}
+
+%%%%%%%%%%%%
+\subsubsection{Are the class and genre effects independent?}
+
+The two preceding sections established a class effect and a genre effect independently of one another. Fitting them together, spectrum class alongside all ten genre indicators, asks whether either survives the presence of the other. Because genre tags overlap, each genre enters as its own binary indicator, and the model is fitted on the landmark population.
+
+From fitting them together we find that the class effect is untouched. With all ten genre indicators included, the \textit{Ship of Theseus} hazard ratio moves from 4.03 to \textbf{3.97} (95\%~CI 2.44--6.45, $p = 3.0\times10^{-8}$), and it remains the only class distinguishable from \textit{Perfect Stable}. Whatever produces it, it is not the genre composition of fully replaced bands.
+
+The genre coefficients in that model are uniformly non-significant, and adding them does not improve the fit ($\chi^2 = 12.0$, 10~df, $p = 0.28$), but this is not evidence that genre does not matter. Genre fitted alone on the landmark population already yields nothing: seven of the ten are significant on the full population and none on the landmark. The cause is the population rather than confounding, as 82.9~per cent of all dissolutions occur before age fifteen, precisely the window the landmark excludes by construction. The two effects occupy different parts of a band's life rather than competing for the same variance: genre predicts which bands survive their first fifteen years, spectrum class what becomes of those that do.\footnote{Establishing both at once would need time-varying genre coefficients, which a single proportional-hazards fit does not permit.}
+
+%%%%%%%%%%%%
+\subsubsection{Does the tempo of member departures matter?}\label{sec:results-burstiness}
+
+The boiling frog is the proverbial animal that will leap from boiling water but sit still while the same water is heated by degrees.\footnote{In reality the boiling frog experiment does not work; frogs become agitated and escape as the water warms, and herpetologists have said so for decades. The metaphor has outlived its factual basis because it names a real failure mode, a threshold crossed with no moment at which it was crossed, and that is the sense intended here.} The intuition for bands is the same: members lost one at a time are absorbed without anyone registering a break, where the same number lost at once might be more fatal. 
+%
+Testing it means separating two things the metaphor runs together, since how \textit{spread out} departures are is not whether they arrive in \textit{bursts}: departures at years~1, 5 and~9 are as widely spread as those at years~1, 2 and~9, but evenly spaced rather than bunched.
+
+Normalising by lifespan would restrict the analysis to bands that have already dissolved, and a population with no survivors cannot speak to survival. Therefore, tempo is measured inside a fixed early window, dissolution followed only afterwards, so no immortal time enters.
+\textit{Burstiness} is the coefficient of variation of the gaps between consecutive departures, rescaled as $B = (CV-1)/(CV+1)$: evenly spaced departures give $B<0$, bunched ones $B>0$.
+ 
+$B$ is undefined when every departure falls in a single year, so the analysis silently discards the most abrupt collapses: 8.9~per cent of the population, dissolving at 30.1~per cent against 20.0 for the rest. Sitting at zero spread while carrying the highest hazard, they flatten the fitted slope on spread entirely (HR 1.05, $p = 0.27$); excluding them makes it clearly positive (HR 1.22, $p = 1\times10^{-4}$), so either population alone would mislead. The relationship is therefore not monotonic: a single-year mass exodus is the worst outcome, and among bands losing people more gradually, a longer and more irregular turnover is worse than a short orderly one.
+%
+Spread and burstiness are near-independent ($r = -0.10$) and both survive adjustment for each other and for the number of departures, as shown in Table~\ref{tab:burstiness}, stable across landmark ages 5 through 20 ($p < 0.10$ throughout). The effect is modest, though: its interquartile range implies roughly a 15~per cent hazard increase across the middle half of bands rather than the 91~per cent the per-unit ratio might suggest, and dichotomising at the median loses significance entirely ($\log$-rank $p = 0.15$), so only the continuous model carries the result.
+
+Tempo therefore matters in its own right, and not merely as a proxy for how many members left, though the effect is small beside the extent of replacement itself.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\toprule
+\multicolumn{5}{l}{\textbf{Joint model} (1{,}914 bands, 382 dissolutions)} \\
+\midrule
+\textbf{Term} & & & \textbf{Hazard ratio} & \textbf{$p$} \\
+Spread of departures (per year)   & & & 1.25 & $1.4\times10^{-5}$ \\
+Burstiness $B$ (per unit)          & & & 1.91 & 0.0022 \\
+Number of departures               & & & 0.99 & 0.38 \\
+\midrule
+\multicolumn{5}{l}{\textbf{Burstiness by landmark age}} \\
+\midrule
+\textbf{Landmark} & \textbf{Bands} & \textbf{Dissolutions} & \textbf{Hazard ratio} & \textbf{$p$} \\
+age 5   & 1{,}192 & 382 & 1.46 & 0.041 \\
+age 10  & 1{,}914 & 382 & 1.64 & 0.012 \\
+age 15  & 2{,}112 & 293 & 1.62 & 0.045 \\
+age 20  & 2{,}062 & 222 & 1.76 & 0.060 \\
+\bottomrule
+\end{tabular}
+\caption{Departure tempo and subsequent dissolution, on bands alive at age ten with at least
+three departures in their first decade. Upper panel: spread and burstiness fitted jointly,
+each adjusted for the other and for the number of departures. Lower panel: burstiness across
+alternative landmark ages. HR${}>1$ = shorter-lived.}
+\label{tab:burstiness}
+\end{table}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Discussion}
+
+Theseus assumes doubt accumulates plank by plank. We find otherwise: a band can lose most of its founding line-up with no measurable consequence for how long it lasts, whereas losing the last of it is associated with roughly four times the dissolution hazard. For bands the paradox appears to have a threshold rather than a slope, and the threshold sits at the end of the axis rather than along it. Only \textit{Ship of Theseus} is distinguishable from \textit{Perfect Stable} in survival (Table~\ref{tab:class-hr}); \textit{Revolving Door}, defined by heavy and sustained turnover, sits at 1.19 with an interval spanning~1. That interval is wide, so this is absence of evidence rather than a demonstrated null, but no two of the stable classes separate from each other either. What registers here is only whether the last plank has gone.
+
+Strand~2 reaches the same conclusion without being shown the classes. Its clusters recover the ends of the spectrum (\textit{Perfect Stable} occupies two of seven, \textit{Ship of Theseus} holds 69~per cent of its bands in one) but disperse \textit{Stable Core} across six, dividing it by age rather than by retention (Table~\ref{tab:cluster-dispersion}). How much of the original remains is a well-posed question near the endpoints and a weak one between them, and two methods, one deterministic and one unsupervised, find the same discontinuity. 
+
+Where the ends are sharp, what separates them is a decision rather than a process. Well-known bands illustrate that without being representative of it. U2 have kept the same four members since 1976 and refuse to replace anyone; Led Zeppelin dissolved in 1980 when John Bonham died, its survivors refusing likewise.\footnote{Led Zeppelin have appeared together a handful of times since, but only once for a full concert: the Ahmet Ertegun tribute at London's O2 Arena in December 2007, with John Bonham's son Jason on drums. MusicBrainz records no resumption of the band, and we follow it: a one-night reunion is arguably not a line-up that replaced anyone, which is the distinction the spectrum is built to make.} One carried on and the other stopped, yet both express the 
+identical commitment: that this line-up \textit{is} the band. Retention records that commitment only where a band is tested, and the same test admits the opposite answer: AC/DC recruited Brian Johnson within two months of Bon Scott's death and peaked commercially immediately after.
+
+At the other end of the spectrum, the question becomes what the name is doing. A band with no original members performing the band's own catalogue could be seen as materially close to a covers band: the same musicians could play the same set \cite{Abel2023} under either description, and what separates them is a legal instrument. The Drifters have had no founding member for decades and hold the name through continuous trading \cite{Marshak1999Treadwell}, so the claim to be the same band is separable from the people and ownable independently of them. An audience is therefore buying a catalogue and buying into that claim, which is constructed rather than musically evident \cite{Behr2015JoinReappraised,Ralston2020KissGoodbye}. The results bound what it is worth. It is not nothing: of the 1{,}842 bands that lost their founding line-up entirely, 1{,}283 are still going, The Drifters among them at seventy-three years and sixty members. But it is a precarious voyage, since fully replaced bands dissolve at four times the rate of bands that kept their founders. The name carries part of what the people carried, and measurably less than all of it.
+%
+Tempo matters too, though not as the boiling frog myth predicts: neither half of the metaphor survives contact with the data (Section~\ref{sec:results-burstiness}).
+%
+A single-year mass exodus is the worst outcome, and among bands losing people more gradually, a longer and more irregular turnover is worse than a short orderly one. The safe path the metaphor imagines is only a differently shaped hazard.
+
+
+Theseus could not ask his ship whether it minded. These bands answer plainly enough: replacement is survivable almost to the very end. The ship sails on; it just sinks rather more often.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusions}
+
+Treated as a measurement problem rather than a thought experiment, the Ship of Theseus paradox sits somewhere other than where the metaphor puts it. We asked it of musical bands in three parts: how far replacement went, how it was paced, and what became of the band afterwards.
+
+Measuring how far required more than retention, which cannot separate a genuine hand-off from a band that simply ended. We therefore define complete replacement by that hand-off, and hold out the bands the data cannot place. Placement is possible for 29~per cent of bands, and not at random, so these rates describe the documented subset only. Within it, one band in five has lost its founding line-up entirely.
+
+An unsupervised clustering given none of those labels recovers the ends of the spectrum but never its middle: partial retention is a position rather than a kind of band, and both methods find the same discontinuity.
+
+Survival analysis answers the rest. Partial replacement carries little measurable cost; only complete replacement does, at roughly four times the dissolution hazard, undiminished by adjustment for genre. Genre and composition predict survival in different parts of a band's life: genre before age fifteen, composition only beyond it. Pacing matters independently of extent, though not monotonically, since a single-year mass exodus is the worst outcome of all.
+
+Continuation after complete replacement is therefore common enough to be ordinary and costly enough to be consequential: the empirical shape of a question philosophy has asked of one ship at a time.
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+%
+%TC:ignore
+\printbibliography
+%TC:endignore
+
+% You can include an appendix using the following command
+\appendix
+
+%TC:ignore
+
+\section{Data Acquisition and Wrangling: Full Methodology}\label{appdx:methodology}
+
+This appendix provides the verbose account of the data pipeline and data wrangling procedures described in Section~\ref{sec:data}.
+
+\subsection{Data Source}
+
+All data used in our analysis was collected from MusicBrainz (\url{https://musicbrainz.org}), an open-source, community-maintained music encyclopaedia that models the music industry as a relational graph of artists, releases, recordings, and events. Each entity in the database is assigned a stable \textit{MusicBrainz Identifier} (MBID), a universally unique identifier (UUID) that persists across artist name changes and database merges. MusicBrainz is particularly well suited for the study of band membership because it explicitly records \textit{artist-to-artist relationships}, capturing the role, instrument, and date range of each individual's membership stint within a band as a first-class entity in its own right. The database is publicly accessible via a REST API at \url{https://musicbrainz.org/ws/2/}, subject to a rate limit of one request per second, and all data is released under the Creative Commons CC0 licence.
+
+\subsection{Data Collection Pipeline}
+
+Data was assembled through a pipeline of data science notebooks, each writing ongoing API call outputs incrementally to disk so any stage can be interrupted and resumed without data loss. Artist enrichment and member-relationship collection are performed by a single combined API call per band, since MusicBrainz's \texttt{inc} query parameter allows both enrichment fields and relationship data to be requested in one request; the data collection pipeline has three main stages.
+
+\subsubsection{Stage 1: Genre Discovery}
+
+The MusicBrainz genre taxonomy was retrieved in full by paginating the \texttt{/ws/2/genre} endpoint, yielding the full catalogue of 2{,}131 genres ranging from broad popular categories such as \textit{rock} and \textit{jazz} through to highly specialised subgenres. Each genre was identified by its name string and MBID and stored as the seed list for the artist collection stage.
+
+\subsubsection{Stage 2: Artist Collection}
+
+For each genre in the catalogue, the MusicBrainz search API was queried using a tag-based Lucene expression of the form \texttt{tag:"<genre>"}. The API returns artists whose community-assigned genre tags include the search term, together with a \texttt{search\_score} (range approximately 41--100) that reflects the strength of the tag association. Two structural challenges required bespoke handling.
+
+The first was a hard result cap of 2{,}500 records per query imposed by the MusicBrainz search API. For large genres this cap is far below the true artist count: the \textit{rock} genre, for example, returns in excess of 40{,}000 tagged artists. To overcome this, a recursive sortname prefix-splitting algorithm was implemented. The full artist population for a genre is partitioned into alphabetical buckets (e.g.\ \texttt{sortname:a*}, \texttt{sortname:b*}, \ldots), and any bucket that still exceeds the 2{,}500 threshold is recursively subdivided into finer prefixes. A second family of wildcard patterns (e.g.\ \texttt{sortname:the?b*}) handles sort-names that include a leading article or internal space at the split boundary, ensuring that artists such as \textit{The Beatles}, whose sort-name begins \texttt{The}, are not missed when the \texttt{t} bucket is split. A residual catch-all query (\texttt{NOT (sortname:0* OR \ldots OR sortname:z*)}) recovers artists whose sort-name begins with a non-alphanumeric character (accented letters, punctuation, non-Latin scripts). Each leaf bucket is retrieved by standard pagination; results are merged and deduplicated by MBID, and any residual gap between the reported and fetched count for a genre is logged to \texttt{MusicBrainz\_Fetch\_Warnings.csv} for later inspection rather than silently dropped.
+
+The second challenge was cross-genre duplication: many artists are tagged with multiple genres and therefore appear in the result sets of several queries. To prevent any artist being stored more than once, a running set of seen MBIDs was maintained across all genre iterations. When an artist's MBID was encountered in a subsequent genre, only a new genre association row was recorded; the artist's biographical record was not duplicated. All genre associations for each artist were preserved in a pipe-separated \texttt{genres\_tagged} field in the deduplicated output.
+
+Given that the MusicBrainz taxonomy includes a large number of highly niche subgenres with very few tagged artists, collecting all 2{,}131 genres would have produced a dataset dominated by poorly documented acts. Each genre's total tagged-artist count was probed once (one lightweight request per genre) and recorded, avoiding repeated probing on subsequent runs. Only genres with at least \texttt{GENRE\_COUNT\_MIN} tagged artists are retained for full collection; this threshold is a configurable pipeline parameter, set to 2{,}000 to concentrate our dataset on culturally well-represented genres. Applying it to the cached probe data retains 58 of the 2{,}131 genres in the taxonomy, covering all major popular, rock, classical, and world-music categories.
+
+
+\subsubsection{Stage 3: Combined Band Detail and Member Relationship Collection}\label{appdx:stage3}
+
+Before this stage runs, unique artists from Stage 2 are filtered to those of MusicBrainz type \textit{Group}, entities capable of having members; type \textit{Person} artists (solo musicians) are retained in the Stage 2 output but are not processed further here, since they cannot themselves have a ``member of band'' relation as the target band (they may still appear as a \textit{member} of a Group elsewhere in the resulting data).
+
+For each Group-type artist, a single request to \texttt{/ws/2/artist/\{mbid\}} with the combined include parameter \texttt{inc=artist-rels+\allowbreak genres+\allowbreak tags+\allowbreak aliases+\allowbreak url-rels+\allowbreak annotation+\allowbreak ratings+\allowbreak release-groups} retrieves, in one call, both:
+
+\begin{itemize}
+  \item \textbf{Membership relationships}: MusicBrainz models membership as a directed relationship between two artist entities with the type \textit{member of band}, carrying optional attributes for instrument, role, and a begin/end date range. Each continuous period during which a person was a member of a band is recorded as a distinct row, referred to throughout this paper as a \textit{membership stint}. A musician who departed a band and later rejoined therefore contributes two separate stints, making it possible to reconstruct the full temporal membership history of every band. A \texttt{departed\_by\_death} flag is derived per stint by combining the member's own life-span-ended status with whether their stint has an end date, giving a first-pass (imperfect) signal for involuntary departure.
+  \item \textbf{Enrichment metadata}: community rating (0--5 stars) and vote count; free-text tags and MusicBrainz-taxonomy genre associations; artist aliases; URL relationships (official homepage, Wikipedia, Discogs, Wikidata, social network profile), extracted by relationship type; the free-text annotation field; and the full release-group history, from which release-group count, studio-album count (primary type \textit{Album}, excluding \textit{Compilation} and \textit{Live} secondary types), first/last release year, first studio-album year, and a per-year release-count string (\texttt{release\_years}, pipe-delimited \texttt{year:count} pairs) are derived.
+\end{itemize}
+
+Merging these two concerns into one request per band, rather than issuing separate enrichment and relationship calls, roughly halves the number of API requests required for this stage, which matters given the platform's one-request-per-second rate limit at the scale of tens of thousands of bands.
+
+Each request is attempted up to five times with a 10-second backoff between failures and a 30-second per-request timeout, to tolerate transient network or server issues over a multi-hour run. Bands that exhaust all five attempts are skipped without being marked as complete, so they are automatically retried on the next resumed run rather than silently lost. Progress is checkpointed by reading back the set of band MBIDs already present in the membership-stints output file, so the pipeline can be safely interrupted (e.g.\ by a machine restart) and resumed from where it left off.
+
+
+\subsection{Data Structure}
+
+The pipeline produces four primary analytical tables, each corresponding to a distinct level of granularity. The Stage 2 deduplicated-artist table and the Stage 3 enrichment tables are separate files, joined by \texttt{artist\_mbid} where needed. The fields available in each table are described below.
+
+\paragraph{Genre--artist pairs (\texttt{MusicBrainz\_Genre\_Artists.csv}), Stage 2 raw output.}
+One row per genre--artist combination, so an artist tagged with three genres contributes three rows. Preserves the full genre provenance of every artist and is the input to deduplication. Fields are listed in Table~\ref{tab:genre_artists}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{>{\ttfamily}l p{0.58\linewidth}}
+\toprule
+\normalfont\textbf{Field} & \textbf{Description} \\
+\midrule
+genre\_id         & MusicBrainz UUID for the genre \\
+genre\_name       & Genre tag string (e.g.\ \textit{rock}, \textit{jazz}) \\
+artist\_mbid      & MusicBrainz UUID for the artist (primary key) \\
+artist\_name      & Display name \\
+artist\_sort\_name & Sort-key name (e.g.\ \textit{Beatles, The}) \\
+artist\_type      & \textit{Group}, \textit{Person}, \textit{Orchestra}, etc. \\
+gender            & Reported gender (Person-type artists) \\
+country           & ISO country code of origin \\
+area, begin\_area, end\_area & Broader geographic area; area at formation/dissolution \\
+life\_span\_begin & Formation or birth year / date \\
+life\_span\_end   & Dissolution or death year / date (where applicable) \\
+life\_span\_ended & Boolean: whether the artist has formally ended \\
+disambiguation    & Free-text note distinguishing artists with the same name \\
+search\_score     & API relevance score for this genre tag (range $\approx$41--100) \\
+tags\_raw         & Pipe-separated free-text community tags with counts \\
+\bottomrule
+\end{tabular}
+\caption{Fields in the genre--artist pairs table.}
+\label{tab:genre_artists}
+\end{table}
+
+\paragraph{Unique artists (\texttt{MusicBrainz\_Unique\_Artists.csv}), Stage 2 deduplicated output.}
+One row per artist MBID, all artist types. Genre associations collapsed to a pipe-separated list; this table is the input to Stage 3 (after filtering to Group type). Fields are listed in Table~\ref{tab:unique_artists}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{>{\ttfamily}l p{0.58\linewidth}}
+\toprule
+\normalfont\textbf{Field} & \textbf{Description} \\
+\midrule
+artist\_mbid      & MusicBrainz UUID (primary key) \\
+artist\_name      & Display name \\
+artist\_sort\_name & Sort-key name \\
+artist\_type      & \textit{Group}, \textit{Person}, etc. \\
+country, area     & ISO country code; broader geographic area \\
+life\_span\_begin/end/ended & Formation/dissolution dates and boolean \\
+genres\_tagged    & Pipe-separated list of all genres this artist is tagged with \\
+genre\_count      & Number of distinct genre tags \\
+max\_search\_score & Highest search score observed across all genre queries \\
+tags\_raw         & First-seen free-text community tags with counts \\
+\bottomrule
+\end{tabular}
+\caption{Fields in the unique artists (Stage 2) table.}
+\label{tab:unique_artists}
+\end{table}
+
+\paragraph{Unique artists, full band detail (\texttt{MusicBrainz\_Unique\_Artists\_Full.csv}), Stage 3 enrichment output.}
+One row per Group-type artist. Produced alongside the membership-stints table from the same combined API call. Fields are listed in Table~\ref{tab:unique_artists_full}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{>{\ttfamily\raggedright}p{0.34\linewidth} >{\raggedright\arraybackslash}p{0.56\linewidth}}
+\toprule
+\normalfont\textbf{Field} & \textbf{Description} \\
+\midrule
+artist\_mbid         & MusicBrainz UUID (primary key; joins to Stage 2 table) \\
+annotation           & Free-text community annotation, if any \\
+rating\_value, rating\_votes & Community editorial rating (0--5) and vote count \\
+release\_group\_count & Total number of release groups (all types) \\
+album\_count         & Studio albums only (primary type \textit{Album}, excluding \textit{Compilation}/\textit{Live}) \\
+first\_release\_year, last\_release\_year & Earliest / latest release-group year \\
+first\_album\_year    & Earliest studio-album year \\
+release\_years        & Pipe-separated \texttt{year:count} pairs, one per year with $\geq$1 release \\
+tags, genre\_tags     & Free-text community tags; MusicBrainz-taxonomy genre tags \\
+aliases               & Pipe-separated known alternate names \\
+url\_official, url\_wikipedia, url\_discogs, url\_wikidata, url\_social & External link URLs by relationship type (\texttt{NA} if absent) \\
+\bottomrule
+\end{tabular}
+\caption{Fields in the full band detail (Stage 3) table.}
+\label{tab:unique_artists_full}
+\end{table}
+
+\paragraph{Membership stints (\texttt{MusicBrainz\_Band\_Members.csv}), Stage 3 relationship output.}
+One row per continuous period of membership by one person in one band. A musician who departed and later rejoined contributes two separate stints. Bands for which no member relations were found receive a two-column stub row (\texttt{band\_mbid}, \texttt{band\_name} only) so the per-band checkpoint in Stage 3 covers every processed band regardless of outcome. Fields are listed in Table~\ref{tab:member_stints}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{>{\ttfamily\raggedright}p{0.34\linewidth} >{\raggedright\arraybackslash}p{0.56\linewidth}}
+\toprule
+\normalfont\textbf{Field} & \textbf{Description} \\
+\midrule
+band\_mbid, band\_name           & MusicBrainz UUID and display name of the band \\
+member\_mbid, member\_name       & MusicBrainz UUID and display name of the member \\
+member\_sort\_name, member\_gender, member\_country, member\_disambiguation & Member biographical fields \\
+member\_type                     & \textit{Person} or \textit{Group} (the latter for a collective joining a larger act) \\
+member\_life\_span\_begin/\allowbreak end/\allowbreak ended & Member's own birth/death or formation/dissolution dates \\
+begin\_date, end\_date           & Start/end of this stint (\texttt{YYYY}, \texttt{YYYY-MM}, or \texttt{YYYY-MM-DD}; \texttt{NA} end if ongoing) \\
+is\_active                       & Boolean: stint has no recorded end \\
+departed\_by\_death              & Derived: member's life-span has ended \textit{and} this stint has an end date \\
+is\_founding\_member              & Boolean from MusicBrainz's own \texttt{founding member} attribute (sparsely populated; inferred analytically) \\
+is\_additional\_member            & Boolean from MusicBrainz's own \texttt{additional} attribute \\
+instruments                      & Pipe-separated residual attributes after removing \texttt{founding member}/\texttt{additional} \\
+relation\_type\_id, direction, source\_credit, attributes, attribute\_ids & Raw relationship metadata as returned by the API \\
+\bottomrule
+\end{tabular}
+\caption{Fields in the membership stints table.}
+\label{tab:member_stints}
+\end{table}
+
+\subsection{Data Wrangling and Cleaning}
+
+While the MusicBrainz data model is well structured, several fields required transformation or inference before they could be used in analysis.
+
+\paragraph{Date parsing.} Begin and end dates for membership stints are stored in the MusicBrainz API response in inconsistent formats: some records carry a full \texttt{YYYY-MM-DD} date, others only a year and month (\texttt{YYYY-MM}), and others only a four-digit year (\texttt{YYYY}). For temporal analyses, dates were standardised by extracting the four-digit year component as an integer, discarding sub-year precision. This approach sacrifices within-year resolution but ensures comparability across the full dataset. Stints for which no date was recorded at all %
+are retained in the dataset but excluded from analyses that depend on timeline reconstruction. A handful of stints (3, out of 173{,}366 pre-cleaning) carry a placeholder date string (\texttt{????-01}) entered by a MusicBrainz contributor to indicate a partially unknown date; these fail the year-extraction step silently and are treated identically to a missing date, which is judged an acceptable outcome given their negligible count.
+
+\paragraph{Founding member inference.} The MusicBrainz \texttt{is\_founding\_member} attribute, which would directly identify members present at a band's formation, is unpopulated for this relationship type: it is \texttt{FALSE} for all 173{,}366 parsed stints, with zero exceptions. 
+Founding membership is inferred: any member whose recorded join \textit{year} falls within a configurable tolerance (currently one year) of the band's own recorded formation \textit{year} is treated as a probable founding member. Due to the date data quality issues, the comparison is between calendar years rather than elapsed time, so a band formed in January 2005 admits a member who joined in December 2006.
+
+The window errs in one direction only. It can draw an early joiner into the founding set, but it can never push a genuine founder out, so it can only overstate \texttt{founding\_retention} and ensures it never understates it. Bands are therefore held out of the \textit{Ship of Theseus} class that a stricter rule would place there, and the class is conservatively defined rather than inflated. Section~\ref{sec:results-strand3} reports a sensitivity check confirming that the class survival effect does not depend on where this line is drawn.
+
+A partial explicit signal does exist, though not in the field intended for it. The relationship \texttt{attributes} field carries an \texttt{original} marker on 29{,}509 stints across 11{,}847 bands, roughly 30~per cent of the population, applied inconsistently by individual editors. It is not used to assign founding membership, since it is absent for the majority of bands and adopting it only where present would make the founding rule differ from band to band. It does provide an independent check, and is used as one in our sensitivity analysis above. The inferred flag, not the empty MusicBrainz attribute, is what every downstream consumer receives, including the companion web explorer.
+
+\paragraph{Instrument normalisation.} The \texttt{attributes} field returned by the membership relationship endpoint contains free-text instrument and role labels contributed by individual MusicBrainz editors and is consequently heterogeneous: the dataset contains 306 distinct raw instrument strings for what are functionally a small number of musical roles. These are reduced to five groups (\textit{Vocals}, \textit{Guitar}, \textit{Bass}, \textit{Drums} and \textit{Keys}) by ordered pattern matching on the lower-cased string, with anything matching no pattern falling to a residual \textit{Other}.
+The grouping is deliberately coarse and its merges should be read as such: percussion of every kind is counted as \textit{Drums}, lead and backing vocals are not distinguished, and instruments with no group of their own (strings, horns and woodwind among them) fall to \textit{Other} rather than being represented.
+
+Coverage is the limiting factor. 48.4~per cent of stints carry no instrument attribute at all and a
+further 11.2~per cent carry one that matches no group, leaving 40.4~per cent (64{,}349) to enter
+role-specific comparisons. Stints excluded on either ground remain in every non-instrument analysis.
+
+A stint may carry several instruments, and every group it matches is counted rather than just the first one being chosen. 
+Counting all matches removes a dependence on the order an editor happened to type the field, at the cost of a denominator in role-instances rather than in people, which is why the role shares in Section~\ref{sec:results-strand1} are shares of founding \emph{roles}.
+
+\paragraph{Exact-duplicate stint removal.} A check run against the completed full dataset found that the MusicBrainz API occasionally returns the same membership relationship more than once for an identical band, member, and date-range combination. 
+These are collapsed to one row per unique combination of band, member, begin date, and end date before any per-band feature is computed. Left unaddressed, this duplication would silently inflate count-based measures such as total stint count and churn rate for the affected bands, without affecting measures based on distinct member counts. All membership-stint figures reported in this paper, and all data passed to the web explorer, are post-de-duplication.
+
+\paragraph{Date plausibility bounds.} A small number of MusicBrainz community-contributed dates contain single-digit data-entry errors: e.g.\ a membership stint recorded as beginning in ``1070-07'' (evidently intended as 1970-07) or ending in ``2998'' (evidently intended as a year in the 2000s). Left unguarded, such values silently produce multi-century ``tenures'' once a begin/end date pair is differenced downstream.
+The year-parsing helper used (for both band-level \texttt{life\_span} dates and individual membership stint dates) treats any parsed year outside the range 1700--2027 as missing rather than trusting it. This bound is deliberately permissive: every value it is intended to catch sits far outside even a 1700 floor, so a wider window costs nothing in sensitivity. A second and tighter bound is then applied to band formation years alone, and for a different reason. A band whose recorded formation year falls outside the range 1900 to the reference year has that year treated as missing, which places the band in \textit{Unknown} and holds it out of every date-dependent analysis. 
+This check operates at the level of individual date values, not rows: no band or membership stint is removed from the dataset by it, since band and stint inclusion depend only on the presence of a valid member record (Section~\ref{sec:data}), not on date validity. A nulled value simply becomes missing, identical in kind to the many stints that already lack a recorded date. Consequently the check leaves every figure in Table~\ref{tab:dataset_summary} unchanged at reportable precision.
+
+\paragraph{Membership end dates conflate departure with band dissolution.} MusicBrainz closes out a membership relationship with an end date whenever that relationship is no longer current, but it does so identically whether a member individually left an otherwise-continuing band, or the entire founding lineup's memberships simply ended together because the band itself dissolved (through a mutual break-up, or, as with Kurt Cobain's death ending Nirvana in 1994, a founding member's death). These are semantically different events (one is evidence of succession within a continuing entity, the other simply marks that entity's own end) but are indistinguishable in the raw relationship data from which \texttt{departed} and \texttt{founding\_retention} are derived. The distinguishing signature is temporal: where founders never handed off to anyone, the computed year of ``full replacement'' and the band's recorded dissolution year coincide exactly. Across the full dataset, 2{,}084 of 4{,}571 bands (45.6~per cent) satisfying a na\"ive ``all founders departed'' test exhibit this same-year pattern, including The Beatles (both dates 1970) and Nirvana (both dates 1994). \texttt{replacement\_complete} (Section~\ref{sec:methodology}) therefore requires a genuine gap: the founders' final departure year must strictly precede the band's dissolution year, or the band must still be active. Applying the constraint at the point of definition means it holds for every downstream use of the flag: the \textit{Ship of Theseus} spectrum class and the Ship of Theseus timing analysis alike.
+
+\paragraph{Founding membership is counted per person, not per membership stint.} Founding membership is inferred from proximity between a member's join date and the band's formation date (see above), which means the inference attaches to a \textit{membership stint}, not to a person. When a founding member leaves and later rejoins, MusicBrainz records the return as a separate membership relationship beginning at the rejoin date, far outside the founding tolerance window, so that second stint carries no founding tag. Counting founding-tagged stints therefore reads the returning founder as gone. Oasis illustrates the consequence: the founding lineup's memberships close on the 2009 split and the 2024 reunion appears as fresh, untagged stints, so a band with three of its five founders demonstrably back in it registers as one whose founders were completely replaced. \texttt{founding\_retention} is accordingly defined over distinct \textit{people}: of the individuals who were present at formation, how many are currently in the band by any stint. 
+Counting people also makes \texttt{n\_founding} commensurable with \texttt{n\_members\_total}, which is likewise a distinct-person count.
+
+\paragraph{Detecting hiatuses by membership-event simulation.} No field in the MusicBrainz data model records that a band stopped and later restarted; a hiatus is visible only as a period during which no membership relationship was current. Detecting it therefore requires reconstructing the band's roster over time from the stint records. Each stint is decomposed into two events (an arrival at its begin year, and, for members who have departed, a departure at its end year) which are then sorted chronologically and accumulated into a running count of concurrent members. A count of zero means the band had no documented members at that moment. Crucially, a zero is only treated as a hiatus if some arrival occurs after it: a count that falls to zero and stays there marks ordinary dissolution, which is not a continuity failure but simply the end of the band. Three implementation details follow from the year-level granularity of the data (see \textit{Date parsing} above). First, arrivals are ordered before departures within the same year, so a like-for-like handover in which one member leaves and another joins in the same year reads as continuous rather than as a spurious gap: without this ordering, every same-year replacement would register as a false hiatus. Second, members with no recorded end date contribute only an arrival, so the running count cannot return to zero while any current member remains. Third, bands whose stints carry no usable dates yield \texttt{FALSE} rather than a missing value, so sparse date coverage never causes a band to be penalised for a hiatus that the data cannot evidence either way; the check can only ever demote a band on positive evidence of a gap. 
+
+\paragraph{Filtering to bands with recorded members.} The restriction to bands usable for analysis is implicit rather than an explicit filtering step: bands for which no member data was successfully parsed (i.e.\ only the two-column stub row exists in \texttt{MusicBrainz\_Band\_Members.csv}) are implicitly excluded the moment membership stints are filtered to rows with a non-missing member name and then grouped by band to construct per-band features. No explicit drop step exists; a band simply never appears in the grouped output. 
+On the completed full run, \textbf{39{,}915} of \textbf{94{,}116} Group-type bands (42.4~per cent) retained member data after Stage 3; the remainder are Group-type MusicBrainz entries for which the community has documented no membership data. 
+
+\subsection{Resulting Dataset}
+
+Following all collection and cleaning stages, the dataset used in this study comprises the figures summarised in Table~\ref{tab:dataset_summary}. 
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Dimension} & \textbf{Count} \\
+\midrule
+MusicBrainz genres in taxonomy                 & 2{,}131 \\
+Genres with $\geq$2{,}000 tagged artists       & 58 \\
+Genres included in this study                  & 58 \\
+\addlinespace
+Total genre--artist pair rows                  & 399{,}228 \\
+Unique artists (all types)                     & 187{,}923 \\
+\quad of which: Groups (bands)                 & 94{,}116 \\
+\quad of which: Persons                        & 82{,}889 \\
+\addlinespace 
+Bands with member record data       & 39{,}915~(42.4~\%) \\
+Total membership stints (post-cleaning)        & 159{,}338 \\
+\quad Stints with instrument data              & 51.6~\% \\
+\quad Stints with a recorded begin date        & 41.0~\% \\
+\quad Stints with a recorded end date          & 25.6~\% \\
+\addlinespace
+Artists with a Wikipedia URL                   & 2.1~\% \\
+Artists with a Discogs URL                     & 70.7~\% \\
+Artists with a community rating                & 16.8~\% \\
+\bottomrule
+\end{tabular} 
+\caption{Dataset summary statistics.}
+\label{tab:dataset_summary}
+\end{table}
+
+\clearpage
+\section{Spectrum Composition Across the Range of \texorpdfstring{$k$}{k} Clustering}\label{appdx:ksweep}
+
+Section~\ref{sec:results-strand2} reports the clustering analysis at $k = 7$, the value that maximises the mean silhouette width.
+This appendix explores the whole set of $k$ values.
+%
+Across the range scored in Figure~\ref{fig:silhouette}, $k = 3$ to $12$, the mean silhouette width moves between 0.212 and 0.268, and the five values from $k = 5$ to $9$ sit within 0.012 of one another.
+
+The clustering is refitted at every $k$ in that range and is identical to the headline one in every
+other respect: the same features, the same set of 9{,}225 bands, the same seed and the same number
+of restarts. A panel therefore differs from Figure~\ref{fig:cluster-composition} only by $k$. 
+
+Table~\ref{tab:ksweep-dispersion} gives the measure used in Section~\ref{sec:results-strand2}, the entropy of each class's spread across clusters, normalised by $\log k$ so values are comparable, at every $k$ in the range.
+Figures~\ref{fig:ksweep-0304} to~\ref{fig:ksweep-1112} are the charts those numbers summarise: ten fits in all, two to a figure, each panel one complete clustering of the same 9{,}225 bands at the $k$ its sub-caption names. Pairing them puts consecutive values side by side, so the series can be read either a figure at a time or straight through from the coarsest cut (Figure~\ref{fig:ksweep-k03}) to the finest (Figure~\ref{fig:ksweep-k12}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{$k$} & \textbf{Perfect} & \textbf{Near-Perfect} & \textbf{Stable Core} &
+\textbf{Revolving Door} & \textbf{Ship of Theseus} \\
+\midrule
+3  & 0.013 & 0.375 & \textbf{0.848} & 0.735 & 0.544 \\
+4  & 0.497 & 0.548 & \textbf{0.881} & 0.764 & 0.449 \\
+5  & 0.428 & 0.472 & \textbf{0.763} & 0.663 & 0.387 \\
+6  & 0.384 & 0.443 & \textbf{0.757} & 0.711 & 0.489 \\
+\textbf{7}  & 0.353 & 0.418 & \textbf{0.727} & 0.706 & 0.511 \\
+8  & 0.325 & 0.427 & \textbf{0.750} & 0.712 & 0.665 \\
+9  & 0.308 & 0.415 & \textbf{0.723} & 0.689 & 0.659 \\
+10 & 0.458 & 0.527 & \textbf{0.790} & 0.674 & 0.631 \\
+11 & 0.440 & 0.526 & \textbf{0.802} & 0.713 & 0.672 \\
+12 & 0.425 & 0.510 & \textbf{0.794} & 0.748 & 0.699 \\
+\bottomrule
+\end{tabular}
+\caption{Dispersion of each spectrum class across clusters, by $k$. Zero means the class falls
+entirely in one cluster; one means it is spread evenly across all of them. The row for $k = 7$
+is the fit reported in the main text.}
+\label{tab:ksweep-dispersion}
+\end{table}
+
+The reading in Section~\ref{sec:results-strand2} survives the sweep. \textit{Stable Core} is the most dispersed class at every value of $k$ in the range, never falling below 0.723, and no single cluster ever holds as much as half of it, a pale band running through every cluster at once in Figure~\ref{fig:ksweep-k03}, and still there nine clusters later in Figure~\ref{fig:ksweep-k12}. 
+%
+\textit{Perfect Stable} is the least dispersed at eight of the ten, and at $k = 3$ sits at 0.013, one cluster holding effectively the entire class. The coarsest cut
+is the telling one: the first division the data volunteers is the one the spectrum makes at its extremes, intact line-ups against complete replacement, and raising $k$ subdivides those two groups rather than resolving what lies between them. The ends are kinds of band the unsupervised features recognise at any resolution; the middle is a range of the retention measure that the rule chain named, and no choice of $k$ makes it cohere.
+%
+
+\textit{Revolving Door} disperses almost as widely as \textit{Stable Core}, between 0.663 and 0.764, and at $k = 7$ the two are separated by only 0.022. The sweep supports the claim that the middle of the spectrum scatters and the ends do not, rather than that \textit{Stable Core} alone is unrecovered.
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k03-placed.png}
+    \caption{$k = 3$}\label{fig:ksweep-k03}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k04-placed.png}
+    \caption{$k = 4$}\label{fig:ksweep-k04}
+  \end{subfigure}
+  \caption{Spectrum composition of each cluster at $k = 3$ and $k = 4$.  At $k = 3$ the whole of \textit{Perfect Stable} falls in a single cluster.}
+  \label{fig:ksweep-0304}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k05-placed.png}
+    \caption{$k = 5$}\label{fig:ksweep-k05}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k06-placed.png}
+    \caption{$k = 6$}\label{fig:ksweep-k06}
+  \end{subfigure}
+  \caption{Spectrum composition of each cluster at $k = 5$ and $k = 6$.}
+  \label{fig:ksweep-0506}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k07-placed.png}
+    \caption{$k = 7$}\label{fig:ksweep-k07}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k08-placed.png}
+    \caption{$k = 8$}\label{fig:ksweep-k08}
+  \end{subfigure}
+  \caption{Spectrum composition of each cluster at $k = 7$ and $k = 8$.  The left-hand panel is the fit reported in Section~\ref{sec:results-strand2}.}
+  \label{fig:ksweep-0708}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k09-placed.png}
+    \caption{$k = 9$}\label{fig:ksweep-k09}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k10-placed.png}
+    \caption{$k = 10$}\label{fig:ksweep-k10}
+  \end{subfigure}
+  \caption{Spectrum composition of each cluster at $k = 9$ and $k = 10$.}
+  \label{fig:ksweep-0910}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k11-placed.png}
+    \caption{$k = 11$}\label{fig:ksweep-k11}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/cluster-composition-k12-placed.png}
+    \caption{$k = 12$}\label{fig:ksweep-k12}
+  \end{subfigure}
+  \caption{Spectrum composition of each cluster at $k = 11$ and $k = 12$.  At the finest resolutions the two-band cluster of Section~\ref{sec:results-strand2} is still isolated.}
+  \label{fig:ksweep-1112}
+\end{figure}
+
+%TC:endignore
+
+\end{document}

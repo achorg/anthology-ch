@@ -1,0 +1,947 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{multicol}
+\usepackage{multirow}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Using Citations to Estimate the Richness of Lost Literary Heritage: the case of Latin Archaic Poetry}
+
+% From Fragments to the Lost Whole: How Many Texts Hide Behind the Ones We Cite?
+
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{\'Emilie Guidi}[
+  orcid=0009-0009-1852-2070
+]
+
+\author[1]{Th\'eo Moins}[
+  orcid=0009-0002-7191-5761
+]
+
+\author[1]{Jean-Baptiste Camps}[
+  orcid=0000-0003-0385-7037
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{École nationale des chartes, Université PSL, Paris, France}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{Literary Studies, Latin Archaic Poetry, Richness Estimation, Bayesian Statistics}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2254}
+\pageend{2274}
+\paperorder{116}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/XLCjRg7KGz5X}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Some past cultural productions only survive through indirect testimonies. 
+In the case of literary texts, this sometimes means survival only through citations in other texts, with no manuscript of the original ever having reached us. 
+In this paper, we examine the fragments of Latin Archaic poetry, a non-dramatic corpus of 2080 citations transmitted by 167 sources across thirteen centuries, attested exclusively through indirect quotation in later grammatical, commentary, and literary texts. 
+We develop a model inspired by capture/recapture approaches used in biodiversity studies, adapted here to a thinned Poisson process that separates a text's intrinsic citability from a source's transmission effort. % All Bayesian inference is carried out using the gradient-based Monte Carlo algorithm NUTS.
+We show that the total number of texts produced, $S$, is not identifiable from citation counts alone, since truncated, heavy-tailed count data cannot distinguish a handful of near-invisible texts from a much larger number of equally near-invisible ones. 
+We therefore introduce an identifiable alternative, $S(\tau)$, the number of texts whose probability of being cited exceeds a threshold $\tau$, together with a model-free bound, calibrated coverage, stability under prior perturbation, and agreement between two otherwise-disagreeing parametric families. 
+Our current results indicate that about fifty archaic texts had at least an even chance of being cited by later literary, exegetical and grammatical traditions, and about eighty had at least a one-in-five chance, with transmission effort concentrated overwhelmingly in a handful of sources. 
+% We further show that classical richness estimators (Chao2, jackknife, Chao–Bunge) can be reinterpreted as implicit estimates of $S(\tau)$ at low, uncertified thresholds, which explains and reverses their usual reputation for conservatism.
+\end{abstract}
+
+
+\section{Introduction}
+
+How many Antique or Medieval literary works have been lost? Past studies have examined this problem by first looking at the number of surviving texts and manuscripts, to estimate the lost part of this cultural heritage, using statistical estimators~\cite{kestemont_forgotten_2022,guidi2025transmission}, or investigating the dynamics of copy and destruction through time~\cite{cisne_2005,camps2026transmission,guidi2025transmission}. 
+But there are some literatures of which no manuscript survives, and that are attested exclusively (or almost exclusively) through indirect testimonies, such as citations in later texts.
+Cases of this configuration include the pre-Socratic philosophical treatises~\cite{dielsfragmente}, 
+%TODO: EG : Je pensais au recueil de référence d'Hermann Diels, Die Fragmente der Vorsokratiker. Griechisch und Deutsch ?
+the Ancient Greek (non-Homeric) Epic Cycle~\cite{greekcycle}, 
+%REF? EG : Thomas Conrad, « Comment parler des œuvres ratées qu’on a perdues : le cycle épique grec », dans Fabula-LhT, n° 13, « La Bibliothèque des textes fantômes », dir. Marc Escola et Laure Depretto, November 2014,URL : http://www.fabula.org/lht/13/conrad.html, DOI : https://doi.org/10.58282/lht.1410 (article explicatif) + l'ouvrage de référence est généralement celui de Malcolm Davies, The Greek Epic Cycle.+ voir aussi (en ligne sur site Humathèque) Fantuzzi, M., & Tsagalis, C. (2015). The Greek Epic Cycle and its ancient reception : a companion. Cambridge University Press.
+the poems of Sappho~\cite{poetarumlesbiorumfragmenta}, %MAIS: il y en a un préservé complet, et un fragment de ms.
+the atheistic Cārvāka sutras~\cite{bhattacharya2002carvaka}, 
+ %on-canonical biblical books,(e.g. book of Jasher) -> but not the best example as there are preserved biblical books
+ %Pre-Islamic Arabic poetry =Not really completely lost: survive only in later collections… À voir si on laisse ou pas
+as well as broader traditions such as Norse skaldic poetry~\cite{skaldicpoetry} or archaic Latin poetry.
+
+The reasons behind these cases can vary: some literatures were likely only ever transmitted orally in the first place, others went through a harsh and rapid process of obsolescence, maybe linked for instance to the emergence of a new cultural (e.g. religious, social, literary)  standard or obliterated because of the  competition of newer or more canonical authors (thus the respectively Greek and Latin epics of Homer and Virgil each eclipsed nearly all of their earlier versions).
+
+What remains of these texts, usually called \textit{fragments} by Classicists, consists of literal citations, ranging in length from a single word to several verses, made by later authors such as scholiasts, grammarians, or literary writers, as well as later summaries of their contents.
+%In some cases, this could be view as a form of parasitic transmission, where portions of these otherwise lost texts survived because they found shelter in entirely different texts that survived because of their practical value (e.g. grammatical treatises used in educational contexts) or their better adaptation to new cultural norms (e.g. theological refutations of materialistic or pagan texts).
+
+Is it possible to estimate the richness of these completely lost literatures, or, at least, the richness of what was available to the first ``collectors'' of citations? We take here the case of Archaic Latin poetry to try to perform such estimate using Bayesian statistical approaches.
+
+
+\subsection{The indirect tradition of Latin Archaic poetry}
+
+%%JBC: à mon avis, il est possible d'abréger quelque peu dans les paragraphes qui suivent, et qui pourront trouver sans problème place dans votre thèse. Pour l'article en lui-même, j'aurais tendance à débuter par la phrase commençant par "Les textes de la poésie latine archaïque "
+%Il est bien connu que l'héritage culturel que représentent les textes antiques nous est parvenu majoritairement grâce au processus de copie manuscrite. Ce processus témoigne d'une véritable volonté de transmettre le texte en lui-même, volonté souvent motivée par son succès. Ce succès peut s'expliquer par des considérations pédagogiques (l'Énéide, par exemple, largement reprise dans les milieux scolaires monastiques), stylistiques, voire théologiques (exemples à trouver). L'héritage des textes antiques dont nous disposons aujourd'hui est donc le résultat d'une sélection opérée au fil des siècles.
+%Cette transmission des textes antiques peut être qualifiée de directe ou d'indirecte, selon le contenu du support qui l'assure. On parle de transmission directe lorsque les manuscrits transmettent le texte lui-même dans son intégralité, ou du moins dans l'état le plus complet dont nous disposons ; c'est le mode de transmission le plus courant. Il arrive que cette transmission directe s'accompagne d'une transmission indirecte, lorsqu'on retrouve des extraits du texte cités dans les œuvres d'autres auteurs. Cette dernière reste alors secondaire : elle sert le plus souvent d'appui philologique, notamment pour corriger un texte déjà transmis dans son intégralité.
+%C'est à dire ici ! ->
+% En ajoutant peut-être juste avant (ou juste après) quelques infos essentielles, du type: bornes chronologiques, justification en deux mots de la périodisation, nature des textes visés.
+
+%Studying archaic Latin poetry represents a philological challenge, as it amounts to focusing almost exclusively on indirect transmission\footnote{%
+%The only notable exceptions are Plautus, Terence, and Cato, whose works have in part come down to us directly. These cases, however, do not fall within the scope of our study, since we focus here on non-dramatic Latin poetry.}. 
+%We delimit this period chronologically on the basis of the literary developments that occur within it, rather than on a strictly historical criterion. Following the \textit{Nouvelle histoire de la littérature latine 1}~\cite{NHLL}, we set the starting point at 240 BC, the moment when the curule aediles commissioned, for the \textit{Ludi}, a literary drama written by Livius Andronicus, a famous archaic poet. This is, in fact, the earliest date attested by tradition for the publication of a work in the Latin language. The endpoint of the corpus, meanwhile, follows a more stylistic criterion: it is situated in the 1st century BC and corresponds to the moment when works begin to seek a greater balance between content and form, marking a shift toward literary invention, as works are no longer dictated solely by Greek models. Following this stylistic criterion, the corpus thus includes only those works from that century which are considered archaic\,—\,not all poetic works produced within it. 
+
+Studying archaic Latin poetry is a philological challenge because it relies almost entirely on indirect transmission.\footnote{%
+The only notable exceptions are Plautus, Terence, and Cato, whose texts have in part come down to us directly. These cases, however, do not fall within the scope of our study, since we focus here on non-dramatic Latin poetry.}.  The period is defined by literary rather than strictly historical criteria. Following \textit{Nouvelle histoire de la littérature latine}~\cite{NHLL}, it begins in 240 BC, when the curule aediles commissioned Livius Andronicus to write a drama for the \textit{Ludi}, the earliest traditionally attested publication of a Latin text. The period in question is the 1st century BC, when Latin literature took a turning point: it began moving away from purely Greek models towards a greater balance between form and content, as well as more original literary creation.
+%dans la thèse, rajouter le cas de Lucrèce et expliquer que des critères ont été appliqués : chronologiques et documentaires (transmisison indirecte). Mais si l'on prend une classficiation avec des critères d'ordre stylistique, morphologique, grammaticaux, inclusion autres textes comme Lucrèce mais problème car transmission directe. Mais ce dernier présente des traits archaïsants; il a survécu grâce à sa popularité (voir la réception de l'oeuvre qui s'inscrit dans un contexte tout à fait différent époque archaïque même et surtout voir si grandes différences dans la langue entre poésie archaïque "chronologique" et une post-poésie archaïque.
+
+For the Ancients, poetry encompassed any text \footnote{The term \textit{text} is preferred to \textit{work} in accordance with the ontology developed by the ERC-funded \textit{LostMA project}, which informs the present article and draws on the principles of \textit{LRMoo} (see \cite{christensen_greening_2025}).} composed in verse, including drama. In this study, however, we restrict our corpus to non-dramatic texts. 
+%The distinction was therefore drawn instead along the verse of whether or not a work was dramatic and it is on this second strand, non-dramatic poetry, that we focus our study. 
+Our corpus comprises several types of texts, from epic, the major form in the eyes of the Ancients, to more minor forms, short pieces of varied tone (didactic, laudatory, invective, funerary, satirical...), sometimes gathered and transmitted in collections forming a single, more substantial unit, and sometimes surviving on their own. The remains of these texts, known as fragments, take the form of a direct or indirect quotation within the texts of other authors. Alongside these fragments, critical editions often include the \textit{testimonia}, which likewise belong to indirect transmission but which, as their name indicates, report a fact about an author or his text rather than transmit the text itself: they mainly serve as contextual markers for establishing the text, without directly contributing to it. This is why we concentrate our study on quotations.
+%JBC: poser et définir testimonia vs. fragments? 
+
+%Although only a fragmentary tradition remains to us today, a direct transmission necessarily took place at the beginning. This initial stage remains unobservable to us: we possess no manuscript of the text, whether in its complete or fragmentary form. It is only once this direct transmission gave way to indirect transmission that the text becomes traceable, through the citations made by later authors. Such an author citing a passage could find himself in one of three situations. He might have had direct access to the original text itself. Alternatively, he might have relied on a second-hand quotation, obtained either from another author who had already quoted the passage, or from a collection of citations compiled by scribes, a common practice intended to spare grammarians and commentators the need to consult each work directly in order to find examples.
+
+Although only a fragmentary tradition survives today, the texts must initially have been transmitted directly, a stage that remains unobservable since no manuscript survives, complete or fragmentary. The text becomes traceable only with the shift to indirect transmission, through quotations by later authors. These authors could have accessed the original text directly or relied on a second-hand quotation, either from another author or from a collection of citations compiled by scribes, a common practice that spared grammarians and commentators from consulting each text individually for examples.
+
+%The selection process at work in fragmentary transmission thus differs considerably from that governing direct transmission. In the latter case, it is the text as a whole that is deemed worthy of being preserved and copied. In the case of the fragment, by contrast, the transmitting author selects not another author's text as a whole, but a specific passage, chosen to serve his own text's particular interests. This passage may serve as an example illustrating a grammatical, onomastic, or linguistic point, or else fit within a chain of literary imitation: ancient authors, after all, often wrote by refracting the work of their predecessors, quoting them either implicitly or explicitly.
+
+The selection process in fragmentary transmission differs considerably from that of direct transmission. In the latter, the text as a whole is deemed worthy of preservation and copying; in the former, the transmitting author selects specific passages according to the needs of his own text. These may illustrate grammatical, onomastic, or linguistic points, or participate in literary imitation, as ancient authors frequently engaged with their predecessors.
+%JBC: à mon avis, il faut expliquer en plus quelques éléments importants de la transmission, tels que ses différents modes (non observé: direct, copie du texte original; indirecte: collecte dans un recueil de citations. possiblement observés: citation depuis un recueil; citation depuis le texte original; citation depuis une œuvre citante). Je développe un peu dans la section suivante. 
+
+\subsection{Problem definition}
+\label{sec:problem-definition}
+
+% We develop here a method to infer the richness of what was produced, not the dynamic process that produced it, as could be attempted with a birth--death model~\cite{camps2026transmission,guidi2025transmission}.  Modelling the transmission process itself is made difficult by the coexistence of several distinct modes of transmission, several of which are not observable at all. A work could survive as a direct, full copy of the original --- a mode that has left no trace here, since none of the copies survived, and that may never even have existed in cases of purely oral circulation.  It could survive because a scribe compiled a collection of citations drawn from various works, sparing later grammarians the need to consult each work directly --- a practice attested by \textit{testimonia} in the case of Latin poetry, though no such collection has itself come down to us.  Only the two remaining modes can, in principle, leave an observable trace: a citing author may have had direct access to a (now lost) copy of the original, or may instead be citing a citation, reusing wording already extracted by someone else. Because these four modes are neither individually identifiable in a given fragment nor mutually exclusive over the life of a text, a process model tracking how each work moved from one mode to the next would rest on more assumptions than the data could discipline. We therefore treat the corpus as the outcome of a single detection process onto which these modes collapse, and infer richness rather than dynamics.
+
+%TO DO (Emilie, Théo) : EG: je trouve que ce premier paragraphe est très répétitif de l'avant-dernier paragraphe en section 1.1. Est ce qu'il ne vaudrait pas mieux garder l'explication de la transmission en 1.1 et de fait  renvoyer à celle-ci en 1.2. Voici un exemple de paragrapahe reformulé. Je te laisse aviser!  
+% Theo : Ok j'ai fait le changement !
+%We develop here a method to infer the richness of what was produced, not the dynamic process that produced it, as could be attempted with a birth--death model~\cite{camps2026transmission,guidi2025transmission}. Modelling the transmission process itself is made difficult by the coexistence of several distinct modes, as discussed above, several of which are not observable at all. For a given fragment, it is impossible to determine their respective shares: at what point the text circulated as such, and at what point it was broken up into collections or embedded within other authors' works; whether these coexisted, or succeeded one another, and in what order. Because none can be individually identified in a given fragment, nor treated as mutually exclusive over the life of a text, a process model tracking how each work moved from one to the next would rest on more assumptions than the data could discipline. We therefore treat the corpus as the outcome of a single detection process onto which these modes collapse, and infer richness rather than dynamics.
+
+We develop a method to infer the richness of what was produced, rather than the dynamics of its production, as could be attempted with a birth--death model~\cite{camps2026transmission,guidi2025transmission}. Modelling the transmission process itself is difficult because several distinct modes coexist, as discussed above, some of which are entirely unobservable. For any given fragment, their respective contributions and succession cannot be determined: the text may have circulated independently, been collected in compilations, or been embedded in other authors' texts, either successively or concurrently. Since these modes cannot be individually identified or treated as mutually exclusive, a process model would rely on assumptions beyond what the data can support. We therefore treat the corpus as the outcome of a single detection process that encompasses these modes and infer richness rather than transmission dynamics.
+%terme florilège ou compilation ?
+
+%This choice of target still needs to be stated precisely, because richness is ambiguous here in a way it is not in a biological census. 
+%Our estimand is the number of works actually written, regardless of whether any of them left a trace in the form of a citation --- not the number of citations produced, and not the number of works that happen to have been cited.
+%A text may have been composed without ever being the kind of thing a citer would think to cite: its citability, in that case, is virtually nil, and no amount of citation data can distinguish it from a text that was never written at all. 
+%Estimating production therefore means inferring the existence of works through a biased observation process, while acknowledging that part of what was produced is structurally uncitable, and so cannot be recovered by extrapolating from what was cited.
+
+This target must be defined precisely, since richness is ambiguous here in a way it is not in a biological census. Some texts may have been composed without ever being considered worth citing, making their citability virtually nil. Such texts are indistinguishable from those never written based on citation data alone. Estimating production therefore requires inferring the existence of texts through a biased observation process, while acknowledging that some of what was produced is structurally uncitable and cannot be recovered by extrapolating from cited texts.
+
+%This last point has a direct statistical consequence: the total number of works produced is not identifiable from citation counts alone, because the data cannot distinguish a handful of near-invisible works from a very large number of equally near-invisible ones. 
+%This is a structural property of truncated, heavy-tailed count data, not a finding specific to this corpus --- and it is the reason the rest of the paper develops an alternative, identifiable estimand rather than reporting a point estimate.
+This has a direct statistical consequence: the total number of texts produced cannot be identified from citation counts alone, since the data cannot distinguish a few nearly invisible texts
+from a much larger number of equally invisible ones. This is a structural property of truncated, heavy-tailed count data, not a finding specific to this corpus. We therefore develop an alternative, identifiable estimand rather than report a point estimate.
+The contributions of the paper are the following:
+\begin{enumerate}
+    \item We suggest a generative model of indirect transmission that separates citability from transmission effort using a thinned Poisson process. 
+    All the Bayesian inference has been made using the gradient-based Monte Carlo algorithm NUTS \cite{hoffman2014no}.%, with the unobserved class marginalised analytically to be able to use it despite the variable-dimensional nature of the problem.
+    \item This model is able to estimate a richness $S(\tau)$ associated to a probability threshold $\tau$ of being cited. 
+    It's coming with a model-free bound $S_{obs}/\tau$, nominal calibration coverage, stability under reasonable changes of prior, and agreement between two parametric families that otherwise disagree on global $S$.
+    This point of view allows a new interpretation of classical richness estimators % (Chao1 \cite{chao1984nonparametric}, Chao2 \cite{chao1987estimating}, the jackknives \cite{burnham1978estimation}, etc.) 
+    as estimators of an implicit threshold rather than of $S$ itself.
+    \item Substantive results on archaic Latin poetry: about fifty texts had at least an even chance of being cited by later literary, exegetical, and grammatical traditions and the transmission effort behind them is extremely concentrated in a handful of sources.
+    Appendix~\ref{app:cell-covariates} reports an exploratory extension with text$\times$source covariates, which refines the reading of the citation record without moving the estimates.
+    %Emilie: "grammatical tradition" : il faudrait peut être trouver un terme plus englobant pour y inclure aussi les scoliastes et les littéraires ?
+\end{enumerate}
+
+Experiments and data are available online\footnote{\url{https://doi.org/10.5281/zenodo.24366751}}.
+The rest of the paper is organized as follows: Section~\ref{sec:data} describes the corpus, Section~\ref{sec:related-work} situates our approach among dynamic and richness-based models of cultural survival, Section~\ref{sec:model} presents the generative model, Section~\ref{sec:results} reports results on archaic Latin poetry, and Section~\ref{sec:discussion} discusses their implications and limits.
+
+\section{Case Study and Data}
+\label{sec:data}
+
+
+\subsection{Corpus overview}
+
+The corpus consists of 2080 fragments transmitting non-dramatic Latin poetry from the archaic period, from the third to the first century BC.
+
+It includes every non-dramatic verse text transmitted at some point through manuscript tradition, while excluding archaic epigraphic poetry, whose lapidary mode of transmission raises different questions. The sole exception is the epitaph of Atilius Calatinus, which, although originally inscribed on a funerary monument, has been preserved through the manuscript tradition thanks to a Cicero's quotation in the \textit{Cato Maior de Senectute}.
+
+
+This selection results in texts of variable length. Among the long texts are epics (historical and mythological) as well as their rewritings (transposition from Greek into Latin, or from one metre into another), along with collections of short pieces forming a single unit (Lucilius's \textit{Saturae}, for example). For these short pieces, we chose to preserve as a single unit those whose joint transmission is attested, or at least assumed, whether it stems from the author's original intention or from posthumous editorial intervention. Other texts, by contrast, are considerably shorter, sometimes reduced to only a few verses. These are often occasional poems, composed at a given moment with no particular vocation to endure: epitaphs, eulogies or invectives, proverbs. This category also includes short pieces such as erotic epigrams, which no doubt originally formed part of a larger collection\footnote{For the erotic epigrams of Q. Lutatius Catulus, for example, it is assumed that they circulated together, since anthologies of pre-neoteric poets already existed by the time of Aulus Gellius~\cite[ p.~477]{NHLL}}.%rajouter les poèmes didactiques mais voir leur longueur
+
+The metre of these texts varies widely, from the archaic Saturnian verse to the dactylic hexameter, typical of epic. Didactic texts often use iambic senarii, while satirical and moral poems favour Sotadean verse. The trochaic septenarius, also originally dramatic, is also common in varied poetic texts.
+
+These texts survive only through indirect transmission, which requires considering the posterior texts and authors that preserved them.Three main categories can be distinguished. Commentators quote and explain texts, ranging from full-length commentaries, such as Servius’s commentary on Virgil, to shorter, often anonymous, commentaries preserved in manuscripts (known in codicological terminology as \textit{scholia}). Grammarians use quotations as examples to illustrate linguistic, grammatical, or stylistic points. Literary authors, finally, incorporate quotations into their own texts as literary models or ornaments rather than for didactic purposes. The transmitters cover a long period, from the first century BC, notably with Cicero and Varro, to the ninth or tenth centuries AD, with the latest examples found in the \textit{scholia} of Paris, lat. 7930, on Virgil’s \textit{Aeneid}.
+
+The fragments use two main modes of citation: direct voice and indirect voice. Direct voice is supposed to reproduce the quoted author's exact words, explicitly introducing them as they appear in the original text. Indirect voice instead conveys the author’s ideas through paraphrase, without reproducing their exact wording.
+
+We excluded \textit{testimonia} from the corpus because they generally do not help reconstruct the text: they provide anecdotes about the author or his writing rather than the text itself. However, we retained fragments from uncertain texts, including \textit{dubia} (i.e. uncertain authorship), \textit{i.e. incertae sedis} (quotations whose precise place within a known work is uncertain), and \textit{i.e. incertis operis} (quotations certainly attributed to an author but whose specific text is unknown).
+
+The corpus presents particularities both in its source texts and its transmitting texts. 
+A single source text may have different versions, as with Livius Andronicus’s \textit{Odyssia} and the anonymous \textit{Odyssia Latina}, reworked in dactylic hexameters to replace the outdated Saturnian verse. Similarly, some transmitting texts exist in later versions, such as Servius Danielis, a later version of Servius’s commentary on Virgil, and Paulus Festus’s later version of Festus’s \textit{De significatione verborum}. These are treated as distinct texts because they belong to different authors and periods, which allows the study of textual transmission over time. Conversely, the \textit{Historia Augusta}, despite having six authors, is treated as a single text because they belong to the same period.
+
+\subsection{Heterogeneity in the data}
+\label{subsec:heterogeneity}
+
+The observed corpus is a $60\times 167$ matrix $N_{ij}$ (Section~\ref{sec:model}
+for notation), containing $2080$ citations, with $23$ texts cited by
+exactly once ($f_1$, hapax) and $8$ cited twice ($f_2$), and a dominant row (Lucilius' \textit{Saturae}, $N_{i\cdot}=1122$ citations).
+
+Lucilius’s \textit{Saturae} are an outlier in our corpus, accounting for nearly half of all attested occurrences. This overrepresentation is largely due to Lucilius’s status as the founder of Roman satire, a genre characterized by its biting tone, simplicity, and engagement with everyday life. As Virgil is to epic, Lucilius is to satire: both its emblematic representative and, in Lucilius’s case, its inventor. The genre’s success stemmed partly from its contrast with the grandiloquence of established forms such as tragedy and epic. His \textit{Saturae} subsequently became a model for later famous poets such as Martial, Juvenal, and Persius, who acknowledged their debt to him. His foundational status, combined with the extensive commentary his text received, thus explains his disproportionate presence in the citational tradition.
+
+By contrast with this overrepresented text are texts attested only as hapax (i.e. preserved in a single manuscript witness) or in doublets, which cover several distinct cases. Most of these are occasional poems (epitaphs, eulogies, invectives): their survival is surprising, since they were never intended for literary posterity. They are marked by a punctual anchoring, honoring, blaming, or paying tribute to a person at a given moment, on a given occasion.
+
+
+Other short pieces, less occasional in nature, such as erotic epigrams and \textit{saturae}\footnote{One might object that the \textit{saturae}, too, are occasional. They are so, however, only to a lesser degree, insofar as they refer less to an isolated event than to broader aspects of the social, political, or cultural reality of their time.}, followed a different transmission pattern. They were often collected either in thematic anthologies bringing together several authors, as with erotic epigrams, or in libelli (i.e. little books) of short pieces, shaped both by the conventions of the genre and by authorial choice. Since none of these collections has survived, their fragile transmission is due less to the texts themselves than to the loss of these intermediary collections.
+
+
+Finally, among these very sparsely attested texts are four large-scale texts that survive only as vestiges. Only a few lines remain of the two epic poems by Seius and Furius of Antium, to which critics nonetheless attribute a significant role in the literary tradition: major authors, such as Virgil, drew inspiration from Seius's work~\cite{bardon}, while that of Furius of Antium was taken up by both Virgil and Ovid~\cite{batstonefurius}. Two translations of the \textit{Iliad} are also worth noting, one by a certain Naevius, the other by Ninnius Crassus.
+
+% TM : Mentionner que cette asymmetrie est un peu comme dans church fathers ?
+
+
+
+\section{Technical Background}
+\label{sec:related-work}
+
+\subsection{Dynamic models of transmission}
+\label{sec:dynamic}
+
+This work belongs to a recent line of research applying richness estimation to
+the survival of culture, developed along two strands: one models the
+transmission process itself, the other estimates richness from the frequencies
+of what survives (Section~\ref{sec:unseen}). Both were anticipated for
+manuscript traditions by Weitzman \cite{weitzman1982simulation,weitzman_1987}
+and Cisne \cite{cisne_2005}. The first rests on birth--death processes
+\cite{kendall1948}, in which witnesses are copied at rate $\lambda$ and
+destroyed at rate $\mu$; it has been developed recently for medieval vernacular
+literature \cite{camps2026transmission,camps2025transmissiontextswrittencultures},
+for the time distribution of surviving manuscripts \cite{CHRModels}, and for
+intertextual derivation between texts \cite{Yule}.
+\cite{guidi2025transmission} applied it to a corpus of Iberian patristic texts from Late Antiquity, confronting it there with unseen species estimators. 
+The same evolutionary analogy has been pushed further still for Gregorian chant \cite{hajic2025genome}, where melodies are treated as biological sequences and aligned phylogenetically to reconstruct melodic dialects.
+
+Our study prolongs these works directly, with one difference that governs
+everything else: in all of them, what is counted is a surviving manuscript
+witness, whereas here no witness survives and the only trace of a text is a
+citation in a later, unrelated text. This is also why we do not take the
+dynamic route ourselves (Section~\ref{sec:problem-definition}): with no
+surviving witness, there is no population at the present to anchor such a
+process. Other population-dynamic formalisms could nonetheless be explored, and
+we return to them in Section~\ref{sec:discussion}.
+
+\subsection{Unseen species and abundance-based richness estimation}
+\label{sec:unseen}
+
+Richness estimation asks how many classes exist in a population when only a
+sample is observed, and answers it from the frequencies of the rarest classes.
+Their transfer to cultural survival was established by the \textit{Forgotten Books}
+project \cite{kestemont_forgotten_2022}, which applied Chao1 \cite{chao1984nonparametric}, iChao1 \cite{chiu2014}, and the jackknife \cite{burnham1978estimation}, together with
+minimum additional sampling, to medieval chivalric narratives in six
+vernaculars, and made the toolkit available in the \texttt{Copia} package
+\cite{kestemont2025copia}; they are the estimators used in both antecedent
+studies, and all are non-parametric lower bounds.
+Approaches introducing covariates into richness estimation (Generalized Chao \cite{bohning2013generalization}, and \cite{karsdorp2024beyond} on arrest patterns) are discussed in Appendix~\ref{app:cell-covariates}, alongside our own exploratory use of them.
+%; the related literature on one-inflation \cite{bohning2024one} bears directly on the singleton count our model is asked to reproduce.
+
+A parallel, parametric strand of the ecological literature is closer to what we do. 
+Chao and Bunge \cite{chao2002estimating} model abundances as a mixed 
+Poisson %, $X_i\mid\Lambda_i\sim\mathrm{Poisson}(\Lambda_i)$ 
+ with per-species rates %$\Lambda_i$ 
+drawn from a gamma law, and recover the unobserved class from the fitted mixing distribution rather than from a bound. 
+Our model shares that skeleton, with a second, source-level layer added, so that a rate attaches to a text$\times$source pair rather than to a text alone. We fit their gamma mixing law in that form as a cross-check (Appendix~\ref{app:gamma}), but adopt a heavier-tailed lognormal as our
+reference (Section~\ref{sec:framework}).
+
+Applying any of these here requires reading a citation as the analogue of a surviving witness, and that equivalence does not hold cleanly. 
+Chao1 assumes individuals are independent draws with a per-species rate; citations are not, as they arrive in correlated bursts.
+% Typically, Nonius Marcellus quoting one work three hundred times reflects a single fact, that he had the text or a florilegium to hand, rather than three hundred independent attestations.
+
+\subsection{Capture--recapture and incidence-based population size estimation}
+\label{sec:cr}
+
+This objection has a standard answer in ecology. 
+Chao2 \cite{chao1987estimating}, the incidence-based counterpart of Chao1, was built for replicated sampling units within which individuals are not independent: each unit is collapsed to presence/absence, and richness is estimated from the numbers of species detected in exactly one or two units. 
+Our $J=167$ citing sources are such units, and Chao2 therefore neutralises the burst problem outright:
+Writing $Q_k$ for the number of texts cited by exactly $k$ distinct sources, it takes the same form as Chao1 with the incidence counts substituted for the frequency ones:
+\[
+\hat S_{\mathrm{Chao2}} \;=\; S_{obs} \;+\; \frac{J-1}{J}\,\frac{Q_1^{\,2}}{2\,Q_2},
+\]
+
+This estimator is a non-parametric member of a larger family: capture--recapture, also known as multiple systems estimation.
+Each citing source is an occasion of capture, each text an individual, and a text quoted by several sources is a recapture; the data reduce to a binary text$\times$source incidence matrix, and the target is the total, including the never-captured cell. 
+Classical estimation of that cell rests on two assumptions: population closure and independence of the lists. 
+Neither of which holds comfortably here, but classical relaxations address heterogeneity and behavioural response \cite{burnham1978estimation}, and, in its Bayesian nonparametric form, LCMCR \cite{manrique2016bayesian} absorbs arbitrary list dependence into a Dirichlet process mixture of product-Bernoulli distributions.
+
+Although the last assumption could fit our corpus, a first limit is that we estimate abundances rather than incidences.
+Incidence data discard multiplicity within a source: a text quoted three hundred times by Nonius and one quoted once by him are the same observation, which collapses $2080$ citations into a binary matrix and removes most of what
+distinguishes the texts of this corpus from one another. 
+Also, an incidence-based estimate depends on the number and the individuation of the lists --- whether Servius and Servius Danielis count as one source or two, whether an author's several texts are one column or several --- and our regime is degenerate in exactly that respect, with $167$ sources for $60$ texts, most of them contributing to a single text and leaving very little recapture structure to exploit.
+
+The never-captured cell is, in any case, not identified by the data. 
+That the observable cells determine the model on the observed region says nothing identifying about the unobserved one; its mass follows from the assumption that a model valid on the observed extends to the unobserved
+\cite{fienberg1972multiple}, and under heterogeneous detection probabilities,
+models fitting the observed data equally well imply arbitrarily different totals \cite{link2003nonidentifiability}. 
+The principled response within capture--recapture is $\alpha$-observability \cite{johndrow2019low}: estimate only the sub-population whose capture probability exceeds a declared threshold, and report the residual as non-identifiable instead of extrapolating it. 
+The estimand $S(\tau)$ of Section~\ref{sec:staus} transposes that idea to a truncated abundance setting.%, where the threshold applies to a detection probability derived from a generative model of citation counts rather than to a per-list capture probability.
+
+% =====================================================================
+% SECTION 4 — Model, inference, and non-identifiability
+% =====================================================================
+
+\section{Model and inference}
+\label{sec:model}
+
+We treat the citation record as a bipartite count matrix $N_{ij}$, the
+number of citations of text $i$ transmitted by source text $j$; we write
+$N_{i\cdot}=\sum_j N_{ij}$ for the total number of citations of $i$ across
+all sources, and $N_{\cdot j}=\sum_i N_{ij}$ for the total number of
+citations transmitted by source $j$. 
+In direct analogy with capture--recapture data, texts play the role of ``species'' and citing sources the role of sampling sites or lists. 
+Only the $S_{obs}$ texts cited at least once are observed; the total number of texts actually produced, $S \ge S_{obs}$, including the $S_0 = S-S_{obs}$ never cited by any surviving source, is the quantity of interest.
+Table~\ref{tab:toy-incidence} illustrates this bipartite structure on a toy
+example.
+
+\begin{table}[t]
+    \centering
+    \begin{tabular}{lccc|c}
+        \toprule
+        & Source $1$ & Source $2$ & Source $3$ & $N_{i\cdot}$ \\
+        \midrule
+        Work $1$ & $3$ & $0$ & $1$ & $4$ \\
+        Work $2$ & $0$ & $0$ & $1$ & $1$ \\
+        Work $3$ & $12$ & $4$ & $2$ & $18$ \\
+        Work $4$ & $0$ & $1$ & $0$ & $1$ \\
+        \color{gray}\multirow{2}{*}{$S_0$ works} & \color{gray}$0$ & \color{gray}$0$ & \color{gray}$0$ & \color{gray}$0$ \\
+        & \color{gray}$0$ & \color{gray}$0$ & \color{gray}$0$ & \color{gray}$0$ \\
+        \midrule
+        $N_{\cdot j}$ & $15$ & $5$ & $3$ & $24$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Toy illustration of the text$\times$source incidence matrix
+    $N_{ij}$. Only the $S_{obs}=4$ texts
+    with at least one citation are observed; the rows in gray represent the $S_0$ never-cited texts, which contribute no cell to the
+    matrix and are recovered only through the model of
+    Section~\ref{sec:inference}.}
+    \label{tab:toy-incidence}
+\end{table}
+
+\subsection{General framework}
+\label{sec:framework}
+
+\subsubsection{A truncated multiplicative Poisson model}
+
+Conditional on latent work-level and source-level rates, we model citations
+as Poisson,
+\[
+N_{ij}\ \sim\ \mathrm{Poisson}(\lambda_{ij}), \qquad
+\lambda_{ij} = \exp(\xi_i + \eta_j),
+\]
+where $\xi_i$ is the citability of text $i$ — everything
+intrinsic to the text itself that makes it more or less likely to be quoted
+at all — and $\eta_j$ is the transmission effort of
+source $j$ — how prolifically that particular author cites in general, regardless of which text is being quoted.
+This multiplicative decomposition is what lets the model separate a text effect from a citation effect: a text with few surviving citations might be intrinsically marginal, or it might simply have been available mainly to sparing quoters; conversely, a prolific citer should not be mistaken for citing only important texts.
+% Disentangling the two is only possible because $\xi_i$ and $\eta_j$ are estimated jointly from the whole matrix, not work by work or source by source.
+ 
+A text is observed if and only if $N_{i\cdot}\ge 1$; works with $N_{i\cdot}=0$ are, by construction, invisible. 
+This is therefore a thinned Poisson process: the corpus we can study is not a sample of the production process but its conditioned on a detection.
+We place the latent effects on the log scale, i.e
+$$
+\xi_i \sim \mathcal N(\mu_x, s_x^2), \qquad \eta_j \sim \mathcal N(0, s_y^2),
+$$
+so that citability and transmission effort are themselves lognormal. 
+This choice is one of the two standard mixing laws for overdispersed counts, alongside the gamma we use as a cross-check below. 
+We adopt it as our reference because it naturally produces right-skewed, heavy-tailed citation counts, consistent with what the corpus shows (see Section~\ref{subsec:heterogeneity}).
+This is a demanding requirement: a law with an exponentially decaying tail cannot generate a mass of hapax and a Lucilius at the same time --- the difficulty met by the constant-rate birth--death account of the Iberian patristic corpus \cite{guidi2025transmission}, whose induced witness distribution makes heavily copied texts near-impossible --- whereas cultural diffusion phenomena are commonly closer to a power law \cite{pinto2012review}.
+%The model is separable, in the sense that the citation intensity of a cell factorises into a work effect and a source effect. 
+Also, additional predictors acting on a text$\times$source pair would compose naturally on the same log scale; Appendix~\ref{app:cell-covariates} explores two such terms, but they leave the estimates of this paper unchanged, and the reference model throughout is the separable one above.
+
+\subsubsection{Cross-check: Poisson--gamma}
+\label{sec:gamma-model}
+
+As a robustness control, we also fit a Poisson--gamma model on the natural
+scale:
+\[
+N_{ij}\mid X_i,Y_j \sim \mathrm{Poisson}(X_iY_j), \qquad
+X_i \sim \mathrm{Gamma}(\alpha,\beta), \qquad Y_j \sim \mathrm{Gamma}(\gamma,\delta),
+\]
+with total production $S\sim\mathrm{Poisson}(\Lambda)$. This is the mixed-Poisson
+abundance model of Chao and Bunge \cite{chao2002estimating} with a second,
+source-level gamma layer added. The addition has a price: mixing a Poisson by a
+single gamma leaves a negative binomial, whereas mixing it by a \emph{product}
+of two gammas leaves no closed-form marginal, so the conjugacy their estimator
+rests on is lost and $S_0$ has to be sampled explicitly rather than integrated
+out. Appendix~\ref{app:gamma} gives the sampler and the comparison with the reference model; this cross-check bears on the family-dependence of our conclusions.
+
+\subsection{Inference}
+\label{sec:inference}
+
+%\subsubsection{Lognormal model}
+Sampling directly runs into two obstacles: the number of never-cited texts, $S_0$, is discrete, and each would need its own unknown citability $\xi_0$ — an unbounded, variable-dimensional space no gradient-based sampler can handle. 
+We remove both analytically in the following way:
+\begin{enumerate}
+    \item For a text with citability $\xi$, born into a context offering a total citation effort $Y$, the probability it is never cited is $\pi_0=\mathbb E_\xi[e^{-e^{\xi}Y}]$. % (none of its many chances to be quoted come off). 
+    Then, if the total number of texts is $\Lambda$-Poisson-distributed, and is independently invisible with probability $\pi_0$, then the number that turn out visible is itself Poisson-distributed, $S_{\text{obs}}\sim\text{Poisson}(\Lambda(1-\pi_0))$. 
+    Keeping or dropping each text with this probability splits the process into two independent Poisson processes, of visible and of invisible works.
+    \item By this independence, the likelihood
+    of the observed texts depends on the unseen ones only through $\pi_0$. 
+    We compute $\pi_0$ by numerically integrating over the citability distribution, using a smooth and differentiable Gauss--Hermite quadrature\footnote{The computation is written per stratum $g$ of composition century, which the covariate extension of Appendix~\ref{app:cell-covariates} makes use of; in the reference model the century has no channel through which to act on $\lambda_{ij}$, so there is a single stratum and a single $\pi_0$.}.
+    Using a Gamma prior, Gamma--Poisson conjugacy results in a closed form for the marginal likelihood of $\Lambda$. 
+    \item The model that remains is a fully continuous model, that can be fitted with NUTS \cite{hoffman2014no}, via \texttt{numpyro} \cite{bingham2019pyro}.
+    What is sampled is the three hyperparameters $\mu_x$, $s_x$ and $s_y$, one citability per observed text ($S_{obs}=60$), and one effort per source under a sum-to-zero constraint that removes one degree of freedom ($166$).
+Once the model is fitted, $S_0$ is drawn for each posterior sample from its conditional distribution given $\pi_0$ and $S_{\mathrm{obs}}$.
+\end{enumerate}
+
+ % Both sets of latent effects are given a non-centered parametrisation.
+% On the observed corpus, it achieves $0$ divergent transitions, maximum $\hat R_\infty = 1.024$ (threshold $1.031$, \cite{moins2025use}), minimum ESS $=99$ across 4 chains of $2000$ warmup and $2000$ sampling iterations each.
+% $S(\tau)$ (Section~\ref{sec:staus}) is then reconstructed post hoc from the posterior draws.
+
+%\subsubsection{Gamma model}
+
+Unlike the lognormal model, the gamma model is fit with a Gibbs sampler that samples $S_0$ and its citabilities explicitly at each iteration, via data augmentation, rather than marginalizing them out analytically (full sampler details in Appendix~\ref{app:gibbs_gamma}).
+
+
+\subsection{From total richness to $\tau$-observable richness}
+\label{sec:staus}
+
+As already noted (Section~\ref{sec:problem-definition}), $S$ aggregates over texts irrespective of their probability of ever being cited, and that probability can be arbitrarily small: a configuration of ten texts each cited with probability $10^{-6}$ is indistinguishable, from the data's point of view, from one of ten thousand texts at the same probability, since both leave almost surely no trace. $S$ is therefore not something the corpus alone can pin down.
+Appendix~\ref{app:identifiability} gathers two empirical diagnostics % --- prior sensitivity and failure to recover a known truth in simulation --- 
+that document why $S$ resists estimation where $S(\tau)$ does not.
+
+We replace it with an identifiable quantity, 
+%. Given a detection probability $1-e^{-\mu_i}$  for work $i$, with $\mu_i=\mathbb E[\text{citations of }i]$, 
+$S(\tau)$, the number of texts whose detection probability exceeds a fixed threshold $\tau$ --- restricting attention to exactly the region where the data stop being uninformative.
+This estimand carries a model-free guarantee: a text detected with probability at least $\tau$ is, in expectation, observed at least a $\tau$-fraction of the time, so that among the $S_{obs}$ texts observed in total, the number exceeding the threshold cannot exceed
+\[
+S(\tau) \;\le\; S_{obs}/\tau,
+\]
+a bound that, unlike any bound on $S$ itself, holds independently of the model.
+
+\section{Results}
+\label{sec:results}
+
+All results below bear on the corpus described in Section~\ref{sec:data}.
+%: $S_{obs}=60$ observed works and $167$ citing sources containing $2080$ citations, with $f_1=23$ works cited exactly once, $f_2=8$ cited exactly twice, and one dominant row (Lucilius' Saturae, $N_{i\cdot}=1122$, i.e.\ $54\,\%$ of all citations). 
+The reference model is the Poisson--lognormal of Section~\ref{sec:framework}.
+
+\subsection{Model fit}
+\label{sec:results-fit}
+
+The reference model converges without difficulty on the observed corpus: no divergent transitions, convergence diagnostic $\hat R_\infty \le 1.024$ (threshold of $1.031$, see~\cite{moins2025use}), minimum Effective Sample Size (ESS) of $99$ over four chains of $2000$ warmup and $2000$ sampling iterations each.
+
+Its three hyperparameters are estimated at $\mu_x=-10.92$ (95\,\% CI $[-16.97,-7.53]$), $s_x=3.61$ $[2.34,5.56]$ and $s_y=1.37$ $[1.21,1.55]$.
+We see here that texts differ from one another considerably more than sources do ($s_x\approx3.6$ against $s_y\approx1.4$ on the log scale): the shape of the
+corpus is governed mainly by what makes a given text quotable, rather than by
+who happens to be quoting. 
+Transmission itself is nonetheless highly concentrated. Normalising the posterior source effects $\eta_j$ into shares, $w_j=e^{\eta_j}/\sum_k e^{\eta_k}$ --- the fraction of the total citation effort attributable to source $j$ --- Nonius Marcellus' \textit{Compendiosa doctrina} alone accounts for about $36\,\%$ of it, the three most active sources for about $49\,\%$.
+On the text side, the model reproduces the well-attested texts almost exactly --- the expected number of citations essentially matches the observed count for Lucilius, Ennius' \textit{Annales}, Naevius' \textit{Bellum Punicum} and Livius Andronicus' \textit{Odyssia}, all with a detection probability indistinguishable from~$1$ --- while pulling the $23$ singletons down towards a median expected count of $0.76$ and a median detection probability of $0.41$.
+This means that even though they are known to us today, it is a three-in-five chance of having vanished without a trace.
+
+Behind the handful of well-attested texts and the shrunk singletons lies a much larger and, by construction, entirely invisible class of texts: those whose citability was low enough that being cited at all was close to a matter of chance. 
+The width of the credible interval on $s_x$ already suggests that this low-citability region is only weakly constrained by the data. 
+Appendix~\ref{app:identifiability} establishes, on two independent grounds, that the total number of texts actually produced, $S$, cannot in fact be recovered from the corpus --- not because the sample is too small, but because the information required is simply absent from it.
+
+\subsection{$\tau$-observable richness}
+\label{sec:results-stau}
+ 
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/stau_comparison.png}
+    \caption{Threshold richness $S(\tau)$ against the detection-probability
+    threshold $\tau$, for the reference lognormal model and, for comparison, the
+    Poisson--gamma cross-check of Section~\ref{sec:gamma-model}. The dashed curve
+    is the model-free bound $S_{obs}/\tau$.}
+    \label{fig:stau}
+\end{figure}
+ 
+% Section~\ref{sec:staus} replaced the total number of works produced, $S$, by the number of works whose probability of detection exceeds a fixed threshold $\tau$, on the grounds that $S$ itself is not identifiable from citation data.
+% For thresholds that are not too small, the posterior band sits well below the hard bound $S_{obs}/\tau$: in this range, the estimate is governed by the corpus itself rather than by the bound or by the prior. 
+% As $\tau$ decreases towards zero, the median rises with no sign of levelling off, and the band widens accordingly --- the same behaviour, read directly off the curve, that Section~\ref{sec:results-fit} established through the prior and the calibration study: $S(\tau)$ is informative only away from the region where $\tau$ approaches $0$.
+Figure~\ref{fig:stau} shows how this estimand $S(\tau)$ described in Section~\ref{sec:staus} behaves as $\tau$ varies. 
+In particular, we obtain estimations of $S(0.5)\approx51$ (95\,\% CI $[43,59]$) and $S(0.2)\approx80$ (95\,\% CI $[67,95]$). 
+This means that about fifty archaic non-dramatic texts had, in aggregate, at least an even chance of being cited by the surviving grammatical tradition, and about eighty had at least a one-in-five chance.
+Both remain far below their respective bounds, respectively $120$ and $300$. %, and both are essentially unchanged under the covariate extension of Appendix~\ref{app:cell-covariates} ($50$ and $79$).
+This is a statement about the citation process in aggregate, not about which particular texts survived it: the underlying citability distribution is markedly heterogeneous, as discussed in Section~\ref{sec:results-fit}.%, and nothing in the model rules out that a work with a comparatively high detection probability was in fact lost, just as several of the works we do possess --- the singletons and the most fragile texts discussed in Section~\ref{sec:results-fit} --- had, individually, a detection probability well under one half.
+% With that caveat, $S(\tau)$ remains relative to the surviving grammatical tradition: it answers how many works were present enough to have had a chance of surviving in the sources we still have, not how many archaic works were ever written.
+
+Figure~\ref{fig:stau} includes the curve obtained under the Poisson--gamma cross-check of Section~\ref{sec:gamma-model}.
+Appendix~\ref{app:gamma} shows that this model reproduces the corpus less well than the reference model on measures of rarity and of extreme values.
+Even so, the two curves in Figure~\ref{fig:stau} coincide closely over most of the range shown and separate only as $\tau$ approaches $0$. 
+This is not simply a symptom of the gamma model's comparative weakness: it is a second, independent illustration of the point established in Section~\ref{sec:results-fit} through the prior and the calibration study --- that the low-citability region is where citation data stop constraining the estimate, whichever parametric family is used to describe them.
+
+
+\subsection{Posterior predictive check}
+\label{sec:ppc}
+
+Similarly to \cite{guidi2025transmission}, the challenge of the model is the ability to reproduce how unbalanced the corpus is: a single text carrying half the citations at one end, and a mass of texts cited only once or a couple of times at the other. 
+We therefore re-simulate complete corpora from the posterior --- drawing the production intensity, then the texts, their citabilities, their citations, and finally applying the same truncation --- and compare eight summary statistics of the simulated corpora with the observed ones (Figure~\ref{fig:ppc_lognormal}).
+The statistics are of two kinds: frequencies, i.e.\ how many citations each text received, and incidences, i.e.\ by how many distinct sources it was cited. % --- the latter being exactly the information that Chao2 and the jackknife exploit, and which an abundance-only check would leave untested.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{images/ppc_lognormal.png}
+    \caption{Posterior predictive check for the reference model, on $400$
+    posterior draws. Each panel gives the predictive distribution of one summary
+    statistic over the re-simulated corpora, with the observed value as a solid
+    vertical line and the predictive median as a dashed one; the corpus is
+    consistent with the model on a given statistic when the solid line falls
+    within the bulk of the histogram. The two volume statistics, total
+    citations and maximum citations for a single text, are shown on a
+    logarithmic scale.}
+    \label{fig:ppc_lognormal}
+\end{figure}
+
+The model passes on all eight: in particular, the rarity statistics are reproduced almost exactly and with predictive intervals of a sensible width.
+The observed $f_1=23$ and $f_2=8$ against predictive medians of $23$ and $8$ on the frequency side, and the observed $Q_1=28$ and $Q_2=9$ against $25$ and $10$ on the incidence side, all four within intervals about twenty units wide.
+For the two volume statistics, the observed $2080$ citations against a predictive median of $1426$, the observed maximum of $1122$ for a single text against $518$ --- but their predictive intervals span two orders of magnitude, $[267,37277]$ and $[51,26570]$ respectively, and this is visible in Figure~\ref{fig:ppc_lognormal} as the two panels that had to be drawn on a logarithmic axis.
+A heavy-tailed citability, $s_x\approx3.6$, produces a Lucilius readily --- but it also occasionally produces extremely large corpora. 
+On these two statistics the model should therefore be reported as `not contradicted', rather than `validated'.
+What the check does establish is that a single, unmodified citability law can hold both ends of this corpus at once. 
+That is precisely the difficulty a birth--death account of the Iberian patristic corpus ran into \cite{guidi2025transmission}, where the exponentially decaying witness distribution it induces makes heavily copied texts near-impossible while the observed corpus combines many one-witness texts with a few enormously successful ones. 
+The same double failure appears here in the Poisson--gamma cross-check, which underpredicts the hapax and the Lucilius spike simultaneously; the comparison is given in Appendix~\ref{app:gamma}.
+
+\subsection{Comparison with the classical estimators}
+\label{sec:classical}
+
+The estimators customary in this literature return a single number for $S$. 
+Since $S$ is not identifiable here, that number cannot be read as an estimate of the
+total. However, inverting $S(\tau)$ at each value recovers the threshold $\tau$ that the estimator is, silently applying.
+
+We don't report Chao1 here but its incidence-based counterpart Chao2 \cite{chao1987estimating}, which on $Q_1=28$, $Q_2=9$ gives $\hat S_{\mathrm{Chao2}} = 103$. 
+We also add the two incidence jackknives \cite{burnham1978estimation} 
+\footnote{They survive the objection that removed Chao1 as they are incidence estimators, reading only $Q_1$, $Q_2$ and the number of occasions $m$. 
+Note that at $m=167$, the first order collapse to
+$\text{Jack1}\approx S_{obs}+Q_1=88$, saying therefore that every text seen by exactly one source has exactly one invisible twin.}, 
+Chao--Bunge \cite{chao2002estimating}, and LCMCR \cite{manrique2016bayesian}, which returns exactly $S_{obs}=60$ with the sources as lists, and $66$ with the $13$ transmission centuries, whatever the truncation and the prior. 
+With $J=167$ lists the never-captured probability $\prod_j(1-\lambda_j)$ is numerically zero unless some latent class has near-zero capture on \emph{every} list, and no observed pattern calls one into being: LCMCR is not a competing estimate here but a measurement of how little the incidence patterns alone constrain the unobserved cell.
+
+\begin{table}[t]
+    \centering
+    \caption{Each classical estimate read as a point on the $S(\tau)$ curve. The
+    implied $\tau$ is obtained by inverting the curve draw by draw, so it carries
+    its own interval. Our two estimands are read the other way round:
+    the threshold is fixed and the count estimated.}
+    \label{tab:classical}
+    \begin{tabular}{lcc}
+        \toprule
+        Estimator & $S$ & implied $\tau$ (95\,\% CI) \\
+        \midrule
+        $S(0.5)$ & $51$ $[43,59]$ & $0.5$ (fixed) \\
+        $S_{obs}$ (no extrapolation)   & $60$   & $0.38$ $[0.30,0.48]$ \\
+        LCMCR         & $66$   & $0.32$ $[0.24,0.41]$ \\
+        $S(0.2)$  & $80$ $[67,95]$ & $0.2$ (fixed) \\
+        Jackknife 1                    & $88$   & $0.17$ $[0.11,0.24]$ \\
+        Chao2                          & $103$ $[76,174]$ & $0.11$ $[0.06,0.17]$ \\
+        Jackknife 2                    & $107$  & $0.10$ $[0.05,0.16]$ \\
+        Chao--Bunge (cut-off $10$)     & $125$ $[74,359]$ & $0.064$ $[0.02,0.11]$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Table~\ref{tab:classical} gathers the comparison. 
+Note that against their reputation, the classical estimators are the aggressive answers here. 
+Every one of them sits below $\tau=0.2$, the lowest threshold our calibration certifies
+(Appendix~\ref{app:identifiability}), and Chao--Bunge sits where the estimand has
+already begun drifting back towards the unidentified $S$. 
+Their apparent conservatism is an artefact of comparing them with $S$ rather than with the estimand the data actually support.
+
+
+\section{Discussion}
+\label{sec:discussion}
+ 
+The question a historian of literature would ask --- how much archaic Latin poetry was written? --- turns out to be unanswerable from citations, and not for want of data. 
+A work that no citer would ever have thought to quote leave no trace, as if it had never been composed. 
+Any number reported for $S$ is therefore, in part, a restatement of a prior belief about how many such works there were. %, and the diagnostics of Appendix~\ref{app:identifiability} show that restatement happening.  
+Replacing $S$ by $S(\tau)$ does not solve that problem so much as declare it.
+However, the gain is a quantity with several benefits: it is identifiable, calibrated, bounded model-free by $S_{obs}/\tau$, and stable across two parametric families that disagree on $S$ by a factor of about two and a half (Appendix~\ref{app:family-comparison}). 
+
+\subsection{Archaic Latin poetry estimations}
+ 
+%Three readings follow. 
+%First, the citable stratum looks close to exhausted. 
+% For every four archaic non-dramatic works we can name,
+%there was roughly one further work with a comparable claim on the attention of the grammatical and exegetic traditions that no surviving source happens to quote. 
+%Set beside the usual rhetoric of catastrophic loss, this is a modest figure --- but the two statements are not in conflict, because the model is silent about everything that was never citable in the first place. 
+%Occasional poetry for funerals or triumphs, \textit{carmina convivalia}, \textit{carmina popularia}, and \textit{puerilia},\footnote{These types of \textit{carmina} (songs) refer respectively to songs performed at banquets before the assembled guests, popular songs associated with everyday activities such as work, and songs addressed to or sung by children.} transmitted orally rather than in writing, or texts that simply never reached a compiler: these are outside the reach of any method that reasons from citations, and their absence from $S(\tau)$ is a definitional feature, not an empirical finding. 
+ 
+%Second, the shape of the record is governed more by the texts than by their transmitters. 
+%With $s_x\approx3.6$ against $s_y\approx1.37$ on the log scale, works differ from one another far more than sources do: which works come to dominate the fragmentary corpus is thus largely a property of the works in question, whether through literary innovation, as with Lucilius's \textit{Saturae}, or through the archaic vocabulary and syntax that made a text worth excerpting for grammarians and lexicographers, rather than an accident of which sources happened to survive to quote them.
+%Second, the shape of the record is governed more by the texts than by their transmitters. With $s_x\approx3.6$ compared to $s_y\approx1.37$ on the log scale, variation across works far exceeds that across sources. Ce sont des textes poétiques de l'époque archaïque, peremière époque de la littéralité, donc même su époque troop éloiggnée pour garder des textes dans de smanuscritsd car époque classiquez et tardive ont baalayé ces textes, propension réfraction aux aciens modèles dans littérature antique conduit ces textes à être les prémisses de tout :; prémisses dans le genre (épique satirique..) mais témoins d'un état de lanfue qui intéressent les prochaisn
+%The structure of the corpus is thus shaped more by the works themselves than by their transmitters. With $s_x\approx3.6$, compared to $s_y\approx1.37$ on the log scale, variation across works far exceeds that across sources. This asymmetry highlights the decisive role of the works' own content in determining their fragmentary transmission. Archaic poetic texts, belonging to the earliest period of written Latin literature, were too remote in time to benefit from continuous manuscript transmission into the Classical and Late periods, which had substantially reshaped the literary landscape. Their survival therefore depended largely on the continued interest their content aroused. This interest stemmed both from their foundational role in the development of literary genres (e.g., epic and satire) and from their linguistic features, particularly their archaic vocabulary and forms, which attracted the attention of grammarians and lexicographers.
+%This coexists with an extreme concentration of transmission effort --- Nonius Marcellus alone carries some $36\,\%$ of it and the three most active sources about $49\,\%$ --- and the two facts are not in tension. 
+%The ranking of works is a property of citability; the thickness of the record is a property of a handful of late compilations. 
+%Had the \textit{Compendiosa doctrina} not come down to us, we would in all likelihood still be reading roughly the same canon of archaic poets, but with the tail of the distribution cut away.
+%Third, that tail is precisely where the contingency lies. The model shrinks the
+%$23$ hapax towards a median detection probability of $0.41$: on its own terms,
+%each of these texts had something like a three-in-five chance of leaving no
+%trace at all. The works we know from a single citation are thus not marginal
+%curiosities to be set aside in favour of the well-attested ones; they are the
+%visible part of a stratum that came within a coin toss of disappearing
+%entirely, and they carry most of the information the estimate rests on.
+Against $S_{obs}=60$ observed works, we estimate $S(0.5)=51$ $[43,59]$ and $S(0.2)=80$ $[67,95]$. First, the stratum of works likely to be cited appears to be close to exhaustion. The works most likely to be cited have therefore, for the most part, been preserved in the citation record. Lowering the threshold to 20\% raises this estimate to 80 [67, 95] works ($S(0.2)$), suggesting that some twenty additional works, despite having a non-negligible likelihood of being cited, disappeared without leaving any trace. These results point to the gradual formation of a relatively narrow canon, which remained remarkably stable throughout the successive stages of transmission. Grammatical, literary, and exegetical traditions largely converged on the same body of works, while drawing on them for different purposes: as stylistic models, as illustrations of grammatical features, or as evidence for unusual spellings and rare forms. This convergence concentrated scholarly attention on a limited number of texts, contributing to the disappearance of others. This loss remains modest when set against the conventional narrative of catastrophic disappearance, without thereby contradicting it: the model cannot account for what was never liable to be cited in the first place. It thus leaves out of consideration works that never entered the circuits of learned citation, particularly ancient or occasional poetic forms (funeral songs, banquet songs, popular songs, and children's songs), whose transmission was largely oral. Their absence from $S(\tau)$ reflects the limitations of the method rather than any empirical finding concerning their existence or preservation.
+
+Second, the structure of the corpus depends more on the works themselves than on their transmitters. With $s_x\approx3.6$, compared to $s_y\approx1.37$ on the log scale, variation across works far exceeds variation across sources. The survival of archaic poetic texts, belonging to the earliest stages of written Latin literature, thus depended largely on the intrinsic interest of their content. Too remote in time to benefit from continuous manuscript transmission into the Classical and Late periods, these works nevertheless retained their appeal because of their foundational role in certain literary genres (e.g., epic and satire) and their distinctive linguistic features, which attracted the attention of grammarians and lexicographers. This finding coexists with a strong concentration of transmission effort: Nonius Marcellus alone accounts for approximately 36\%, while the three most active sources account for about 49\%. There is no contradiction between these observations: the ranking of works reflects their propensity to be cited, whereas the density of the documentary record depends on a handful of late compilations. Had the \textit{Compendiosa doctrina} not survived, we would probably still have access to a broadly similar canon, but with its least represented portion missing.
+
+Third, it is precisely in this part of the distribution that uncertainty lies. The model shrinks the 23 hapax towards a median detection probability of 0.41: according to the model, each of these works therefore had roughly a three-in-five chance of leaving no trace whatsoever. Works known from a single citation should thus not be regarded as marginal curiosities, but rather as the visible portion of a body of texts that came close to disappearing entirely, and on which a substantial part of the estimate rests.
+
+To conclude, survival here is therefore a function of usefulness to later readers rather than of preservation as such. This reframes the question of loss. Fragmentary corpora can be studied not only through what is missing but through the selective mechanisms that made certain texts visible at all.
+These mechanisms are unlikely to be unique to Latin poetry. Any corpus known solely through quotation, as noted above, plausibly combines a stable core of frequently cited works, a heavy dependence on a few compilers, and a fringe of single attestations. Applying the same framework to these corpora would show which of these features are properties of indirect tradition itself and which belong to a particular literary culture, and would allow transmission situations to be compared on a common probabilistic footing.
+ 
+\subsection{Classical estimators read as implicit thresholds}
+ 
+The comparison of Section~\ref{sec:classical} has a consequence beyond this
+corpus. Because $S(\tau)$ is a monotone curve, any estimator returning a single
+number can be inverted against it and read as an estimate at some detection
+threshold: Chao2 at $\tau\approx0.11$, the second-order jackknife at
+$\approx0.10$, Chao--Bunge at $\approx0.064$. All of them sit below $\tau=0.2$,
+the lowest threshold our calibration certifies, which reverses their usual
+reputation. Described as lower bounds on $S$, they look conservative; measured
+against an estimand the data can support, they are the aggressive answers, and
+Chao--Bunge in particular sits where the curve has already begun drifting back
+towards the unidentified total.
+ 
+This suggests a reporting practice for cultural-survival studies more
+generally. A richness estimate is interpretable only together with the region
+of detection probability over which it is credible, and that region can be
+recovered cheaply, since the inversion requires only a generative model of the
+observation process and no additional data. Where the underlying counts are as
+skewed as they are here, a curve is a more honest object to publish than a
+point.
+ 
+\subsection{Future work}
+ 
+Some limits bear on how far the numbers above should be pushed, but come with suggestions of extension.
+ 
+First, the transmitting corpus is itself a survival sample. 
+We model unseen works while treating the $167$ sources as given, but a grammarian whose treatise is lost took his citations with him. 
+$S(\tau)$ is therefore conditional on the transmitters we still have --- the number of works detectable by these sources --- which biases it downward by an amount the present model cannot quantify.
+A natural extension is therefore to treat sources symmetrically with works, estimating unseen transmitters alongside unseen texts. This is likely to be less identifiable
+still --- the same argument that makes $S$ unrecoverable applies to a
+never-observed source --- but a threshold version of it would at least bound
+the downward bias just described rather than leaving it unmeasured.
+ 
+The second is finer-grained data. 
+Our matrix records how many times a work is cited by a source, but not which passage is cited. 
+Recording the locus would separate repeated citation of the same few lines --- the signature of a florilegium, of citation at second hand --- from independent recourse to the text itself, and would bear directly on the modes of transmission that Section~\ref{sec:problem-definition} deliberately collapsed into a single detection process. 
+It would also give a handle on precisely the within-cell dependence the Poisson layer currently assumes away.
+ 
+On the inferential side, a Bayesian nonparametric prior on the citability
+distribution --- a Dirichlet process or a Pitman--Yor mixture
+\cite{lijoi2007bayesian,arbel2016bayesian} --- would remove the reliance on a
+choice between lognormal and gamma, which Appendix~\ref{app:family-comparison} shows to matter for $S$ and not for $S(\tau)$ (it would not, however, make $S$ identifiable).
+ 
+Finally, although the dynamic models reviewed in Section~\ref{sec:dynamic} lose
+their anchor when no witness survives, one family remains worth investigating: a Wright--Fisher account of cultural transmission \cite{bentley2004random,ewens2004mathematical}, in which a citation is a draw from an evolving population of texts and loss arises from drift rather than from an explicit destruction rate. 
+% Adapting it here would require identifying the generation with a copying cycle of unknown length; the interest of the exercise would lie in what it says about the mechanism of loss, not in a competing richness estimate.
+ 
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+
+
+\section{The Poisson--gamma cross-check}
+\label{app:gamma}
+
+This appendix gathers everything concerning the Poisson--gamma model of
+Section~\ref{sec:gamma-model}: how it is fit, what it estimates on the observed
+corpus, how its $S(\tau)$ curve compares with the reference model's, and how the
+two families fare on a common posterior predictive check. Both analyses run on
+exactly the same matrix and share a single corpus loader and a single
+implementation of $S(\tau)$, so the comparison isolates the parametric family.
+
+
+
+\subsection{Gibbs sampling with discrete data augmentation}
+\label{app:gibbs_gamma}
+
+The gamma model is fit with a Gibbs sampler that alternates conjugate Gamma–Poisson updates for $X_i\mid\cdot$ and $Y_j\mid\cdot$ with an explicit data-augmentation step: at each iteration, the number of unobserved works $S_0\sim\mathrm{Poisson}(\Lambda\pi_0)$ is drawn together with their (unobserved) citabilities $X_u$, so that the column-effect update $Y_j\mid\cdot\sim\mathrm{Gamma}(\gamma+N_{\cdot j},\,\delta+\sum_iX_i)$ sums citability over all $S=S_{obs}+S_0$ works, observed and augmented alike — even a never-cited work consumes expected citation effort. The shape parameters $\alpha,\gamma$, which have no standard conditional distribution, are drawn by a one-dimensional slice sampler in log-space; rates $\beta,\delta$ are conjugate Gamma draws given the shapes; and $S_0$ is reported in Rao-Blackwellized form, $S_0\mid\cdot\sim\mathrm{NegBinomial}(a_0+S_{obs},p)$ with $p=(b_0+1-\pi_0)/(b_0+1)$, obtained by analytically integrating out $\Lambda$.
+
+\subsection{Fit on the observed corpus}
+\label{app:gamma-fit}
+
+The shape parameters are estimated at $\hat\alpha = 0.020$ (95\,\% CI
+$[0.005,0.064]$) for citability and $\hat\gamma = 0.402$ $[0.334,0.483]$ for
+transmission effort, all $\hat R\le1.003$. A shape far below $1$ means a
+citability distribution whose mass sits near zero with a heavy tail, matching a
+corpus in which $38\,\%$ of the works are hapax and two works account for
+$82\,\%$ of the citations. It is also the reason the numerically stable boosted
+Gamma sampler ($X=\mathrm{Gamma}(a{+}1)\cdot U^{1/a}$) is needed, to avoid
+underflow of $\log X$ when $a\to 0$.
+
+\subsection{Agreement on $S(\tau)$, disagreement on $S$}
+\label{app:family-comparison}
+
+The gamma model returns $S(0.75)=40$ $[34,46]$, $S(0.5)=51$ $[45,58]$,
+$S(0.3)=61$ $[54,69]$, $S(0.2)=67$ $[59,77]$, $S(0.1)=76$ and $S(0.05)=84$,
+against $37$, $51$, $67$, $80$, $103$ and $129$ for the lognormal. 
+The two curves coincide where the threshold is not too small and separate only as $\tau\to0$ --- exactly what is expected if the disagreement lives in the low tail that neither family's assumption can constrain. 
+On $S$ itself they diverge
+by a factor of about $2.5$ (median $601$, $[209,2412]$, against $\approx254$ for the lognormal at the same prior scale), and the gamma's non-identifiability is the more pronounced of the two on every diagnostic of
+Appendix~\ref{app:identifiability}: calibrated coverage of $50\,\%$ against $83\,\%$.
+
+
+\subsection{Cross-tabulated posterior predictive check}
+\label{app:ppc}
+
+Section~\ref{sec:ppc} reported the predictive check for the reference model
+alone. Table~\ref{tab:ppc} places the two families side by side on the same
+eight statistics, computed by the same code from the same corpus and scored
+with the same two-sided Bayesian $p$-value, so that the comparison isolates the
+parametric family.
+
+\begin{table}[t]
+    \centering
+    \caption{Cross-tabulated posterior predictive check, same statistics and same
+    two-sided Bayesian $p$-value for both models. Values below $0.05$ indicate
+    misfit.}
+    \label{tab:ppc}
+    \begin{tabular}{lccccc}
+        \toprule
+        statistic & observed & gamma med. & $p_{\text{gamma}}$ & lognormal med. & $p_{\text{lognormal}}$ \\
+        \midrule
+        \multicolumn{6}{l}{frequencies} \\
+        works seen ($S_{obs}$)   & 60   & 58   & 0.94 & 62   & 0.91 \\
+        hapax ($f_1$)            & 23   & 10   & \textbf{0.00} & 23   & 1.00 \\
+        cited twice ($f_2$)      & 8    & 5    & 0.35 & 8    & 1.00 \\
+        total citations          & 2080 & 2124 & 0.96 & 1426 & 0.75 \\
+        max citations (one work) & 1122 & 340  & \textbf{0.03} & 518  & 0.67 \\
+        \multicolumn{6}{l}{incidences} \\
+        seen by 1 source ($Q_1$) & 28   & 11   & \textbf{0.00} & 25   & 0.77 \\
+        seen by 2 sources ($Q_2$)& 9    & 6    & 0.37 & 10   & 0.96 \\
+        max sources (one work)   & 101  & 65   & 0.09 & 75   & 0.74 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+On the central statistics --- works seen, doubletons, total citations --- both
+models pass, which is why they agree on $S(\tau)$, an estimand governed by the
+body of the distribution. They separate at the two ends of the distribution,
+and they separate in a way that is structural rather than accidental. The gamma
+underpredicts the hapax by a factor of more than two ($10$ against $23$,
+$p=0.00$) and, once incidences are included, the works cited by a single source
+($11$ against $28$, $p=0.00$); at the other end it caps the most-cited work at a
+predictive median of $340$ with a $95\,\%$ interval reaching only $1010$,
+against the $1122$ citations of Lucilius actually observed ($p=0.03$). A single
+$\mathrm{Gamma}(\alpha,\beta)$ law is asked to account simultaneously for a mass
+of near-invisible works, which pushes $\alpha$ towards zero, and for extremes
+such as Lucilius and Ennius, which the resulting shape can no longer generate:
+the two requirements pull the same parameter in opposite directions, and the
+fit fails at both ends at once. This is the same failure mode reported for the
+birth--death account of the Iberian patristic corpus
+\cite{guidi2025transmission}, whose exponentially decaying witness distribution
+cannot accommodate a corpus that is simultaneously rich in one-witness texts and
+topped by a Prudentius --- a signature of power-law rather than exponential
+behaviour in cultural diffusion.
+
+The lognormal reproduces all eight statistics. Its advantage rests squarely on
+the rarity statistics, where the test has power; on the two volume statistics
+its predictive intervals span two orders of magnitude, so there it should be
+reported as ``not contradicted'' rather than ``validated''
+(Section~\ref{sec:ppc}). That limitation does not propagate to $S(\tau)$, which
+depends on the body rather than the tail of the citability distribution.
+
+One extension follows naturally from the diagnosis, and we leave it for future
+work: treating the few canonical works --- Lucilius, Ennius, and to a lesser
+extent Naevius and Livius Andronicus, which are school-canon references rather
+than typical draws from any single citability law --- as a separate mixture
+component, instead of letting them weigh on the estimation of one distribution
+for the whole corpus.
+
+\section{Non identifiability of S}
+\label{app:identifiability}
+
+Two independent diagnostics show that $S$ cannot be recovered from the corpus,
+while $S(\tau)$ can: the estimate depends on the prior, it fails to recover a
+known truth in simulation, and it is moved by a single extreme observation.
+
+\subsection{The estimate depends on the prior, not only on the data}
+A quantity that is genuinely identified by the data should not move appreciably when its prior is changed. We refit the reference model varying only the prior scale on $s_x$, the parameter governing the dispersion of citability and hence the size of its low tail (Table~\ref{tab:prior}).
+Multiplying that scale by six leaves $S(0.5)$ and $S(0.2)$ essentially unchanged, while $S$ itself moves from $167$ to
+$262$.
+The same exercise on the Poisson--gamma cross-check is more pronounced still: varying the prior mean of the citability shape from $1$ to $5$ moves the estimate of $S$ from $540$ down to $213$, with nothing in the data to prefer one value over another.
+
+\begin{table}[t]
+    \centering
+    \caption{Sensitivity to the prior on $s_x$ (reference lognormal model,
+    observed corpus). $S$ is taken as $S(\tau)$ at $\tau=10^{-3}$. Posterior
+    medians.}
+    \label{tab:prior}
+    \begin{tabular}{lcccc}
+        \toprule
+        prior on $s_x$ & median $s_x$ & $S(0.5)$ & $S(0.2)$ & $S$ ($\tau\to0$) \\
+        \midrule
+        $\mathrm{HalfNormal}(1)$ & 2.61 & 53 & 81 & 167 \\
+        $\mathrm{HalfNormal}(3)$ & 3.47 & 51 & 80 & 254 \\
+        $\mathrm{HalfNormal}(6)$ & 3.54 & 51 & 80 & 262 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{The estimate fails to recover a known truth in simulation}
+We simulate complete corpora from the generative model --- drawing $S$, the
+centuries of the works, the source attributes, the latent effects and the
+citation counts, then retaining only the detected rows --- and check whether
+the fitted posterior recovers the values used to generate the data. In a
+regime matched to what is actually estimated on this corpus
+($\mu_x=-10.9$, $s_x=3.6$, $s_y=1.37$, $167$ sources, a production intensity
+chosen so that the simulated corpora contain about $60$--$70$ detected works),
+we report, for each estimand, the coverage of the $95\,\%$ credible interval,
+the median bias, and the median interval width relative to the truth
+(Table~\ref{tab:calib}).
+Coverage for $S$ falls below the nominal level despite an interval that is on
+average $86\,\%$ as wide as the quantity being estimated, and the median
+estimate is biased downward by about a third: the interval is both wide and
+incorrect, which is the expected behaviour of a parameter the data do not
+identify. $S(0.5)$ and $S(0.2)$, estimated from the same model and the same
+simulated corpora, reach nominal coverage with negligible bias and intervals
+three times narrower.
+
+\begin{table}[t]
+\centering
+\caption{Calibration in a regime matched to the corpus ($R=12$ replicates,
+reference lognormal model). Coverage of the $95\,\%$ credible interval, median
+bias, and median interval width relative to the truth.}
+\label{tab:calib}
+\begin{tabular}{lccc}
+\toprule
+estimand & $95\,\%$ CI coverage & median bias & CI width (\% of truth) \\
+\midrule
+$S$ ($\tau\to0$) & 83\,\% & $-34\,\%$ & 86\,\% \\
+$S(0.5)$         & 100\,\% & $+1\,\%$  & 31\,\% \\
+$S(0.2)$         & 100\,\% & $-1\,\%$  & 33\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+% \subsection{A single extreme observation moves $S$, not $S(\tau)$}
+
+% The third diagnostic is the most concrete for a philologist. We simulate a moderate corpus without any extreme value, fit the model, then inject $900$ additional citations on the already most-cited work --- an artificial ``Lucilius'' --- and refit. The median $S$ moves from $81$ $[70,118]$ to $201$ $[94,881]$, a change of $+148\,\%$; $S(0.5)$ moves by $-1.5\,\%$ and $S(0.2)$ by $+5.4\,\%$. The mechanism is transparent: an extreme value flattens the inferred citability distribution, which inflates its low tail --- and that tail weighs on $S$ only because $S$ counts, indiscriminately, works with near-zero detection probability. Bounding the count at a detectability threshold bounds that leverage as well. This matters substantively. On the real corpus the ``shock'' is Lucilius, whose $1122$ fragments are in part an artefact of modern editorial numbering: a different editorial decision about what counts as one fragment would move that number appreciably. An estimand that changes by a factor of two and a half when one editorial convention changes is not a quantity one can responsibly report to historians of literature. $S(\tau)$ is.
+
+% \FIGTODO{Leverage figure: posterior densities of $S$, $S(0.5)$ and $S(0.2)$ before and after the injection of the extreme observation, on a common horizontal axis (log scale for $S$). The experiment is implemented in Poisson\_gamma, cell~8 (\texttt{report\_leverage}), but only its numbers are printed --- the plot has to be written. If space is short, this can be folded into the caption of Table~\ref{tab:calib} as a two-line note.}
+
+
+\section{An exploratory extension: cell-level covariates}
+\label{app:cell-covariates}
+
+The reference model of Section~\ref{sec:framework} is separable: the
+citation intensity of a cell decomposes into a work effect and a source effect.
+This appendix reports an extension that breaks that separability, in order to
+ask a question the main analysis does not address --- not how many works have
+survived, but whether particular kinds of transmitting sources drew on
+particular periods of archaic poetry. We report it here, rather than in the
+main text, because its effect on the estimates of the paper is negligible by
+construction, and because the signal it does carry is exploratory.
+
+\subsection{Relation to covariate-based richness estimation}
+
+Covariates have been introduced into richness estimation before, notably in the
+Generalized Chao estimator \cite{bohning2013generalization} and in
+\cite{karsdorp2024beyond} on arrest patterns. In those settings the covariate
+acts directly on the probability of detecting an individual, with no separate
+``source effort'' layer, in a single-list framework (a single police register
+observed over time). Ours is a multi-source framework, and the covariates below
+act on a cell of the work$\times$source matrix rather than on a detection
+probability --- which is precisely why, as shown next, they redistribute
+citations without changing how many works are estimated to be missing.
+
+\subsection{Specification}
+
+The decomposition $\xi_i+\eta_j$ captures what is specific to a work and what
+is specific to a source, but not what is specific to a pairing of the
+two --- for instance, a chronological affinity between a given source and a
+given period of composition. We therefore extend the reference model with two
+cell-level (work$\times$source) covariates:
+\[
+\lambda_{ij} = \exp\!\big(\xi_i + \eta_j + d_{ij} c_{\text{dist}} + t_{i} c_{\text{type}[j]}\big),
+\]
+where:
+\begin{enumerate}
+    \item $d_{ij}=\log\!\big(1+\mathrm{century}(j)-\mathrm{century}(i)\big)$ is a chronological distance, capturing that, e.g., a sixth-century-AD grammarian is chronologically ``further'' from a second-century-BC work than a fourth-century-AD one is;
+    \item $t_{i}=(\mathrm{century}(i)-\overline{\mathrm{century}})$ is the composition century of work $i$, centered on the corpus mean. Multiplied by a coefficient $c_{\text{type}[j]}$ specific to each source type, this term produces a source type $\times$ work century interaction, capturing a chronological preference specific to a source's type (grammarian, commentator, literary author).
+\end{enumerate}
+
+For the interaction, rather than a single free coefficient contrasting one type
+(grammarians) against all others, we assign each of the three
+transmitting-author categories introduced in Section~\ref{sec:data}
+(grammarian, commentator, literary author) its own coefficient
+$c_{\text{type}[j]}$, under a sum-to-zero constraint:
+\[
+c_{\text{grammarian}} + c_{\text{literary}} + c_{\text{commentator}} \;=\; 0.
+\]
+This makes the three coefficients directly comparable and interpretable
+relative to a common baseline (the average over the three categories) rather
+than relative to an arbitrary reference category.
+
+Inference proceeds exactly as in Section~\ref{sec:inference}, with three
+additional sampled parameters ($c_{\text{dist}}$ and the $c_{\text{type}[j]}$
+under their constraint), i.e.\ $232$ instead of $229$.
+
+\subsection{Estimation}
+
+Because the work effects $\xi_i$ are free, a cell covariate redistributes
+citation intensity within a row without changing the row total
+$\mu_i=\sum_j\lambda_{ij}$ on which detection probability, and hence $S(\tau)$,
+depends. 
+These terms are therefore expected to refine the interpretation of the
+citation record without appreciably moving the count, and they do not: the
+hyperparameters change only marginally ($\mu_x=-11.63$, $s_x=3.74$,
+$s_y=1.38$, against $-10.92$, $3.61$ and $1.37$ for the reference model), and
+$S(0.5)$ and $S(0.2)$ go from $51$ and $80$ to $50$ and $79$ --- well inside the credible intervals reported in Section~\ref{sec:results-stau}. 
+The extension characterises how the surviving tradition was assembled, not how much of it we estimate to be missing.
+
+%\subsection{Estimated coefficients}
+
+Chronological distance between a work and the source citing it shows no
+detectable effect once source category is accounted for
+($c_{\text{dist}}=0.11$, 95\,\% CI $[-0.27,0.50]$): the raw temporal gap
+between a work and the text quoting it does not, by itself, predict how much
+that work was cited.
+
+Source category does carry a signal. Recall that the coefficient for a category
+is multiplied by $(\text{century}(i)-\overline{\text{century}})$, a quantity
+that is larger for the more recent works in the corpus; a positive coefficient
+therefore means that a category cites the more recent archaic works relatively
+more than the average of the three categories, and a negative one that it cites
+the oldest ones relatively more. Grammarians show a positive coefficient
+($c_{\text{grammarian}}=0.47$, $[0.31,0.63]$) and commentators a negative one of
+similar magnitude ($c_{\text{commentator}}=-0.42$, $[-0.63,-0.20]$), while
+literary sources sit at the three-category average ($c_{\text{literary}}=-0.05$,
+$[-0.26,0.15]$). In substantive terms: the grammatical tradition draws
+relatively more on the later archaic poets, close in time to Lucilius, while
+the commentary tradition draws relatively more on the earliest ones, Livius
+Andronicus, Naevius, Ennius --- consistent with a commentary corpus built
+primarily around early epic and a grammatical tradition illustrating points of
+usage from the poets closest to its own period.
+
+Two caveats limit how far this should be pushed. The interaction was not
+specified in advance of looking at the data, so it is suggestive rather than
+confirmatory. And with a single corpus in which one work supplies $54\,\%$ of
+the citations, the contrast between categories is not cleanly separable from
+the question of who cites Lucilius. We report it as a description of the
+surviving record, not as an established property of the ancient tradition.
+
+%\FIGREADY{Cell-coefficient figure (Poisson\_lognormal, cell~8, \texttt{plot\_cell\_coefficients}): posterior of $c_{\text{dist}}$ (left) and of the three $c_{\text{type}}$ under the sum-to-zero constraint (right), with a vertical line at zero.}
+
+
+\end{document}
+

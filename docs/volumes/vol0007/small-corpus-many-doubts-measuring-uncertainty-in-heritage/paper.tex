@@ -1,0 +1,424 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage[export]{adjustbox}
+\usepackage{multirow}
+% ADD your own packages using \usepackage{}
+\usepackage{changepage}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Small corpus, many doubts. Measuring uncertainty in heritage computer vision}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Marion CHARPIER}[
+  orcid=0009-0004-8410-7418
+]
+
+\author[2]{Fantin LE BER}[
+  orcid=0009-0001-0259-1444
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[3]{Lauren LAUNAY}[
+  orcid=
+]
+
+\author[1]{Emmanuelle BERMES}[orcid=0000-0002-7926-3027]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{École nationale des chartes, Université PSL}
+\affiliation{2}{Bibliothèque nationale de France}
+\affiliation{3}{Université Sorbonne Nouvelle}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{cultural heritage; theatre costume collections; AI-assisted annotation; error acceptability; epistemic uncertainty}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1109}
+\pageend{1124}
+\paperorder{53}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/hO5VQb1T7RzA}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+    \paragraph{}Artificial intelligence is increasingly applied to heritage image collections, yet the reliability of its outputs is rarely examined beyond aggregate performance metrics. This paper reports ongoing work on a heterogeneous collection of theatre costume drawings held by the French National Library, and documents where uncertainty enters an AI-assisted documentation pipeline. 
+    At the annotation stage, agreement between three annotators (Cohen’s Kappa 0.48–0.82) varies mainly with whether the same regions are boxed, rather than with the classes assigned. 
+    At the detection stage, a model with strong validation metrics produces impossible duplicate detections on the full corpus. 
+    At the generation stage, generic vision-language models write fluent captions that contain errors of colour, object and period, including the most capable model tested. We argue that these layers call for distinct control points along the pipeline, so that uncertainty is arbitrated by human judgement rather than absorbed into descriptions that look reliable; what counts as acceptable residual error depends on use and cannot be read off the models' own metrics.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+\paragraph{}Computer vision has become an increasingly common tool for analysing large heritage image collections. However, much of this work has prioritised scalability and pattern extraction, often at the expense of interpretability and integration into institutional workflows, and rarely evaluates the reliability of the outputs it produces at the scale of an entire collection. This paper reports on ongoing work conducted as part of the \href{https://www.chartes.psl.eu/recherche/centre-jean-mabillon/projets-de-recherche/torne-h-traitement-dobjets-par-reconnaissance-numerique-en-environnement-humain-henrot}{TORNE-H} project, led by the École nationale des chartes-PSL, on computer vision for heritage collections, focusing on experiments carried out in the performing arts department of the Bibliothèque nationale de France (BnF). As a major heritage institution, the BnF has legal and ethical obligations regarding the information it makes public, which gives particular weight to the reliability of AI-assisted description. Rather than presenting a finished pipeline, this paper focuses on a question we believe has received comparatively little attention: how should uncertainty be identified, measured, and treated as acceptable or not, at each stage of an AI-assisted documentation pipeline applied to heritage data intended for public access?
+ 
+We approach this question empirically, through three complementary layers of uncertainty observed over the course of the project: disagreement between human annotators applying a shared descriptive ontology; errors produced by a trained object detection model, and the gap between validation-set metrics and behaviour at full corpus scale; and hallucinations produced by generic vision-language models when captioning the same material. We argue that considering them jointly makes it possible to identify where control points should be placed across the pipeline (annotation, detection, and generation) following a human in control approach \cite{bermescharpierdariah}, in which residual uncertainty is surfaced and arbitrated by human and institutional judgement at each stage, rather than absorbed silently into a final output presented as reliable. This framing shifts the central question from whether AI-produced metadata is accurate, to where and how its residual errors should be caught before they reach institutional systems or the public.
+
+
+
+
+\section{Related works}
+\label{sec:related-works}
+
+\paragraph{}Digital humanities research has increasingly turned to computer vision for the analysis of heritage collections, particularly at scale \cite{Villaespesa04072021, arnold_distant_2023}, including in digital art history and visual culture studies \cite{impett_gesture_2020, smits_kestemont_2021} and within digital heritage libraries themselves, where deep learning-based image retrieval has been explored as a complement to traditional metadata-based search \cite{moreux_recherche_2019}. This work has also surfaced recurring limitations of generalist, large-scale models when confronted with specialised and historically heterogeneous material: mismatches with domain vocabulary, weak contextual grounding, and a tendency toward systematic misclassification \cite{wuyst, aouinti:hal-03952835}. Beyond model-level limitations, scholarship in historical and cultural studies has emphasised how deep learning approaches risk reproducing and amplifying biases already present in training material, whether by projecting the contemporary categories of web-scale training data onto historical sources \cite{smits_multimodal_2023} or through a cyclical process in which annotation decisions, once encoded into a trained model, shape the selection and treatment of subsequent data \cite{tobias}. This calls for treating the interpretation of model results as a hermeneutic exercise akin to historical source criticism, rather than as a purely technical evaluation.
+
+While this literature increasingly interrogates the epistemological status of ground truth itself, and work on label variation in natural language processing treats annotator disagreement as information rather than noise \cite{aroyo_truth_2015, plank_problem_2022, uma_learning_2021}, comparatively few studies on heritage collections empirically document disagreement among human annotators as a measurable source of uncertainty in its own right, and the relationship between validation-set performance and error rates at full deployment scale is rarely made explicit.
+
+\section{Corpus \& methodology}
+\label{sec:corpus}
+
+\paragraph{}The corpus studied is the Mültzer collection, held in the performing arts department of the BnF: more than 3,300 preparatory costume drawings by Marcel Mültzer (1866–1937), a costume designer who worked notably for the Opéra-Comique in Paris in the early twentieth century. At the start of the project, the collection was largely undocumented, with no systematic association between drawings and the plays they were designed for. It is also markedly heterogeneous: costumes span periods from Antiquity to the early twentieth century, including a substantial share of fantastical designs (hybrid creatures, allegorical figures), with little visual redundancy across items.
+
+Given this heterogeneity, we designed a descriptive ontology focused on features common to the corpus as a whole, the material status of each drawing (finished or draft, whole figure or partial/detail) and its textual annotations (ink, generally in Mültzer's hand, versus pencil), rather than on the semantic content of each costume, for which no controlled vocabulary exists in the institution or, to our knowledge, in the published literature. This ontology was drawn up jointly by the project’s researcher and engineer and the department’s scientific staff (a curator and a doctoral researcher), to meet the department’s documentation needs while respecting the constraints of training a detection model. The resulting ontology comprises 13 classes (full list in Appendix~\ref{appdx:first}), including several stamp classes and a dedicated class for fabric samples, identified by the institution as being of particular documentary interest despite their rarity in the collection.
+
+
+
+To assess the consistency with which this ontology could be applied, four annotators independently labelled a shared subset of the corpus using TiamaT, an iterative annotation and training protocol allowing dataset composition to be adjusted based on class-level model performance during training \cite{charpier_tiamat_2026}. One annotator's data was excluded from the analysis due to a format conversion issue affecting bounding box coordinates; results reported in Section~\ref{subsec:human-disagreement} are based on the three remaining annotators. The data used to train and evaluate the detection model were annotated by the project’s engineer, following the ontology as agreed. An object detection model was then trained on these annotations (309 labelled drawings) using a YOLO-based architecture, and evaluated on a held-out validation set of 535 instances across 11 classes (Section~\ref{subsec:model-corpus}).
+
+In parallel, we tested three generic vision-language models (Gemini 3.6 Flash, Gemma-4 4B, and Qwen3-VL 8B) for open-ended image captioning, using a structured prompt requesting factual, non-interpretive descriptions of visible elements (Section~\ref{subsec:vlm-captioning}). We also benchmarked document-OCR models and vision-language models on the transcription of handwritten text zones, scored by character error rate (Section~\ref{subsec:text-zone}).
+
+\section{Results}
+\subsection{Human disagreement}
+\label{subsec:human-disagreement}
+
+\paragraph{}Boxes drawn by two annotators were matched one-to-one with the Hungarian algorithm, a pair counting as matched when its IoU reached 0.5. Cohen’s Kappa was computed over the class labels of all boxes, an unmatched box receiving an additional ‘unmatched’ label, so that disagreement on whether and how a region is boxed lowers agreement as disagreement on class does. Each pair was evaluated on the 13 to 18 images annotated by both its members (97 to 132 boxes drawn by the two annotators together). Pairwise Kappa ranged from 0.48 to 0.82 (Lauren–Eva: 0.48; Lauren–Marion: 0.63; Marion–Eva: 0.82; mean 0.65), corresponding to “moderate” to “almost perfect” agreement \cite{8d20e0b8-89d8-3d65-bcf5-8c19d56ec4ab}. Mean IoU between matched boxes ranged from 0.76 to 0.86 (Appendix~\ref{appdx:apb}, Fig.~\ref{fig:iou_distribution}), and matched boxes almost always received the same class (39/40, 41/41 and 60/62): the variation in Kappa thus stems mainly from boxes drawn by one annotator and left unmatched by the other, not from classification. One class, the department stamp, was annotated by a single annotator, which affects the two pairs involving that annotator. Whether the remaining variation reflects familiarity with the collection (a doctoral researcher, a more technical profile) cannot be established from three annotators.
+
+
+Setting the stamp class aside, text classes account for 37 of the 49 boxes without a same-label counterpart (counted across pairs), and the confusion matrices between annotator pairs (Appendix~\ref{appdx:apb}, Fig.~\ref{fig:gt_lauren_eva},~\ref{fig:gt_lauren_marion},~\ref{fig:gt_marion_eva}) show that disagreement concentrated primarily on the segmentation of text zones. A recurring case involved densely written passages with little physical separation on the page but distinct semantic units in their content — for instance, two paragraphs positioned close together, with no clear visual gap, but addressing different aspects of the costume description. In such cases, annotators diverged on whether to segment the passage as a single text zone or as two, reflecting a tension between a human reading logic (grouping by semantic continuity) and a bounding-box logic oriented towards visual and spatial discreteness (Fig.~\ref{fig:multzer_ex}). Rather than pointing to a flaw in the ontology as such, this suggests that human perception of what constitutes a discrete textual unit is itself unstable, varying with how each annotator reads the image's internal logic of composition \cite{sven2022pagelayoutanalysistextheavy}. Since this perceptual instability is precisely what the ontology is meant to encode into discrete, learnable categories, it propagates directly into the model trained on these annotations, which inherits not an ambiguous rule but an underlying disagreement about what is being segmented in the first place.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \includegraphics[width=\linewidth]{Multzer_ex_1box.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \includegraphics[width=\linewidth]{Multzer_ex_2boxes.png}
+    \end{minipage}
+    \caption{The same handwritten passage, in the lower right corner of the drawing, segmented in two ways: as a single text zone (left) and as two text zones, one per paragraph (right) (BnF, Recueil. Spectacles non identifiés. Lot 1: maquettes de costumes. MM10). url : \url{https://gallica.bnf.fr/view3if/ga/ark:/12148/btv1b10849177m}}
+    \label{fig:multzer_ex}
+\end{figure}
+
+\subsection{Model-level errors and the gap between validation metrics and corpus-scale application}
+\label{subsec:model-corpus}
+
+
+\paragraph{}The detection model achieved an overall precision of 0.913 and recall of 0.787 (F1 = 0.845) on a 535-instance validation set spanning 11 classes (Fig. \ref{fig:confusion_matrice_model} and \ref{fig:model_metrics}, per-class scores). Two ontology classes, \textit{estampille\_bmo} and \textit{tampon\_autre}, have no annotations in this corpus and TiamaT leaves unannotated classes out of its metrics, hence 11 classes rather than 13. Performance varied substantially across classes, with a notable contrast between finalised and draft-stage figures: fully finished figures (\textit{figure\_entiere\_propre}: F1 = 0.94) were detected considerably more reliably than their draft counterparts (\textit{figure\_entiere\_brouillon}: F1 = 0.67), a pattern also visible between \textit{figure\_partielle\_propre} (F1 = 0.86) and \textit{figure\_partielle\_brouillon} (F1 = 0.73), likely reflecting the greater visual ambiguity of draft-stage drawings. The \textit{texte\_mm} class (P = 0.98, R = 0.95), an identifier written in a similar fashion at a similar place in each image, was detected reliably. By contrast, the \textit{echantillon} (fabric sample) class was essentially undetected (0 true positives, support = 1) because of its rarity, although fabric samples were independently identified as being of particular interest to the institution.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8 \textwidth, center]{matrice_modele.png}
+\caption{Confusion matrix of our detection model}
+\label{fig:confusion_matrice_model}
+\end{figure}
+
+
+A more striking pattern emerges when validation-set performance is compared with behaviour at corpus scale. On the validation set, \textit{texte\_mm}, a handwritten identifier expected to appear at most once per image, scored near-ceiling precision and recall. When the trained model was applied to the full corpus with default inference settings, however, it produced 3366 detections across 3317 images with at least one detection: 49 more detections than images, so that at most 49 images carry a duplicate, a configuration known to be impossible given the identifier's use in the collection. This discrepancy illustrates a broader methodological point: strong metrics on a curated validation set do not guarantee an acceptable error rate once a model is applied at the scale of an entire heritage collection. A precision of 0.98 evaluated on 84 validation instances still translates, at the scale of several thousand images, into a volume of errors that may or may not be acceptable depending on how the resulting metadata is used, an issue we return to in Section~\ref{sec:discussion}.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1 \textwidth, center]{tableau_modele.png}
+\caption{Metrics per class of our detection model}
+\label{fig:model_metrics}
+\end{figure}
+
+\subsection{Hallucinations in generic VLM captioning}
+\label{subsec:vlm-captioning}
+
+\paragraph{}Beyond object detection, we tested three generic vision-language models (Gemini 3.6 Flash, Gemma-4 4B, Qwen3-VL 8B) for open-ended captioning of preparatory drawings, using a structured prompt requesting factual, non-interpretive descriptions (full prompt and example outputs in Appendix~\ref{appdx:apc}). Unlike the detection task, captioning quality could only be assessed qualitatively, in the absence of a controlled vocabulary for costume description against which outputs could be scored.
+
+Across the sample tested, all three make mistakes that the drawings allow us to check. Gemini 3.6 Flash gives a pale pink flower and yellow flowers to a pencil sketch (Fig.~\ref{fig:MM-2057}, Table~\ref{tab:desc-2057}). Gemma-4 4B reads the light brown hat of drawing MM-525 as black or grey, and the lance held by its figure as a flagpole (Fig.~\ref{fig:MM-525}, Table~\ref{tab:desc-525}). Qwen3-VL describes a shako where the drawing shows a bicorne, as Gemini reads it (Fig.~\ref{fig:MM-745}, Table~\ref{tab:desc-745}).The three models also date the costume of MM-525 to three different periods, from the sixteenth to the eighteenth century (Table~\ref{tab:desc-525}). These errors are not confined to lightweight, locally run models: the most capable model tested, Gemini 3.6 Flash, invents colours too, which suggests that scale alone does not supply the domain-specific grounding that specialised heritage iconography requires without adaptation (fine-tuning or retrieval-based grounding). Even if many generations are acceptable, such errors (colours that are not there, a lance taken for a flag) are harmful if shared with a large public, even of non-specialists.
+
+\subsection{Transcribing targeted text zones}
+\label{subsec:text-zone}
+
+\paragraph{}For the text zones, recent work has reported that general-purpose LLMs can outperform specialised HTR software on historical handwritten documents without fine-tuning~\cite{humphries2024unlockingarchivesusinglarge}. We tested this on the Mültzer collection under two input conditions: isolated, pre-cropped text zones, and full images with the target zone highlighted and an instruction to transcribe only that zone. In both cases, the text zones themselves were delimited upstream by the annotation ontology and detection model described in Sections~\ref{sec:corpus} and \ref{subsec:model-corpus}, rather than defined \textit{ad hoc} for this experiment. Targeting a specific zone matters beyond accuracy: it is a prerequisite for transcriptions attached to individually addressable regions, as interoperable formats such as IIIF require, and for human review zone by zone rather than document by document.
+
+The three document-OCR models tested (PaddleOCR 1.6, olmOCR v2, GLM-OCR v2) were unable to reliably follow the targeting instruction in the full-image condition and were therefore evaluated on isolated zones only. NuExtract 3 was evaluated exclusively under the full-image condition, leveraging its structuring capabilities to extract the highlighted zone specifically. Two generalist VLMs, Gemini 3.6 Flash and Gemma-4 26B, were evaluated under both conditions (Table~\ref{tbl:benchmark_model}). These three models are designed for document OCR rather than for historical handwriting, and no dedicated HTR engine was tested; the benchmark therefore compares what an institution could try without training, not the state of the art in HTR.
+
+In their best configuration, generalist VLMs outperformed the document-OCR models: Gemini 3.6 Flash achieved the lowest error rate overall (CER = 0.081, full-image condition), and Gemma-4 26B did better than all three on isolated zones (0.132), though not in the full-image condition (0.187, above the 0.155 of olmOCR v2 on isolated zones). This suggests that the ability to follow an explicit targeting instruction within a complex image matters more than the presence of surrounding visual context as such, although following the instruction does not guarantee accuracy (NuExtract 3).
+
+
+
+\begin{table}[H]
+    \centering
+    \begin{tabularx}{\textwidth}{|X|X|c|c|c|}
+    \hline
+    Input given & model name & mean CER & median CER & standard deviation \\
+    \hline
+    \multirow{5}{=}{Isolated text zone}
+    & PaddleOCR 1.6 & 0.281 & 0.280 & 0.181 \\
+    & GLM-OCR v2 & 0.223 & 0.158 & 0.213 \\
+    & olmOCR v2 & 0.155 & 0.105 & 0.185 \\
+    & Gemma-4 26B & 0.132 & 0.073 & 0.190 \\
+    & Gemini 3.6 Flash & 0.100 & 0.043 & 0.177 \\
+    \hline
+    \multirow{3}{=}{Whole drawing with highlighted text zone}
+    & Gemma-4 26B & 0.187 & 0.122 & 0.185 \\
+    & Gemini 3.6 Flash & 0.081 & 0.039 & 0.150 \\
+    & NuExtract 3 & 0.308 & 0.229 & 0.246 \\
+    \hline
+    \end{tabularx}
+    \caption{Model benchmark on a sample of 391 Mültzer handwriting text zones, under isolated and full-image input conditions}
+    \label{tbl:benchmark_model}
+\end{table}
+
+\section{Discussion: acceptable error as a collective and institutional question}
+\label{sec:discussion}
+
+\paragraph{}The three layers of uncertainty documented in this paper: disagreement among human annotators, systematic errors in a trained detection model, and errors produced by generic vision-language models, from hallucinated captions to uneven transcriptions, are not reducible to a single cause, nor amenable to a single technical fix. Taken together, however, they point to a shared methodological consequence: at every stage of the pipeline, from ontology design to model deployment, the question is not whether uncertainty exists, but where it becomes visible, to whom, and at what point it should be arbitrated rather than absorbed.
+
+The disagreement observed between annotators (Section~\ref{subsec:human-disagreement}) shows that this uncertainty does not originate solely from the model. Even prior to training, the notion of a single, stable ground truth is itself an idealisation: what counts as one text zone or two depends on a reading logic that a bounding-box-based annotation format does not naturally accommodate. This echoes Aroyo and Welty's observations that domain experts are not necessarily better annotators than others, and that relying on a single annotator hides disagreement \cite{aroyo_truth_2015}. Our results cannot confirm either point: their tasks concerned medical relations annotated by a crowd, whereas we have three annotators, 13 to 18 images per pair, and no measure of how far the engineer who annotated the training data agrees with them. They do show why the choice of reference annotator should be treated as a variable rather than a given. Given a Kappa as low as 0.48 between two annotators, a model trained or scored against a different annotator's labels could plausibly have produced different precision and recall, particularly on the classes most affected by segmentation disagreement.
+
+The same caution applies at corpus scale: \textit{texte\_mm} reached near-ceiling validation scores yet produced 49 more detections than images, and in VLM captioning (Section \ref{subsec:vlm-captioning}) fluent, confident descriptions coexisted with blatant errors (a lance read as a flagpole, a bicorne as a shako). In both cases, results that looked convincing on a sample did not guarantee reliability at the scale and in the context that ultimately matter: a heritage institution making metadata publicly accessible.
+
+We suggest that these observations support a human-in-control approach \cite{bermescharpierdariah}: not a general commitment to human oversight, but a principle about where control points sit in a pipeline, what each one checks, and who weighs what it shows. Three can be named in this project. At annotation, the labels of several annotators are compared before training, treating disagreement as information rather than noise; per-class agreement is reported with the number of boxes behind it, which showed that one class, the department stamp, had been annotated by a single annotator. At detection, a rule drawn from the collection itself (one \textit{texte\_mm} per image) catches errors that validation metrics missed, without reviewing the whole corpus. At generation, the zone to read is fixed upstream by the ontology and the detection model, so that each transcription is tied to a region that a human can check zone by zone; captions from generic models should stay in supervised or proof-of-concept uses until they have been adapted and evaluated against the vocabulary of the collection.
+
+At each of these points, what is observed is not passed on silently: the team discusses it and decides what strategy to adopt, whether to accept the result, correct it, or set it aside. This is where the question of acceptable residual error is actually handled. It is institutional and ethical rather than purely technical, and depends on how the metadata will be used (internal indexing versus public-facing description, for instance). Weighing each observed uncertainty against what the institution expects brings the pipeline closer to those expectations, or leads to revising the expectations themselves or reorienting the approach. Working this way also builds a shared frame of reflection, specific to the collection, within which these choices can be made collectively. This is how the present project has proceeded; whether it holds for other collections remains to be tested.
+
+Several limitations qualify these findings. The detection model was trained on a comparatively small annotated set (309 drawings), and per-class performance on rare categories such as fabric samples is too limited for firm conclusions. The evaluation of VLM captioning was qualitative and based on a small number of illustrative cases rather than a systematic error-rate analysis. Finally, inter-annotator agreement rests on three annotators and 13 to 18 images per pair, a fourth annotator having been excluded for a data conversion issue; a larger and more diverse pool would strengthen claims about the sources of disagreement.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\paragraph{}This paper documented three layers of uncertainty in an AI-assisted heritage documentation pipeline: human annotator disagreement, systematic detection errors invisible at validation scale, and generative hallucinations, and argued that treating them jointly, through explicit control points at each stage where the team decides what to accept, correct or set aside, is more productive than seeking to resolve them individually before ``real'' analysis begins. The next concrete step for this project concerns the integration of AI-produced, human-validated metadata into existing institutional systems, whose workflows and documentation schemas were not designed for large annotated batches or AI-derived fields. Rather than a source of failure, we suggest that this layered uncertainty is likely a structural feature of AI-assisted pipelines applied to heterogeneous, historically complex material, and one that heritage institutions need tools to make visible rather than to eliminate.
+    
+\section*{Acknowledgements}
+\paragraph{}We thank Eva Rivière for annotating part of the corpus, and the performing arts department of the BnF for access to the collection. 
+
+The TORNE-H project received financial support from the French Ministry of Culture and the Fondation des sciences du patrimoine (Heritage Sciences Foundation), and we extend our sincere thanks to them for supporting this research. This work benefited from support under the CultureLab major research programme of Université Paris Sciences et Lettres (PSL University), implemented by the French National Research Agency (ANR) under reference ANR-10-IDEX-0001. Finally, this work benefited from state aid managed by the French National Research Agency (ANR) under the Investments for the Future programme, integrated into France 2030, under reference ANR-17-EURE-0021 – École universitaire de recherche Paris Seine Humanités, Création, Patrimoine – Fondation des sciences du patrimoine.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+\clearpage
+
+\begin{center}
+    \section*{\Large{Appendices}}
+\end{center}
+
+
+% You can include an appendix using the following command
+\appendix
+
+\section{The Mültzer ontology} \label{appdx:first}
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{>{\ttfamily}p{5cm} p{9cm}}
+\toprule
+\normalfont\textbf{Labeling classes} & \textbf{Definition} \\
+\midrule
+figure\_entiere\_propre    & Anthropomorphic  figure, drawn with ink and/or colored whose entire body is represented.  \\
+figure\_entiere\_brouillon & Anthropomorphic figure, drawn with pencil, whose entire body is represented. \\
+\midrule
+figure\_partielle\_propre    & Anthropomorphic figure, drawn with ink and/or colored, but only a part of the body is represented. Also includes animals, accessories or ornamentations. \\
+figure\_partielle\_brouillon & Anthropomorphic figure drawn with pencil, but only a part of the body is represented. Also includes animals, accessories or ornamentations. \\
+\midrule
+texte\_encre  & Ink written text. \\
+texte\_crayon & Pencil written text. \\
+texte\_mm     & Unique identifier of the drawing, written in a corner of the document. \\
+\midrule
+palette    & Watercolor sample. \\
+echantillon & Sample of the fabric used for the costume attached to the drawing. \\
+\midrule
+tampon\_cachet & 1938 entry stamp. \\
+estampille\_asp    & Stamp of the performing arts department. \\
+estampille\_bmo    & Stamp of the Opera Library (which collected a part of the drawings). \\
+tampon\_autre  & Any stamps not in the previous three categories. \\
+\bottomrule
+\end{tabular}
+\caption{Classes of the Mültzer ontology}
+\label{tab:classes}
+\end{table}
+
+\noindent\textit{\textbf{N.B.}} Figures in Section~\ref{subsec:model-corpus} display \texttt{tampon\_bnf} rather than \texttt{estampille\_asp}, due to a naming inconsistency introduced when configuring annotation classes in the labelling tool. This discrepancy is limited to class labels and has no bearing on model training or the model results reported.
+
+
+\section{Inter-annotator results} \label{appdx:apb}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{kappa_matrix.png}
+        \caption{Cohen's Kappa scores}
+        \label{fig:kappa_scores}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{iou_distribution.png}
+        \caption{IoU of matched boxes (IoU $\geq$ 0.5), all common images pooled; red dot: mean. Unmatched boxes are not shown.}
+        \label{fig:iou_distribution}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{confusion_GT_Lauren_vs_GT_Eva.png}
+        \caption{Confusion matrix Lauren-Eva}
+        \label{fig:gt_lauren_eva}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{confusion_GT_Lauren_vs_GT_Marion.png}
+        \caption{Confusion matrix Lauren-Marion}
+        \label{fig:gt_lauren_marion}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{confusion_GT_Marion_vs_GT_Eva.png}
+        \caption{Confusion matrix Eva-Marion}
+        \label{fig:gt_marion_eva}
+    \end{minipage}
+\end{figure}
+
+
+The code is available at \url{https://github.com/Chaouabti/ontology-robustness-eval} for reproducibility purposes.
+
+\clearpage
+
+\section{Generating descriptions} \label{appdx:apc}
+Prompt : \\
+\og Décris cette image en 2 phrases,  dans la première mentionne la présence ou non de figures humaines entières, et de détails de costume, et la présence ou non de texte, mais n’essaie pas de transcrire le texte.
+
+Dans la deuxième tu peux donner, ou non si tu n’es pas certain, pour chaque élément sur l’image, des périodes historiques approximatives (Antiquité, Moyen Age, époque moderne, XIXe siècle, XXe siècle…), des noms de pièces d’habits (    chapeau, robes, pantalon…), signaler la présence d’accessoires (armes, éventails, ustensiles…) ou de signes distinctifs (drapeaux, bijoux, cheveux particuliers… etc). N’hésite pas à ajouter des adjectifs de couleur pour tous ces éléments.
+Ne tente pas d'interprétation des éléments, cantonne-toi à une description minimaliste purement factuelle.
+
+Prend en compte qu’il peut y avoir des échantillons de tissus présents sur l’image, si c’est le cas mentionne le en tant que troisième phrase \og présence d’échantillon de tissu de couleur x\fg.\fg \\
+
+Translation : \\
+``Describe this image in 2 sentences: in the first, mention the presence or absence of full human figures, clothing details, and the presence or absence of text, but do not attempt to transcribe the text.
+
+In the second sentence, you may provide, only if you are certain, approximate historical periods (Antiquity, Middle Ages, Modern Era, 19th century, 20th century, etc.) for each element in the image, names of clothing items (hat, dresses, trousers, etc.), note the presence of accessories (weapons, fans, utensils, etc.) or distinctive signs (flags, jewelry, specific hairstyles, etc.). Do not hesitate to add color adjectives to all these elements. Do not attempt to interpret the elements; stick to a minimalist, purely factual description.
+
+Take into account that there may be fabric samples present in the image; if this is the case, mention it as a third sentence: `presence of a [color] fabric sample'.''
+
+\clearpage
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.25 \textwidth, center]{btv1b108501966.jpg}
+\caption{\footnotesize Drawing MM-525 (BnF, Recueil. Spectacles non identifiés. Lot 5 : maquettes de costumes), described in Table~\ref{tab:desc-525}. \url{https://gallica.bnf.fr/view3if/ga/ark:/12148/btv1b108501966}}
+\label{fig:MM-525}
+\end{figure}
+
+\begin{table}[H]
+\footnotesize
+\begin{adjustwidth}{-2cm}{-2cm}
+\begin{tabularx}{\linewidth}{|c|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Model} & \textbf{Output (French)} & 
+\textbf{Translation (English)} \\\hline
+\textbf{Gemini 3.6 Flash} & Cette illustration montre une figure humaine entière vêtue d'un costume théâtral détaillé, accompagnée de quelques annotations manuscrites en haut à droite. Le personnage porte un chapeau ocre orné de plumes sombres, un double pourpoint et des haut-de-chausses ocre à bandes rouges et nœuds sombres, une cape rose et des collants rouges évoquant l'époque moderne (XVIe--XVIIe siècle), tout en tenant une lance comme accessoire. & This illustration shows a full-length human figure wearing a detailed theatrical costume, accompanied by a few handwritten annotations in the upper right corner. The character wears an ochre hat adorned with dark feathers, a double doublet and ochre breeches with red stripes and dark bows, a pink cape, and red tights evoking the modern era (16th--17th century), while holding a lance as an accessory.
+\\ \hline
+\textbf{Gemma-4 4B} &  L'image présente une figure humaine entière en tenue historique détaillée et un second élément de costume accoté à droite ; elle ne contient pas d'échantillon de tissu séparé, mais elle comporte des annotations manuscrites au crayon. La représentation principale est un homme vêtu d'un chapeau noir/gris avec un panache bleu foncé, d'une veste ample beige et ocre ornée de motifs plus foncés, et d'un pantalon rouge bordeaux. Il porte également une ceinture décorative et des chaînes argentées ou métalliques sur le bas du corps, ainsi qu'un bâton en bois clair tenu dans la main droite. À côté de lui se trouve un second personnage stylisé (miniature) portant une robe blanche/rouge et tenant un mât avec un drapeau rouge foncé. Les éléments suggèrent des périodes de l'époque moderne (XVIIIe siècle). & The image shows a full human figure in detailed historical attire and a second costume element placed to the right; it does not contain a separate fabric sample, but it does include handwritten pencil annotations. The main figure is a man wearing a black/grey hat with a dark blue plume, a loose beige and ochre jacket adorned with darker patterns, and burgundy red trousers. He also wears a decorative belt and silver or metallic chains on the lower body, as well as a light wooden staff held in his right hand. Beside him stands a second, stylised (miniature) character wearing a white/red dress and holding a pole with a dark red flag. These elements suggest periods from the modern era (18th century).  \\ \hline
+\textbf{QWEN3-VL 8B} & L'image présente une figure humaine entière vêtue d'un costume détaillé : un chapeau à plumes bleues, un doublet doré aux accents rouges et boutons noirs, des culottes rouges, ainsi que d'accessoires comme une canne à frange rouge et une épée. Des inscriptions sont présentes en haut à droite et en bas à droite. Le chapeau marron orné de plumes bleues date de l'époque moderne (17e--18e siècle). Le doublet doré aux accents rouges et boutons noirs est un élément vestimentaire courant. Les culottes rouges constituent un pantalon typique, tandis que la canne à frange rouge et l'épée servent d'accessoires officiels ou militaires. Aucun échantillon de tissu n'est visible sur l'image. & The image shows a full human figure wearing a detailed costume: a hat with blue feathers, a gold doublet with red accents and black buttons, red breeches, as well as accessories such as a cane with a red fringe and a sword. Inscriptions are present in the upper right and lower right corners. The brown hat adorned with blue feathers dates from the modern era (17th--18th century). The gold doublet with red accents and black buttons is a common garment. The red breeches form a typical pair of trousers, while the red-fringed cane and sword serve as official or military accessories. No fabric sample is visible in the image. \\ \hline
+
+\end{tabularx}
+\end{adjustwidth}
+\caption{Descriptions of drawing MM-525 generated by the three models.}
+\label{tab:desc-525}
+\end{table}
+
+\clearpage
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.4 \textwidth, center]{btv1b108504161.jpg}
+\small
+\caption{\footnotesize Drawing MM-745 (BnF, Recueil. Spectacles non identifiés. Lot 6 : maquettes de costumes), described in Table~\ref{tab:desc-745}. \url{https://gallica.bnf.fr/ark:/12148/btv1b108504161}}
+\label{fig:MM-745}
+\end{figure}
+
+
+\begin{table}[H]
+\footnotesize
+\begin{adjustwidth}{-2cm}{-2cm}
+\begin{tabularx}{\linewidth}{|c|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Model} & \textbf{Output (French)} & 
+\textbf{Translation (English)} \\\hline
+\textbf{Gemini 3.6 Flash} & Cette illustration comporte une figure humaine en pied, deux bustes partiels, des détails de costume dessinés et une quantité importante de texte manuscrit. Le personnage principal, relevant probablement du XIXe siècle (période napoléonienne), porte un bicorne noir à cocarde tricolore, un habit marron à revers bleu clair, un gilet et un pantalon bleus ainsi que des bottes noires, le tout complété par des épaulettes d'argent et une épée au côté. Présence d'échantillons de tissu de couleur marron, bleu clair, et vert foncé. & This illustration comprises a full-length human figure, two partial busts, drawn costume details, and a significant amount of handwritten text. The main character, likely from the 19th century (Napoleonic period), wears a black bicorne hat with a tricolour cockade, a brown coat with light blue lapels, a blue waistcoat and trousers, and black boots, complemented by silver epaulettes and a sword at his side. Fabric samples in brown, light blue, and dark green are present. \\ \hline
+\textbf{Gemma-4 4B} & L'image présente plusieurs figures humaines entières masculines en uniforme militaire de style historique et des détails de costumes variés, ainsi qu'une quantité abondante de texte manuscrit accompagnant les dessins. Les éléments représentent approximativement l'époque moderne ou le XIXe siècle, incluant plusieurs hommes portant des chapeaux noirs, des vestes marron clair (ou beige) militaires, des pantalons marron foncé et des ceintures en cuir noir ; une autre figure est vêtue d'un manteau vert olive. Le côté droit montre également des études de costumes comportant un haut ajusté vert-jaunâtre, ainsi que des échantillons de tissu à rayures bleues foncées et noires. Il y a également la présence d'échantillons de tissu visibles (sections verticales) de couleur bleu foncé et noir. & The image shows several full-length male human figures in historical military uniform along with various costume details, as well as an abundant amount of handwritten text accompanying the drawings. The elements represent approximately the modern era or the 19th century, including several men wearing black hats, light brown (or beige) military jackets, dark brown trousers, and black leather belts; another figure is dressed in an olive green coat. The right side also shows costume studies including a fitted yellow-green top, as well as fabric samples with dark blue and black stripes. There is also the presence of visible fabric samples (vertical sections) in dark blue and black. \\ \hline
+\textbf{QWEN3-VL 8B} & L'image présente deux figures humaines entières vêtues d'uniformes militaires, avec des détails de costume comme un chapeau à haut-de-forme noir orné d'un emblème rouge, une veste marron et un pantalon bleu clair pour l'une, ainsi qu'une capote verte et une coiffe bleue pour l'autre ; elle contient également du texte manuscrit. L'ensemble correspond à l'époque moderne (XIXe siècle), avec des pièces d'habits telles qu'un chapeau shako noir, un pantalon bleu clair, des bottes grises, une capote verte et une veste marron ; on note la présence d'accessoires comme l'emblème rouge sur le chapeau ainsi que des signes distinctifs militaires (uniforme structuré, couleurs spécifiques). Il y a présence d'échantillon de tissu de couleur brun, bleu et vert. & The image shows two full-length human figures dressed in military uniforms, with costume details such as a black top hat adorned with a red emblem, a brown jacket and light blue trousers for one figure, and a green greatcoat and blue headwear for the other; it also contains handwritten text. The whole corresponds to the modern era (19th century), with garments such as a black shako hat, light blue trousers, grey boots, a green greatcoat, and a brown jacket; accessories are noted such as the red emblem on the hat as well as distinctive military markers (structured uniform, specific colours). There is a fabric sample in brown, blue, and green. \\ \hline
+
+\end{tabularx}
+\end{adjustwidth}
+\caption{Descriptions of drawing MM-745 generated by the three models.}
+\label{tab:desc-745}
+
+\end{table}
+
+\clearpage
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5 \textwidth, center]{btv1b10851753t.jpg}
+\caption{\footnotesize Drawing MM-2057 (BnF, Recueil. Spectacles non identifiés. Lot 18 : maquettes de costumes), described in Table~\ref{tab:desc-2057}. \url{https://gallica.bnf.fr/view3if/ga/ark:/12148/btv1b10851753t/f1}}
+\label{fig:MM-2057}
+\end{figure}
+
+
+
+\begin{table}[H]
+\footnotesize
+\begin{adjustwidth}{-2cm}{-2cm}
+\begin{tabularx}{\linewidth}{|c|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Model} & \textbf{Output (French)} & 
+\textbf{Translation (English)} \\\hline
+\textbf{Gemini 3.6 Flash} & Cette esquisse au crayon sur papier présente une figure humaine buste-longue d'une femme de profil avec des détails de costume visibles, ainsi que plusieurs annotations manuscrites en français. La femme porte une robe de bal blanche avec un corsage et des manches courtes bouffantes suggérant le milieu du XIXe siècle (période de la Seconde République/Second Empire), tient un éventail ouvert de sa main droite et une petite fleur rose pâle de sa main gauche, et a une coiffure élaborée ornée de deux petites fleurs jaunes. & This pencil sketch on paper shows a bust-length human figure of a woman in profile with visible costume details, as well as several handwritten annotations in French. The woman wears a white ball gown with a bodice and short puffed sleeves suggesting the mid-19th century (Second Republic/Second Empire period), holds an open fan in her right hand and a small pale pink flower in her left hand, and has an elaborate hairstyle adorned with two small yellow flowers. \\ \hline
+\textbf{Gemma-4 4B} & L'image présente une seule figure humaine partielle, avec des détails vestimentaires visibles, et contient également du texte manuscrit en marge. Cette figure féminine est vêtue d'une robe de couleur claire, avec un bustier dégagé au niveau des épaules et un jupon plissé de couleur pâle ; elle possède des cheveux bouclés brun foncé retenus partiellement par un accessoire orné de petits détails clairs ; le style évoque potentiellement l'époque moderne ou le XIXe siècle. Le texte manuscrit se trouve dans les marges supérieures et droites, accompagnant également une forme vague de dessin suggérant un éventail plissé clair. & The image shows a single partial human figure, with visible clothing details, and also contains handwritten text in the margin. This female figure is dressed in a light-coloured gown, with a bodice exposed at the shoulders and a pale, pleated underskirt; she has dark brown curly hair partly held back by an accessory adorned with small light-coloured details; the style suggests possibly the modern era or the 19th century. The handwritten text is found in the upper and right margins, accompanying a vague shape suggesting a light, pleated fan. \\ \hline
+\textbf{QWEN3-VL 8B} & Oui, une figure humaine entière est présente ; le costume comprend une robe à décolleté épaule aux manches bouffantes et des cheveux en boucles ornés de fleurs ; il y a présence de texte manuscrit sur la droite. Période approximative : XIXe siècle. Pièces : robe de soirée (à décolleté épaule), manches bouffantes. Accessoires : objet en forme de miroir ou d'éventail tenu dans la main gauche, cheveux ornés de fleurs comme signe distinctif ; absence de présence d'échantillon de tissu coloré. & Yes, a full human figure is present; the costume includes a shoulder-baring dress with puffed sleeves and curled hair adorned with flowers; there is handwritten text on the right. Approximate period: 19th century. Garments: evening gown (shoulder-baring), puffed sleeves. Accessories: an object resembling a mirror or fan held in the left hand, hair adorned with flowers as a distinctive feature; no coloured fabric sample present. \\ \hline
+
+\end{tabularx}
+\end{adjustwidth}
+\caption{Descriptions of drawing MM-2057 generated by the three models.}
+\label{tab:desc-2057}
+
+\end{table}
+
+
+\end{document}

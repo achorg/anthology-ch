@@ -1,0 +1,574 @@
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{float}
+\usepackage{array}
+\AtBeginDocument{\def\UrlBreaks{\do\/\do-}}
+\setcounter{biburllcpenalty}{7000}
+\setcounter{biburlucpenalty}{8000}
+\setcounter{biburlnumpenalty}{8000}
+\AtBeginBibliography{\raggedright}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{24pt}
+\makeatother
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{4}
+\setcounter{totalnumber}{4}
+\clubpenalty=10000
+\widowpenalty=10000
+
+\newcommand{\todo}[1]{\textcolor{red}{#1}}
+\newcommand{\tto}{\,$\to$\,}
+
+\title{Private Rooms, Shared Routes: Graph Analysis of 4,898 American Catalog-House Plans, 1907--1960}
+
+\author[1]{Qile Jiang}[
+  orcid=0009-0005-2052-0796
+]
+
+\affiliation{1}{Division of Applied Mathematics, Brown University, Providence, USA}
+
+\keywords[eng]{architectural history, floor plans, access graphs, OCR, vision--language models}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{286}
+\pageend{305}
+\paperorder{12}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/SZJF2lWxkF9B}
+\customhead{}
+
+\ExecuteBibliographyOptions{datecirca=true}
+\addbibresource{bibliography.bib}
+\hbadness=10000
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+A floor plan records how a household was expected to live. It shows where the members of the household slept, where food was prepared and served, and where visitors were received. Historians of American domestic architecture read changes in plans as evidence of changing ideas about privacy, household work, and family life, and they build these accounts from close readings of selected houses. The printed catalogs of American house-plan publishers hold several thousand dated and labeled plans of detached single-family houses from the first half of the twentieth century, far more than a scholar can read one by one. To read this archive as a whole, we build a computational pipeline that converts each scanned plan into an access graph, a network in which the rooms are vertices and the doors and openings between them are edges. The pipeline combines optical character recognition, a vision--language model, and a classifier trained to detect connections between rooms, and we check its graphs against plans that we verified by hand. Followed year by year, the graphs date the changes that historians describe. By the late 1920s, two decades before the postwar ranch house that the literature associates with these arrangements, kitchens were directly connected to dining rooms, and halls and entries stood between the bedrooms and the living room. From about 1930, a social room was the room closest to all others in most plans. After 1950, more of the routes through the house passed through halls and entries, and the new family room was directly connected to the kitchen far more often than the den. Access graphs let historians test accounts of domestic privacy, labor, and family life on a whole archive and date each change in room arrangement, and the method applies to other archives of labeled floor plans.
+\end{abstract}
+\hbadness=1000
+
+\section{Introduction}
+
+The plan of a house decides how the people in it meet. It decides whether a visitor at the front door walks past the bedrooms, whether a meal reaches the table through a pantry or an open doorway, and whether a child on the way to bed crosses the room where the adults sit. Historians of American domestic architecture therefore read floor plans as documents of social history and trace how the arrangement of rooms changed with ideas about privacy, household work, and family life \cite{wright1980,clark1986,cromley1996,cromley2010,cromley2022}. In particular, studies of the postwar ranch house emphasize separate bedrooms, a kitchen connected to the dining room, and informal family space \cite{ames2002,kviklys2015}.
+
+These accounts usually rest on close readings of selected plans that show what individual houses looked like. They leave open when each of these arrangements became common in the houses that ordinary buyers chose, and whether the arrangements attributed to the ranch house appeared earlier. 
+
+House-plan catalogs make these questions answerable. Five Midwestern publishers, Aladdin, Sears, Radford, Garlinghouse, and National Plan Service, sold designs for detached single-family houses through printed catalogs across the United States \cite{reiff2000,gowans1986,stevenson1986}, and two archives hold their digitized catalogs from 1907 to 1960 \cite{bthl,clarke}. Each catalog is dated and prints a labeled floor plan for every house that it offers.
+
+The catalogs fill more than eighteen thousand pages, and recording every connection between rooms on every plan exceeds what a researcher can do by hand. Counting the room labels on each plan would show which rooms a house contained. Our question concerns how rooms were connected, and so we record each plan as an access graph, a representation from architectural analysis \cite{hillier1984} in which each room is a vertex and an edge joins two rooms that a door or an opening connects directly. The graph also keeps the routes through the house, such as whether a person must cross a hall to walk from a bedroom to the living room.
+
+A computational pipeline builds these graphs from the scanned pages, and we train and test it on plans that we verified by hand. We then follow the room connections of 4,898 plans year by year to answer five questions from the historical accounts, which concern the kitchen, the bedrooms, the rooms central to movement, the family room, and porches, garages, and utility rooms. Through this work, we contribute a pipeline that extracts access graphs from scanned floor plans, methods to generate the dataset of 4,898 dated access graphs from five publishers, and the years in which important changes in room arrangement took place in American catalog houses.
+
+\section{Related work}
+
+The access graph belongs to configurational analysis, a tradition that describes a building by the connections between its spaces. The space syntax of Hillier and Hanson takes rooms as vertices and doorways as edges \cite{hillier1984,bafna2003}, and it scores each room by integration (its closeness to all other rooms), control (the access it gives to its neighbors), and choice (the number of shortest paths that pass through it) \cite{hillier1984,turner2007}. Hanson applied these measures to English houses \cite{hanson1998}, Steadman described the geometry of plan forms \cite{steadman1983}, and later studies have compared 37 modernist villas and 42 Prairie and Victorian houses \cite{ostwald2018,behbahani2016}. 
+
+Scaling up such analysis requires automatic extraction techniques. Recent computer-vision methods have been developed for floor plans to infer room boundaries, room types, or vector drawings from clean, contemporary drawings \cite{liu2017,kalervo2019}. However, historical catalog pages mix plans with advertisements, prose, and dimensions, and their scan quality varies. To deal with such archival plans, King and colleagues developed semi-automatic room detection \cite{king2022}, and our pipeline adds the direct connections between rooms to produce labeled access graphs.
+
+\section{Methods}
+
+\subsection{The corpus}
+
+Our corpus consists of the 288 catalogs of the five publishers, with 18,333 pages (Table~\ref{tab:corpus}). The unit of analysis is a plan, one floor-plan drawing, and a two-story house contributes one plan per floor. Our pipeline first cuts each candidate floor plan out of its page as a separate image, a crop, which yields 17,560 crops. A trained model then scores how likely each crop is to show a floor plan, and we extract a graph from 5,000 crops whose scores pass a fixed threshold (Appendix~\ref{app:pipeline}). The 4,898 of these crops that are dated 1907 to 1960 form the analyzed plans. We count a reprinted plan once for each catalog that prints it, and the analyzed plans contain 3,100 different access graphs.
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lcrrrrr}
+    \toprule
+              &       &          &       & Pages with &       & Analyzed \\
+    Publisher & Years & Catalogs & Pages & a crop     & Crops & plans \\
+    \midrule
+    Aladdin               & 1909--1960 & 43  & 2{,}713  & 1{,}222  & 2{,}483  & 868 \\
+    Garlinghouse          & 1923--1960 & 84  & 5{,}100  & 3{,}096  & 4{,}600  & 483 \\
+    National Plan Service & 1927--1960 & 97  & 4{,}007  & 2{,}904  & 5{,}055  & 1{,}983 \\
+    Radford               & 1907--1928 & 30  & 3{,}303  & 2{,}102  & 3{,}075  & 905 \\
+    Sears                 & 1909--1938 & 34  & 3{,}210  & 1{,}526  & 2{,}347  & 659 \\
+    \midrule
+    Total                 & 1907--1960 & 288 & 18{,}333 & 10{,}850 & 17{,}560 & 4{,}898 \\
+    \bottomrule
+  \end{tabular}
+  \caption{The catalogs of the five publishers. The Years column gives the catalog years of the analyzed plans, and a crop is the image of one candidate floor plan cut from a page. Radford and Sears supply the early plans, Garlinghouse and National Plan Service supply the late plans, and Aladdin spans 1909 to 1960.}
+  \label{tab:corpus}
+\end{table}
+
+Different publishers from different decades might use different names to the same type of room. Therefore, for consistency, we map each printed name to a controlled vocabulary of 25 room labels (Appendix~\ref{app:tables}), which merges variants, such as ``chamber'' into bedroom and ``vestibule'' into entry, and keeps family room and den apart.
+
+\subsection{Access graphs and measures}
+\label{sec:graph-definitions}
+
+We represent each plan as an undirected graph $G=(V,E)$. The vertex set $V$ contains the rooms with a printed label (Table~\ref{tab:labels}), including halls and entries, and the edge set $E$ contains each pair of rooms between which a person can pass through a door or an opening. To compare kinds of rooms, we assign them to four room groups: private (bedrooms, bathrooms, nurseries); social (living, dining, family, reception, sitting, and breakfast rooms, dens, parlors, libraries, studies, dinettes, combined kitchen--dining and family--dining rooms); service (kitchens, pantries, servants' rooms, utility rooms); and circulation (halls, entries). Porches, garages, and offices belong to no group.
+
+Four measures turn the historical questions into properties of these graphs. The first uses only the direct connections. For two sets of rooms $A$ and $B$, let $E(A,B)$ be the set of edges with one endpoint in each. The \emph{connection share} of $A$ toward $B$ is $|E(A,B)|/|E(A,V\setminus A)|$, the share of the connections leaving $A$ that lead to $B$.
+
+The other three measures follow the routes through the plan. \emph{Circulation separation} asks whether a person must cross a hall or an entry to walk between two rooms. With $C\subseteq V$ the set of halls and entries, two rooms $u,v\in V\setminus C$ are separated by circulation if every path between them passes through $C$, and for each plan we report the share of its bedroom--living-room pairs that are separated. \emph{Route control} counts the shortest routes between other rooms that pass through a room. The route control of room $v$ is its betweenness centrality $c_B(v)=\sum_{s,t\in V\setminus\{v\},\,s\ne t}\sigma_{st}(v)/\sigma_{st}$, where $\sigma_{st}$ is the number of shortest paths between rooms $s$ and $t$, and $\sigma_{st}(v)$ is the number of these paths that pass through $v$ \cite{freeman1977}. The \emph{graph center} asks which rooms lie closest to all the others. The eccentricity of room $v$ is $\mathrm{ecc}(v)=\max_{u\in V}d(u,v)$, its distance to the farthest room, where $d(u,v)$ counts the edges on a shortest path, and the graph center is the set of rooms with the smallest eccentricity. Route control is the choice measure of space syntax \cite{turner2007}, and Table~\ref{tab:syntax} reports its integration and control values \cite{hillier1984}.
+
+To follow a measure reliably through time, we average it over its eligible plans, the plans that contain every room type that the measure needs, for each catalog year and each centered five-year window (Appendix~\ref{app:tables}). Changes between 1907 and 1960 compare the five-year means centered on these two years. The tables group the plans into four periods, 1907--1919, 1920--1929, 1930--1945, and postwar (1946--1960).
+
+\subsection{Graph extraction}
+\label{sec:edges}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img1.pdf}
+\caption{The pipeline applied to a Garlinghouse plan from \emph{Plans for New Homes} (about 1959) \cite{garlinghouse1950b}. Panel A shows the scanned page, panel B the crop of one plan, and panel C the access graph drawn on the enlarged crop: dots are rooms, lines are direct connections, and colors mark the room groups. In this plan, the hall connects directly to the three bedrooms, a bathroom, the kitchen, and the living room.}
+\label{fig:method}
+\end{figure}
+
+To obtain a graph for each plan, the pipeline processes a catalog page in four stages (Figure~\ref{fig:method}; Appendix~\ref{app:pipeline}):
+\begin{enumerate}
+\item \emph{Plan detection.} Optical character recognition (OCR) reads the text of the page, and clusters of room labels and dense wall lines locate each plan.
+\item \emph{Room extraction.} OCR reads each crop under several image transformations. A vision--language model, a model that answers questions about an image, checks the resulting list of rooms and proposes rooms that OCR missed, and fixed rules merge the results into one vertex per room.
+\item \emph{Edge features.} A door or an opening appears in a plan as a gap in a wall line. To find these gaps, image processing removes the printed text, extracts the wall lines, and closes their gaps at ten gap widths. For each pair of rooms, it records the closed gaps between them, whether they lie in one enclosed region, and how much ink crosses the straight line between their centers.
+\item \emph{Edge classification.} From these features and the two room labels, an Extremely Randomized Trees classifier \cite{geurts2006} gives each pair of rooms a score between 0 and 1 for a direct connection. Every pair that scores at least 0.885, an edge threshold selected by cross-validation, becomes an edge. We then add the highest-scoring remaining pair that joins two unconnected parts of the graph until every room is reachable.
+\end{enumerate}
+
+To measure accuracy, we corrected and confirmed the graphs of 73 plans by hand, trained the classifier on 48 of these hand-verified plans, and held out the other 25. The pipeline finds 95\% of the hand-verified rooms and, on the held-out plans, 77\% of the hand-verified edges. Of the rooms and edges that it reports, 90\% and 67\% are correct. To test whether these errors change the historical results, we compute six shares used in the results (Table~\ref{tab:agreement}) twice on the hand-verified plans, once from the hand-verified graph and once from the automatic graph, in which the classifier assigns the edges between the same rooms. The two means agree within five percentage points for five of the six shares.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    Share (\%) & Plans & Hand-verified & Automatic \\
+    \midrule
+    Private rooms: connection share toward halls and entries & 61 & 57 & 61 \\
+    Bedrooms separated from the living room by circulation & 32 & 83 & 99 \\
+    Kitchen directly connected to the dining room & 46 & 89 & 87 \\
+    Kitchen: connection share toward social rooms & 46 & 72 & 71 \\
+    Hall or entry has the highest route control & 69 & 46 & 46 \\
+    Social room is in the graph center & 69 & 65 & 65 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Six shares computed on the hand-verified plans (mean over plans), from the hand-verified graph and from the automatic graph on the same rooms. The Plans column counts the eligible plans among the 69 hand-verified plans with a connected graph, and the edges of each automatic graph come from a classifier trained on the other plans. The two graphs agree within five percentage points on five of the six shares.}
+  \label{tab:agreement}
+\end{table}
+
+\section{Results}
+
+\subsection{Number of rooms and room types}
+\label{sec:composition}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img2.pdf}
+\caption{Number of rooms and room types by catalog year. Panel A shows the mean number of rooms and of bedrooms per plan, and panel B the share of plans that contain each room type; parlor includes reception and sitting rooms. Dots are annual means, lines are five-year means, and the label at the end of each line gives its last value. The number of rooms changes little, while pantries and parlors leave the plans before 1930 and garages, utility rooms, and family rooms enter later.}
+\label{fig:composition}
+\end{figure}
+
+The catalog house kept a similar number of rooms from 1907 to 1960 (Figure~\ref{fig:composition}; Table~\ref{tab:composition}), with a median of 8 rooms, while its kinds of rooms changed. Pantries, present in 47\% of the plans of 1907--1919, and parlors left the plans by 1930. Garages and utility rooms entered from the 1930s, and family rooms after 1946. The five questions that follow ask how these rooms were connected.
+
+\subsection{Kitchen connections shifted toward dining rooms}
+\label{sec:food}
+
+Our first question concerns the placement and role of kitchen. The catalogs had actively promoted short routes for kitchens: in 1917, Aladdin called direct connections from the kitchen to the dining room and pantry ``step-saving'' and presented the removal of the pantry as a gain in efficiency \cite[pp.~15,~73]{aladdin1917}, and in 1940, Sears placed the dining room directly off the kitchen ``to simplify serving'' \cite{sears1940}.
+
+The work of the kitchen changed in the same decades. In 1919, the household-efficiency writer Christine Frederick advised grouping kitchen equipment by two processes, preparing food and clearing away, to save steps \cite{frederick1919}. Domestic service declined, and housework shifted to wives and mothers \cite{katzman1978,cowan1983}. Gas and electric ranges and running water entered the kitchen \cite{cowan1983,strasser1982}, and refrigerators and cabinets took over the storage of the pantry \cite{frederick1919,cromley1996,cromley2010}. If the plans followed these changes, the kitchen would lose its connections to the pantry and other service rooms and gain one to the dining room.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img3.pdf}
+\caption{Kitchen and dining-room connections by catalog year, in plans with a kitchen, a dining room, and a living room. Panel A shows the share of plans in which the dining room is directly connected to the kitchen and to the living room, and panel B the connection share of the kitchen toward social rooms and toward pantries, servants' rooms, and utility rooms. Dots are annual means, lines are five-year means, and the label at the end of each line gives its last value. Kitchen connections shifted from service rooms to the dining room before 1930.}
+\label{fig:food}
+\end{figure}
+
+Under such historical context, we observe from the graphs that the kitchen gradually turned from the service rooms toward the social rooms (Figure~\ref{fig:food}B): between 1907 and 1960, its connection share toward social rooms rises from 21\% to 78\%, and its connection share toward pantries, servants' rooms, and utility rooms falls from 45\% to 7\%; after 1946, those that remain lead to utility rooms.
+
+The dining room shows the same change (Figure~\ref{fig:food}A). The share of plans that connect it directly to the kitchen rises from 42\% to 92\% and stays above 85\% from 1928, while the share that connect it directly to the living room starts at 66\% and ends at 72\%. The dining room thus gained a direct connection to the kitchen and kept its connection to the living room, which fits the decline of domestic service, the new kitchen equipment, and the advice to save steps. The direct connection between kitchen and dining room was standard in catalog houses two decades before the ranch house.
+
+\subsection{Bedrooms became more separated from social rooms}
+
+Our second question asks when a hall or an entry came between the bedrooms and the social rooms. Historians describe the postwar ranch house as separating bedrooms and bathrooms from the social rooms \cite{kviklys2015,ames2002}. A plan book distributed by a lumber dealer about 1932 already promoted ``sleeping rooms [that] are segregated from the rest of the house'' \cite[p.~36]{nps1932}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{images/img4.pdf}
+  \caption{Connections of bedrooms, bathrooms, and nurseries by catalog year. Panel A shows the connection share of these private rooms toward halls and entries and toward social rooms. Panel B shows, in plans with a bedroom, a living room, and a hall or entry, the share of bedrooms separated from the living room by circulation and the share of plans with a direct connection between a bedroom and the living room. Dots are annual means, lines are five-year means, and the label at the end of each line gives its last value. Private rooms connected more and more to halls and entries, and circulation separated the bedrooms from the living room by 1930.}
+  \label{fig:private}
+\end{figure}
+
+According to our analysis of the graphs, between 1907 and 1960, the connection share of the private rooms toward halls and entries rises from 69\% to 88\%, and their connection share toward social rooms falls from 21\% to 10\% (Figure~\ref{fig:private}A). The share of bedrooms separated from the living room rises from 69\% to 99\% and stays above 90\% from 1923 (Figure~\ref{fig:private}B). Bathrooms opened onto a hall and onto no bedroom in most plans of every period (Table~\ref{tab:other}). The plan book of about 1932 therefore advertised an arrangement that was already standard, and the postwar ranch house continued it.
+
+\subsection{Halls and entries controlled the routes}
+
+Our third question asks which rooms were central to movement through the house. Historians describe the postwar ranch house as combining open social rooms with separate bedrooms \cite{kviklys2015}, and a 1960 Aladdin catalog promoted a central hall that gives access to every room \cite[p.~10]{aladdin1960}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{images/img5.pdf}
+  \caption{Room groups with the highest route control and in the graph center by catalog year. Panel A shows the share of plans in which the room with the highest route control is a hall or entry, or a social room, and panel B the same shares for the room in the graph center. A plan with $k$ tied rooms gives $1/k$ to each. Dots are annual means, lines are five-year means, and the label at the end of each line gives its last value. Halls and entries gained route control after 1950, and a social room was the graph center of most plans from about 1930.}
+  \label{fig:control}
+\end{figure}
+
+We observe from the graphs that halls and entries gained route control after 1950 (Figure~\ref{fig:control}A): a hall or entry has the highest route control in 57\% of the plans around 1907, in more than 70\% from 1953, and in 80\% around 1960.
+
+Additionally, a social room became the graph center earlier (Figure~\ref{fig:control}B): between 1907 and 1960, the share of plans with a social room in the graph center rises from 38\% to 63\%, mostly between 1927 and 1930, and the share with a hall or entry there falls from 40\% to 25\%. The typical postwar plan therefore has two central rooms, a social room in the graph center and a hall or entry with the highest route control. These two rooms belong to different room groups in 67\% of postwar plans and in 37\% of plans from 1907--1919 (Table~\ref{tab:composition}). This division of roles matches the ranch house that historians describe \cite{kviklys2015,jacobs2015}.
+
+\subsection{Family rooms differed from dens}
+
+Our fourth question asks whether the postwar family room held a new place in the plan or was a new name for the den. Kamiwada and Egami found the name ``family room'' on a 1948 plan in \emph{Better Homes and Gardens} \cite{kamiwada2009}. Aladdin's 1958 catalog described a family room reached from the kitchen and the living room \cite[p.~10]{aladdin1958}, and its 1960 catalog a place where the family could visit while meals were prepared \cite[p.~10]{aladdin1960}. If the family room were a new name for the den, the two rooms would have the same connections.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.78\linewidth]{images/img6.pdf}
+  \caption{Family rooms and dens in postwar plans with a kitchen, a living room, and a hall or entry. Each bar shows the share of plans in which the room has the property named below it. A cut vertex is a room that gives the only access to another room. Family rooms are cut vertices and connect to the kitchen more often than dens, and both connect to the living room equally often.}
+  \label{fig:family}
+\end{figure}
+
+The two rooms held different places (Figure~\ref{fig:family}). The family room is a cut vertex, a room that gives the only access to another room, in 75\% of the postwar plans that contain it, against 39\% for the den. It is directly connected to the kitchen in 53\% of these plans, against 14\% for the den. This connection placed family life beside household work, which remained women's work in the postwar family ideal \cite{cromley1996,jacobs2015,cowan1983}.
+
+\subsection{Porches, garages, and utility rooms connected differently}
+
+Our fifth question asks how porches, garages, and utility rooms were connected. Historians describe the bungalow porch as a transition to the outdoors, date attached garages to the late 1920s, and place postwar utility rooms near kitchens \cite{ames2002,kviklys2015}.
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Property & 1907--1919 & 1920--1929 & 1930--1945 & 1946--1960 & Plans \\
+    \midrule
+    Porch connected to a hall or entry                 & 52 & 37 & 20 & 26 & 781 \\
+    Porch connected to the living room only            & 42 & 55 & 70 & 53 & 781 \\
+    Garage is a dead end                               & -- & -- & 94 & 96 & 903 \\
+    Bathroom connected to a hall only                  & 87 & 91 & 95 & 95 & 1{,}502 \\
+    Utility room connected to the kitchen              & -- & -- & -- & 66 & 194 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Direct connections of porches, garages, bathrooms, and utility rooms by period (\% of eligible plans). A dead end is a room with one direct connection. ``Only'' means that the porch is connected to no hall or entry and that the bathroom is connected to no bedroom. Besides the rooms named in the row, eligible plans contain a living room for the porch rows, a bedroom for the bathroom row, and a garage and a hall or entry for the utility-room row. The Plans column counts the eligible postwar plans, and a dash marks a period with fewer than 30 eligible plans. Porch connections shifted from the hall or entry to the living room, the garage stayed a dead end, and the utility room is directly connected to the kitchen in most eligible plans.}
+  \label{tab:other}
+\end{table}
+
+Porch connections shifted from the hall or entry to the living room before 1945 and partly back afterward (Table~\ref{tab:other}). The garage and the utility room entered the plans as rooms for the automobile and for household equipment (Figure~\ref{fig:composition}B) \cite{ames2002,clark1986}. The garage stayed a dead end, a room with a single direct connection, and the utility room opens directly onto the kitchen in 66\% of eligible postwar plans.
+
+\subsection{Sensitivity analysis}
+\label{sec:robustness}
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    & & Edge & Edge & Classifier & Equal plan & \\
+    & Main & threshold & threshold & without & size and & Aladdin \\
+    Share (\%) & analysis & 0.50 & 0.95 & room labels & hall count & only \\
+    \midrule
+    Private rooms: share toward halls and entries & 67\tto84 & 66\tto83 & 67\tto84 & 57\tto66 & 66\tto81 & 54\tto98 \\
+    Bedrooms separated from the living room & 79\tto97 & 72\tto96 & 79\tto97 & 54\tto75 & 73\tto97 & 91\tto100 \\
+    Kitchen connected to the dining room & 57\tto89 & 68\tto94 & 57\tto89 & 53\tto76 & 54\tto91 & 72\tto93 \\
+    Kitchen: share toward social rooms & 38\tto72 & 40\tto69 & 38\tto72 & 35\tto57 & 38\tto74 & 62\tto80 \\
+    Hall or entry has the highest route control & 55\tto71 & 55\tto77 & 55\tto71 & 40\tto48 & 52\tto69 & 46\tto94 \\
+    Social room is in the graph center & 40\tto62 & 39\tto57 & 40\tto63 & 30\tto35 & 48\tto58 & 52\tto58 \\
+    \midrule
+    & \multicolumn{2}{c}{All analyzed} & \multicolumn{2}{c}{Hand-verified} & \multicolumn{2}{c}{Hand-verified} \\
+    & \multicolumn{2}{c}{plans} & \multicolumn{2}{c}{graphs} & \multicolumn{2}{c}{plans per period} \\
+    \midrule
+    Private rooms: share toward halls and entries & \multicolumn{2}{c}{69\tto81} & \multicolumn{2}{c}{35\tto76} & \multicolumn{2}{c}{28, 33} \\
+    Bedrooms separated from the living room & \multicolumn{2}{c}{85\tto96} & \multicolumn{2}{c}{69\tto88} & \multicolumn{2}{c}{8, 24} \\
+    Kitchen connected to the dining room & \multicolumn{2}{c}{65\tto89} & \multicolumn{2}{c}{85\tto95} & \multicolumn{2}{c}{27, 19} \\
+    Kitchen: share toward social rooms & \multicolumn{2}{c}{50\tto74} & \multicolumn{2}{c}{66\tto81} & \multicolumn{2}{c}{27, 19} \\
+    Hall or entry has the highest route control & \multicolumn{2}{c}{56\tto67} & \multicolumn{2}{c}{26\tto67} & \multicolumn{2}{c}{36, 33} \\
+    Social room is in the graph center & \multicolumn{2}{c}{42\tto61} & \multicolumn{2}{c}{71\tto58} & \multicolumn{2}{c}{36, 33} \\
+    \bottomrule
+  \end{tabular}
+  \caption{The six shares of Table~\ref{tab:agreement} in an earlier and a later period, in the main analysis and in five variants. Each cell gives the mean of the earlier period, then the mean of the later period: 1907--1919 and 1946--1960 in the upper block, and before 1930 and from 1930 in the lower block. The main analysis uses an edge threshold of 0.885; at 0.50 a graph has on average 1.2 edges more than a tree, and at 0.95 almost every graph is a tree. The column on equal plan size and hall count weights each period to the same distribution of room count and of number of halls and entries. The lower block compares all analyzed plans with the hand-verified graphs, and its last column counts the eligible hand-verified plans before 1930 and from 1930. The first five shares change in the same direction in every column.}
+  \label{tab:robust}
+\end{table}
+
+To test whether the results depend on the pipeline settings or on the selection of plans, we recompute the six shares of Table~\ref{tab:agreement} in five variants of the analysis (Table~\ref{tab:robust}). The variants use edge thresholds of 0.50 and 0.95, a classifier trained without the room labels, periods weighted to equal plan size and hall count, and the plans of Aladdin alone, the one publisher that spans all four periods (Table~\ref{tab:publishers}). In every variant, all six shares change from 1907--1919 to 1946--1960 in the same direction as in the main analysis. On the hand-verified graphs, compared before 1930 and from 1930, the first five shares change in the same direction as in all analyzed plans.
+
+\section{Discussion}
+
+Together, the results show that the division of the house into a sleeping zone and a social zone, which historians describe for postwar houses \cite{jacobs2015,kviklys2015,ames2002,kelly1993,wright1981}, began before 1930 with the separation of the bedrooms and continued after 1950 as halls and entries gained route control.
+
+The results relate to the historical accounts in three ways. Some confirm at scale what historians describe from selected plans. Kitchens became directly connected to dining rooms as pantries disappeared, utility rooms adjoined kitchens, and family rooms served family life beside the kitchen \cite{cromley2010,kviklys2015,cromley1996}. Two results move a date earlier. The kitchen--dining-room connection and the separation of the bedrooms were standard by the late 1920s, while the literature on the ranch house associates them with the 1950s. Three results distinguish single room types, namely the different places of the family room and the den, the garage as a dead end, and the shift of porch connections toward the living room.
+
+\paragraph{Limitations.} The corpus describes one segment of American housing. In particular, the five publishers offered detached single-family houses to buyers who could purchase a lot and pay for construction, and restrictive covenants and federal mortgage rules kept most Black households out of this market \cite{jackson1985,hayden2003,wright1981}. Even within this segment, the catalogs record the plans that publishers offered, which may differ from the houses that buyers built, and many catalogs are dated only approximately. In addition, the graphs depend on the printed labels, so unlabeled rooms are missing from them, and differences in how publishers labeled their plans carry over into the data. Moreover, because the graphs record only connections, they leave out the size of rooms, the width of openings, and sight lines. Within the pipeline, edge detection is the least accurate step, because it tends to miss connections that give two rooms a second route, and as a result it can overstate how strongly halls separate the rooms. Edge detection also relies partly on the room labels rather than on the drawing alone. Partly as a consequence of these errors, the rise of social rooms in the graph center is the least stable of our results. Finally, the graphs date changes in room connections, whereas the causes of these changes rest on historical interpretation.
+
+\paragraph{Future work.} The access graphs open several directions for historical research. First, linking them to prices, floor areas, regions, and household records would show which buyers chose which arrangements. Second, comparing catalog plans with surviving houses and building records would show how far built houses followed the printed designs. In a similar way, reading the description of each plan alongside its graph would compare how publishers sold privacy, efficiency, and family life with the arrangements they actually offered. Beyond the five publishers studied here, the corpus can also grow to more publishers, to plan books written for other groups of buyers, to apartment plans, and to housing in other periods and countries. Finally, on the technical side, adding room sizes and opening widths to the graphs would capture how open each connection was, and more hand-verified training plans would let the classifier detect the connections that give two rooms a second route.
+
+\section{Summary}
+
+We converted 4,898 dated catalog-house plans into access graphs. By the late 1920s, kitchens were directly connected to dining rooms, and halls and entries separated the bedrooms from the living room. After 1950, halls and entries gained route control, and the family room differed from the den through its connection to the kitchen. Access graphs turn a catalog archive into countable evidence of how rooms were connected and when each arrangement became common, and the method transfers to any archive of labeled floor plans.
+
+\section*{Declaration on Generative AI}
+
+During the preparation of this work, the author used Codex GPT-5.6 and Claude (Anthropic) for code generation, data analysis, data visualization, and revision of the writing. The extraction pipeline calls \texttt{gpt-5-mini} to check room lists. The author reviewed and edited all outputs and takes responsibility for the content of the paper.
+
+\section*{Code and data availability}
+
+{\raggedright The code that generates the access graphs and runs the analyses is available at \url{https://github.com/Qile-J/catalog-house-access-graphs}.\par}
+
+\printbibliography
+
+\appendix
+
+\section{Extraction pipeline}
+\label{app:pipeline}
+
+Algorithm~\ref{alg:pipeline} gives the sequence of steps from a catalog page to its access graphs, and Table~\ref{tab:params} lists the settings of the run on the 5,000 crops. The steps that use random numbers use recorded seeds.
+
+\begin{algorithm}[H]
+  \caption{Catalog page to access graph}
+  \label{alg:pipeline}
+  \begin{algorithmic}[1]
+    \Require catalog page $p$ and controlled vocabulary $L$ of 25 room labels
+    \Ensure access graphs for every plan on page $p$
+    \State $T \gets \mathrm{OCR}(p)$ at 150~dpi
+    \State $T \gets \mathrm{MatchRoomLabels}(T,L)$
+    \State $R \gets \mathrm{LineStructure}(p)$
+    \State $K \gets \mathrm{ClusterAndSplit}(T,R)$
+    \ForAll{crop $c \in K$ that passes the geometric filter}
+      \State $V_{\mathrm{ocr}} \gets \mathrm{MergeOcr}(c)$ across image versions
+      \State $M \gets \mathrm{VisionLanguageModel}(c,\mathrm{Mark}(c,V_{\mathrm{ocr}}))$
+      \State $V \gets \mathrm{ApplyRoomRules}(V_{\mathrm{ocr}},M)$
+      \State $S \gets \mathrm{CandidateSegmentations}(c)$
+      \State $s^{*} \gets \mathrm{SelectSegmentation}(S,V)$
+      \ForAll{room pairs $\{u,v\}$ in $V$}
+        \State $\phi(u,v) \gets \mathrm{PairFeatures}(u,v,s^{*},V)$
+        \State $\hat{p}(u,v) \gets \mathrm{ExtraTrees}(\phi(u,v))$
+      \EndFor
+      \State $E \gets \{\{u,v\}:\hat{p}(u,v)\ge0.885\}$
+      \While{$(V,E)$ is disconnected}
+        \State add to $E$ the highest-scoring pair that joins two components
+      \EndWhile
+      \State \textbf{emit} $G=(V,E)$
+    \EndFor
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Source selection and page rendering}
+
+For Aladdin, we selected one source file for each year. We preferred a readable native PDF. Among raster scans, we kept the files with at least 80\% of the largest page count recorded for that year and selected the file with the largest size per page. For the other four publishers, we used all 245 catalogs. We rendered every page at 150~dpi with JPEG quality 86 for plan detection, and we rendered each accepted crop again at 300~dpi with JPEG quality 94 for extraction.
+
+\subsection{Plan detection}
+
+Apple Vision OCR read the text of each page. An alias table, an abbreviation table, prefix rules, and string similarity matched this text to the controlled vocabulary of 25 room labels, with a minimum similarity of 0.78. An OCR box entered the clustering of room labels when its width was at most 20\% of the page width and its height at most 5.5\% of the page height. We clustered room labels within 13\% of the shorter page dimension, with at least two labels per cluster. We extracted the line structure of the page by adaptive thresholding followed by separate horizontal and vertical morphological opening. From the label clusters and the line structure, we formed candidate boxes and scored them on the coverage of room labels, the density of lines, the number of labels outside the box, and the area. We merged two boxes when their overlap exceeded 8\% of the smaller box, and we split pages with several plans at gaps between room centers and at regions of low line density. We expanded each accepted box by 1.2\% of the page width and height before rendering it as a crop.
+
+The geometric filter uses the following quantities: $n$ is the number of room labels in a crop, $s_x$ and $s_y$ are the horizontal and vertical spans of the normalized label centers, $l_o$ is the smaller of the horizontal and vertical fractions of line pixels over the whole crop, and $l_r$ is the same quantity near the room centers. The filter retained a crop when
+\begin{align}
+  n \ge 3,\quad s_x \ge 0.20,\quad s_y \ge 0.15,\quad \max(l_o, l_r) \ge 0.015,
+\end{align}
+or when $n = 2$, $\max(s_x, s_y) \ge 0.15$, and $l_o \ge 0.023$. A second filter on the OCR text removed crops whose words belong to fixture lists, equipment lists, price lists, and indexes. The two filters retained 17,560 of 22,066 candidate crops.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{llr}
+    \toprule
+    Stage & Parameter & Value \\
+    \midrule
+    Rendering  & detection / extraction resolution & 150 / 300 dpi \\
+               & JPEG quality, detection / extraction & 86 / 94 \\
+    Detection  & minimum label similarity & 0.78 \\
+               & maximum OCR box width / height & 20\% / 5.5\% \\
+               & label-cluster radius & 13\% \\
+               & box-merge overlap & 8\% \\
+               & crop expansion & 1.2\% \\
+    Quality    & principal components & $\le 20$ \\
+               & logistic regularization $C$ & 0.5 \\
+               & selected threshold $t$ & 0.94145 \\
+    Rooms      & same-label cluster radius & 4.5\% of diagonal \\
+               & image versions required & 2 of 3 \\
+               & page-room merge radius & 0.10 \\
+               & minimum model confidence & 0.80 \\
+               & duplicate-suppression radius & 0.06 \\
+               & model, reasoning effort, images & \texttt{gpt-5-mini}, low, 2 \\
+    Edges      & wall masks $\times$ gap widths & $3 \times 10$ \\
+               & positions on the center line & 0.35, 0.50, 0.65 \\
+               & candidate merge radius & 0.012 \\
+               & candidates per pair & $\le 32$ \\
+               & trees / minimum leaf size / feature fraction & 500 / 3 / 0.8 \\
+               & edge threshold & 0.885 \\
+    Seeds      & plan split, classifier & 20260728, 20260729 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Settings of the pipeline for the run on all 5,000 crops. Radii given without a unit are distances in image coordinates scaled to the interval from 0 to 1.}
+  \label{tab:params}
+\end{table}
+
+\subsection{Plan-quality score and selection}
+
+A logistic model ranked the crops by how likely they were to show a plan. We trained it on the 48 hand-verified plans used to train the classifier, which we call the development plans, and on 11 crops with other catalog content. We held out the other 25 hand-verified plans and 5 other crops. The model used 13 features: the number of room labels, the number of edges in a spanning tree over the label centers, the global and local line scores, the horizontal and vertical spans of the label centers, the aspect ratio of the image, the mean and standard deviation of its gray levels, the fraction of dark pixels, the fraction of ink after thresholding, and two counts of connected components. The model applies standardization, principal-component analysis, and logistic regression with balanced class weights, and it accepts a crop at a plan-quality threshold of $t=0.94145$.
+
+After we removed duplicate images and the crops that we had reviewed by hand, 17,272 crops remained, and 5,084 of them passed the threshold. We divided 5,000 crops among the 53 years that have a catalog, in proportion to the number of crops that passed the threshold in each year, by the Hamilton largest-remainder method, and we took the crops with the highest scores within each year. We corrected the year of some catalogs from their printed dates. The corrected years place 102 of the 5,000 plans outside 1907--1960, which leaves the 4,898 analyzed plans.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    & 1907--1919 & 1920--1929 & 1930--1945 & 1946--1960 \\
+    \midrule
+    Plans & 1{,}128 & 623 & 1{,}111 & 2{,}036 \\
+    Rooms per plan (mean) & 7.9 & 7.9 & 7.9 & 9.0 \\
+    Bedrooms per plan (mean) & 2.3 & 2.5 & 2.3 & 2.5 \\
+    Bathrooms per plan (mean) & 0.7 & 0.8 & 0.8 & 1.0 \\
+    Plans without a kitchen (\%) & 37 & 27 & 14 & 10 \\
+    \midrule
+    \multicolumn{5}{l}{\emph{Plans that contain the room type (\%)}} \\
+    \quad Hall or entry & 78 & 77 & 79 & 90 \\
+    \quad Pantry & 47 & 23 & 1.4 & 0.1 \\
+    \quad Parlor, reception room, or sitting room & 24 & 4.5 & 0.6 & 0.3 \\
+    \quad Den & 2.8 & 1.1 & 1.3 & 4.4 \\
+    \quad Study, library, or office & 3.5 & 3.2 & 1.5 & 0.7 \\
+    \quad Family room & 0.2 & 0.0 & 0.2 & 7.7 \\
+    \quad Dinette or breakfast room & 0.9 & 6.4 & 16 & 11 \\
+    \quad Utility room & 0.4 & 0.0 & 9.3 & 23 \\
+    \quad Garage & 0.1 & 0.6 & 13 & 44 \\
+    \quad Porch & 66 & 54 & 50 & 43 \\
+    \quad Servant's room & 0.7 & 0.2 & 0.4 & 0.4 \\
+    \midrule
+    \multicolumn{5}{l}{\emph{Graph topology}} \\
+    \quad Trees (\%) & 99 & 99 & 98 & 99 \\
+    \quad Stars (\%) & 26 & 19 & 10 & 5 \\
+    \quad Diameter (mean) & 4.3 & 4.3 & 4.3 & 4.6 \\
+    \quad Halls and entries among all rooms (\%) & 14 & 13 & 14 & 14 \\
+    \quad Highest route control and graph center & & & & \\
+    \quad in different room groups (\%) & 37 & 43 & 56 & 67 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Number of rooms, room types, and graph topology by period. A tree is a graph with exactly one path between any two rooms, a star is a graph in which one room connects directly to all the others, and the diameter is the largest distance between two rooms. The room types change over the period, while the number of rooms and the share of halls and entries among the rooms stay nearly constant.}
+  \label{tab:composition}
+\end{table}
+
+\subsection{Room extraction}
+
+We read each crop in three image versions, the original image, an enhanced grayscale image, and a binary image, with two recognition modes of Apple Vision. We merged two detections when their boxes overlapped or when their centers carried the same label and lay within 4.5\% of the crop diagonal. A room found by OCR on the crop needed support from at least two of the three image versions. We kept every room found by OCR on the whole page during plan detection, and each of these rooms absorbed the rooms from crop OCR with the same label within a normalized distance of 0.10.
+
+The vision--language model then checked the list of rooms. One \texttt{gpt-5-mini} call per crop received the crop and a copy with the candidate rooms marked, and it returned a classification of each candidate and a list of missing rooms with confidences. The merge rules kept every room from page OCR. They added a missing room when the model's confidence was at least 0.8 and the nearest room with the same label lay more than a normalized distance of 0.06 away. The run on the 5,000 crops yielded 40,195 rooms from OCR and 1,622 rooms added by the model, and the model calls cost \$9.86.
+
+\subsection{Edge extraction}
+
+We removed the OCR text boxes from the ink mask, built three wall masks, and closed each mask at ten normalized gap widths. This gave 30 candidate segmentations of the crop into room regions. From these, we selected the segmentation with the most regions that contain a room center, then the smallest offset between room centers and regions.
+
+Every pair of rooms received candidate connection points from the line between the two room centers, from filled wall gaps, from merged regions, and from nearby boundaries between room regions. We described each pair by the geometry of the two rooms, their two labels, the types of its candidate points, and the evidence from walls and regions. On these features, we fitted an Extremely Randomized Trees ensemble \cite{geurts2006} to the 48 development plans. Grouped five-fold cross-validation selected the edge threshold of 0.885, at which the precision was 0.80, the recall 0.76, and $F_1$ 0.78. On the 25 held-out plans, the precision was 0.67, the recall 0.77, and $F_1$ 0.72. When the two edge stages start from the hand-verified rooms of these plans, the precision is 0.89 and the recall 0.83. A classifier trained without the room-label features reaches an $F_1$ of 0.66 on the held-out plans. All pairs with a score of at least 0.885 became edges. While the graph was disconnected, we took the remaining pairs in order of score and added a pair when it joined two components.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}[t]{@{}lrrrr@{}}
+    \toprule
+    & 1907-- & 1920-- & 1930-- & 1946-- \\
+    & 1919 & 1929 & 1945 & 1960 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\makebox[0pt][l]{\emph{Private rooms: share toward halls and entries}}} \\
+    \quad Aladdin & 54 & 59 & 58 & 98 \\
+    \quad Garlinghouse & -- & -- & 32 & 58 \\
+    \quad National Plan Service & -- & 95 & 87 & 87 \\
+    \quad Radford & 71 & 73 & -- & -- \\
+    \quad Sears & 70 & 75 & 85 & -- \\
+    \multicolumn{5}{@{}l}{\makebox[0pt][l]{\emph{Bedrooms separated from the living room}}} \\
+    \quad Aladdin & 91 & 94 & 97 & 100 \\
+    \quad Garlinghouse & -- & -- & 87 & 94 \\
+    \quad National Plan Service & -- & 100 & 96 & 97 \\
+    \quad Radford & 74 & 88 & -- & -- \\
+    \quad Sears & 81 & 91 & 93 & -- \\
+    \multicolumn{5}{@{}l}{\makebox[0pt][l]{\emph{Kitchen connected to the dining room}}} \\
+    \quad Aladdin & 72 & 84 & 90 & 93 \\
+    \quad Garlinghouse & -- & -- & 85 & 83 \\
+    \quad National Plan Service & -- & -- & 91 & 90 \\
+    \quad Radford & 48 & 69 & -- & -- \\
+    \quad Sears & 55 & 71 & 83 & -- \\
+    \bottomrule
+  \end{tabular}
+  \hfill
+  \begin{tabular}[t]{@{}lrrrr@{}}
+    \toprule
+    & 1907-- & 1920-- & 1930-- & 1946-- \\
+    & 1919 & 1929 & 1945 & 1960 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\makebox[0pt][l]{\emph{Kitchen: share toward social rooms}}} \\
+    \quad Aladdin & 62 & 76 & 82 & 80 \\
+    \quad Garlinghouse & -- & -- & 68 & 70 \\
+    \quad National Plan Service & -- & -- & 75 & 72 \\
+    \quad Radford & 25 & 54 & -- & -- \\
+    \quad Sears & 33 & 64 & 83 & -- \\
+    \multicolumn{5}{@{}l}{\makebox[0pt][l]{\emph{Hall or entry has the highest route control}}} \\
+    \quad Aladdin & 46 & 54 & 57 & 94 \\
+    \quad Garlinghouse & -- & -- & 28 & 45 \\
+    \quad National Plan Service & -- & 84 & 66 & 72 \\
+    \quad Radford & 56 & 53 & -- & -- \\
+    \quad Sears & 59 & 62 & 68 & -- \\
+    \multicolumn{5}{@{}l}{\makebox[0pt][l]{\emph{Social room is in the graph center}}} \\
+    \quad Aladdin & 52 & 56 & 58 & 58 \\
+    \quad Garlinghouse & -- & -- & 60 & 65 \\
+    \quad National Plan Service & -- & 63 & 59 & 63 \\
+    \quad Radford & 40 & 38 & -- & -- \\
+    \quad Sears & 34 & 45 & 51 & -- \\
+    \bottomrule
+  \end{tabular}
+  \caption{The six shares of Table~\ref{tab:agreement} by publisher and period (\%). A dash marks a cell with fewer than 30 eligible plans. The changes in kitchen and bedroom connections before 1930 appear within Aladdin, Radford, and Sears, and the postwar rise in route control appears within Aladdin, Garlinghouse, and National Plan Service.}
+  \label{tab:publishers}
+\end{table}
+
+\section{Additional tables}
+\label{app:tables}
+
+The controlled vocabulary merges printed variants of a room name. ``Chamber'' becomes bedroom, and it accounts for 24\% of the Radford and 21\% of the Sears bedroom labels in 1907--1919. In the same way, ``vestibule'' and ``foyer'' become entry, ``passage'' becomes hall, and ``laundry'' becomes utility room. Family room and den remain separate labels, and Garlinghouse and National Plan Service print both in their postwar plans (Table~\ref{tab:labels}).
+
+Room types differ in their number of direct connections. Over all plans, a hall has 4.2 direct connections on average, an entry 1.6, a living room 2.4, a kitchen 1.7, and a bedroom 1.1.
+
+The page OCR of the 17,381 crops dated 1907--1960 shows the same trends in room types as Table~\ref{tab:composition}. Between 1907--1919 and the postwar period, the share of crops with a pantry label falls from 17\% to none, with a parlor label from 20\% to 0.5\%, and the share with a garage label rises from 0.1\% to 31\%, with a utility-room label from 0.1\% to 10\%, and with a family-room label from 0.1\% to 4\%. The 5,000 crops with extracted graphs carry 5.8 to 7.0 page-OCR room labels on average, and the other crops carry 3.7 to 4.7.
+
+Each time-series figure shows the mean of a catalog year as a dot when the year has at least 8 eligible plans, and the mean over a centered five-year window as a line when the window has at least 30 eligible plans.
+
+For the column of Table~\ref{tab:robust} that weights the periods to the same plan size and hall count, we group the eligible plans by room count, capped at 13, and by the number of halls and entries, capped at 2. We keep the groups with at least five plans in every period and weight each period to the corpus-wide distribution over these groups, which cover 85\% to 93\% of the eligible plans. Under edge thresholds of 0.50 and of 0.95, the family room remains a cut vertex and directly connected to the kitchen more often than the den.
+
+\begin{table}[p]
+  \centering
+  \small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Publisher & Plans & Bathroom & Hall or entry & Kitchen & Family room & Den \\
+    \midrule
+    Aladdin & 362 & 94 & 100 & 73 & 7 & 0 \\
+    Garlinghouse & 353 & 32 & 64 & 93 & 16 & 9 \\
+    National Plan Service & 1{,}321 & 94 & 94 & 93 & 6 & 4 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Share of postwar plans that carry each room label, by publisher (\%). Garlinghouse plans carry fewer bathroom and hall labels than the plans of the other two publishers.}
+  \label{tab:labels}
+\end{table}
+
+\begin{table}[p]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    & 1907--1919 & 1920--1929 & 1930--1945 & 1946--1960 \\
+    \midrule
+    Most integrated room: hall or entry (\%) & 49 & 49 & 48 & 58 \\
+    Most integrated room: social room (\%) & 36 & 35 & 40 & 35 \\
+    Highest control value: hall or entry (\%) & 63 & 66 & 72 & 84 \\
+    Highest control value: social room (\%) & 20 & 22 & 21 & 11 \\
+    \midrule
+    \multicolumn{5}{l}{\emph{Mean relative asymmetry}} \\
+    \quad Halls and entries & 0.23 & 0.23 & 0.25 & 0.24 \\
+    \quad Living rooms & 0.33 & 0.36 & 0.32 & 0.30 \\
+    \quad Kitchens & 0.47 & 0.52 & 0.54 & 0.50 \\
+    \quad Bedrooms & 0.51 & 0.51 & 0.52 & 0.47 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Space-syntax values by period \cite{hillier1984}. The relative asymmetry of a room in a plan with $|V|$ rooms is $2(m-1)/(|V|-2)$, where $m$ is its mean distance to the other rooms; the most integrated room has the lowest value. The control value of a room is the sum of $1/\deg(u)$ over the rooms $u$ directly connected to it. The graph center uses the largest distance from a room, and integration uses the mean distance. The control value agrees with route control, and halls and entries are the most integrated rooms in every period.}
+  \label{tab:syntax}
+\end{table}
+
+\end{document}

@@ -1,0 +1,377 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{hyperref}
+\usepackage{cleveref}
+
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Characters’ Emotions: A study on direct, indirect and reflective descriptions of emotions in Early Modern English Dramatic Literature}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+
+\author[1]{Gretel Goh}[
+  orcid=0009-0003-2577-8978
+]
+
+\author[2]{Joy Pang}[
+  orcid=0000-0000-0000-0001
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{English Literature, National University of Singapore, Singapore}
+\affiliation{2}{English Literature, National University of Singapore, Singapore}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases separated by commas
+% using the following command
+\keywords[eng]{computational literary studies, emotion detection, early modern english drama, gender analysis, genre analysis, large language models, natural language processing}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1527}
+\pageend{1551}
+\paperorder{75}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/SIhmmG833jGW}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle 
+
+\begin{abstract}
+This contribution investigates the linguistic description of emotion in British dramatic literature, examining how characters represent their own emotional states and those of others through direct naming or metaphor. Drawing on a corpus of 428 British plays from the sixteenth and seventeenth centuries sourced from the Drama Corpora (DraCor), the study utilises an annotated corpus and a finetuned large language model to examine four central research questions on whether the amount of emotion description (1) differs across genres, (2) is influenced by the characterization of gender, (3) is related to the characters’ network centrality, (4) is related to the plays’ network structure.
+
+To reduce lexical divergence from the model's training distribution, the original early modern English text was standardized as modern English. The modernization prompt was validated on a labelled dataset of 253 sentences (corpus BLEU = .97, mean WER = .05, mean CER = .02) before being applied to the corpus. The emotion annotation handbook was applied by the annotators, where each sentence was independently labelled by two annotators (Cohen's $\kappa = 0.82$; overall agreement = 91\%), and disagreements were adjudicated by a third annotator (Krippendorff's $\alpha = 0.83$). The fine-tuned model was validated on a labelled held-out test set ($n = 309$), achieving accuracy = .93 and a macro-averaged F1-score = .93 (precision = .93, recall = .93). The test set was used to benchmark the fine-tuned model against publicly available, pre-trained LLMs (Gemma4-e4b-it, Qwen2.5-14B, Llama3.1-8B, DeepSeek7B) and open-source pre-trained emotion-classification models.
+
+The analyses found that female characters use more sentences containing descriptions of emotions than male characters across all genres. Comedies had the lowest number of sentences containing descriptions of emotions compared to tragicomedy, tragedy and uncategorized plays. Speaker centralities and plays’ network structure did not demonstrate an effect on these descriptions of emotion whether between genders or genres. By examining the linguistic description of emotion in relation to genre, gender, and character-network structures, this contribution advances a quantitative literary history of emotional description in early modern British drama, highlighting patterns specific to genre and gender, while questioning the extent to which such descriptions are shaped by characters' positions within dramatic networks.
+
+All code, data, and evaluation outputs are publicly available on GitHub.\footnote{\url{https://github.com/gretelgoh/charactersemotions/}} 
+\end{abstract}
+
+\section{Introduction} Existing computational literary studies of emotion and sentiment in literature have developed various approaches in the study of sentiment in the literary text whether expressed by characters, in social interactions, or in different genres \cite{schmidtEvaluationLexiconbasedSentiment, nalisnickCharactertoCharacterSentimentAnalysis, yavuzAnalysesCharacterNetworks2020}. Scholars of emotion and affect studies have been engaged with practices of representing emotion in literary texts and how sociocultural atmospheres have influenced the communications of these experiences \cite{ahernNothingMoreFeelings2017, ahernAffectTheoryLiterary2019,dixonPassionsEmotionsCreation2003, rosenweinGenerationsFeelingHistory2015, seigworthINVENTORYSHIMMERS}. Literature is frequently understood as an emotionally charged form of expression whose central function is to reveal the inner psychology of characters. Language and words themselves have been understood to carry emotional and psychological associations that influence how emotionally charged a passage appears \cite{nunningAffectiveValueFiction2017}. 
+
+\subsection{Defining descriptions of emotion} Nonetheless, emotion analysis methods have been critiqued for disregarding the diverse ways emotions can be experienced by readers \cite{plaza-del-arcoEmotionAnalysisNLP} and in doing so, failing to distinguish between emotions represented in text and those evoked in the audience. Apart from capturing the varying emotions evoked, sentiment analysis may not only be “how stories feel to us but rather, tell us how stories themselves ‘feel’” \cite{elkinsShapesStoriesSentiment2022}. A passage may describe an emotion without necessarily eliciting the same emotion in the reader, just as a passage may evoke a strong emotional response without explicitly describing any emotional state. While both dimensions are of literary interest, this study pivots on the emotions described within the narration as a starting point of emotional experience created in literary text. This distinction also has methodological implications. Finding a lack of correlation between tools for measuring valence of an emotion lexicon \cite{bootContextNarrativeWe} could point to the concern of varying definitions of emotion across multi-faceted literary context . Attempting to account for too many of these aspects within a single emotion detection model risks introducing noise and reducing the model's ability to identify the phenomenon of interest. 
+
+\subsection{Annotating Emotion}
+Previous research on annotated linguistic corpora demonstrates the importance of annotation frameworks, where differences in annotation schemes and corpus characteristics influence model performance across domains \cite{bostanAnalysisAnnotatedCorpora2018}. For example, emotion annotation has supported diverse applications, including analysing reading experiences through positive and negative affect in book reviews \cite{marijnkoolenThisBookMakes2022}  and identifying emotional expressions in narrative dialogues. Further, where datasets often provide emotion labels at the level of each utterance or document, which may not address research concerns targeting emotions associated with specific characters within multi-speaker narrative contexts  \cite{patilNarrativeDialogueDataset2026}. These findings highlight the need for translating conceptual definitions of emotion into measurable constructs, to produce systematic procedures that apply labels consistently and accurately for developing effective emotion detection models. 
+
+\subsection{Early Modern English Theatre} The study pivots on the early modern as a fundamental timepoint in which literature was publicly disseminated through theatre, and also increasingly documented in print \cite{Atkin2018, brooksDramaticAuthorshipPublication2003}, such that textual representation coexisted with explicitly encoded emotional states. The dialogic nature of theatre to embody and communicate emotions in dramatic text \cite{jandlWritingEmotionsTheoretical2017} lends to this study of emotions. Studying these patterns of genre and gender at scale is enabled through DraCor as a standardized, interoperable corpus enables reproducible large-scale analysis of European drama using computational methods \cite{fischerCatchProtagonistQuantitative2018, szemesTragicComicalNetworks2024a}.
+
+\subsection{Emotion Detection (LLMs)} The ability to capture contextual meaning in literary text has made LLMs are crucial turning point for emotion detection studies \cite{hatzelMachineLearningComputational2023}. Lexicon-based approaches detected sentiment by linking textual features to predefined emotional associations in dictionaries \cite{bradleyInstructionManualAffective1999, khoshnamDualFrameworkImplicit2022, mohammadOnceTimeHappily2013, whissellDICTIONARYAFFECTLANGUAGE1989}. The implementation of LLMs for annotation of narrative structures and character relationships have improved the extraction of affective information across novels, lyrics, and film reviews, as well as bilingual literary datasets \cite{paivaRevisitingWeimarFilm2024,christouRelationalArcsNarrative2026a, wangTugofWarEmotionMeasuring2025}. Although large language models have only recently been introduced into emotion analysis, their capacity to model context-dependent meaning represents a substantial development to capturing context-dependent associations apart from word-level meaning. LLMs such as Llama 3 \cite{ranjbarLotusSemEval2025Task2025, kadiyalaCrosslingualEmotionDetection2024}, Gemma-3 4B \cite{ameen2025}, Qwen2.5-14B and DeepSeek-7B demonstrated effectiveness on linguistic emotion classification tasks \cite{muhammadSemEval2025Task112025}. Despite its strong potential for processing affective information, the performance varies across models, and some demonstrate difficulties with emotion-related tasks \cite{graciottiLlamasDontUnderstand2025a, liuExaminingEmotionsEnglish2025}. LLMs can be instructed in different ways whether using zero-shot prompts or a full finetuning dataset. Being optimised specifically for classification, BERT-based models remain highly competitive for specialised emotion recognition tasks, matching or outperform larger generative models \cite{acheampongTransformerModelsTextbased2021,boitelComparativeAnalysisGPT32024,khurdulaFutureFeelingsLeveraging2024} and has seen application to literary text \cite{piccaComputationalHermeneuticsEmotion2024}. Where  modes of instruction and resulting performance differs between these approaches, leveraging context-driven human annotations for  model instruction may offer an alternative means streamlining the process of emotion detection. 
+
+\subsection{Genre and Emotion}
+Debates about the stability and evolution of literary genre also raise questions about the extent to which genres are associated with stable and recognisable emotional patterns. Literary scholars have debated whether genre categories function as stable systems for classifying texts or whether they evolve in response to changing social, political, and cultural contexts. While genre can serve as an organising system through which texts are classified according to shared conventions, these conventions are not necessarily fixed, but may develop and transform over time \cite{levineIntroductionAffordancesForm, cohenTransformationsGenreLiterary2021}. These patterns have been further addressed at scale using computational approaches. Sentiment analyses of 1327 stories from the Project Gutenberg fiction collection identified six recurring emotional arcs suggesting that narratives can exhibit recognisable emotional trajectories \cite{reaganEmotionalArcsStories2016}. Computational emotion analyses similarly identify genre-specific emotional distributions and trajectories, suggesting that different genres exhibit characteristic emotional profiles \cite{dennerleinComputationalEmotionClassification2023, kimInvestigatingRelationshipLiterary2017}. Yet over time, some literary genres maintain continuity across historical periods while others fragment, transform, or give rise to new forms \cite{underwoodLifeSpansGenres2019}. These evolutions may lie in conjunction with the nature of genre conventions being archetypal without being rigid, in which works can combine different modes or invert expected emotional patterns \cite{FryeFourEssays}. Taken together, these findings raise the question of whether emotional patterns associated with genre remain consistent across texts and historical periods, or whether, like genre categories themselves, are similarly fluid and subject to change.
+
+\subsection{Network Analyses} These examinations of genre extend to early modern English drama which sees a rise in average clustering and density between 1561 to 1710, signaling an enhanced connectivity in network structure \cite{GiovanniForkingPaths}. Work on social network analyses in dramatic genres find differences in their character-network structures: where comedies have more interconnected networks in Shakespearean drama \cite{EvalynAnalyzingSocialNetworks}, while tragedies show slightly higher mean character betweenness centrality \cite{szemesTragicComicalNetworks2024a}. Comic networks tend to develop denser communities, whereas tragic networks tend to disintegrate as the plot unfolds \cite{szemesTemporalAspectsStructural2025}. These structural differences may relate to how emotional circumstances are represented: comedy often resolves social tensions through interaction within an interconnected ensemble, whereas tragedy frequently foregrounds protagonists’ suffering, consequential decisions, and psychological isolation. Research on emotional language supports this distinction, finding higher proportions of suffering and abhorrence in German tragedies, but more anger and joy in comedies \cite{dennerleinComputationalEmotionClassification2023}. Similarly, in Shakespearean tragedies, less pleasant and more activated language is used compared to in comedies \cite{whissellQuantifyingGenreOperational2007}. The typical network structure of comedies, associated with higher density and lower betweenness centralization, would lead us to expect lower overall proportions of emotional description. 
+
+\textbf{Metrics for measuring Speaker Centrality and Network.} Approaches to network representation have multiple operationalisations which influence global network statistics and individual centrality rankings. DraCor’s pre-computed network metrics derive from undirected co-occurrence networks in which nodes represent speaking characters and edges indicate shared presence in the same scene. As the primary interest lies in centres on character-level descriptions of emotion rather than within specific dialogue exchanges, co-presence serves as an adequate operationalization of network. Network metrics are calculated on the undirected weighted co-occurrence graph in which nodes represent speaking characters and edges represent shared presence in the same segment; these include global measures such as density, average degree, diameter, average path length, average clustering coefficient and number of connected components. Node-level centrality metrics for individual speakers are likewise computed on the same co-occurrence network, including degree, betweenness and closeness centralities.
+
+\subsection{Gender and emotion} Besides genre, existing computational literary studies also uncover differences in the characters' gender based on how they feature in literary text through history. Prior work suggests that female characters become less prominent and less extensively described from the nineteenth to mid-twentieth century \cite{underwoodTransformationGenderEnglishLanguage, underwoodMetamorphosesGender2019, GiovanniForkingPaths}. Apart from an evolution in prominence in the text, characters are also positioned differently according to gender, where female characters are portrayed as being more likely to speak about other characters or be spoken of by others \cite{mianComputationalRepresentationsCharacter2026a}. Other studies show that linguistic and narrative properties of characters are tied to their respective gender, where verbs associated with being active agents are less likely used in conjunction with a female pronoun \cite{jockersUnderstandingGenderCharacter2016, stuhlerGenderAgencyGap2024a}. Despite findings that female characters are more frequently positioned as recipients rather than agents of actions, texts also conversely show female characters exhibiting higher agency in the dimension of emotion \cite{stuhlerGenderAgencyGap2024a}, or are depicted as more likely to discuss topics or themes associated with emotion \cite{keithComputationalAnalysisGender2025a}. This may suggest that emotional representation in literary text contains gendered patterns where female characters are designated more utterances with descriptions of emotion than male characters.
+
+\subsection{Research Question} The paper seeks to examine broader literary-historical questions about the cultural history of emotion, contextualization for how emotions were communicated in the early modern, and measuring whether such descriptions vary according to genre, character identity, or gender. To address these questions, this study contributes a human-annotated corpus of emotion descriptions in literary text, accompanied by a codebook for defining descriptions of emotion in Early Modern literature. It also compares modes of instruction for LLMs in nuanced literary emotion detection for addressing these questions of scale. It further explores the creation of an automatic modernization procedure for translating the early modern language for compatibility with contemporary large language models. In combining computational modelling with literary analysis, the paper seeks to offer a methodological framework for a quantitative perspective on the literary history of emotion in British dramatic literature.
+
+\section{Method}   
+
+\subsection{Annotation Procedure} The annotation procedure operationalises the text-centred definition of emotion adopted in this study by identifying and classifying instances in which characters' emotional states are explicitly or implicitly described in the text. To establish a clearly defined and theoretically grounded range of emotions for annotation, the guidelines draw on existing emotion frameworks. The range of emotions included were from both the basic emotions \cite{plutchikGENERALPSYCHOEVOLUTIONARYTHEORY1980a} and more complex secondary emotions in the OCC emotion framework such as shame, admiration \cite{ortonyCognitiveStructureEmotions1988}. Several of Plutchik’s basic emotions, specifically trust, surprise, and anticipation, do not appear in the OCC model, while sadness is only partially represented through its conceptual neighbour distress. Overlapping emotions such as fear and fears-confirmed, happy-for and joy are combined as one category to make prompting succinct during the model benchmarking procedure.
+ 
+Sentences are labelled as one of two categories: 1. Description, 2. Non-description. The criterion for each category is presented in the following guidelines with corresponding examples in \Cref{tab:codebook}:
+1.	Describes at least 1 of the 25 identified emotions within the sentence being tagged. The 25 emotions from Plutchik and OCC are: joy, fear, anger, trust, surprise, sadness, disgust, anticipation, gloating, resentment, pity, hope, satisfaction, relief, disappointment, distress, pride, admiration, shame, reproach, love, hate, gratification, remorse, gratitude. 
+2.	Describes an implicit emotional state without using a specific emotion word. 
+
+\begin{table}[htbp]
+\centering
+\caption{Descriptions of Emotions Codebook with annotation guidelines.}
+\label{tab:codebook}
+{\footnotesize
+\begin{tabular}{p{2cm} p{2cm} p{5.5cm} p{4cm}}
+\toprule
+\textbf{Type} & \textbf{Category} & \textbf{Example} & \textbf{Category Explanation} \\
+\midrule
+Description & Explicit \newline (emotion word) & And yet his face is cast into a form of sorrow. \newline \newline Read, and collect your noble forces up, you will be lost else, alas poor ladies, how soon their blood is frighted? & Direct use of an emotion word to describe an emotional state. \\
+\addlinespace
+Description & Explicit \newline (non-emotion word) & Till this be acted I in passion burn. \newline \newline Ay, ’tis all one to you, for any impression I shall make: would I could refraine to take notice of thee, but still nature over swayes me, and affection breaks out into counsell but to no purpose. & Emotional meaning is expressed through words that are not direct emotion labels. \\
+\addlinespace
+Description & Implicit & Words that pierced my heart. & Description conveys an emotional experience without the use of an emotion word. \\
+\addlinespace
+Description & Hypothetical & If only I could see him again, I long for this relief. \newline \newline Not to do so may incur his displeasure, which can mean nothing less than death or bondage: here are the proposed honour and peril. & Describes a possible or imagined emotional experience. \\
+\addlinespace
+Description & Negation & I fear not faire means, but a rebels force. \newline \newline Ay there’s the harmony that drowns all doubts and fears. ’Tis not much troubled with mirth, sir. \newline \newline For honor’s sake, for wretched Antwerpe’s sake, stand not amazed, but with courageous hearts, and forward hands, fight for your liberty. & Emotion is conveyed through negation or denial of an emotional state. \\
+\addlinespace
+Description & Question & Thy loyal servant, how canst thou mistrust him so? \newline \newline As I take it Madam, your Maidenhead lies not in that cabinet, you have a closer, and you keep the key too, What enrages you so? & Emotional states are expressed through questions that describe an emotion. \\
+\addlinespace
+Non-description & Expressed, \newline Nuanced & O my Lord! \newline \newline They fight. \newline \newline I am sorry, my good lord, of these ill newes. \newline \newline Yet Gresham shall well know he hath done me wrong. & Emotionally charged or nuanced expressions are excluded when they do not describe an emotion. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Data Processing}
+The corpus is obtained via Drama Corpora or DraCor \cite{fischerProgrammableCorporaIntroducing2019}, the digitized library of TEI-encoded European drama\footnote{\url{https://dracor.org/}}. The selected corpus comprises 428 English plays, written by 111 unique authors, not including anonymous authors, from the 1550s to the 1650s.
+
+Sentences were extracted from each speech block from the TEI-encoded play files, for each play with the speaker XML identifier, and speaker gender. The extracted sentences were processed by excluding embedded stage directions, removing special symbols or transcription artifacts that did not form part of the dramatic dialogue, and standardizing early modern spellings. The details of the modernization process are discussed in the later section. The sentence was used as the unit of annotation, to capture complete emotion descriptions which are context-dependent with its surrounding linguistic cues. The annotation procedure yielded a final labelled dataset of 1,580 sentences. The distributions of gender and genre in both datasets and in the full corpus are shown in \Cref{tab:corpus,tab:labelled_dataset,tab:test_set}. DraCor’s pre-computed network metrics derived from the TEI encoding of each play are utilised in this study to quantify networks within dramatic texts, from which speaker and network metrics are computed.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.3\linewidth]{images/1corpus.png}
+  \caption{Corpus extracted sentences (n = 442,176)}
+  \label{tab:corpus}
+\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.3\linewidth]{images/2annotated_dataset.png}
+  \caption{Labelled Dataset (n = 1584)}
+  \label{tab:labelled_dataset}
+\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.3\linewidth]{images/3test_set.png}
+  \caption{Test Set (n = 309)}
+  \label{tab:test_set}
+\end{table}
+
+\textbf{Inter-rater Reliability.} To assess annotation reliability, each sentence was independently coded by two annotators, and a third rater’s annotation was used for adjudication in case of disagreement. In addition to the first author, three co-annotators, graduate students and a research fellow, from the English Literature and New Media departments annotated the sentences. Annotators were trained to label sentences according to the codebook guidelines and conducted annotations independently. The inter-rater reliability statistics are reported in \Cref{tab:IRR_metrics} and \Cref{fig:IRR_matrix}.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.5\linewidth]{images/4IRR_metrics.png}
+  \caption{Inter-Rater Reliability Metrics}
+  \label{tab:IRR_metrics}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.5\linewidth]{images/IRR_matrix.png}
+  \caption{IRR Confusion Matrix}
+  \label{fig:IRR_matrix}
+\end{figure}
+
+\subsection{Model Training}
+The BERT model was finetuned from the bert-base-uncased checkpoint from Transformers to classify sentences into one of two categories: description (label 1) and non-description (label 0). The model was trained and evaluated using a 74/20/6 randomized train/test/validation split of the labelled dataset (n = 1,584), with stratification by label. This resulted in 1,172 training samples, 309 test samples, and 103 validation samples. The training set contained 583 description and 589 non-description samples, while the test set contained 154 description and 155 non-description samples; the validation set contained 51 description and 52 non-description samples. Thus, the three subsets were approximately balanced with respect to the two labels. The model achieved a macro-averaged F1-score of .93 on the test set (description F1 = .92, non-description F1 = .93). Accuracy was .93. Full metrics are shown in \Cref{tab:BERT_metrics}.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/5finetuned_bert.png}
+  \caption{Finetuned model performance metrics.}
+  \label{tab:BERT_metrics}
+\end{table}
+
+\subsection{Model Benchmarking}
+To evaluate the automatic detection of emotion descriptions, we compared the performance of a fine-tuned BERT classifier with existing open-weight LLMs (Llama 3.1 8B, Qwen2.5-14B and DeepSeek-7B, Gemma 4 E2B). To include pre-trained emotion classifiers, two open-source models on Huggingface which were fine-tuned on multiple emotion labelled datasets were also used. To ensure consistency with the manual annotation process, each LLM was prompted using the full annotation guidelines provided to the human annotators, including the definitions and decision criteria for identifying emotion descriptions. Examples were embedded within the prompt to support zero-shot classification (see \ref{appdx:first} for the full prompt). The comparative performance of the open weight LLMs is reported on the held-out test set of 309 manually annotated sentences in \Cref{tab:LLM_metrics}.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/6model_benchmarking.png}
+  \caption{Open-weight LLM Benchmarking Metrics}
+  \label{tab:LLM_metrics}
+\end{table}
+
+\subsection{Modernization of Early Modern English}
+Early Modern English exhibits substantial orthographic variation that differs from contemporary English, presenting challenges for natural language processing models trained on modern text. Common orthographic patterns in early modern English contain varying use of graphemes, conventions for indicating vowel length, and use of double consonants \cite{criado-penaOrthographicStandardisationEarly2022}. These differences increase the lexical mismatch between the corpus of analysis and language models such as BERT, which have vocabularies and were pre-trained on corpora based on contemporary English. To reduce this mismatch while preserving the linguistic characteristics of the source material, the dramatic texts were orthographically modernized prior to model fine-tuning. The objective of modernization was therefore not to rewrite the texts in contemporary prose, but to normalize spelling and replace obsolete lexical forms where necessary while preserving the original wording, syntax, and stylistic features. Sentences were modernized for both the labeled set for the finetuned model as well as the rest of the extracted sentences from the corpus prior to model inferencing. 
+
+\textbf{Modernization Procedure.} The modernization process used the GPT-4o mini API for its balance of speed and output quality, enabling efficient large-scale orthographic normalization of the historical corpus. The prompt was iteratively improved to include additional instructions ensuring that the model preserves the original sentence structure, and avoid splitting verse into separate sentences or lines. The final modernization prompt is provided in \Cref{appdx:first}. The API-modernized sentences were validated against 253 sentences translated by a researcher from the English Department, with punctuation removed and capitalization standardized before evaluation. The metrics of assessment used were Word Error Rate (WER), Character Error Rate (CER), and corpus bilingual evaluation understudy (BLEU) \cite{papineniBleuMethodAutomatic2002}, to ensure that the same words and correct spelling were used after translation. The evaluation achieved a corpus BLEU score of .97, together with a mean WER of .05 (Mdn = .00, SD = .13) and a mean CER of .02 (Mdn = .00, SD = .07), as reported in \Cref{tab:modernize_metrics}. The results indicate that the modernization process closely matched the manually produced reference texts for most sentences.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.7\linewidth]{images/7modernization_metrics.png}
+  \caption{Modernization Metrics}
+  \label{tab:modernize_metrics}
+\end{table}
+
+\section{Results}
+\subsection{Descriptions between Gender in each Genre} 
+For gender-based comparisons, a speaker-level description ratio was calculated by dividing the total number of speaker description lines associated with each character by the total number of lines spoken by that character. Mean ratios were then calculated separately for male and female speakers, ensuring that each speaker contributed equally to the analysis and preventing highly prominent characters with extensive dialogue from disproportionately influencing the results. 
+
+A beta regression was fitted to examine the effect of speaker gender on description ratio (N = 9,938 speakers after restricting the sample to those coded as male or female; 8,037 male, 1,901 female). Because the observed ratios included boundary values, the Smithson and Verkuilen \cite{smithsonBetterLemonSqueezer2006} transformation was applied prior to modeling. Across all genres, the mean description ratio was 0.35 for female speakers and 0.27 for male speakers. The mean description ratios, standard deviations, and corresponding plot for each gender across genres are presented in \Cref{tab:DRgenderMSD} and \Cref{fig:DRgenderplot}. With female speakers as the reference category, the model indicated that male speakers had significantly lower description ratios ($\beta = -0.40$, $SE = 0.03$, $z = -12.71$, $p < .001$) as presented in \Cref{tab:DRgenderBReg}. 
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.7\linewidth]{images/8DR_gender_MSD.png}
+  \caption{Descriptive Statistics for Description Ratio by Gender.}
+  \label{tab:DRgenderMSD}
+\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/9DR_gender_Breg.png}
+  \caption{Beta Regression Results Predicting Speaker Description Ratio from Gender (n = 9,938).}
+  \label{tab:DRgenderBReg}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/DR_gender_plot.png}
+  \caption{Description Ratio by Gender for all Genres.}
+  \label{fig:DRgenderplot}
+\end{figure}
+
+\subsection{Description between Genres}
+The play-level description ratio takes total number of description lines in that play by the total number of lines in the play lines. Description ratio in each genre is the mean of these play-level ratios, ensuring that each play contributes equally regardless of its length. 
+
+The regression model was fit with genre to predict description ratio, with Comedy as the reference category. The results revealed significantly positive associations for all three alternative genre categories, presented in \Cref{tab:DRgenreBReg}. Compared with Comedy, Tragedy ($\beta = 0.55$, $\mathrm{SE} = 0.05$, $z = 11.21$, $p < .001$), Tragicomedy ($\beta = 0.39$, $\mathrm{SE} = 0.06$, $z = 6.82$, $p < .001$), and Uncategorized ($\beta = 0.30$, $\mathrm{SE} = 0.06$, $z = 5.17$, $p < .001$) were all associated with higher ratios. Tragedy exhibited the largest positive association, followed by Tragicomedy and Uncategorized. Overall, the findings indicate significant differences in the adjusted ratio across genre categories, with Comedy exhibiting the lowest ratio, presented in \Cref{tab:DRgenreMSD} and \Cref{fig:DRgenreplot}.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.45\linewidth]{images/10DR_genre_MSD.png}
+  \caption{Descriptive Statistics for Description Ratio by Genre.}
+  \label{tab:DRgenreMSD}
+\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/11DR_genre_BReg.png}
+  \caption{Beta Regression of Genre predicting Description Ratio.}
+  \label{tab:DRgenreBReg}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.7\linewidth]{images/DR_genre_plot.png}
+  \caption{Play Description Ratios Across Genres.}
+  \label{fig:DRgenreplot}
+\end{figure}
+
+\newpage
+\subsection{Descriptions and Speaker Centralities across Gender} 
+Pearson and Spearman correlations were computed to examine the relationships between speaker description ratio and three centrality metrics (degree, betweenness, and closeness centrality) for male and female speakers. Bonferroni correction was applied across the six comparisons for each correlation type ($\alpha = .05/6 = .0083$). Although several correlations reached statistical significance, all effect sizes were small, with Pearson's $|r| \leq 0.09$ and Spearman's $|r_s| \leq 0.11$. The complete correlation results are reported in  \Cref{tab:DRSCgendercorrelations}. For male speakers, speaker description ratio was significantly correlated with degree centrality (Pearson's $r = 0.04$, $p < .001$; Spearman's $r_s = 0.11$, $p < .001$) and closeness centrality (Pearson's $r = 0.03$, $p = .010$; Spearman's $r_s = 0.10$, $p < .001$). For female speakers, significant correlations were observed with degree centrality (Pearson's $r = 0.09$, $p < .001$; Spearman's $r_s = 0.11$, $p < .001$) and closeness centrality (Pearson's $r = 0.08$, $p = .006$; Spearman's $r_s = 0.11$, $p < .001$). Neither Pearson's nor Spearman's correlations between speaker description ratio and betweenness centrality were statistically significant for either gender. The scatter plots of the centrality metrics in \Cref{fig:DRSCgenderplot} similarly revealed no discernible linear or nonlinear trends, consistent with the small correlation coefficients. These findings suggest that speaker description ratio is not closely associated with the speakers' structural positions in the network for both male and female speakers.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.65\linewidth]{images/12DR_SC_gender_MSD.png}
+  \caption{Descriptive Statistics for Speaker Centrality by Gender.}
+  \label{tab:DRSCgenderMSD}
+\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/13DR_SC_gender_correlations.png}
+  \caption{Correlations Between Speaker Description Ratio and Speaker Centrality by Gender.}
+  \label{tab:DRSCgendercorrelations}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/DR_SC_gender_scatter.png}
+  \caption{Speaker Description Ratio and Speaker Centrality by Gender.}
+  \label{fig:DRSCgenderplot}
+\end{figure}
+
+\subsection{Descriptions and Speaker Centralities across Genres}
+Correlations between speaker description ratios and the three centrality metrics (degree, betweenness, and closeness) were examined for each genre, presented in \Cref{tab:DRSCgenreMSD,tab:DRSCgenrecorrelations}. Overall, all genre-metric pairings yielded correlation coefficients below $|r| = .22$, not exceeding the small-effect threshold of $|r| = .30$. Of these correlations, the strongest associations were observed for Comedy and degree centrality (Pearson $r = .10$, $p < .001$, Spearman $r_s = .17$, $p < .001$), tragicomedy and degree centrality (Pearson $r = .14$, $p < .001$, Spearman $r_s = .22$, $p < .001$), and for tragicomedy and closeness centrality (Pearson $r = .13$, $p < .001$, Spearman $r_s = .22$, $p < .001$). In the Uncategorized genre, speaker description ratio was also significantly correlated with betweenness centrality with a small effect (Spearman’s $r_s = .13$, $p < .001$). These findings are consistent with the corresponding scatter plots in \Cref{fig:DRSCgenreplot}, which showed no clear patterns or distinct groupings within the genre-specific subsets.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.8\linewidth]{images/14DR_SC_genre_MSD.png}
+  \caption{Descriptive Statistics for Speaker Centrality by Genre.}
+  \label{tab:DRSCgenreMSD}
+\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/15DR_SC_genre_correlations.png}
+  \caption{Correlations Between Speaker Description Ratio and Speaker Centrality by Genre.}
+  \label{tab:DRSCgenrecorrelations}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/DR_SC_genre_scatter.png}
+  \caption{Speaker Description Ratio and Speaker Centrality by Genre.}
+  \label{fig:DRSCgenreplot}
+\end{figure}
+
+\subsection{Descriptions and Network Metrics}
+Pearson and Spearman correlations were computed between play-description ratio and five network metrics (average clustering, density, average path length, average degree, and diameter) for each genre. Bonferroni correction was applied across the 20 comparisons ($\alpha = .05/20 = .0025$). The full correlations results are shown in \Cref{tab:DRnetworkgenrecorrelations}. Corresponding scatterplots in \Cref{fig:DRnetworkgenreplot} did not reveal any clear overall trends, although several moderate correlations were observed within the Tragedy genre. Specifically, Tragedy plays' description ratio was significantly negatively correlated with average clustering (Pearson's $r = -.48$, $p < .001$; Spearman's $r_s = -.38$, $p = .002$), density (Pearson’s $r = -.39$, $p = .001$; Spearman’s $r_s$ was non-significant), and average degree (Pearson's $r = -.46$, $p < .001$; Spearman's $r_s = -.46$, $p < .001$), based on Bonferroni-adjusted p-values. No significant correlations between play-description ratio and any of the network metrics were observed in Comedy, Tragicomedy, or Uncategorized.
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/16network_genre_MSD.png}
+  \caption{Descriptive Statistics for Network Metrics.}
+  \label{tab:DRnetworkMSD}
+\end{table}
+
+%\begin{table}[t!]
+  %\centering
+  %\includegraphics[width=0.7\linewidth]{images/17playDR_network_correlations.png}
+  %\caption{Correlations Between Play Description Ratio and Network Metrics.}
+  %\label{tab:DRnetworkcorrelations}
+%\end{table}
+
+\begin{table}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/18playDR_network_bygenre_correlations.png}
+  \caption{Correlations Between Play Description Ratio and Network Metrics by genre.}
+  \label{tab:DRnetworkgenrecorrelations}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/DR_network_genre_scatter.png}
+  \caption{Correlations Between Play Description Ratio and Network Metrics.}
+  \label{fig:DRnetworkgenreplot}
+\end{figure}
+
+\section{Discussion} These findings inform implications of literary and sociohistorical concerns of form and social dynamics, in which emotional descriptions vary based on genre in early modern drama and the social roles being portrayed. Female speakers had significantly higher speaker description ratios than male speakers across all genres examined. The elevated speaker description ratio for female speakers suggests that the descriptions that do appear are disproportionately concentrated around female speakers. In terms of genre, the relatively low frequency of speaker descriptions in comedy may therefore reflect an inclination allowing relationships and emotional dynamics to emerge through interpersonal exchanges rather than through explicit textual description. By contrast, tragedies and tragicomedies exhibit significantly higher proportions of speaker descriptions, suggesting a greater emphasis on directly encoding characters' emotional states and psychological conditions within the text. The findings that show limited relation between speaker centralities and descriptiveness in gender or genre suggest that while emotional descriptiveness appears connected to the nature of interactions, it is not concurrently related to the centrality of characters within those networks. 
+
+\section{Conclusion} The study demonstrates how integrating theory-driven linguistic annotation with computational and network-based methods can generate new forms of literary evidence, opening productive avenues for investigating the relationship between emotion, characterization, and dramatic structure at scale. It offers a methodological framework to computational literary studies in the conceptualization of descriptions of emotion, extending existing approaches in sentiment and emotion analyses, through the use of human annotation for the purposes of finetuning and developing automatic emotion detection method. In doing so, it introduces a reproducible annotation framework for identifying textual representations of emotion and the manually annotated corpus offers a resource for referencing aspects of emotion to be operationalised. Its application to literary text and the early modern language explores the breadth of comparative studies across genres, authors, and periods for situating specific works of literature when pursuing affect and emotion studies. 
+
+\section{Acknowledgments} The authors thank Jing Wen Chai and Tanya Bhatnagar for their contributions in the second-round annotation and adjudication of sentences in the emotion corpus, following the guidelines provided in the annotation codebook.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\clearpage
+\FloatBarrier
+\printbibliography
+
+
+% You can include an appendix using the following command
+\clearpage
+\section{Appendix}
+\FloatBarrier
+
+\begin{table}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]
+    {images/appendix1_modernization_prompt.png}
+    \caption{Modernization Prompt.}
+    \label{appdx:first}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]
+    {images/appendix2_llm_benchmarking_prompt.png}
+    \caption{LLM Benchmarking Prompt.}
+    \label{appdx:second}
+\end{table}
+
+\end{document}

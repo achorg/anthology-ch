@@ -4,6 +4,7 @@ import re
 from datetime import date
 from pathlib import Path
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import polars as pl
 from polars import col as c
@@ -14,6 +15,7 @@ from jinja2 import Environment, FileSystemLoader
 
 RERUN_ALL_XELATEX = False
 REBUILD_VOL = None  # None or "vol0004"
+PDF_JOBS = max(1, (os.cpu_count() or 2) - 2)  # papers compiled at once
 
 TEMPLATE_ENV = Environment(loader=FileSystemLoader("templates"))
 TEMPLATE_ENV.globals["year"] = date.today().year
@@ -55,6 +57,67 @@ def latex_to_html(latex_str, scalar=True):
         html = re.sub(r'<p>\s*</p>', '', html)
 
     return html
+
+
+def _brace_arg(s, start):
+    """Return (content, end) for the brace group opening at or after `start`."""
+    i = s.index("{", start)
+    depth = 0
+    k = i
+    while k < len(s):
+        if s[k] == "\\":
+            k += 2  # skip the escaped character (\\{, \\}, \\\\)
+            continue
+        if s[k] == "{":
+            depth += 1
+        elif s[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return s[i + 1:k], k + 1
+        k += 1
+    raise ValueError("unbalanced braces")
+
+
+def _resolve_texorpdfstring(s, which):
+    """Replace each \\texorpdfstring{tex}{pdf} with its tex (0) or pdf (1) argument."""
+    out = ""
+    while True:
+        i = s.find("\\texorpdfstring")
+        if i < 0:
+            return out + s
+        tex_arg, end = _brace_arg(s, i)
+        pdf_arg, end = _brace_arg(s, end)
+        out += s[:i] + (tex_arg, pdf_arg)[which]
+        s = s[end:]
+
+
+def _title_source(raw_tex):
+    """The raw LaTeX argument of \\title, with comments removed."""
+    tex = re.sub(r"(?m)(?<!\\)%.*$", "", raw_tex)
+    m = re.search(r"\\title\s*(?=\{)", tex)
+    return _brace_arg(tex, m.end())[0] if m else ""
+
+
+def _flatten_title(s):
+    """Manual line breaks in a title are layout only: read them as spaces."""
+    s = re.sub(r"\\\\\*?(\[[^\]]*\])?|\\newline\b|\\linebreak\b", " ", s)
+    return " ".join(s.split())
+
+
+def parse_title(raw_tex):
+    """Return (title_html, title_plain) for a paper.
+
+    \\texorpdfstring may wrap the whole title or just part of it; the first
+    argument feeds the HTML title and the second the plain-text one.
+    """
+    src = _title_source(raw_tex)
+    title_html = latex_to_html(_flatten_title(_resolve_texorpdfstring(src, 0)))
+    if "\\texorpdfstring" in src:
+        plain_src = _flatten_title(_resolve_texorpdfstring(src, 1))
+        title_plain = plain_src if "\\" not in plain_src else re.sub(r"<[^>]+>", "", latex_to_html(plain_src))
+    else:
+        title_plain = re.sub(r"<[^>]+>", "", title_html)
+    return title_html, title_plain
 
 
 def parse_author(node):
@@ -136,18 +199,7 @@ def create_metadata_table():
             abstract_match = re.search(r'\\begin\{abstract\}(.*?)\\end\{abstract\}', raw_tex, re.DOTALL)
             abstract_latex = abstract_match.group(1).strip() if abstract_match else ""
 
-            title_node = sp.find("title")
-            texorpdf = title_node.find("texorpdfstring") if title_node else None
-            if texorpdf:
-                args = list(texorpdf.args)
-                title_html = latex_to_html(str(args[0])[1:-1]) if args else ""
-                title_plain = str(args[1])[1:-1].strip() if len(args) > 1 else re.sub(r'<[^>]+>', '', title_html)
-            else:
-                title_arg = next(
-                    (str(a)[1:-1] for a in title_node.args if isinstance(a, BraceGroup)), None
-                )
-                title_html = latex_to_html(title_arg if title_arg is not None else " ".join(title_node.text))
-                title_plain = re.sub(r'<[^>]+>', '', title_html)
+            title_html, title_plain = parse_title(raw_tex)
 
             df_paper.append(pl.DataFrame({
                 "title": title_html,
@@ -177,7 +229,8 @@ def create_metadata_table():
 
 
     auth_schem = {
-        "name": pl.String, "affiliations": pl.String, "orcid": pl.String, "slug": pl.String
+        "name": pl.String, "affiliations": pl.String, "orcid": pl.String,
+        "email": pl.String, "corresponding": pl.String, "slug": pl.String
     }
 
     df_paper = pl.concat(df_paper).sort(c.vol_slug, c.paperorder)
@@ -357,6 +410,50 @@ def create_bibtex():
         ok(f"{paper['vol_slug']} / {paper['slug']}")
 
 
+def _compile_paper(paper, project_root, tex_env):
+    """Compile one paper; returns (success, lines to print)."""
+    paper_dir = Path(paper["directory"])
+    doi_file = paper["doi"].replace("/", "@")
+    label = f"{paper['vol_slug']} / {paper['slug']}"
+    paper_tex = str((paper_dir / "paper.tex").resolve())
+    step_labels = ["xelatex 1/3", "biber      ", "xelatex 2/3", "xelatex 3/3"]
+    cmds = [
+        ["xelatex", "-interaction=nonstopmode", paper_tex],
+        ["biber", "paper"],
+        ["xelatex", "-interaction=nonstopmode", paper_tex],
+        ["xelatex", "-interaction=nonstopmode", paper_tex],
+    ]
+    out = [f"\n  {BOLD}▶{RESET}  {label}"]
+
+    for ext in ["aux", "bak", "bbl", "bcf", "blg", "glg-abr", "glo-abr",
+                "gls-abr", "ist", "log", "out", "run.xml", "pdf"]:
+        (paper_dir / f"paper.{ext}").unlink(missing_ok=True)
+
+    fonts_link = paper_dir / "fonts"
+    if not fonts_link.exists():
+        fonts_link.symlink_to(project_root / "fonts")
+
+    for step_label, cmd in zip(step_labels, cmds):
+        result = subprocess.run(cmd, env=tex_env, cwd=paper_dir,
+                                capture_output=True, text=True, errors="replace")
+        if result.returncode != 0:
+            out.append(f"       {GRAY}{step_label}{RESET}  {RED}✗{RESET}")
+            for line in result.stdout.splitlines():
+                if line.startswith("!"):
+                    out.append(f"       {RED}{line}{RESET}")
+            return False, out
+        out.append(f"       {GRAY}{step_label}{RESET}  {GREEN}✓{RESET}")
+
+    (paper_dir / "paper.pdf").rename(paper_dir / f"{doi_file}.pdf")
+    for ext in ["aux", "bak", "bbl", "bcf", "blg", "glg-abr", "glo-abr",
+                "gls-abr", "ist", "log", "out", "run.xml"]:
+        (paper_dir / f"paper.{ext}").unlink(missing_ok=True)
+    if fonts_link.is_symlink():
+        fonts_link.unlink()
+    out.append(f"  {GREEN}✓{RESET}  compiled → {doi_file}.pdf")
+    return True, out
+
+
 def create_pdf():
     section("Compiling PDFs")
 
@@ -366,54 +463,22 @@ def create_pdf():
     tex_env = os.environ.copy()
     tex_env["TEXINPUTS"] = f"{project_root / 'docs/resources/template-latex'}//:{project_root / 'fonts'}//:"
 
-    step_labels = ["xelatex 1/3", "biber      ", "xelatex 2/3", "xelatex 3/3"]
-
+    todo = []
     for paper in df_paper.iter_rows(named=True):
         paper_dir = Path(paper["directory"])
         doi_file = paper["doi"].replace("/", "@")
-        label = f"{paper['vol_slug']} / {paper['slug']}"
-        paper_tex = str((paper_dir / "paper.tex").resolve())
-        cmds = [
-            ["xelatex", "-interaction=nonstopmode", paper_tex],
-            ["biber", "paper"],
-            ["xelatex", "-interaction=nonstopmode", paper_tex],
-            ["xelatex", "-interaction=nonstopmode", paper_tex],
-        ]
-
         pdf_exists = (paper_dir / f"{doi_file}.pdf").exists()
         if pdf_exists and not RERUN_ALL_XELATEX and paper["vol_slug"] != REBUILD_VOL:
-            skip(label)
+            skip(f"{paper['vol_slug']} / {paper['slug']}")
             continue
+        todo.append(paper)
 
-        print(f"\n  {BOLD}▶{RESET}  {label}")
-
-        for ext in ["aux", "bak", "bbl", "bcf", "blg", "glg-abr", "glo-abr",
-                    "gls-abr", "ist", "log", "out", "run.xml", "pdf"]:
-            (paper_dir / f"paper.{ext}").unlink(missing_ok=True)
-
-        fonts_link = paper_dir / "fonts"
-        if not fonts_link.exists():
-            fonts_link.symlink_to(project_root / "fonts")
-
-        for step_label, cmd in zip(step_labels, cmds):
-            print(f"       {GRAY}{step_label}{RESET}  ", end="", flush=True)
-            result = subprocess.run(cmd, env=tex_env, cwd=paper_dir,
-                                    capture_output=True, text=True)
-            if result.returncode != 0:
-                print(f"{RED}✗{RESET}")
-                for line in result.stdout.splitlines():
-                    if line.startswith("!"):
-                        print(f"       {RED}{line}{RESET}")
-                break
-            print(f"{GREEN}✓{RESET}")
-        else:
-            (paper_dir / "paper.pdf").rename(paper_dir / f"{doi_file}.pdf")
-            for ext in ["aux", "bak", "bbl", "bcf", "blg", "glg-abr", "glo-abr",
-                        "gls-abr", "ist", "log", "out", "run.xml"]:
-                (paper_dir / f"paper.{ext}").unlink(missing_ok=True)
-            if fonts_link.is_symlink():
-                fonts_link.unlink()
-            ok(f"compiled → {doi_file}.pdf")
+    # Each paper compiles in its own directory, so papers can run side by side.
+    with ThreadPoolExecutor(max_workers=PDF_JOBS) as pool:
+        futures = [pool.submit(_compile_paper, p, project_root, tex_env) for p in todo]
+        for future in as_completed(futures):
+            _, lines = future.result()
+            print("\n".join(lines), flush=True)
 
 
 def create_xml_records():

@@ -1,0 +1,479 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xurl}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{From Environmental Keywords to Candidate Tropes: A Relational Pipeline for Computational Literary Analysis}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Giulia Grisot}[
+  orcid=0000-0002-3038-6202
+]
+
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{School of Arts, Languages and Cultures, University of Manchester, Manchester, United Kingdom}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{computational humanities, computational literary studies, climate fiction, environmental humanities, spatial humanities, distant reading, corpus linguistics, uncertainty}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1037}
+\pageend{1052}
+\paperorder{49}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/wktCZJuWp14H}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+%TC:ignore
+
+\maketitle
+
+\begin{abstract}
+
+Computational studies of literary environment often begin with keywords: \emph{forests}, \emph{rivers}, \emph{cities}, \emph{floods}, \emph{droughts}, \emph{storms}. Keywords are useful for locating environmentally relevant passages, but they say less about how environments are represented. A river may be poisoned, rising, sacred, remembered and each relation carries a different interpretive implication. This paper presents a reproducible, semi-supervised pipeline for moving from environmental keywords to candidate environmental trope patterns in a corpus of contemporary climate fiction. The method combines a researcher-directed, LLM-assisted environmental anchor vocabulary, corpus-trained Word2Vec expansion, ChatGPT-supported first-pass candidate review, human review of the suggestions, sentence-level lexicon matching, two modifier-head extraction strategies, and prototype-based semantic mapping. Its contribution is primarily methodological: it tests how computational evidence can support literary-critical reflection on environmental representation while preserving uncertainty. A broad lag-based extraction method is compared with a narrower part-of-speech method, their overlap is used to clarify different linguistic layers of environmental description, and a centroid-based confidence scheme distinguishes clearer prototype assignments from ambiguous cases. The paper argues for candidate trope extraction as a middle layer between keyword retrieval and close reading: a way to organise evidence for interpretation without treating the pipeline as automatic literary analysis.
+\end{abstract}
+%TC:endignore
+
+\section{Introduction}\label{introduction}
+
+Climate fiction offers a useful case for computational work on literary space, since environmental crisis is often organised through the places, infrastructures, and conditions that make up its narrative worlds. Across near-future political fiction, disaster narratives, and post-catastrophic stories, questions of vulnerability and habitability often take shape through concrete spatial forms: \emph{roads}, \emph{cities}, \emph{rivers}, \emph{coastlines}, \emph{atmospheres}, \emph{shelters}, \emph{borders.} While spatial recognition and lexicon-based approaches are useful for locating passages where such forms and entities are being named, they are less helpful for showing \emph{how} space is represented. A \emph{river} may appear as a resource, a threat, a border, or a memory; a \emph{city} may be \emph{abandoned}, \emph{coastal}, or \emph{submerged.} What matters is not only that environmental terms appear, but how they are placed in relation to qualities, processes, and conditions.
+
+Climate fiction provides many of the terms through which environmental space can be located, but it also constructs climate futures as complex social, spatial, and political imaginaries. Work on the genre has shown how it responds to climate change not only as theme, but as a problem of cultural imagination \autocite{Trexler2015,Goodbody2019,Johns-Putra2019,Milner2020}. This attention to imagined futures connects with Caracciolo's account of how narrative form relates human communities to environmental processes \autocite[4, 179-180]{Caracciolo2021}. Recent work has also argued that climate fiction can function as a form of climate theory when it challenges universalising or linear accounts of imagined futures, foregrounding unequal experiences of environmental crisis \autocite{Death2022}. Understood as future-making or cultural modelling, it can shape the imaginaries through which climate futures become thinkable \autocite{Bartosch2025}. This makes the genre a useful test case for a method that asks \emph{how} texts configure space and environmental change, rather than simply \emph{where} environmental entities and forms appear.
+
+The question pursued here is how local patterns of description can support an interpretation of how environments are represented in climate fiction. While individual words can help locate relevant passages, the relations in which they recur offer a way to compare how environments are described across texts.
+
+\emph{Environmental trope} refers here to a recurring way of representing environments through relations that acquire significance in narrative. In \emph{enchanted forest}, for example, \emph{enchanted} is an adjective, and the pair can be retrieved through collocation analysis or a simple grammatical rule. The literary question is whether that description belongs to a wider pattern in which forests are imagined as places where ordinary rules no longer apply. Establishing such a pattern would require other passages and attention to their narrative context. In the same way, \emph{poisoned river} may contribute to a reading of contamination that also draws on descriptions of other waters, even where the same adjective or noun does not recur. The extracted pair provides a starting point for examining a possible trope.
+
+Environmental descriptions contribute to a storyworld, understood as a mental representation built from textual cues and inferences about places, events, and characters' experiences \autocite[106-107]{Herman2009b}. Text World Theory similarly connects linguistic cues with the personal and cultural knowledge that readers bring to the construction of mental representations \autocite[9-10]{Gavins2007}. A phrase such as \emph{submerged road} does more than name an entity and a condition: in context, it may suggest an interrupted journey, an inaccessible home, or the loss of a familiar route. Such implications depend on what is narrated and what readers bring to it, extending beyond the meanings of the individual words. The method focuses on local descriptive relations as traces of how these broader images and environmental imaginaries take shape, while their significance remains a question for reading the passages.
+
+Existing computational approaches to literary space have often begun from identifiable places, combining close reading, annotation, place-name extraction, geocoding, databases, and spatial visualisation to analyse how texts refer to landscapes and locations \autocite{Alves2015,Santos2023}. Other work has connected spatial recognition to affective patterning, showing how named and non-named spaces can be studied in relation to sentiment, emotion, and evaluative language \autocite{Heuser2016,Grisot2023}. Related NLP work on toponym extraction and disambiguation addresses the problem of recognising place names and linking them to geographical referents, especially where names are ambiguous or historically variable \autocite{Ardanuy2017,Windiastuti2025}. Alongside these spatial approaches, corpus stylistics has used keywords, collocations, repeated phraseology, and concordances to connect local linguistic patterning with literary interpretation \autocite{Biber2011a,Mahlberg2014}. These approaches offer different ways of studying fictional space, from geographical reference to recurring lexical patterns. The present method draws on this work to focus on how environmental terms are qualified and how those descriptions relate across the corpus.
+
+In fiction, the challenge is not only to identify where spaces are named, but to understand how they are made meaningful through narrative descriptions and associations. Work on literary mapping has shown how fictional places take shape through the ways they are imagined and narrated \autocite{Bushell2021,Bushell2022}. Computational work on science fiction has also shown that spatial representation can be approached through textual patterns rather than only through explicit geographical reference \autocite{Bologna2020}. The present method builds on this wider concern with literary space but shifts the unit of extraction from named places to environmental relations: modifier-head patterns such as \emph{poisoned river}, \emph{submerged city}, or \emph{empty road}, which make spatial and environmental conditions legible without necessarily naming a mappable place.
+
+The method was tested on all 17 novels on the New York Public Library's climate fiction reading list \autocite{NYPLStaff2023}. Once the environmental lexicon had been used to locate relevant sentences, two extraction rules were applied: a broad lag-based rule took the word immediately preceding an environmental term, while a narrower part-of-speech rule retained adjacent adjective-noun pairs. Comparing the outputs made it possible to see which associations depended on the extraction rule, while grouping modifiers by similarity to semantic prototypes brought differently worded descriptions together for closer reading. Uncertain assignments were marked, and the passages behind each candidate pattern could be inspected in context. The present paper examines how this sequence of steps produces evidence for literary interpretation, while subsequent research will develop a fuller analysis of the environmental imaginaries constructed across the corpus.
+
+\subsection{From Environmental Motifs to Candidate Tropes}\label{from-environmental-motifs-to-candidate-tropes}
+
+While words such as \emph{river}, \emph{storm}, \emph{road}, and \emph{smoke} draw attention to passages where environment may be in focus, they do not describe \emph{how} that environment is being imagined. Even broader motifs -- water, weather, built space, atmosphere, climate process -- miss the associations through which spatial imagery begins to take shape. What this paper aims to examine is the meaning that arises from such relations: when a river is \emph{poisoned}, a city \emph{submerged}, a road \emph{empty}, or smoke \emph{thick}, environmental entities and processes can be seen as qualified in the text. These small constructions are still local and provisional, but they provide a way to follow how environmental description begins to accumulate into more recognisable patterns. Table~\ref{tab:tbl-conceptual-levels} gives a compact version of the movement from lexical cue to interpretive claim:
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+Level & Example & Computational equivalent \\
+\midrule
+Word & river & lexical trigger \\
+Motif & rivers, floods, coasts & environmental motif field \\
+Relation & poisoned river & modifier-head configuration \\
+Candidate trope & environmental corruption & semantic cluster for interpretation \\
+Theme & climate crisis & higher-level literary argument \\
+\bottomrule
+\end{tabularx}
+\caption{Conceptual levels in the proposed pipeline}
+\label{tab:tbl-conceptual-levels}
+\end{table}
+
+The table is not meant to suggest that the pipeline simply moves upward from word to theme, as if a trope could be assembled automatically from smaller units. Instead, it marks where the computational work stops: environmental passages are retrieved, local relations are extracted, modifiers are grouped, and uncertainty is recorded. The movement from those outputs to an argument about trope, theme, or spatial imagination remains interpretive. As a deliberately reduced operationalisation, the method does not model environmental meaning itself, but phrase-level relations that may support claims about how environmental meaning is made. It responds to a broadly discussed tension in computational literary studies between scale and interpretation, between the possibility of making recurring patterns visible \autocite{Moretti2013,Jockers2013a,Underwood2019}, and the question of how those patterns can be connected to literary-critical concepts.
+
+The extraction of local associations around environmental terms is comparable to collocation analysis, and the resulting passages can be examined through concordances. The relation between this kind of evidence and embedding similarity is discussed by Algee-Hewitt, Porter, and Walser, who distinguish words occurring near one another from words used in similar contexts. For their study of racial and ethnic representation in fiction, they favour collocation because it allows associations to be traced back to the passages in which they occur \autocite[37-39]{Algee-Hewitt2020}.
+
+The proposed pipeline retains that connection to passages while using embedding similarity at two other points in the analysis. A corpus-trained Word2Vec model is first used to expand the environmental lexicon; two rules are then compared for extracting local relations around the retrieved terms; and the extracted modifiers are grouped by similarity to semantic prototypes. The groupings allow differently worded descriptions to be considered together, while the local pairs and their source passages provide the evidence through which those similarities can be examined. What is tested here is how these steps work together to support the interpretation of recurring environmental patterns, rather than whether embedding similarity can substitute for reading the associations in context.
+
+\section{Methods}\label{methods}
+
+Building on the assumption that environmental imagery is relational, and that spatial meaning often emerges through the qualification of environmental entities and processes, the method treated modifier-head relations as an intermediate object of analysis: smaller than a trope, but more structured than a keyword. It moved from a baseline vocabulary developed with LLM assistance to Word2Vec expansion, model-assisted candidate screening and human review, sentence-level retrieval, modifier-head extraction, and prototype-centroid mapping, with uncertainty recorded in the resulting candidate fields. Figure~\ref{fig:fig-pipeline-overview} summarises this movement.
+
+\begin{figure}[H]
+\centering
+\small
+\fbox{\begin{minipage}{0.62\textwidth}\centering
+Conceptual categories\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Anchor vocabulary\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Word2Vec expansion\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Manual review\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Operational lexicon\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Environmental sentences\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Modifier-head relations\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Prototype-centroid mapping\\[-0.1em]
+$\downarrow$\\[-0.1em]
+Candidate trope fields + confidence
+\end{minipage}}
+\caption{Overview of the pipeline from conceptual categories to confidence-labelled candidate trope fields.}
+\label{fig:fig-pipeline-overview}
+\end{figure}
+
+The following subsections describe each part of this movement in more detail, beginning with the corpus and the construction of the environmental vocabulary.
+
+\subsection{Corpus and Data}\label{corpus-and-data}
+
+The corpus comprised all 17 novels recommended in the New York Public Library's climate fiction reading list \autocite{NYPLStaff2023}. The resulting corpus is used as a methodological test case rather than as an exhaustive representation of the genre: the aim was not to define climate fiction as a whole, but to work with a set of texts in which environmental crisis, damaged habitability, infrastructure, and spatial transformation are likely to be narratively salient.
+
+Since environmental vocabulary is frequent enough in climate fiction novels to support computational retrieval, and since the imageries and representations of environment are varied enough to make it necessary to look at relations as well as terms, the corpus offers a useful setting for developing a relational method. Environments appear through natural entities, built spaces, atmospheric conditions, infrastructures, borders, shelters, roads, ports, stations, and more. A method that only retrieves a narrow vocabulary of nature terms would miss much of this representational range. Climate fiction therefore provides a challenging but manageable case in which to test whether the pipeline can move from environmental terms to local relations around those terms.
+
+The novels were processed from EPUB files and converted into a sentence-level corpus. After cleaning and segmentation, the corpus contained 147,109 sentences and 1,975,884 word tokens, counted using word boundaries before the additional filtering used for Word2Vec training. The preparation script extracted textual content, removed likely front and back matter, identified narrative sections, and collapsed cleaned lines into chapter-level text before sentence segmentation. The sentence was chosen as the operational unit, since it is small enough for matching and annotation, while still preserving enough local context for relation extraction.
+
+It is important to keep in mind that the corpus should be treated as a curated working corpus, not as a representative sample of climate fiction as a genre. Since it was drawn from a public reading list, its composition may reflect the market, library, linguistic, or other biases of that source. The claims made here concern the pipeline and its diagnostic behaviour, while subsequent research will examine the distribution of candidate trope patterns across these novels and their implications for climate-fiction imaginaries. Table~\ref{tab:tbl-pipeline-outputs} below summarises the main corpus and retrieval objects used before relation extraction.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\hsize=1.6\hsize\raggedright\arraybackslash}X>{\hsize=0.4\hsize\raggedleft\arraybackslash}X>{\hsize=1.0\hsize\raggedright\arraybackslash}X}
+\toprule
+Description & Count & Object \\
+\midrule
+All sentences after EPUB cleaning and sentence segmentation & 147,109 & Cleaned sentence corpus \\
+Researcher-directed starting list developed with LLM assistance & 79 & Initial anchor vocabulary \\
+Core anchor terms used for Word2Vec expansion & 44 & Expansion seeds \\
+Word2Vec candidate terms after automatic filtering & 792 & Cleaned expansion candidates \\
+Candidate terms prepared for manual review & 638 & Reviewed candidate sheet \\
+Operational lexicon after anchor and expansion review & 251 & Final environmental lexicon \\
+Sentences containing at least one final lexicon term & 16,771 & Environmental sentences \\
+Distinct lexicon terms per sentence, summed across retrieved sentences & 21,173 & Sentence-term matches \\
+\bottomrule
+\end{tabularx}
+\caption{Main corpus and retrieval objects before relation extraction}
+\label{tab:tbl-pipeline-outputs}
+\end{table}
+
+At this point, the figures mainly establish the scale of the material being passed through the pipeline. The environmental sentence set is not yet an interpretive result in its own right; it is the subset of corpus material from which modifier-head relations are later extracted.
+
+\subsection{Anchor Vocabulary}\label{anchor-vocabulary}
+
+An initial vocabulary was developed to cover four domains: natural entities, built environments, climate processes, and environmental conditions. The researcher proposed distinguishing entities, processes, and conditions to guide the selection of expansion seeds. This distinction was developed with LLM assistance, including the addition of a risk label to capture ambiguity and dependence on context. The resulting annotations were retained for all 79 anchor terms. Only core entities and processes were used for Word2Vec expansion; the full anchor vocabulary was retained for retrieval. Table~\ref{tab:tbl-anchor-vocabulary} lists the vocabulary by domain category, representational layer, and risk level.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{lll>{\raggedright\arraybackslash}Xr}
+\toprule
+Domain category & Seed layer & Seed risk & Terms & Count \\
+\midrule
+built & entity & core & airport, bridge, building, city, dam, harbour, highway, port, road, settlement, street, town, village, wall & 14 \\
+built & entity & extended & compound, district, neighbourhood & 3 \\
+built & entity & risky & barrier, infrastructure, station & 3 \\
+climate & entity & core & smoke, wasteland & 2 \\
+climate & entity & extended & dust & 1 \\
+climate & process & core & contamination, drought, earthquake, erosion, flood, heatwave, hurricane, pollution, storm, tornado, wildfire & 11 \\
+climate & process & extended & fire, inundation & 2 \\
+climate & process & risky & collapse, heat, ruin & 3 \\
+condition & condition & core & arid, barren, burnt, contaminated, cracked, dusty, frozen, hazy, polluted, scorched, smoky, submerged, toxic & 13 \\
+condition & condition & extended & abandoned, melting, ruined & 3 \\
+condition & condition & risky & dry, empty, overflowing, rising & 4 \\
+natural & entity & core & beach, coast, desert, dune, forest, glacier, ice, jungle, mountain, ocean, river, sea, shore, sky, tundra, valley, wetland & 17 \\
+natural & entity & extended & plain & 1 \\
+natural & entity & risky & atmosphere, field & 2 \\
+\bottomrule
+\end{tabularx}
+\caption{Anchor vocabulary by domain category, seed layer, and risk level}
+\label{tab:tbl-anchor-vocabulary}
+\end{table}
+
+Since the lexicon was not simply a list of environmental words, these annotations helped distinguish different kinds of methodological judgement. A term such as \emph{river} could be treated as a relatively stable environmental entity, while \emph{flood} named a process and \emph{dry} described a condition. The \texttt{seed\_risk} annotation recorded a separate kind of judgement: \emph{core} terms were treated as strongly environmental and suitable as expansion seeds; \emph{extended} terms belonged to the wider environmental field but were less central or more dependent on context; \emph{risky} terms were included for documentation but considered too ambiguous to guide automatic expansion. This allowed the expansion step to begin from the more stable part of the vocabulary while still keeping the wider conceptual boundary of the environmental lexicon visible. These criteria guided the researcher's adoption of the LLM-assisted assignments recorded in the anchor table; they were not formalised in a separate codebook or applied by independent annotators.
+
+\subsection{Corpus-Specific Expansion}\label{corpus-specific-expansion}
+
+The anchor vocabulary was deliberately limited, since it was meant to provide a controlled starting point rather than a complete inventory of environmental language in the corpus. To make the lexicon more responsive to the novels themselves, it was expanded with a corpus-trained Word2Vec model \autocite{Mikolov2013a}. Word2Vec represents words according to the contexts in which they occur, so that terms appearing in similar textual environments are placed closer together in the model space. In this case, the model was used not to classify environmental language automatically, but to suggest corpus-specific neighbours of selected anchor terms. The implementation used the skip-gram architecture through the R \texttt{word2vec} package \autocite{Wijffels2023}. Text was lowercased, non-letter characters were removed, and sentences were split into word tokens. The model used 100 dimensions, a window of 5, 20 iterations, a minimum count of 2, and negative sampling of 10.
+
+Expansion was restricted to core entity and core process seeds to limit semantic drift from more general or context-dependent anchors. For each seed, the 20 nearest neighbours were retrieved by cosine similarity, after which missing values, terms shorter than four characters, numeric strings, and entries in a short exclusion list were removed. Candidates also had to reach a similarity score of at least 0.52 to be retained for review. The neighbour count and similarity cutoff were working parameters for this corpus.
+
+The filtered candidates were submitted in batches to ChatGPT (OpenAI; recorded model identifiers \texttt{gpt-5-3} and \texttt{gpt-5-4-thinking}) for an initial review. The tables supplied the candidate terms alongside information about their seeds, similarity scores, and domain categories. For each term, the LLM was asked to suggest \emph{keep}, \emph{discard}, or \emph{uncertain}, give a brief rationale, and group promising candidates by environmental domain. The instructions prioritised precision, asking the LLM to flag non-environmental, overly generic, or context-dependent terms.
+
+Where rationales were too general, more specific explanations and revised suggestions were requested. The researcher reviewed all the provisional labels in \texttt{suggested\_keep} and recorded final decisions in a separate \texttt{keep} column before the batches were combined. These decisions determined which expansion candidates entered the lexicon. The review was conducted at the level of candidate terms.
+
+The final lexicon contained 251 terms, with sources summarised in Table~\ref{tab:tbl-final-lexicon}:
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{lr>{\raggedright\arraybackslash}X}
+\toprule
+Source & Count & Example terms \\
+\midrule
+anchor & 79 & abandoned, airport, arid, atmosphere, barren, barrier, beach, bridge, building, burnt, city, coast, collapse, compound, contaminated, contamination, cracked, dam, desert, district \\
+expanded & 172 & acidification, alpenglow, antarctic, avenue, backcountry, badlands, basins, bedrock, billows, boreal, boulevard, breakwaters, buildings, campground, campsites, capes, cascades, causeway, chipmunks, cirrus \\
+\bottomrule
+\end{tabularx}
+\caption{Final lexicon by source, with example terms}
+\label{tab:tbl-final-lexicon}
+\end{table}
+
+The expansion therefore remained semi-supervised: the model proposed corpus-specific candidates, while manual review determined which of those candidates belonged to the environmental field. This is especially important for literary data, where environmental vocabulary is relational and context-dependent: \emph{station} may refer to transport infrastructure, a research site, or a narrative location with little environmental relevance, while \emph{heat} may denote weather, bodily sensation, conflict, or metaphorical intensity. Review did not eliminate ambiguity, but it recorded the boundary decisions through which a broader set of distributional neighbours became an operational lexicon. This made the procedure traceable without treating the expanded vocabulary as either purely manual or fully automatic.
+
+\subsection{Lexicon Matching and Sentence Retrieval}\label{lexicon-matching-and-sentence-retrieval}
+
+The pipeline worked with lowercased tokens rather than lemmatized forms. Here, \emph{token} refers to the individual word forms produced when the text is split into units for analysis. This means that forms such as \emph{storm} and \emph{storms}, or \emph{flood}, \emph{flooded}, and \emph{flooding}, were treated as separate items rather than being reduced to a shared lemma. The same choice was applied through the whole workflow: the Word2Vec model was trained on cleaned tokens, sentence retrieval matched the final lexicon against token forms, and both relation extraction and prototype mapping used the forms that appeared in the text.
+
+This preserved distinctions among descriptive forms that may matter interpretively, especially participial or adjectival forms such as \emph{rising}, \emph{burning}, \emph{abandoned}, or \emph{submerged}. At the same time, it probably reduced coverage and increased sparsity, since morphologically related forms were not automatically grouped together. Lemmatization would therefore be a useful robustness check, but it would also change the object of analysis. \emph{Rising water}, \emph{risen water}, and \emph{rise} are morphologically related, for example, but they may appear in different syntactic and narrative contexts. For this reason, a lemma-based rerun would not simply replace the current pipeline: it would test how much sentence retrieval counts, unique environmental heads, modifier sparsity, high-frequency modifier-head pairs, and confidence distributions change when the unit of matching is altered.
+
+The same token-based choice shaped sentence retrieval. The final lexicon was converted into a word-boundary regular expression, and each lowercased sentence was marked as environmentally relevant when it contained at least one lexicon term. Matches were stored both at sentence level and in a long-format term-hit table, producing 16,771 environmental sentences and 21,173 sentence-term matches. Each term was counted once per sentence, even if it occurred more than once within that sentence. These matched sentences formed a working subcorpus in which local relations around environmental terms could later be examined.
+
+\section{Method Outputs}\label{method-outputs}
+
+The following sections report the main outputs produced by the pipeline. They are treated as method diagnostics rather than as a full literary interpretation of the corpus: the aim is to show what kinds of evidence the procedure produces, how different extraction choices shape that evidence, and how uncertainty is recorded before interpretive claims are made.
+
+\subsection{Relation Extraction: Lag-Based and POS-Based}\label{relation-extraction-lag-based-and-pos-based}
+
+Once the environmental sentence set had been created, the next step was to extract local relations around the matched environmental terms. The analysis focused on cases where an environmental head was accompanied by a nearby modifier, since these small relations offered a practical way to move beyond lexical retrieval. Two extraction strategies were used in parallel: the first was deliberately broad, taking the word immediately before an environmental term as a one-token `lag'; the second was narrower, retaining only adjacent adjective-noun patterns identified through part-of-speech (POS) annotation.
+
+In the lag-based method, environmental sentences were tokenised and, whenever a token belonged to the environmental lexicon, the immediately preceding token was taken as its modifier. The resulting pair was stored as \texttt{modifier\ +\ head}, after stopwords, short tokens, and numeric strings had been removed. Since this procedure captured explicit descriptions such as \emph{dark desert}, but also compounds, place names, infrastructural phrases, and narrative collocations such as \emph{gas station} or \emph{quarantine wall}, it was intentionally broad.
+
+The POS-based method was narrower, since sentences were annotated with UDPipe using the English EWT model \texttt{english-ewt-ud-2.5-191206} \autocite{Straka2017,Wijffels2017} and adjacent ADJ + NOUN sequences were extracted, retaining only those where the noun appeared in the environmental lexicon. Adjacency was checked using consecutive numeric token positions within each sentence identified by UDPipe, whose segmentation could differ from the initial corpus segmentation. This made the output closer to explicit adjectival description, while also excluding non-adjacent modifiers, nominal compounds, prepositional constructions, and looser contextual associations.
+
+Comparing the two outputs helped distinguish shared adjacent constructions from compounds, infrastructural expressions, and cases affected by tokenisation or annotation. The methods were treated as complementary, since explicit descriptions such as \emph{dark desert} and compounds such as \emph{gas station} could contribute differently to an interpretation of environmental space.
+
+The contrast between the two extraction strategies first appeared at the level of scale (Table~\ref{tab:tbl-extraction-size}):
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{lrrrr}
+\toprule
+Method & Total rows & Distinct pairs & Distinct heads & Distinct modifiers \\
+\midrule
+Lag-based & 6,211 & 4,058 & 221 & 2,532 \\
+POS-based & 2,470 & 1,686 & 164 & 748 \\
+\bottomrule
+\end{tabular}
+\caption{Size comparison of lag-based and POS-based extraction}
+\label{tab:tbl-extraction-size}
+\end{table}
+
+As expected, the lag-based method produced more rows, more distinct pairs, more heads, and a much larger set of modifiers, since it placed fewer syntactic restrictions on what could count as a relation. Rather than being treated simply as better coverage, this larger output indicated that the method was gathering a wider range of linguistic material, including material that could be contextual, only loosely descriptive, or even noise.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{lr}
+\toprule
+Metric & Value \\
+\midrule
+Lag distinct pairs & 4,058 \\
+POS distinct pairs & 1,686 \\
+Shared pairs & 1,277 \\
+Lag-only pairs & 2,781 \\
+POS-only pairs & 409 \\
+Share of lag pairs shared & 31.5\% \\
+Share of POS pairs shared & 75.7\% \\
+\bottomrule
+\end{tabular}
+\caption{Overlap between distinct lag-based and POS-based pairs}
+\label{tab:tbl-extraction-overlap}
+\end{table}
+
+The overlap between the two outputs was not symmetrical (Table~\ref{tab:tbl-extraction-overlap}): POS-based pairs were often also present in the lag-based output, while the reverse was much less common. This was consistent with the design of the two procedures, since the lag-based method gathered a wider contextual field around environmental terms, whereas POS extraction retained a smaller set of syntactically marked descriptions. The asymmetry is methodologically useful because it shows how extraction choices shape the level of linguistic relation available for interpretation.
+
+To inspect the relation-extraction outputs, a review sample was constructed from high-frequency shared pairs, lag-only pairs, and POS-only pairs. Table~\ref{tab:tbl-relation-evaluation-examples} gives a small set of pair-level examples from this sample. The counts report how often each pair appeared in the lag-based and POS-based extraction outputs, not manually assigned scores. The examples show the kinds of cases produced by the two methods: shared pairs often corresponded to stable adjacent constructions, lag-only pairs frequently included compounds or infrastructural expressions, and POS-only pairs reflected the narrower adjective-noun pattern retained by grammatical annotation.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}Xrr}
+\toprule
+Pair & Sample group & Lag count & POS count \\
+\midrule
+black smoke & Shared & 8 & 8 \\
+dust storm & Shared & 25 & 11 \\
+quarantine wall & Shared & 12 & 6 \\
+access road & Lag-only & 14 & 0 \\
+gas station & Lag-only & 62 & 0 \\
+train station & Lag-only & 16 & 0 \\
+high desert & POS-only & 0 & 5 \\
+old city & POS-only & 0 & 10 \\
+small town & POS-only & 0 & 13 \\
+\bottomrule
+\end{tabularx}
+\caption{Illustrative pairs from the relation-evaluation sample}
+\label{tab:tbl-relation-evaluation-examples}
+\end{table}
+
+The sample was used to inspect differences between the extraction outputs, rather than as a completed hand-coded assessment of trope relevance.
+
+\subsection{Prototype-Centroid Mapping and Confidence}\label{prototype-centroid-mapping-and-confidence}
+
+After relation extraction, the pipeline grouped modifiers into broad semantic fields using prototype centroids in Word2Vec space \autocite{Mikolov2013a,Turney2010b}. Since the modifier was treated as a proxy for the quality, condition, or contextual association attached to an environmental head, rather than as a trope in itself, the mapping was used to organise modifiers, not to define a general ontology of climate-fiction tropes. It used researcher-defined prototypes: restricted semantic fields through which recurring modifiers around environmental heads could be organised and inspected. The mapping script trained a Word2Vec model on the cleaned sentence corpus using the same training settings as the expansion step. It retained only modifiers present in that model's vocabulary for similarity calculation.
+
+Seven prototype lists were developed with LLM assistance and adopted within the researcher-directed workflow: contamination, scarcity, heat/burning, inundation, enclosure/density, decay/ruin, and exposure/bleakness. The original conversations include proposals for the seven fields, their representative words, and the centroid-mapping procedure, so LLM assistance extended to the analytical framework through which the modifiers were subsequently examined. The resulting fields were treated as provisional sorting categories rather than literary conclusions. Each list contained a small set of semantically central words. The vectors for these prototype words, where present in the Word2Vec vocabulary, were averaged to form a centroid, understood here as the approximate centre of a prototype field in the model's semantic space. Each modifier was then compared with each centroid using cosine similarity, and the nearest centroid became the modifier's preliminary assignment.
+
+Systematic assignment of modifiers to these fields was performed through Word2Vec centroid similarity, rather than through individual LLM annotation of each extracted pair. The researcher reviewed the proposed labels and categories after seeing the model's suggestions. This allowed individual decisions to be reconsidered, although it did not provide an independent assessment of annotation accuracy or agreement between annotators.
+
+Table~\ref{tab:tbl-candidate-trope-examples} gives a small number of examples from this mapped output. The examples are not presented as literary findings, but as a way of showing what kind of evidence the mapping returns for inspection: a candidate field, a modifier-head pair, a confidence label, and a brief context from the sentence in which the pair was identified.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\hsize=1.125\hsize\raggedright\arraybackslash}X>{\hsize=0.75\hsize\raggedright\arraybackslash}X>{\hsize=1.0\hsize\raggedright\arraybackslash}X>{\hsize=0.5625\hsize\raggedright\arraybackslash}X>{\hsize=1.5625\hsize\raggedright\arraybackslash}X}
+\toprule
+Candidate field & Pair & Source & Confidence & Brief context \\
+\midrule
+Resource Depletion & snowy woods & Markley, Stephen 2023, ch35 & high & He gestures to the snowy woods. \\
+Environmental Exposure & empty road & Bacigalupi, Paolo 2015, ch24 & medium & \ldots{} suburb on the last empty road at the end of \ldots{} \\
+Climatic Extremity & poisoned river & Cook, Diane 2020, ch4 & medium & \ldots{} Invisible River was a poisoned river. \\
+Environmental Corruption & black smoke & Markley, Stephen 2023, ch41 & low & Black smoke curled from the cinders \ldots{} \\
+Environmental Corruption & dust storm & Cook, Diane 2020, ch4 & low & The dust storm they'd choked in. \\
+Post-Environmental Ruin & quarantine wall & El Akkad, Omar 2017, ch10 & low & \ldots{} remained, imprisoned behind the quarantine wall, and the healthy could \ldots{} \\
+\bottomrule
+\end{tabularx}
+\caption{Illustrative candidate trope assignments with brief sentence context}
+\label{tab:tbl-candidate-trope-examples}
+\end{table}
+
+Confidence was calculated from two pieces of information: the modifier's similarity to its nearest centroid, and the margin between the nearest and second-nearest centroids. Both the best similarity and the second-best similarity were recorded, and the margin was computed as the difference between the two scores. Confidence labels were assigned using both absolute similarity and margin:
+
+\begin{quote}\small
+\texttt{high\ \ \ =\ best\_similarity\ \textgreater{}=\ 0.45\ and\ margin\ \textgreater{}=\ 0.05}\par
+\texttt{medium\ =\ best\_similarity\ \textgreater{}=\ 0.35\ and\ margin\ \textgreater{}=\ 0.02}\par
+\texttt{low\ \ \ \ =\ all\ remaining\ cases}
+\end{quote}
+
+Confidence here refers to the behaviour of the mapping procedure, not to a statistical probability or an interpretive certainty. The labels describe how clearly a modifier was separated from alternatives in the prototype space; they do not give the likelihood that the assignment is correct, measure reader agreement, or indicate the literary importance of a trope. A high-confidence assignment meant only that, within this prototype space, a modifier was relatively close to one centroid and reasonably separated from the next closest alternative, while a low-confidence assignment meant that the modifier was weakly related to the prototype space, closely balanced between multiple centroids, or both. Table~\ref{tab:tbl-centroid-confidence-examples} illustrates how the same rule separates clearer cases from more ambiguous ones.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabularx}{\textwidth}{l>{\raggedright\arraybackslash}Xr>{\raggedright\arraybackslash}Xrl}
+\toprule
+Modifier & Nearest prototype & Best similarity & Second prototype & Margin & Confidence \\
+\midrule
+ruined & decay ruin & 0.707 & scarcity & 0.181 & high \\
+scorching & heat burning & 0.748 & enclosure density & 0.092 & high \\
+submerged & inundation & 0.743 & exposure bleakness & 0.143 & high \\
+toxic & contamination & 0.617 & enclosure density & 0.101 & high \\
+small & exposure bleakness & 0.485 & scarcity & 0.028 & medium \\
+central & inundation & 0.365 & contamination & 0.000 & low \\
+old & decay ruin & 0.427 & inundation & 0.016 & low \\
+\bottomrule
+\end{tabularx}
+\caption{Illustrative modifier assignments and confidence values}
+\label{tab:tbl-centroid-confidence-examples}
+\end{table}
+
+The confidence distributions were then summarised at two levels: Table~\ref{tab:tbl-modifier-confidence} counts unique modifiers, so each modifier contributes once regardless of how often it appeared in the extracted pairs, while Table~\ref{tab:tbl-pair-confidence} counts pair rows after mapping, so frequent modifier-head pairs have more weight. This distinction makes it possible to separate uncertainty in the modifier set from uncertainty in the corpus-level pair output. Both tables exclude items without a mapping. The pair-row table combines the lag-based and POS-based outputs, so a textual occurrence captured by both methods can contribute twice; its denominator represents extraction rows, rather than unique occurrences in the novels.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{lrr}
+\toprule
+confidence & modifiers & share \\
+\midrule
+high & 312 & 13.5\% \\
+medium & 867 & 37.5\% \\
+low & 1,135 & 49.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Modifier-level confidence distribution}
+\label{tab:tbl-modifier-confidence}
+\end{table}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{lrr}
+\toprule
+confidence & pair\_rows & share \\
+\midrule
+high & 1,187 & 14.3\% \\
+medium & 2,858 & 34.4\% \\
+low & 4,267 & 51.3\% \\
+\bottomrule
+\end{tabular}
+\caption{Pair-row confidence distribution}
+\label{tab:tbl-pair-confidence}
+\end{table}
+
+The relatively large low-confidence share should be read as part of the diagnostic output rather than as a simple failure of the method. Environmental modifiers are often semantically ambiguous: some are colour words, spatial descriptors, place-name components, generic quantifiers, or terms that plausibly sit between multiple environmental conditions. Marking this uncertainty was preferable to forcing all assignments into equally reliable categories. The fitted embedding matrix was retained for exact rescoring, since a fresh Word2Vec training run could alter assignments and confidence values even with the same R seed and training settings.
+
+The centroid method organised modifiers into candidate fields without learning from labelled examples of correct assignments. Its similarity scores made the groupings inspectable, although proximity to a prototype did not establish literary equivalence.
+
+\section{Discussion}\label{discussion}
+
+The method tested in this paper was designed to support critical and literary reflection on environmental representation by returning to the question of \emph{how} environment is represented, rather than only \emph{where} environmental vocabulary appears. Its main contribution is to make recurring relational patterns available for interpretation at a scale that would be difficult to sustain through close reading alone: how places, infrastructures, atmospheres, and environmental processes are qualified; how descriptions gather around them; and where those descriptions remain ambiguous. For a corpus of climate fiction, this is especially important because environmental crisis is often articulated through spatial forms and conditions, from damaged habitability and infrastructural exposure to atmospheric threat and ecological transformation.
+
+The comparison between lag-based and POS-based extraction illustrates this point. POS extraction is more syntactically restricted, while lag extraction admits a wider range of associations that can reveal how environmental terms are embedded in named places, infrastructures, institutions, and narrative compounds. For environmental humanities, this noisiness is not only a technical problem, since it may also be interpretively useful when environmental crisis in climate fiction is mediated through built space, infrastructure, and geography. The challenge is to mark the difference between description and embedding rather than collapse them into one category.
+
+The candidate fields can be compared with literary scholarship by reading the extracted pairs in their narrative contexts. In \emph{American War}, for example, \emph{quarantine wall} was grouped under \emph{Post-Environmental Ruin} in Table~\ref{tab:tbl-candidate-trope-examples}. In the passage, however, the wall is used to confine people: its significance lies in what the infrastructure does, which a semantic field label does not convey on its own. Weik von Mossner's reading of the novel examines how descriptions of damaged landscapes and precarious housing make environmental loss perceptible through the characters' material circumstances and embodied experience \autocite[636-638]{WeikVonMossner2023}. The wall suggests a related question about how built space regulates movement, as well as how it is physically described.
+
+The contrast with \emph{poisoned river} in Diane Cook's \emph{The New Wilderness}, assigned to \emph{Climatic Extremity} with medium confidence, suggests a more specific question about how climate fiction represents damaged habitability. While the river is described through its material condition, the wall makes confinement visible as something organised through built space. Read together, these passages suggest that damage to the conditions of living can be represented both through what happens to an environment and through the arrangements that govern people's movement within it. The comparison asks how local descriptions contribute to the broader narrative experiences of loss considered by Weik von Mossner, without treating an extracted pair as sufficient evidence of those experiences. The two examples illustrate a distinction for further reading; they do not establish how often either pattern occurs in the corpus.
+
+The assignment of \emph{poisoned river} also exposes a limitation of modifier-only mapping: proximity to a prototype does not necessarily capture the condition described by the whole phrase. Its medium-confidence assignment therefore supports inspection, not acceptance of the category as a literary interpretation.
+
+The confidence scheme for centroid mapping serves a similar function: it does not make the prototype categories objectively true, but gives the researcher a practical way to separate clearer assignments from ambiguous ones. High-confidence modifiers can guide examples for close reading, medium-confidence modifiers can support broader pattern exploration, and low-confidence modifiers should be treated as prompts for inspection or excluded in conservative robustness checks.
+
+Since the researcher encountered provisional labels and rationales before recording final decisions, the LLM could influence both the judgement on a term and the grounds on which it was judged. A rationale that foregrounded a candidate's generic use, for example, could make its environmental sense less likely to be considered; a plausible rationale for retaining a term could have the opposite effect. The instruction to favour precision was itself a research decision, but its application by the model could reinforce a preference for explicitly environmental terms over ones whose relevance emerges only in context. A similar influence was possible in the formulation of prototypes: fields such as scarcity and ruin could make descriptions of damage easier to notice, while ordinary maintenance or adaptation received less attention if they had no comparable field. These are possible effects of the review and category design, not measured changes in the researcher's judgement.
+
+Requests for more specific rationales and the recording of final decisions in a separate column gave the researcher room to question the suggestions. Even where a decision was changed, however, the terms of the disagreement may still have been set by the model's initial explanation. The retained decisions cannot establish how the same candidates would have been judged without prior exposure to those suggestions, and centroid confidence measures separation among the chosen prototypes rather than the effects of that exposure. An independent assessment could compare decisions made with and without access to model rationales, using the same candidate information and criteria in both conditions.
+
+The workflow can be inspected through the intermediate artefacts produced at each stage: the anchor vocabulary, expansion candidates, manual review sheets, final lexicon, extracted sentences, term-hit tables, pair tables, method comparisons, similarity matrices, confidence-labelled mappings, and manual evaluation samples. These artefacts make it possible to inspect where interpretive judgement enters the pipeline.
+
+This sequence of intermediate representations may also be useful for other literary questions: lexicons and prototypes would need to change, while local relations would remain available for inspection alongside the semantic groupings.
+
+\section{Code and Data Availability}\label{code-and-data-availability}
+
+Code and reproducibility materials for the pipeline are available through an OSF view-only link: \url{https://osf.io/k37pt/overview?view_only=08a20017bd6d45c2ade29f854f3f9173}. The supplement includes scripts, the researcher-directed, LLM-assisted anchor vocabulary, selected lexicon-expansion diagnostics, method summary tables, and prototype vocabulary coverage checks. The corpus itself cannot be redistributed, since it consists of copyrighted novels. For the same reason, the repository does not include EPUB files, full text, cleaned sentence corpora, sentence-level environmental extracts, full pair-level tables, or full modifier-to-trope mapping outputs. The available materials are intended to make the method inspectable while respecting copyright and while keeping the present paper focused on method rather than on a full literary interpretation of the corpus.
+
+\section{Limitations and Future Work}\label{limitations-and-future-work}
+
+The current pipeline has several limitations. Because it relies on a lexicon, environmental passages that do not contain final lexicon terms are not retrieved. Because it uses tokens rather than lemmas, it preserves textual forms but may split inflectional variants and reduce recall, making a lemma-based rerun a priority robustness check. Lag extraction is intentionally broad and captures many relations that are not grammatical adjective-noun descriptions, which is useful for discursive embedding but requires careful interpretation, while POS extraction is conservative and misses many longer or non-adjacent environmental descriptions.
+
+The method also privileges lexicalised and locally modified environments. It is therefore less suited to forms of environmental meaning that unfold through plot structure, focalisation, metaphor across passages, negative space, atmosphere beyond the sentence, or forms of nonhuman agency that are not attached to an anchor term. This limitation follows directly from the method's strength: by keeping the extracted relation small enough to inspect and compare, the pipeline cannot model every level at which environmental meaning is produced in narrative form \autocites[179-180]{Caracciolo2021}[1-3]{Houser2020}.
+
+The prototype-centroid mapping also needs further validation. The prototype lists were developed with LLM assistance and adopted within the researcher's analytical design, while the confidence thresholds were heuristic. Future work should compare all mapped pairs with high-plus-medium and high-only subsets, inspect a larger sample of shared, lag-only, and POS-only pairs, and test whether the main method diagnostics remain stable under lemmatization. A more formal evaluation could ask annotators to judge whether extracted pairs are interpretable, descriptive, and trope-relevant. Such evaluation would not remove interpretation, but it would make the reliability of intermediate outputs clearer.
+
+Finally, the current corpus is a focused climate-fiction corpus rather than a balanced genre sample. That is appropriate for method development, but later work should compare climate fiction with other speculative, realist, or environmental corpora. Only then can what is specific to climate fiction be distinguished from what reflects more general narrative uses of environment.
+
+\section{Conclusion}\label{conclusion}
+
+This paper has presented a relational pipeline for moving from environmental keywords to candidate environmental tropes in literary fiction. The method begins with a researcher-directed environmental vocabulary developed with LLM assistance, expands it using corpus-trained embeddings, subjects candidate suggestions to human review, extracts environmental sentences, derives modifier-head relations through two complementary methods, and maps modifiers to prototype semantic fields with explicit confidence labels.
+
+The broader argument is methodological: computational humanities research can model the lower and middle layers of literary representation without claiming to automate interpretation. Environmental tropes are not simply found in the data, but argued from recurring configurations that the pipeline helps locate, organise, and evaluate. By treating extraction methods and confidence levels as objects of analysis in their own right, the paper offers a way to make computational evidence useful for literary interpretation while keeping its uncertainty visible.
+
+\section*{AI Use Reflection}\label{ai-use-reflection}
+\addcontentsline{toc}{section}{AI Use Reflection}
+
+Generative AI tools were used during the development of this paper to support methodological organisation, prose revision, and code review. ChatGPT (OpenAI) also assisted anchor-vocabulary construction, seed-layer and risk annotation, first-pass review of Word2Vec expansion candidates, and prototype-category formulation. The conversation export records the model identifiers \texttt{gpt-5-3} and \texttt{gpt-5-4-thinking}, along with task instructions and subsequent researcher review. Systematic modifier assignment used Word2Vec centroids. The documented human review did not constitute an independent annotation benchmark. All final methodological decisions, validation choices, interpretations, and written claims remain the responsibility of the author.
+
+\printbibliography
+
+\end{document}

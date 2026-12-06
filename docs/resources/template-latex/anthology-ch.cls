@@ -77,6 +77,8 @@
 \RequirePackage{xcolor}
 \RequirePackage{xparse}
 \RequirePackage[hidelinks]{hyperref}
+% A manual line break in \title should read as a space in the PDF metadata.
+\pdfstringdefDisableCommands{\def\\{ }}
 \RequirePackage{silence}
 \WarningFilter{hyperref}{Ignoring empty anchor}
 
@@ -267,7 +269,7 @@
     \if@custom
       \newcommand{\@firstpagefootnote}{\footnotesize \textcolor{newgray}{© \@pubyear{} par les auteurs. Sous licence \href{https://creativecommons.org/licenses/by/4.0/deed.fr}{Creative Commons Attribution 4.0 International (CC BY 4.0).}}}
     \else
-      \newcommand{\@firstpagefootnote}{\footnotesize\begin{minipage}[t]{\linewidth}\@authornamesend. ``\@title.''\if\relax\detokenize\expandafter{\@conferencename}\relax\else\ \textit{\@conferencename}\if\relax\detokenize\expandafter{\@conferenceeditors}\relax\else, éd. par \@conferenceeditors\fi.\fi\ Vol. \@pubvolume. Anthology of Computers et the Humanities. \@pubyear, \@pagestart--\@pageend. \href{https://doi.org/\@doi}{https://doi.org/\@doi}.\par\vspace{0.5em}\par\ifx\@correspondingauthor\@empty\else\noindent Corresponding author: \@correspondingauthor\ (\href{mailto:\@correspondingemail}{\@correspondingemail})\par\vspace{0.5em}\par\fi\noindent\textcolor{newgray}{© \@pubyear{} par les auteurs. Sous licence \href{https://creativecommons.org/licenses/by/4.0/deed.fr}{Creative Commons Attribution 4.0 International (CC BY 4.0).}}\end{minipage}}
+      \newcommand{\@firstpagefootnote}{\footnotesize\begin{minipage}[t]{\linewidth}\@authornamesend. ``{\def\\{\unskip\space\ignorespaces}\@title}.''\if\relax\detokenize\expandafter{\@conferencename}\relax\else\ \textit{\@conferencename}\if\relax\detokenize\expandafter{\@conferenceeditors}\relax\else, éd. par \@conferenceeditors\fi.\fi\ Vol. \@pubvolume. Anthology of Computers et the Humanities. \@pubyear, \@pagestart--\@pageend. \href{https://doi.org/\@doi}{https://doi.org/\@doi}.\par\vspace{0.5em}\par\ifx\@correspondingauthor\@empty\else\noindent Corresponding author: \@correspondingauthor\ (\href{mailto:\@correspondingemail}{\@correspondingemail})\par\vspace{0.5em}\par\fi\noindent\textcolor{newgray}{© \@pubyear{} par les auteurs. Sous licence \href{https://creativecommons.org/licenses/by/4.0/deed.fr}{Creative Commons Attribution 4.0 International (CC BY 4.0).}}\end{minipage}}
     \fi
 
   \else
@@ -275,7 +277,7 @@
     \if@custom
       \newcommand{\@firstpagefootnote}{\footnotesize \textcolor{newgray}{© \@pubyear{} by the authors. Licensed under \href{https://creativecommons.org/licenses/by/4.0}{Creative Commons Attribution 4.0 International (CC BY 4.0).}}}
     \else
-      \newcommand{\@firstpagefootnote}{\footnotesize\begin{minipage}[t]{\linewidth}\@authornamesend. ``\@title.''\if\relax\detokenize\expandafter{\@conferencename}\relax\else\ In:~\textit{\@conferencename}\if\relax\detokenize\expandafter{\@conferenceeditors}\relax\else, ed. by \@conferenceeditors\fi.\fi\ Vol. \@pubvolume. Anthology of Computers and the Humanities. \@pubyear, \@pagestart--\@pageend. \href{https://doi.org/\@doi}{https://doi.org/\@doi}.\par\vspace{0.5em}\par\ifx\@correspondingauthor\@empty\else\noindent Corresponding author: \@correspondingauthor\ (\href{mailto:\@correspondingemail}{\@correspondingemail})\par\vspace{0.5em}\par\fi\noindent\textcolor{newgray}{© \@pubyear{} by the authors. Licensed under \href{https://creativecommons.org/licenses/by/4.0}{Creative Commons Attribution 4.0 International (CC BY 4.0).}}\end{minipage}}
+      \newcommand{\@firstpagefootnote}{\footnotesize\begin{minipage}[t]{\linewidth}\@authornamesend. ``{\def\\{\unskip\space\ignorespaces}\@title}.''\if\relax\detokenize\expandafter{\@conferencename}\relax\else\ In:~\textit{\@conferencename}\if\relax\detokenize\expandafter{\@conferenceeditors}\relax\else, ed. by \@conferenceeditors\fi.\fi\ Vol. \@pubvolume. Anthology of Computers and the Humanities. \@pubyear, \@pagestart--\@pageend. \href{https://doi.org/\@doi}{https://doi.org/\@doi}.\par\vspace{0.5em}\par\ifx\@correspondingauthor\@empty\else\noindent Corresponding author: \@correspondingauthor\ (\href{mailto:\@correspondingemail}{\@correspondingemail})\par\vspace{0.5em}\par\fi\noindent\textcolor{newgray}{© \@pubyear{} by the authors. Licensed under \href{https://creativecommons.org/licenses/by/4.0}{Creative Commons Attribution 4.0 International (CC BY 4.0).}}\end{minipage}}
     \fi
   \fi
 
@@ -298,14 +300,54 @@
 \fi
 
 
+% The citation/copyright block is the lowest thing on the first page: it
+% goes into its own insert, which the output routine appends after any
+% footnotes that the authors place on that page.
+\newinsert\@firstpageins
+\count\@firstpageins=1000
+
+\newcommand{\@firstpageblock}{%
+  \insert\@firstpageins{%
+    \reset@font\footnotesize
+    \interlinepenalty\interfootnotelinepenalty
+    \splittopskip\footnotesep
+    \splitmaxdepth\dp\strutbox
+    \floatingpenalty\@MM
+    \hsize\columnwidth
+    \@parboxrestore
+    \def\@thefnmark{}%
+    \color@begingroup
+      \@makefntext{%
+        \rule\z@\footnotesep\ignorespaces
+        \hspace{-2pt}\@firstpagefootnote\@finalstrut\strutbox}%
+    \color@endgroup}%
+}
+
+\newcommand{\@mergefirstpageins}{%
+  \ifvoid\@firstpageins\else
+    \global\setbox\footins\vbox{%
+      \ifvoid\footins\else
+        \unvbox\footins
+        \vskip\skip\@firstpageins
+      \fi
+      \unvbox\@firstpageins}%
+  \fi
+}
+
+\g@addto@macro\@reinserts{%
+  \ifvoid\@firstpageins\else
+    \insert\@firstpageins{\unvbox\@firstpageins}%
+  \fi
+}
+
 \AtBeginDocument{%
+  \skip\@firstpageins=\skip\footins
+  \dimen\@firstpageins=\dimen\footins
+  \pretocmd{\@makecol}{\@mergefirstpageins}{}{%
+    \ClassWarning{anthology-ch}{Could not patch the output routine}}%
   \AtBeginDocument{%
-    \begingroup
-    \setcounter{page}{\@pagestart}
-    \renewcommand{\thefootnote}{} 
-    \renewcommand{\footnoterule}{}
-    \footnotetext{\hspace{-2pt}\@firstpagefootnote}%
-    \endgroup
+    \setcounter{page}{\@pagestart}%
+    \@firstpageblock
   }
 }
 

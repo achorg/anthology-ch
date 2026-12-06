@@ -1,0 +1,706 @@
+\documentclass[final]{anthology-ch} %
+\usepackage{booktabs}
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\@firstpagefootnote}{\begin{minipage}[t]{\linewidth}}{\begin{minipage}[t]{\dimexpr\linewidth-1pt\relax}}{}{\PackageError{crpack}{Cannot adjust first-page footnote width}{}}
+\makeatother
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{needspace}
+\usepackage{array}
+\usepackage{float}
+\usepackage{placeins}
+
+\DeclareNameAlias{editor}{family-given}
+\ExecuteBibliographyOptions{maxbibnames=99}
+\setcounter{biburlnumpenalty}{100}\setcounter{biburlucpenalty}{100}\setcounter{biburllcpenalty}{100}
+
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.5}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\AtBeginDocument{\hypersetup{pdfauthor={Yang Chen and Mark Gotham}}}
+
+\addbibresource{bibliography.bib}
+
+\author[1]{Yang Chen}[orcid=0009-0008-0256-6602]
+\author[1]{Mark Gotham}[orcid=0000-0003-0722-3074]
+\affiliation{1}{Department of Digital Humanities, King's College London, London, United Kingdom}
+\keywords[eng]{creative process, annotation schemes, artists' letters, large language models, text analysis, computational humanities}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{119}
+\pageend{148}
+\paperorder{6}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/iJu32Ubg16WP}
+\customhead{}
+
+\title{Leveraging Creative-Process Theories to Enrich a Corpus of Artists' Letters through Annotation Schemes}
+
+\begin{document}
+\maketitle
+
+\setcounter{page}{1} %
+\begin{abstract}
+Computational methods have been used to study artistic works at scale, but have rarely been applied to artists' accounts of their own creative process. By contrast, humanistic scholarship has developed creative-process theory for roughly a century, but this body of theory has yet to be operationalised for computational analysis. We propose a method for enriching artists' accounts of their creative process with structured, theory-driven annotation, thus enabling computational study to complement existing methods. We screened thirty-two published stage models for use as annotation schemes and selected four that together span two contrasts: creators' vocabulary versus researchers' terminology, and observable actions versus internal processes. We turned each theory's published stage definitions into a codebook, adding short clarifying notes where a definition needed them for annotation. All four schemes were then applied to a sentence-level corpus comprising letters written by two painters and two composers about their works in progress. The schemes may offer a distant-reading view of what each creator's letters concentrate on: Van Gogh's and Beethoven's letters focus increasingly on completing works, Whistler's letters attend to finished work from the outset, and Mozart's early letters present a more complex picture. At the sentence scale, even a rare category such as ``incubation'' can point to passages that a search for the stage name would miss. Despite differences in individual stage labels, multiple LLM annotators broadly agree on the overall direction. Overall, these results contribute to extending the reach of computational humanities from works to creators' accounts of their creative process, connecting corpus-scale comparison with close reading.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\begin{quote}
+There at last you have a sketch which — whatever may be said about it — I maintain has some meaning, says something. While making it I said to myself: let me not leave before there's something of an autumn evening in it, something mysterious, something with seriousness in it.
+\end{quote}
+
+So wrote Vincent van Gogh in a letter to his brother Theo \parencite[letter 260]{jansen2009vangogh}. In these few lines, Van Gogh not only describes a finished sketch but also brings together insights into several parts of his creative process: the work already under way, the qualities he still wanted to realise in the sketch, and the condition he set for knowing when he could stop.
+
+Some of what we know about how art gets made comes from watching it happen: studio footage, instrumented tools, and controlled studies of practitioners at work. For most of the history of art no such record exists. All we know is what somebody said. This has left a large and uneven body of material, produced by practitioners, by journalists and critics writing at the time, and by historians and scholars writing since, in letters, interviews, teaching manuals, reviews, and broadcasts. These materials differ in who produced them, when they were produced, and what they discuss. Among these genres, correspondence offers a particularly tractable place to begin. Letters are dated and addressed, often written close to the work they discuss, and, in well-edited collections, are accompanied by an editorial record that makes them easier to trace and cite. They also have a long-established place in humanities research, from art history to musicology.
+
+Theories of the creative process have accumulated for a century \parencite{wallas1926art,botella2018} and have been used to organise interviews, design studio observations, and define stages of work. This body of theory has rarely been engaged with, or operationalised as, annotation schemes for reading what creators wrote while their work was still under way. A useful scheme must do more than assign labels consistently \parencite{krippendorff2018}: it should support comparison, reveal interpretable patterns across a corpus, and direct complementary close reading to relevant passages that might otherwise be missed \parencite{pichler2022concepts,janicke2015close}. We ask whether existing theories of the creative process can be operationalised in this way for creators' own accounts of their process, such as those in their letters. We test this on the letters of four creators, with two language models as annotators checked against human readings.
+
+For the avoidance of doubt, we recognise that creators' accounts are situated descriptions of making: shaped by the circumstances of their formation, they show how creators chose to articulate work in progress and set the scope of what can be inferred from them \parencite{nisbett1977telling,ericsson1980verbal}. The claims in this paper concern what these accounts represent; they do not necessarily establish the \enquote{authoritative truth} of the process.
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Computational approaches to art-historical material}
+
+Computational methods have become a productive part of art-historical research, allowing visual and cultural corpora to be examined and compared at a scale beyond close study. Distant viewing emphasises large visual corpora and repeatable computer-vision annotations, while Manovich's cultural analytics frames computation as a broader programme for analysing cultural production \parencite{arnold2019distant,manovich2016science}. The Artl@s project combined an exhibition-catalogue database with mapping tools to study circulation, and image-embedding research tested whether canonical status in Danish Golden Age painting relates to intrinsic visual traits \parencite{joyeux2013artlas,hansen2025framing}. Yet the field remains contested, over whether digitising collections amounts to a digital art history and over warnings that statistics and network diagrams can flatten art-historical questions. Computational descriptions must remain answerable to those questions while making new forms of evidence and comparison possible \parencite{drucker2013digital,bishop2018against}.
+
+Computational art history has also formalised interpretation. VIR uses CIDOC-CRM to represent visual recognition; related ontology work extends this line towards cultural context and provenance, while ICON links multiple interpretations of the same artwork to the scholars who proposed them \parencite{carboni2019vir,baroncini2021modelling,sartini2023icon}. Other quantitative studies analyse brushstrokes for artist identification or test still-life symbolism against linked data \parencite{johnson2008brushstrokes,sartini2024stilllife}. Across these studies, the analytical anchor remains the artwork itself or an interpretation of it. The creator's account of the creative process is a different analytical object, especially when written before the work is finished.
+
+Letters can preserve aspects of the creative process that finished works and retrospective scholarship cannot provide, but they are situated and mediated accounts. Studies of Van Gogh's letters and epistolary form show how self-fashioning and the writer–recipient relation can shape the original content. Likewise, subsequent editorial choices affect what reaches readers; the Van Gogh edition makes its selection, transcription, and presentation visible \parencite{grant2015myown,altman1982epistolarity,jansen2009vangogh}.\footnote{Verbal accounts do not substitute for images; ekphrasis scholarship treats language as a medium with its own temporal and interpretive affordances \parencite{heffernan1993museum,krieger1992ekphrasis}.} As \textcite{baxandall1985patterns} cautions, a creator's statements may bear on historical explanation without determining a work's meaning.
+
+\subsection{Creative-process theories and creator accounts}
+
+Creative-process models draw on different kinds of evidence: their stages have been derived from introspective reports, practitioner interviews, finished paintings, and comparisons across earlier models \parencite{wallas1926art,mace2002modeling,tinio2013mirror,botella2018}. Other models propose different divisions \parencite{dewey1910how,rossman1931psychology,osborn1953applied,amabile1996creativity}. Their differences concern not only granularity but also how creative activity is observed, reconstructed, or reported.
+
+The key difference here concerns the status of verbal reports. One approach treats reports as admissible data when they concern information currently attended to, whereas another argues that people have little direct access to the causes of their responses and that self-reports often infer those causes from lay theories \parencite{ericsson1980verbal,nisbett1977telling}. The models above occupy different positions between these views: introspective reports can serve as evidence; interview-based models describe creative work without claiming verbatim access; respondents may be reporting implicit theories; and models derived from finished objects avoid self-report \parencite{wallas1926art,mace2002modeling,botella2018,tinio2013mirror}. For creator accounts, the choice of model concerns which stages to use and, more fundamentally, what kind of evidence a stage label is allowed to claim.
+
+Research has documented creative activity at different temporal distances through think-aloud and design-protocol studies, genetic criticism, keystroke logging, and diary methods \parencite{flower1981cognitive,debiasi1996draft,cross2001design,leijten2013keystroke,bolger2003diary}. Computational studies have generally focused on traces such as successive manuscript states or drafts, while large-scale studies of letters have pursued other questions, such as how knowledge circulated or how music was heard \parencite{ckcc,led}. A computational study of Van Gogh's letters and paintings traces a relation between verbal ambivalence and colour contrast, providing a close precedent for multimodal analysis but not for reading creator accounts through a published stage model \parencite{sgourev2025multimodality}. Stage models and creators' accounts of work in progress have rarely been considered within the same analytical frame.
+
+\subsection{Operationalisation in digital humanities}
+
+Analytical choices have become a focal methodological challenge in current computational literary and digital-humanities research. \textcite{da2019computational} identified unexamined choices in computational literary studies. The subsequent \emph{Critical Inquiry} forum \parencite{ci2019forum,da2020critical} was instrumental in expanding the disagreement into a methodological debate. \textcite{bode2023whats} shifted attention to corpus formation, asking how assembled materials condition the questions a study can address. \textcite{pichler2022concepts} argue that operationalisation in the digital humanities remains under-theorised, despite determining how concepts and materials become analysable categories, and that its effects require empirical examination.
+
+Procedures and codebooks developed for human annotation have recently been applied to language models. \textcite{hicke2024science} applied one step of the published Metaphor Identification Procedure to language models with little change, while \textcite{halterman2025codebook} evaluated models against three political-science codebooks. \textcite{piper2026theory} argues that such uses should begin with a theoretical commitment, not a model's apparent strengths. Other annotation studies find that model agreement depends on the label and task specification: models can match or exceed crowd workers on several tasks \parencite{gilardi2023chatgpt}, but agreement falls for subjective or non-standard categories \parencite{ziems2024can}, and under-specified instructions increase variation \parencite{pecher2026revisiting}. Variation linked to the choice of model, temperature, and prompt wording is rarely measured \parencite{messing2026hidden}. These studies suggest that results depend on the task specification and the theory behind the categories as well as on the model or annotator that applies them.
+
+Different theoretical frameworks can produce different descriptions of the same material. \textcite{gius2017hermeneutic} distinguish disagreement caused by correctable error, ill-defined categories, and different theoretical premises. \textcite{dorst1995comparing} show the third case in the same design protocols: two paradigms captured different aspects of the activity without making either reading an error. In German novels, \textcite{haussler2023conflict} operationalised conflict through a social-conflict theory and a sentiment scale; the two measures showed little agreement. \textcite{aroyo2015truth} argue that such disagreement can reveal ambiguity in the material, challenging the single-ground-truth assumption that content analysis inherited from \textcite{krippendorff2018}. Readers of cultural artefacts routinely disagree, and such disagreement is worth retaining as evidence; disagreement can also record a difference between operationalisations. Neither indicates a failure to reproduce a single label.
+
+\section{Data}
+\label{sec:data}
+
+\subsection{Sources and selection}
+
+We selected material spanning part of each creator's career, preferring accounts written close in time to the work they describe. Our corpus combines the correspondences of four creators: two painters and two composers. We chose them because each wrote extensively about work in progress and each correspondence is available in a stable, machine-readable edition.\footnote{Sources examined but not used include C\'ezanne, Delacroix, Pissarro and Constable, for lack of a suitable digital or English edition; Gauguin and D\"urer, whose writings say less about work in progress; and Michelangelo, who would add sculpture to the comparison. For Mozart we use only the first volume. The second runs to 1791 and is not on Project Gutenberg; we found it only as uncorrected OCR scans with Nohl's commentary between the letters. A trial extraction could not reliably separate Mozart's sentences from that commentary, so our Mozart letters stop at 1781.} We use only the letters each creator wrote, not those they received. Although the four correspondences span different periods, each supports the within-correspondence comparisons reported below. Table 1 summarises their coverage. The Mozart volume we use ends in 1781 and the Van Gogh correspondence begins almost a century later. The combined corpus spans 134 years. The sample of four creators is small, but it keeps a shared finding from resting on one creator, period, or artistic domain alone, while the differences between the four correspondences remain intact.
+
+The four sources differ in provenance and editorial structure, although all four editions are stable and citable. Van Gogh's scholarly TEI edition provides stable letter identifiers, and its illustration notes support the links to particular paintings used in §4.3 \parencite{jansen2009vangogh}. Whistler is represented by a web edition, while Beethoven and Mozart are represented by published editions digitised by Project Gutenberg; edition details are given in Table 1 \parencite{whistlerGUW,nohlBeethovenLetters,nohlMozartLetters}.
+
+The surviving record has also been filtered twice, first by what happened to keep a sheet of paper in existence and then by what editors chose to include in a collected edition.\footnote{Publication also changes the form in which the correspondence reaches readers: \textcite{fitzgerald1986} describes how editing made the Van Gogh correspondence widely available while also making it less epistolary.} Beethoven and Mozart wrote in German, but the text used for analysis is Lady Grace Wallace's 1866 English translation, so the translator and translation choices may also shape the wording. Correspondence is addressed to particular recipients: Van Gogh writes differently to his brother Theo than to a dealer. These conditions limit what can be inferred from the sentence corpus: the rates reported below are rates among the sentences retained for analysis, not rates from across the span of a creator's life.
+
+\begin{table}[t]
+\centering
+\begin{tabularx}{\linewidth}{lrr>{\raggedright\arraybackslash}X}
+\toprule
+Creator & Editorial units & Span & Edition and language \\
+\midrule
+Vincent van Gogh & 815 & 1876–1890 & Van Gogh Letters Project (TEI); read in the edition's own English translation \\
+James McNeill Whistler & 5,509 & 1849–1903 & Glasgow \emph{Correspondence}; English, with multilingual passages \\
+Ludwig van Beethoven & 464 & 1787–1827 & Nohl (ed.), tr. Lady Grace Wallace, 1866, 2 vols. (Gutenberg 13065, 13272); read in that English translation \\
+Wolfgang Amadeus Mozart & 139 & 1769–1781 & Nohl (ed.), tr. Lady Grace Wallace, 1866, vol. 1 (Gutenberg 5307); read in that English translation \\
+\textbf{Total} & \textbf{6,927} & & \\
+\bottomrule
+\end{tabularx}
+\caption{The four correspondences. An editorial unit is whatever the edition itself treats as one item, not a harmonised scholarly-letter unit. For Whistler, these units are retrieved web records from the correspondence edition; the records include letters and related correspondence materials. How many sentences these units yield is reported in §3.2; the analysis sets in §4.3 and Figure 1 are much closer in size. Spans follow the dated letters; the Beethoven and Whistler edition titles give 1790–1826 and 1855–1903.}
+\label{tab:corpora}
+\end{table}
+
+\subsection{Processing}
+
+Source format determines the first cleaning step. For Whistler, we retrieved web records from the Glasgow edition with a scraping script.\footnote{We use the edition's own boundary markers to remove rights statements, catalogue entries, envelope transcriptions, and notes on manuscript location during parsing. As the letters remain in copyright, held by the University of Glasgow, we do not redistribute their text; the accompanying repository provides record identifiers and the retrieval script instead.} The remaining three sources are available as text; we remove footnotes and third-person commentary before inclusion.
+
+Each source is then segmented according to its own rule. The Van Gogh text is read from the TEI translation layer and split at sentence boundaries within each editorial unit. The other three sources are segmented with a standard tokeniser, and fragments shorter than fifteen characters are discarded. This produces 65,601 initial sentences. A subsequent source-specific cleaning pass removes 721 rows, leaving 64,880 candidates for §\ref{sec:screening}; Figure~\ref{fig:flow} begins at this post-cleaning pool. Before screening, the three tokenised pools pass a deterministic, form-only check.\footnote{It rejects malformed boundaries (abbreviation or reference tails, lower-case starts, or missing sentence-final punctuation), catalogue-raisonné markers, all-capital rows, and duplicates. It removes 3,513 rows in total: 3,050 of Whistler's 17,269 rows (17.7 per cent), 302 of Beethoven's 4,230 rows (7.1 per cent), and 161 of Mozart's 3,589 rows (4.5 per cent).} Van Gogh follows the identifier route and is not subject to this pool-level check. The same form test is applied later to the selected passages (Figure~\ref{fig:flow}). Editions preserve editorial material in different ways. Van Gogh's TEI edition stores this layer separately, making it readily identifiable. Other editions may require manual or scripted identification and judgement. These editorial decisions could themselves be studied, including points of hesitation and disagreement between editions. Here we set editorial material aside and analyse only the four creators' own text.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Creative stage theory selection}
+
+\label{sec:selection}
+
+\begin{table}[t]
+\centering
+\begin{tabularx}{\textwidth}{%
+ >{\raggedright\arraybackslash\hsize=.84\hsize}X%
+ >{\raggedright\arraybackslash\hsize=1.16\hsize\hyphenpenalty=10000 \exhyphenpenalty=10000}X%
+ r}
+\toprule
+Disposition & Models & $n$ \\
+\midrule
+not sequences of stages & Guilford 1956, Koestler 1964, Gruber 1981, Perkins 1981 & 4 \\
+prescriptive rather than descriptive & Gordon 1961, Parnes 1967, IDEO 2009, Sawyer 2013 & 4 \\
+specific to non-humanities domains, e.g. engineering or science & Gero 1990, Bonnardel 2000, Cross 2001, Busse \& Mansfield 1980 & 4 \\
+not independent of another model & Dewey 1910, Patrick 1935, Torrance 1974, Mumford et al.\ 1994, Treffinger 1995, Runco 1997, Lubart 2001, Sadler-Smith 2015 & 8 \\
+eligible & Wallas 1926, Rossman 1931, Osborn 1953, Amabile 1983, Shaw 1989, Mumford et al.\ 1991, Amabile 1996, Csikszentmihalyi 1996, Mace \& Ward 2002, Kilgour 2006, Tinio 2013, Botella et al.\ 2018 & 12 \\
+\midrule
+\textbf{Total} & & \textbf{32} \\
+\bottomrule
+\end{tabularx}
+\caption{The thirty-two models in the pool, grouped by what became of them. Twelve met the eligibility criterion.}
+\label{tab:pool}
+\end{table}
+
+Reusing published models lets the annotation inherit the research behind them; a new scheme would need its own justification and would be shaped by the corpus it was built to describe. Pooling the survey by Botella and
+colleagues \parencite{botella2018} with adjacent surveys gives thirty-two models (Table~\ref{tab:pool}). Applying all thirty-two would make annotation
+impractical and the comparison difficult to interpret. We asked a single eligibility
+question: is this a descriptive sequence of stages in art-making that can function as a
+model in its own right? Twelve models qualified. The remaining twenty models were not stage sequences, were prescriptive rather than descriptive, were specific to non-humanities domains such as engineering or science, or were not independent of another model (Table~\ref{tab:pool}).
+
+Even the twelve eligible models were too many to apply in full, so we organised them with two axes. The first concerns
+\textbf{whose vocabulary} the categories use: does the model name its stages in the
+creators' own words, or in the researcher's terminology? The second concerns the
+\textbf{unit of description}: do the categories name observable actions that leave a
+trace, or internal processes that do not? We place each model according to the main descriptive level of its published categories, although some include both kinds. The two axes form a 2$\times$2 selection frame. Each model's published account is sufficient for placement, so the classification uses no information from the corpus or the results.
+
+\begin{table}[t]
+\centering
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+ & \textbf{Observable actions} & \textbf{Internal processes} \\
+\midrule
+\textbf{The creators' own vocabulary} &
+\textbf{Mace \& Ward (2002)}, 4 stages, from interviews with 16 professional artists &
+\textbf{Botella et al.\ (2018)}, 17 stages, from interviews with 28 art students \\
+\addlinespace
+\textbf{The researcher's terminology} &
+\textbf{Tinio (2013)}, 3 stages, inferred from the physical layers of finished paintings &
+\textbf{Wallas (1926)}, 4 stages, from introspection on the form of insight \\
+\bottomrule
+\end{tabularx}
+\caption{The 2$\times$2 selection grid and the four stage models used in this paper.}
+\label{tab:selection}
+\end{table}
+
+Within each cell, we selected the model easiest to operationalise; where that did not
+distinguish the candidates, we chose the more established model. Each chosen model had a finite, mutually exclusive stage list with definitions that
+could be quoted from the source. The four resulting models cover both ends of both axes.\footnote{Any chosen model can be replaced by another eligible model from Table~\ref{tab:pool} and the same procedure rerun; a different scheme may make different parts of the creators' accounts visible.}
+
+Three of the four schemes are drawn from the visual arts and are also used here for two composers. Interview studies describe similar sequences of making in art \parencite{mace2002modeling} and in music composition \parencite{bennett1976process}; applying a single coding frame to both found similarities alongside differences \parencite{glaveanu2013creativity}. The same definitions are used for all four creators. We see value in what the two fields can learn from each other, even though the fit is not exact and creativity may be largely domain-specific \parencite{baer2012domain}.
+
+\subsection{From stage models to annotation categories}
+
+\label{sec:codebook}
+
+The four schemes in Table~\ref{tab:selection} contribute twenty-eight categories in total: seventeen from Botella and colleagues, four from Mace and Ward, four from Wallas, and three from Tinio.\footnote{\textcite{sadlersmith2015wallas} identifies an additional \emph{intimation} stage in Wallas's original account. This stage is relatively rarely discussed and difficult to define. It refers to the sense that illumination is near and falls between incubation and illumination. We use Wallas's conventional four-stage version and do not retain \emph{intimation} as a separate category.} We compiled the category definitions for each scheme from its published account. We retained the source wording wherever possible and added brief clarifying notes where needed to make the categories operational.
+
+Human annotators use a graphical interface to view each sentence with its source letter, and record one choice under each scheme. They label the four schemes independently.\footnote{A lexical resemblance between categories in different schemes must not influence a decision under another scheme.} The interface and prompts are reproduced in Appendix~\ref{app:prompt}, and the codebook in Appendix~\ref{app:codebook}. We require a complete match: a sentence that matches only part of a definition receives \texttt{none}. The codebook contains no examples.
+
+\subsection{Corpus screening}
+
+\label{sec:screening}
+
+The resulting candidate pool contains many sentences about routine business, domestic
+matters, or other subjects at best tangentially related to artistic work or to a specific work. A relevance
+screen is therefore needed. For
+Van Gogh, the editors of the Van Gogh Letters Project had already made this judgement, attaching illustration notes carrying F and JH catalogue numbers to passages discussing
+particular paintings. Following those notes, we extract 2,982 anchor
+records across 477 letters with a script, yielding 1,365 unique sentences. We then apply a deterministic
+complete-sentence check to these selected passages; it removes 31 sentences, leaving 1,334
+from 475 letters (Figure~\ref{fig:flow}). We rely on the editors' judgement, and neither the extraction
+nor this deterministic check adds further human or model judgement. The other three
+editions provide no complete and consistent sentence-level marking: Whistler's catalogue references are incomplete and uneven, and the Beethoven and Mozart editions have none.
+
+For these three correspondences, we define the inclusion criterion. We ask of every segmented sentence whether it
+discusses a specific work by its author and retain those answered yes, using a different model from the two introduced later (see Appendix~\ref{app:prompt} for settings). Studies applying
+LLMs to relevance screening have reported high recall on particular datasets, while
+also finding that performance varies with the prompt, model settings, and dataset
+\parencite{nykvist2025screening,dennstaedt2024screening}. Because an excluded sentence
+cannot be recovered by later analysis, we use a permissive inclusion rule at this
+stage: a sentence that survives screening can still receive \texttt{none} in the
+subsequent annotation. A small stratified audit of 240 sentences found apparent false exclusions in 0 to 5 per cent of screened-out cases, and 78.9 to 84.6 per cent of admitted cases met the criterion (Table~\ref{tab:screening}). These figures are not corpus-wide estimates. Figure~\ref{fig:flow} shows the funnel.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img1.pdf}
+\caption{Corpus flow from source editions to the analysis set.}
+\label{fig:flow}
+\end{figure}
+
+The two selection routes have different strengths and can miss different passages. Editorial anchors connect a passage to a particular work through the edition's catalogue apparatus and the information available to its editors, including information not stated in the letter itself. One letter records only that Van Gogh and his brother went to the heath and pine wood that morning, yet the edition attaches a catalogue number because the associated painting is known and the passage is treated as part of the creative process. The same route may miss a work never catalogued or never assigned a later catalogue number, while a uniform relevance screen may retain passages the edition did not anchor. As a sensitivity check, we ran the same screen over the Van Gogh correspondence. The alternative route preserved the directions of the downstream trend findings, although the category shares differed in magnitude (Appendix~\ref{app:routes}). We use the anchor-based selection as the main route.
+
+\begin{table}[t]\centering
+\begin{tabular}{lrrr}
+\toprule
+Correspondence & Precision on admitted & Precision on excluded & Wrongly excluded \\
+ & (\%) & (\%) & (\%) \\
+\midrule
+\multicolumn{4}{l}{\emph{Editors' identifications}} \\
+Van Gogh & 80.0 & 100.0 & 0 \\
+\addlinespace
+\multicolumn{4}{l}{\emph{Relevance screen}} \\
+Whistler & 83.8 & 95.0 & 5 \\
+Beethoven & 84.6 & 100.0 & 0 \\
+Mozart & 78.9 & 100.0 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Sample checks of editor identifications and relevance screening.}
+\label{tab:screening}
+\end{table}
+
+\subsection{Full-corpus annotation and calibration}
+
+\label{sec:annotation}
+
+The full-corpus analysis set contains 3,928 sentences. Two language models independently label every sentence under all four schemes: OpenAI's proprietary GPT-5.6-Luna (M1) and the open-weight Qwen3-32B (M2), from different developers and one of them runnable locally.\footnote{We also considered a supervised classifier such as BERT. In principle, it is not required here, since masked-language pretraining does not by itself learn categories defined by a theory, human labels exist only for the 120 calibration sentences, and the corpus is small for pretraining on its own. We were nonetheless curious whether a classifier trained on model labels could stand in for the language models at lower cost. When trained on M1's labels, it came close to M1 on Mace and Ward and on Tinio, but fell well short on Botella et al. and Wallas, especially on rare categories (see Appendix~\ref{app:calib}).} This pairing provides a cross-model sensitivity check. We run the four schemes in separate passes because a pilot comparison showed that presenting all four standards together increased cross-scheme confusion. Each pass provides the model with one scheme's definitions, the target sentence, and the full letter from which it came; we treat the full letter as necessary context. The model assigns exactly one category or \texttt{none}. The annotation prompt is reproduced in Appendix~\ref{app:prompt}. Reasoning was turned off for both models (see Appendix~\ref{app:prompt}).
+
+For calibration, we draw a separate sample of 120 sentences from the corpus. We draw thirty sentences at random from each correspondence. Two trained human annotators label each sampled sentence independently under all four schemes. One is an author and the other a fully independent comparison annotator; neither sees the model outputs, and both read each sentence in the context of its full letter. These human labels are used in Section~\ref{sec:results} to assess and calibrate the annotation procedure; they do not enter the full-corpus analysis. We summarise calibration agreement with Fleiss' $\kappa$, report pairwise Krippendorff's $\alpha$ as a descriptive diagnostic, and present raw agreement because label prevalence affects chance-corrected measures.\footnote{The thirty sentences per correspondence were drawn with a random seed fixed before labelling began. We use Fleiss' $\kappa$ rather than averaging pairwise Cohen's $\kappa$ because no agreed rule exists for pooling pairwise coefficients when more than two raters are involved.}
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Reliability}
+
+On the calibration sample, we compare agreement within the annotator pair, between annotators and models, and within the model pair.\footnote{The corpus, the prompts, the code, the scrapers that retrieved each source edition, and the outputs of both model annotators over the full corpus are available at \url{https://doi.org/10.5281/zenodo.24138156}. Every figure below that rests only on the model annotators' labels can be recomputed from those outputs without calling a model. Redistribution terms differ by edition: two of the four are shipped as text, and for the other two the repository carries identifiers and hashes together with the retrieval scripts, so the text can be rebuilt from the source.}
+
+Among cases in which both members of a pair assigned a stage, the models agreed on the stage in roughly 66–86 per cent of cases, compared with roughly 46–85 per cent for the annotator pair (Table~\ref{tab:disagreement}). The ranges overlap substantially, so the calibration does not establish a general consistency advantage for the models. The annotator--model pairs did not show a consistent pattern of disagreement. Once the schemes are fixed, the remaining uncertainty lies mainly in how their categories are interpreted. Recent literary-annotation studies make a similar practical move: after clarifying a difficult task, they use model outputs for corpus analysis without treating them as a gold standard \parencite{hicke2025sayswho,hicke2025god}. Here the calibration supports using model outputs to compare corpus-level patterns. The 120-sentence annotator sample provides calibration for the procedure, while individual labels in the full corpus remain unvalidated.
+
+Treating each human annotator in turn as the reference, the models reach macro-F1 between .38 and .73 across the four schemes, against .40--.67 when one human annotator is scored against the other (see Appendix~\ref{app:calib}).
+
+On Mace and Ward and on Botella et al., the two models agreed with one another more closely than the two annotators did. Divergent human readings are well documented in interpretive annotation and in collaborative knowledge curation \parencite{gius2017hermeneutic,aroyo2015truth,koutsiana2025agreeing}. Why the models converge is beyond what this calibration can show; their agreement raises questions about alignment and interpretability.
+
+Once a sentence survives screening, the main disagreement usually concerns whether it qualifies for any stage, because a sentence that does not fully match a definition is recorded as \texttt{none} (Table~\ref{tab:disagreement}). This pattern is clearest for Wallas, where disagreement over whether a sentence fits any stage outweighs disagreement over which stage it fits across all four pairings. Botella et al.'s seventeen categories are a closer case, with disagreement between a stage and \texttt{none} at least as common as disagreement over specific stages. Even so, the two models chose the same Botella stage in 71.2 per cent of cases in which both assigned one, which supports the corpus-level comparisons below.
+
+Table~\ref{tab:disagreement} gives the pairwise diagnostics; the overall summaries for each scheme are Fleiss' $\kappa$ (0.429--0.601) and raw agreement values ranging from 57.4 to 79.4 per cent across the four schemes. The numbers describe the readings produced by the different schemes. Because the schemes differ in category count and in how often they return \texttt{none}, their coefficients are not on a common scale for deciding which scheme is best.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Annotator pair & Scheme & \shortstack{Stage vs\\none} & \shortstack{Different\\stages} & \shortstack{Agreement when\\both assign a stage} & \shortstack{Pairwise\\$\alpha$} \\
+\midrule
+\multirow{4}{*}{H1--H2} & Mace \& Ward & 23.3 & 25.8 & 45.6 & 0.343 \\
+ & Tinio & 10.8 & 5.8 & 76.7 & 0.654 \\
+ & Botella et al. & 29.2 & 22.5 & 57.1 & 0.369 \\
+ & Wallas & 20.0 & 5.0 & 85.4 & 0.564 \\
+\addlinespace[3pt]
+\multirow{4}{*}{H1--M1} & Mace \& Ward & 24.2 & 14.2 & 65.3 & 0.448 \\
+ & Tinio & 21.7 & 3.3 & 87.1 & 0.549 \\
+ & Botella et al. & 28.3 & 18.3 & 66.7 & 0.435 \\
+ & Wallas & 25.0 & 5.8 & 80.6 & 0.454 \\
+\addlinespace[3pt]
+\multirow{4}{*}{H2--M2} & Mace \& Ward & 24.2 & 22.5 & 50.0 & 0.364 \\
+ & Tinio & 8.3 & 4.2 & 83.9 & 0.734 \\
+ & Botella et al. & 18.3 & 18.3 & 64.5 & 0.532 \\
+ & Wallas & 24.2 & 10.0 & 70.0 & 0.433 \\
+\addlinespace[3pt]
+\multirow{4}{*}{M1--M2} & Mace \& Ward & 23.3 & 13.3 & 66.0 & 0.467 \\
+ & Tinio & 22.5 & 4.2 & 83.3 & 0.515 \\
+ & Botella et al. & 15.8 & 15.8 & 71.2 & 0.605 \\
+ & Wallas & 27.5 & 4.2 & 86.1 & 0.466 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise annotation diagnostics by scheme. Percentages use all comparable pairs, except ``Agreement when both assign a stage,'' which is restricted to pairs in which both annotators assign one. The final column is pairwise Krippendorff's $\alpha$; Fleiss' $\kappa$ and raw agreement are scheme-level summaries reported in the text. Four of the six possible pairs are shown. The annotator pair and the model pair give the within-type readings; the two annotator-model pairs are H1 with M1 and H2 with M2, so that no annotator carries the cross-type comparison alone. H1--M2 and H2--M1 are omitted.}
+\label{tab:disagreement}
+\end{table}
+
+\subsection{Coverage and overview}
+
+Across the full corpus of 3,928 sentences retained by screening, the schemes assign a non-\texttt{none} stage label to roughly 36–57 per cent of sentences across scheme–annotator combinations (Figure~\ref{fig:coverage}). For the two model annotators, taking the four schemes together, 66.8–70.6 per cent of sentences receive at least one stage label; 29.4–33.2 per cent receive \texttt{none} under all four schemes. These rates are consistent with the permissive screening rule in §4.3; \texttt{none} records the absence of a sufficiently specific stage match, not a relevance judgement.
+
+ The Whistler correspondence shows what these \texttt{none} sentences can contain. Across the two model annotators, 50.5–62.5 per cent of its sentences receive at least one stage label, which is below the figure for the full corpus. Yet many sentences that both annotators leave unlabelled under all four schemes still refer to particular pictures, portraits, and the night scenes he titled \mbox{\emph{Nocturnes}}. These sentences more often concern sales, prices, lending, shipment, exhibitions, frames, and catalogue identification, and they record what happens to works in circulation more than how the artist develops or completes them. The stage schemes describe the making of a work, so much of this talk about art falls outside them.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{images/img2.pdf}
+\caption{Percentage of sentences receiving a non-\texttt{none} stage label, by scheme, correspondence, and model annotator; values are rounded to the nearest percentage point.}
+\label{fig:coverage}
+\end{figure}
+
+\needspace{4\baselineskip}
+At the category level, the two model annotators cover nearly the same share of the corpus under Tinio: their non-\texttt{none} rates differ by only 4.0 percentage points. Among sentences that both annotators assign a stage, their most common disagreement is between \texttt{initialization} and \texttt{finalizing}. Tinio's \texttt{initialization} includes the emergence of an idea, its realisation in material form, and the development of a composition; \texttt{finalizing} covers completion and refinement. The definitions overlap, which may help explain the disagreement, since a sentence can be clearly about the making of a work and still not point to a single stage.
+
+Under Wallas, the labels are concentrated in two of its four stages. Among model annotator 1's non-\texttt{none} Wallas labels, 33.6 per cent are \texttt{preparation} and 64.3 per cent are \texttt{verification}, together accounting for 98.0 per cent of those labels; in the same run, using all 3,928 sentences as the denominator, \texttt{incubation} accounts for 0.13 per cent and \texttt{illumination} is also rare. The rare categories, \texttt{incubation} and \texttt{illumination}, describe setting a problem aside and the sudden appearance of a solution. Psychological research treats incubation as a process phenomenon, and a meta-analysis reports a robust incubation effect \parencite{sio2009incubation}; in this corpus, only a few sentences explicitly describe a period of not working or the sudden arrival of a solution, a pattern that may indicate that some psychological activity is rarely expressed in writing or difficult to identify in written accounts.
+
+\subsection{Trends across correspondence position}
+
+For Van Gogh, Beethoven, and Mozart, we ordered the retained sentences by each edition's sequence, which follows the date of writing. Whistler's web edition is arranged by catalogue number, so we ordered his dated letters by year and set aside 161 sentences from undated records. We then divided each correspondence into three parts containing as nearly equal a number of sentences as possible. These first, middle, and final thirds are coarse positions within each correspondence, not periods in an artistic career. Equal counts give each comparison a similar number of sentences, while the dates covered differ by correspondence.\footnote{Equal-count thirds offer a simple, transparent summary that keeps changes that rise and then fall visible. We also fitted a logistic regression on continuous position, which is consistent with the first-to-final directions reported here. Finer trend models may refine this.} Beethoven's middle and final thirds, for example, both fall within what is usually called his late period, from 1815 onward. We then examined all 28 categories between the first and final thirds for each correspondence (Appendix~\ref{app:trend-audit}, Figure~\ref{fig:trend-choice-audit}). The full audit highlighted five categories for closer examination. Because they were chosen after the audit, the selection is descriptive and does not test a prior prediction. The five are Mace and Ward's \texttt{development} and \texttt{finalization}, Botella et al.'s \texttt{trials}, Tinio's \texttt{finalizing}, and Wallas's \texttt{verification}. The first four change in the same direction for Van Gogh and Beethoven, a painter and a composer, so they may trace a tendency in how creators report their work that further correspondences can test. They also form a complementary comparison: \texttt{development} and \texttt{trials} concern work in progress, while \texttt{finalization} and \texttt{finalizing} concern work being brought towards completion. We retain \texttt{verification} as a comparator: it combines testing, evaluation, elaboration, and refinement without naming either side of this contrast.
+
+In Van Gogh's and Beethoven's letters, references to work in progress become less common as references to work being brought towards completion become more common, and all four series follow this direction (Figure~\ref{fig:tertile}). Figure~\ref{fig:tertile} plots these four selected series from three schemes using model annotator 1's data: Mace and Ward's \texttt{development} and \texttt{finalization}, Botella et al.'s \texttt{trials}, and Tinio's \texttt{finalizing}. The second model annotator shows a similar overall directional pattern across these comparisons. For Mozart, the picture is more complex. Whistler's series change little from first to final third, and his two completion series start at or above the levels at which Van Gogh's and Beethoven's end. About three quarters of the \texttt{finalization} sentences in his first third concern exhibiting, lending, sending, or selling finished works.\footnote{In Whistler's first third, 26.1 per cent of sentences receive \texttt{finalization} and 23.9 per cent \texttt{finalizing}, against 16.9 and 17.5 per cent in Van Gogh's final third and 14.0 and 22.6 per cent in Beethoven's (model annotator 1). Two further language models classified the 444 \texttt{finalization} sentences in the first and final thirds of the Van Gogh, Beethoven, and Whistler correspondences as concerning circulation (exhibiting, lending, sending, selling, or publishing), making, or neither, agreeing on 392 (88 per cent). In Whistler's first third, they coded 107 and 101 of 136 sentences as circulation; Beethoven's are weighted similarly (15 and 19 of 20) and Van Gogh's less so (18 and 20 of 53).} Read with their levels, the four series may describe what each correspondence concentrates on across the part of a working life its letters cover, as well as how creators report their work. Several of these directions rest on few sentences (six, for Beethoven's trials series), so they indicate direction rather than magnitude. More volumes and other correspondences would add to these counts, though a letter may still give only a few lines to months of work.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img3.pdf}
+\caption[Stage percentages by correspondence third]{Percentages of retained sentences assigned to each plotted stage within the first, middle, and final equal-count parts of each correspondence, using model annotator 1. The middle part is retained so that changes that do not run in one direction remain visible. The lines show Mace \& Ward's \texttt{development} and \texttt{finalization}, Botella et al.'s \texttt{trials}, and Tinio's \texttt{finalizing}. Dashed lines show categories for work in progress; solid lines show categories for work being brought towards completion. In the Mozart panel, \texttt{development} rises in the final third. Whistler's panel orders his dated letters by year.}
+\label{fig:tertile}
+\end{figure}
+
+\Needspace{4\baselineskip}
+
+For Mozart, the pattern reflects what the end of his record concentrates on rather than a later stage of his career. The volume we use ends in 1781, when Mozart was about twenty-five. In the Mozart panel, \texttt{development} rises sharply in the final third, while \texttt{finalization} falls from its middle-third high and \texttt{finalizing} continues to decline; \texttt{trials} changes little. Most letters in this final third come from Munich in late 1780 and early 1781, where Mozart was composing and rehearsing Idomeneo and wrote to his father about altering arias and staging scenes. The rise may therefore reflect an opera in production, and need not reflect the pattern seen for Van Gogh and Beethoven. An evening-length opera also gives more process to report than a short keyboard piece. McCarty's point is useful here. A computational reading can make such a boundary visible before close reading explains it, directing the reader towards the historical conditions that may account for the departure \parencite{mccarty2003humanities}.
+
+The shared direction in Van Gogh's and Beethoven's letters is easier to interpret when the labels are read as descriptions of what a letter can report. Mace and Ward's \texttt{development} concerns the structuring, restructuring, and evaluation of an idea; their \texttt{finalization} records a decision that the work is complete, satisfactory, or set aside. Botella et al.'s \texttt{trials} covers drafts, sketches, and tests, while Tinio's \texttt{finalizing} concerns the last work on colour, texture, and detail, even when the painting is still being made \parencite{mace2002modeling,botella2018,tinio2013mirror}. These are not interchangeable stages, nor do they form a common sequence through which the two creators must have passed. More likely, the pattern describes a difference in what is reported across the observed correspondence: references to later states of a work become more common and references to trials and revisions less common. That shift may reflect changes in practice, the kinds of work discussed, and the demands of nearing completion or circulation; the correspondence alone does not distinguish these explanations.
+
+Van Gogh's dated correspondence lets us follow the same movement year by year. With all analysed sentences in each year as the denominator, \texttt{finalization} rises from 2.9--5.7 per cent across the two model readings in 1881 to 21.0--22.7 per cent in 1890, while \texttt{trials} falls from 14.3--28.6 per cent to 2.5 per cent. The two series cross in the mid-to-late 1880s in both readings: \texttt{trials} is higher in the earlier years, while \texttt{finalization} is higher in the later years.\footnote{The annual comparison leaves out years with fewer than twenty analysed sentences, including 1886 and 1887; \texttt{finalization} is also higher than \texttt{trials} in both of those years.} The 1885 Nuenen period falls within this transition. The Met, MoMA, and the Van Gogh Museum describe Van Gogh's 1885 peasant studies as culminating in his first major canvas, \emph{The Potato Eaters}, after more than a year of preparation \parencite{metPotatoPeeler,moma2008vanGoghNight,vangoghMuseumGalleryTexts}. Together, these curatorial accounts place the crossing between declining \texttt{trials} and rising \texttt{finalization} beside a sustained project involving extended preparation and revision, though a single painting cannot account for a shift across a decade of letters.
+
+Two sentences from Beethoven's letters that both model annotators label \texttt{finalization} show what the category captures. In November 1822 he tells the Leipzig publisher Peters, “The case with regard to the Mass stands thus: I finished one long ago, and another is in progress.” In 1823 he writes, “The copyist to-day at last finished the score of the Symphony; so Kirchhoffer and I are only waiting for a favorable opportunity to send it off.” Both report a production or circulation status without judging whether the music has reached aesthetic resolution.
+
+\FloatBarrier
+
+\subsection{Finding the needle}
+
+At the sentence scale, a rare category can serve as an index into the corpus, leading the reader to passages that might otherwise be missed. In the current corpus, Wallas's incubation category returns five sentences for each of the two model annotators. That is too sparse to describe the corpus as a whole, but enough to narrow a large collection to a manageable reading set. We read those sentences closely, following studies that move from distant reading to close reading of selected passages \parencite{underwood2019distant,aurnhammer2019}.
+
+In one of them, a letter to Theo dated on or about 16 May 1882 (letter 228), Van Gogh writes that he wants to stop turning something over and will put it out of his mind by lying in the sand before the roots of an old tree and drawing them \parencite{jansen2009vangogh}. In another, a letter to Robert de Montesquiou-Fezensac dated [8/15 April 1891] (GUW 13612), Whistler writes, \enquote{Oui — laissons encore mûrir dans son mystère le Cavalier Noir}, and then adds, \enquote{attendons jeudi pour continuer} (\enquote{Yes---let the Black Cavalier mature a little longer in its mystery; let us wait until Thursday before continuing}) \parencite{whistlerGUW}. Neither passage uses the category's own terminology. The codebook defines incubation as an interval in which a problem is set aside. Both passages set something unfinished aside for a while, a thought in Van Gogh's case and a painting in Whistler's. A search using this category retrieves passages that a search for the stage name would miss and directs readers from a sparse corpus-level signal to the particular words and scenes \parencite{murdock2017multilevel,janicke2015close}.
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+Our results come at three scales, each answering a different question.
+
+\emph{At corpus scale,} the schemes produce different coverage profiles across the same correspondences.
+
+\emph{At correspondence-position scale,} Van Gogh's and Beethoven's letters move towards talk of completion; Whistler's series change little from high starting levels, and Mozart's are mixed in the volume used here. Read this way, the schemes may describe what a correspondence concentrates on across the part of a working life it records.
+
+\emph{At sentence scale,} a rare category returns the reader to passages that match its definition.
+
+Taken together, these results show that creative-process theories can be operationalised as explicit schemes for reading creator accounts. Applied to the same corpus of correspondence, the schemes produce comparable readings that differ in coverage and category boundaries; these differences are part of the comparison's findings. On the present results, no scheme is clearly the best fit for letters, since each covers different parts of the same correspondence and their agreement figures are not on a common scale.
+
+For computational humanities, this study contributes to extending large-scale analysis from artworks and their interpretations to how creators narrate their creative process. It makes the theoretical instrument itself part of the comparison, showing what each theory picks out of the same letters, and links distant reading of corpus and correspondence patterns to close interpretation of particular passages in their historical setting. Theories of creative work can thus be held against what creators themselves wrote.
+
+These readings concern creator accounts as preserved in correspondence, not the underlying creative process. The schemes' coverage and category boundaries, together with the uneven distribution of surviving letters across a creator's life, bound what the schemes can read and how the results can be interpreted: Van Gogh's two years in Paris are represented by almost no letters, and our Mozart letters stop in 1781. Within the present corpus, a further analysis could trace sentences to individual works where possible and align them on a normalised timeline, rather than plot stage shares across a whole correspondence, to ask whether shared tendencies appear across works. The schemes themselves also leave a question open. Agreement measures flatten every disagreement to the same distance. Yet most stage models unfold in sequence, where mistaking one stage for its neighbour may be more reasonable than confusing it with a distant one. A larger human-labelled sample, examined through pairwise confusions and ordinal or weighted agreement, could trace which boundaries each theory leaves hard to hold and where its categories might be sharpened. Comparing schemes on the same accounts in this way could also show where existing theory falls short, and so whether a new scheme is warranted.
+
+Future work can proceed along two connected paths. The first would extend the empirical range of the present method by retesting the schemes on other genres of creator account, including interviews, teaching manuals, documentary transcripts, and podcasts. These materials belong to the broader category of creator accounts, but they are not interchangeable with correspondence: interviews introduce a questioner and are often retrospective, teaching manuals prescribe procedures and do not describe creative episodes in the same way, and podcasts are performed for an audience. The question is how far readings of the letters carry over to each of these genres. Within correspondence, both composers considered here predate both painters, so the possible effects of period and artistic domain cannot be distinguished; larger corpora that overlap in time would help separate them.
+
+The second path would connect the account-level readings developed here to works, collections, and provenance, as well as to later editorial, curatorial, and critical interpretations, using ontology-based representations \parencite{moreau2013prov,daquino2015hico,deberardinis2023polifonia} to test how changes in genre and documentary relation alter what the schemes can make visible. The extension would also ask when creator accounts need to be read alongside other historical evidence.
+
+\section*{Acknowledgements}
+We thank everyone who helped with the annotation, Albert Meroño-Peñuela for his close reading of the manuscript and many thoughtful suggestions, and the anonymous reviewers for their valuable feedback.
+
+\printbibliography
+
+\appendix
+\section{The annotation schemes}
+\label{app:codebook}
+
+The four schemes below make up the codebook used in annotation. We reproduce each category definition from its cited source, with line wrapping normalised. Where explanatory text has been added to make a category operational, it is presented as a clarifying note rather than as verbatim source wording. The Mace and Ward keys follow the labels in the survey from which our pool was drawn, rather than the phase names in their original account. Three key names recur with different definitions: \texttt{realization} and \texttt{finalization} in Mace and Ward and in Botella, and \texttt{illumination} in Wallas and in Botella.
+
+Each scheme includes \texttt{none} as a formal category. The four schemes use the same definition, so it is reproduced once below.
+
+\Needspace{8\baselineskip}
+\subsection{Mace and Ward \texorpdfstring{\parencite{mace2002modeling}}{}}
+\begin{longtable}{@{}l@{\hspace{1em}}p{0.70\linewidth}@{}}
+\toprule
+Category & Definition \\
+\midrule
+\endfirsthead
+\toprule
+Category & Definition \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{Continued on next page} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{conception} & The artistic process begins with the conception of the artistic work. The work is introduced by an idea or a more or less vague impression. As Mace and Ward state, `the genesis of an artwork arises from a complex context of art making, thinking, and ongoing experience.' \\
+\texttt{development} & During the development stage, artists structure, complete, and restructure the idea. They identify the work's development possibilities according to their ideas and feelings. Artists make implicit and explicit decisions by observing their work; this evaluation prompts them to question the ideas, expressions, metaphors, and analogies they wish to use — and those they prefer to abandon or put aside for future work. Trials, tests, and fiddling characterize this stage, allowing artists to form a more precise idea of the initial project. \\
+\texttt{realization} & At this phase the work undergoes a transformation from a purely conceptual entity into a conceptual and physical entity. The artwork now takes on physical constraints that may or may not have been previously considered or foreseen. As the concept of the work informs its physical structure, the process of physically making the artwork influences the development of the concept, so that content and form inform each other in an advancing process of development. Making an artwork does not involve rendering a prethought idea; it involves a process of negotiation between the artist and the developing work. \\
+\texttt{finalization} & Finalization is the resolution of the artistic work. The artist evaluates the production and decides that the work is finished — or alternatively, chooses to pursue it further, abandon it, postpone it, store it, or destroy it. If the artist considers the work successful and satisfying, they may exhibit it. Finalization implies a deliberate judgment about the work's completeness. \\
+\end{longtable}
+\medskip
+
+\Needspace{8\baselineskip}
+\subsection{Tinio \texorpdfstring{\parencite{tinio2013mirror}}{}}
+\begin{longtable}{@{}l@{\hspace{1em}}p{0.70\linewidth}@{}}
+\toprule
+Category & Definition \\
+\midrule
+\endfirsthead
+\toprule
+Category & Definition \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{Continued on next page} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{initialization} & The conceptualization and physical translation of a creative idea and the development of the compositional structure of the artwork. During this first stage the artist explores an idea that he or she considers viable: artists generate a set of potential ideas, one is subsequently selected and initiated by exploring its various facets, and relevant information is gathered through research. As part of that exploration artists construct numerous sketches, initial physical manifestations of an idea, through which the artist uses visual artifacts to embody what has until then been present mainly in the mind. \\
+\texttt{expansion\_adaptation} & Development and adaptation of the initial structure of the artwork. This stage involves the development and fine-tuning of aspects of an artwork that were established during the initialization stage, including continued development of the underdrawing through addition, modification, and deletion of specific elements, and the introduction of such things as shading details. Changes at this stage are relatively small-scale and can be understood as responses to the demands of the evolving work: they are more like modifying already-conceived ideas than introducing something wholesale new. \\
+\texttt{finalizing} & The conclusion and final refinement of specific details of the artwork. This stage may be considered as beginning when significant structural changes to the foundation of the artwork cease, a sign that the work is nearing completion. What characterises it pertains less to changes to the structural foundation and more to fine-tuned refinements involving color, texture, and other subtle manipulations, together with the specific steps the artist takes to prepare the artwork for presentation. \\
+\end{longtable}
+\medskip
+
+\Needspace{8\baselineskip}
+\subsection{Botella and colleagues \texorpdfstring{\parencite{botella2018}}{}}
+\begin{longtable}{@{}l@{\hspace{1em}}p{0.70\linewidth}@{}}
+\toprule
+Category & Definition \\
+\midrule
+\endfirsthead
+\toprule
+Category & Definition \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{Continued on next page} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{immersion} & Impregnating oneself with the topic, defining the topic, listening to instructions \\
+\texttt{reflection} & Brainstorming, understanding, visualizing \\
+\texttt{research} & Searching for references, documents, artists, information \\
+\texttt{inspiration} & An idea gradually formed, instinct \\
+\texttt{illumination} & ``Aha, there is an idea!'', emergence of an idea \\
+\texttt{trials} & Sketches, note-taking, testing, trying out \\
+\texttt{assembly} & Mixing or assembling ideas together \\
+\texttt{ideation} & Finding and exploring new ideas \\
+\texttt{selection} & Choosing ideas \\
+\texttt{technique} & Choosing a technique, a style, a typography \\
+\texttt{realization} & Production, composition, concretization, cleaning up \\
+\texttt{specification} & Refining and detailing \\
+\texttt{finalization} & Adding finishing touches, correcting, ending \\
+\texttt{examination} & Taking a step back and examining one's production \\
+\texttt{presentation} & Explaining and justifying one's production \\
+\texttt{break} & Letting everything rest, digesting, decanting \\
+\texttt{abandoning} & Putting aside or abandoning an idea \\
+\end{longtable}
+\medskip
+
+\Needspace{8\baselineskip}
+\subsection{Wallas \texorpdfstring{\parencite{wallas1926art}}{}}
+\begin{longtable}{@{}l@{\hspace{1em}}p{0.70\linewidth}@{}}
+\toprule
+Category & Definition \\
+\midrule
+\endfirsthead
+\toprule
+Category & Definition \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{Continued on next page} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{preparation} & The first stage, Preparation, is ``the stage during which the problem was investigated in all directions'' — the creator gathers information, studies the problem, and engages in deliberate, conscious work on it. \\
+\texttt{incubation} & The second stage, Incubation, is ``the stage during which he was not consciously thinking about the problem'' — the mind works on the problem below the threshold of awareness; no deliberate effort is expended. \\
+\texttt{illumination} & The third stage, Illumination, consists of \textquotedblleft{}the appearance of the \textquoteleft{}happy idea' together with the psychological events which immediately preceded and accompanied that appearance'' — the \textquoteleft{}Eureka' moment when a solution or insight suddenly emerges. \\
+\texttt{verification} & The fourth stage, Verification, is when the idea or solution is tested, evaluated, elaborated, and refined — the creator assesses whether the illumination is valid and works out its details and implications. \\
+\end{longtable}
+\medskip
+
+\subsection{The \texttt{none} category}
+\enquote{sentence does not fit any of the above stages. Use freely when uncertain — do not force a label.}
+
+\section{Prompts}
+\label{app:prompt}
+
+\subsection{Screening}
+\label{app:screen}
+
+The screening prompt below is the relevance screen used for Whistler, Beethoven and Mozart. Van Gogh's main analysis follows the edition's illustration notes; the comparison with this alternative route is reported in Appendix~\ref{app:routes}. The screen used DeepSeek-V4-Flash, a different model from the two used for annotation, at temperature 0 with thinking disabled. Sentences were sent in batches, each from one letter, which the model saw as context.
+
+\begin{quote}\small\ttfamily\raggedright
+Below is one complete letter by <<the artist>>, given as context. \\
+\medskip
+--- LETTER --- \\
+<<the full letter>> \\
+--- END LETTER --- \\
+\medskip
+For each sentence from <<the artist>>'s letters, determine if it discusses a SPECIFIC WORK created by <<the artist>> himself. \\
+\medskip
+A sentence counts as "discussing own work" if it clearly refers to a particular artwork/picture/composition that <<the artist>> made, is making, or plans to make. \\
+\medskip
+Answer YES only when the reference is specific and identifiable. Answer NO for: \\
+\texttt{-} Works by OTHER artists (even if named) \\
+\texttt{-} Art theory, techniques, materials, or general aesthetic discussion \\
+\texttt{-} Vague references ("my work", "what I'm doing", "my picture") \\
+\texttt{-} Business, travel, health, or personal matters \\
+\texttt{-} Places, people, or events without a clear link to a specific work of <<the artist>> \\
+\texttt{-} Descriptions of the act of working without naming/identifying the product \\
+\medskip
+Use the letter above to resolve what a sentence refers to. A reference counts as identifiable if the letter itself makes clear which work is meant, even when the sentence alone does not name it. \\
+\medskip
+Return ONLY a JSON array of "YES"/"NO" strings, one per sentence, in the same order. \\
+\medskip
+SENTENCES: \\
+ {[}id] <<sentence>> \\
+ ... sixteen per call ...
+\end{quote}
+
+\subsection{Annotation}
+
+Each prompt presents one scheme at a time. We show the Wallas version; the other three differ only in their definitions and valid keys.
+
+Chain-of-thought prompting made almost no meaningful difference on cultural-analytics classification in \textcite{bamman2024}, and \textcite{guo2026textreasoningbench} report small gains for many times the tokens. In our pilots, reasoning also made token use harder to predict, raised cost considerably, and could exhaust the output budget and return an empty response. We therefore ran both models with reasoning turned off (\texttt{reasoning.effort=none} for GPT-5.6-Luna, no thinking for Qwen3-32B) and at temperature 0 where that parameter applied.
+
+Figure~\ref{fig:annot-ui} shows the human annotation interface; the machine prompt is reproduced separately in the template and filled instance that follow.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.64\linewidth,height=0.4\textheight,keepaspectratio]{images/img4.png}
+\caption{Illustrative human annotation interface. It presents a target sentence, provides access to its source letter and scheme definitions, and records one category or \texttt{none} per scheme.}
+\label{fig:annot-ui}
+\end{figure}
+
+\subsection{The template}
+
+The template below shows the Wallas call. Placeholders stand for the full letter and the scheme definitions reproduced in Appendix A. The target sentence appears in the letter context and again at the end of the call; repeating it guards against the sentence being lost in the middle of a long prompt.
+
+\begin{quote}\small\ttfamily\raggedright
+You are annotating a sentence from an artist's letter, using a theory of the creative process that has been turned into an annotation scheme. \\
+\medskip
+Below is the FULL LETTER for context. The TARGET SENTENCE is marked with <<< >>>. \\
+\medskip
+--- LETTER (<<creator>>, id <<letter id>>) --- \\
+<<the full letter, with the target sentence wrapped in the markers named above>> \\
+--- END LETTER --- \\
+\medskip
+TARGET SENTENCE: \\
+<<the target sentence>> \\
+\medskip
+ANNOTATION SCHEMES (definitions as operationalised in Appendix A): \\
+<<this scheme's categories, as operationalised in Appendix A>> \\
+\medskip
+Assign the TARGET SENTENCE exactly ONE category under the scheme below. The categories within each scheme are mutually exclusive. Use \texttt{none} when the sentence does not fit any category of that scheme — \texttt{none} is a legitimate judgement, not a failure. \\
+\medskip
+Each category definition must be satisfied in full. If a sentence matches only part of a definition, that category does not apply; choose \texttt{none} rather than a partial match. \\
+\medskip
+Valid keys per scheme: \\
+\{"Wallas": ["preparation", "incubation", "illumination", "verification", "none"]\} \\
+\medskip
+Return STRICT JSON only, no prose, no markdown fences: \\
+\{"<scheme\_id>": \{"label": "<one key>", "reason": "<max 30 words, referring to the definition>"\}, ...\} \\
+\medskip
+The sentence you are labelling, once more: \\
+<<the target sentence>> \\
+\medskip
+\end{quote}
+
+\subsection{A filled instance}
+
+The following is an illustrative calibration instance. It shows the target sentence in its letter context; the scheme definitions are abbreviated here because Appendix A gives them in full.
+
+\begin{quote}\small\ttfamily\raggedright
+You are annotating a sentence from an artist's letter, using a theory of the creative process that has been turned into an annotation scheme. \\
+\medskip
+Below is the FULL LETTER for context. The TARGET SENTENCE is marked with <<< >>>. \\
+\medskip
+--- LETTER (beethoven, id v1-letter-165) --- \\
+DEAR RIES,-- The Symphony is to be dedicated to the Empress of Russia. <<< The pianoforte score of the Symphony in A must not, however, appear before June, for the publisher here cannot be ready sooner. >>> The Sonata with violin accompaniment, which will be sent from here by the next post, can likewise be published in London in May, but the Trio at a later date (it follows by the next post); I will myself name the time for its publication. And now, dear Ries, pray receive my heartfelt thanks for your kindness, and especially for the corrections of the proofs. May Heaven bless you more and more, and promote your progress, in which I take the most sincere interest. My kind regards to your wife. Now as ever, Your sincere friend, LUDWIG VAN BEETHOVEN. \\
+--- END LETTER --- \\
+\medskip
+TARGET SENTENCE: \\
+The pianoforte score of the Symphony in A must not, however, appear before June, for the publisher here cannot be ready sooner. \\
+\medskip
+ANNOTATION SCHEMES (definitions as operationalised in Appendix A): \\
+\#\# Wallas (Wallas (1926)) \\
+\texttt{-} preparation: The first stage, Preparation, is "the stage during which the problem was investigated in all directions" — the creator gathers information, studies the problem, and engages in deliberate, conscious work on it. \\
+\texttt{-} incubation: The second stage, Incubation, is "the stage during which he was not consciously thinking about the problem" — the mind works on the problem below the threshold of awareness; no deliberate effort is expended. \\
+\texttt{-} illumination: The third stage, Illumination, consists of "the appearance of the 'happy idea' together with the psychological events which immediately preceded and accompanied that appearance" — the 'Eureka' moment when a solution or insight suddenly emerges. \\
+<<... the remaining categories, as in Appendix A ...>> \\
+\medskip
+Assign the TARGET SENTENCE exactly ONE category under the scheme below. The categories within each scheme are mutually exclusive. Use \texttt{none} when the sentence does not fit any category of that scheme — \texttt{none} is a legitimate judgement, not a failure. \\
+\medskip
+Each category definition must be satisfied in full. If a sentence matches only part of a definition, that category does not apply; choose \texttt{none} rather than a partial match. \\
+\medskip
+Valid keys per scheme: \\
+\{"Wallas": ["preparation", "incubation", "illumination", "verification", "none"]\} \\
+\medskip
+Return STRICT JSON only, no prose, no markdown fences: \\
+\{"<scheme\_id>": \{"label": "<one key>", "reason": "<max 30 words, referring to the definition>"\}, ...\} \\
+\medskip
+The sentence you are labelling, once more: \\
+The pianoforte score of the Symphony in A must not, however, appear before June, for the publisher here cannot be ready sooner. \\
+\medskip
+\end{quote}
+
+\section{Full trend-choice audit}
+\label{app:trend-audit}
+
+Figure~\ref{fig:trend-choice-audit} shows the M1 audit of all 28 non-\texttt{none} stage categories across the four correspondences. Each cell reports the final correspondence third minus the first correspondence third in percentage points; the smaller text gives the number of M1 non-\texttt{none} hits across all three thirds, with an asterisk for values below 10. For Whistler, dated letters were ordered by year. Gold outlines mark the four series in Figure~\ref{fig:tertile}; the grey dashed outline marks Wallas's \texttt{verification} as a comparison category. The remaining rows are retained as the candidate pool for this focused probe.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{images/img5.pdf}
+\caption{Full M1 trend-choice audit for the 28 non-\texttt{none} stage categories. Each cell shows the final correspondence third minus the first correspondence third in percentage points. Small text reports M1 non-\texttt{none} hits across all three thirds; an asterisk marks support below 10. Gold outlines mark the four series plotted in Figure~\ref{fig:tertile}; the grey dashed outline marks Wallas's \texttt{verification} comparison category.}
+\label{fig:trend-choice-audit}
+\end{figure}
+\FloatBarrier
+
+\section{Selection routes compared}
+\label{app:routes}
+
+Van Gogh's main analysis uses the edition's illustration notes; the comparison route is the relevance screen used for the other three correspondences. As a sensitivity check, we ran that screen over Van Gogh and applied the main annotation settings to the resulting set. We repeated the comparison across the first, middle, and final equal-count parts used in Section~5.3 for each route. Table~\ref{tab:screenroute} reports the four stage categories shown in Figure~\ref{fig:tertile} and used for the directional result in Section~5.3. The routes select some of the same sentences, but not the same set; the four directions are preserved under both.
+
+\setcounter{table}{5}
+
+\begin{table}[H]\centering
+\begin{tabular}{llcrr}
+\toprule
+& & & \multicolumn{2}{c}{$\Delta$ (percentage points)} \\
+\cmidrule(lr){4-5}
+Scheme & Category & Direction & edition notes & relevance screen \\
+\midrule
+Mace \& Ward & \emph{development} & $\downarrow$ & -7.46 & -7.98 \\
+Mace \& Ward & \emph{finalization} & $\uparrow$ & +4.92 & +0.72 \\
+Botella et al. & \emph{trials} & $\downarrow$ & -11.72 & -7.53 \\
+Tinio & \emph{finalizing} & $\uparrow$ & +6.49 & +10.13 \\
+\bottomrule
+\end{tabular}
+\caption{The four stage categories used for the directional result in Section~5.3 and shown in Figure~\ref{fig:tertile}, compared under Van Gogh's edition-note and relevance-screen routes. $\Delta$ is the change in category share from the first correspondence third to the final correspondence third, in percentage points. Within each route, the selected sentences are divided into three as-nearly-equal-count parts using the Section~5.3 procedure. The numerical values are shown for one model; all models preserve the same four directions.}
+\label{tab:screenroute}
+\end{table}
+
+\section{Further results on the calibration sample}
+\label{app:calib}
+
+Table~\ref{tab:calib} presents each model's precision, recall, and macro-F1, calculated against each human annotator in turn and averaged, alongside the two annotators' scores against each other for comparison. Weighted F1 is also reported, because the macro average gives rare categories the same weight as \texttt{none}. The last column considers whether model labels can stand in for human labels. RoBERTa-base was fine-tuned on one model's labels for 3,100 sentences, then scored in the same way. With M1 as teacher, the student came within .05 of it on Mace and Ward and on Tinio; with M2 as teacher, it came within .05 on no scheme. For categories with fewer than 100 training labels, its score was close to zero. Figure~\ref{fig:distil-curve} shows how the student's score changes with the number of training sentences. Three variants were added after the main results, under criteria fixed before the runs: a class-weighted loss, larger students, and a student that reads each category's definition. None raised Botella et al. or Wallas by .05.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llrrlrr}
+\toprule
+Scheme & Rater & P & R & Macro-F1 [95\% CI] & Weighted F1 & Student F1 \\
+\midrule
+Mace and Ward & Annotators & -- & -- & .43 & -- & -- \\
+ & M1 & .58 & .56 & .51 [.43, .58] & .56 & .48 \\
+ & M2 & .64 & .66 & .59 [.51, .66] & .65 & .50 \\
+\addlinespace
+Tinio & Annotators & -- & -- & .67 & -- & -- \\
+ & M1 & .64 & .75 & .64 [.54, .72] & .78 & .62 \\
+ & M2 & .74 & .80 & .73 [.60, .82] & .85 & .61 \\
+\addlinespace
+Botella et al. & Annotators & -- & -- & .40 & -- & -- \\
+ & M1 & .41 & .43 & .38 [.28, .46] & .54 & .25 \\
+ & M2 & .47 & .54 & .47 [.38, .55] & .62 & .21 \\
+\addlinespace
+Wallas & Annotators & -- & -- & .60 & -- & -- \\
+ & M1 & .56 & .62 & .56 [.40, .69] & .70 & .42 \\
+ & M2 & .56 & .74 & .59 [.47, .69] & .70 & .46 \\
+\bottomrule
+\end{tabular}
+\caption[Agreement with the annotators and distilled students]{Precision, recall and F1 on the 120 calibration sentences, computed against each annotator in turn and averaged; the annotator row scores one annotator against the other. Intervals are 95\% bootstrap intervals over sentences (1,000 resamples). The last column gives a RoBERTa-base student trained on that model's labels for 3,100 sentences (mean of three seeds).}
+\label{tab:calib}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img6.pdf}
+\caption[Learning curves of the distilled student]{Learning curves of the distilled RoBERTa student for training sizes of 100, 250, 500, 1,000, 2,000 and all 3,100 sentences. Macro-F1 is the mean over the two annotators; error bars show the standard deviation over three seeds, and M2 points are offset slightly to the right. Horizontal lines mark each teacher and the agreement between the two annotators. Wallas with M1 at 100 and 250 sentences equals the majority-class baseline.}
+\label{fig:distil-curve}
+\end{figure}
+
+\end{document}

@@ -1,0 +1,619 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{lingmacros}
+\usepackage{listings}
+\usepackage{longtable}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{
+More Context, More Data, or Larger Models? \\Lessons Learned from Classifying Life Stages \\in 18th Century Biographies
+}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Patrick D. Brookshire}[
+  orcid=0000-0002-5843-7577
+]
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Digital Academy, Academy of Sciences and Literature, Mainz, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{biographies, life stages, text classification, BERT, large language models}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1707}
+\pageend{1725}
+\paperorder{86}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/iqoewQcw9dAj}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+% aim
+This work explores ways to improve the performance of given transformer-based classifiers in order to enable analyses of overarching patterns in life stage descriptions found in 18th century biographies.  
+% data + methods
+More specifically, the effects of (i) more contextual information and (ii) more training data samples are assessed by resampling a given dataset, on the one hand, and augmenting it with a back translation approach, on the other. In addition, the impact of using (iii) larger models is evaluated by comparing fine-tuned BERT and ELECTRA models with the zero-shot prompted Large Language models (LLMs) Gemma and Llama. 
+%results
+When using two preceding sentences for (i), the F1 score of the fine-tuned models increased by 35--42~\% points and the one of the LLMs by 9--10~\% so that this approach appeared to be the most promising one. 
+The impact of (ii) on the fine-tuned models, by contrast, was less clear-cut with BERT gaining 1~\% point or losing 2~\% points depending on the kind of context and ELECTRA gaining 3--8~\% points. 
+Similarly, the results of (iii) are also rather mixed as the 31B Gemma yielded an F1 score of 0.372 in its best run which outperformed the best run of the smaller 8B Llama (0.242) but was outperformed by a margin by both fine-tuned 0.11B models BERT (0.857) and ELECTRA (0.851). 
+\end{abstract}
+
+
+\section{Introduction} 
+
+Life courses tend to be influenced by the respective community and time so that biographical sources may in turn reflect underlying sociocultural differences worth investigating. 
+This is even more true as there are also differences within given communities and times because e.g. lives of children are usually quite distinct from the ones of adults. 
+Hence, it is not surprising that these life stage differences tend to co-occur with different linguistic patterns \cite{pennebaker_words_2003,martin_lifespan_2023,wen_personality_2023}. 
+This is especially the case for the 18th century which was characterised by a ``Discovery of Childhood'' with a ``then a new emphasis on childhood as a time of delight'' \cite{taylor_discovery_2016}. 
+
+However, despite potentials for Computational Humanities (CH) research, only few studies try to analyse differences in the depiction of life stages on the base of language models. 
+In the case of 18th century German sources, part of the reason for this disparity might be the fact that the historical setting impairs the use of approaches adapted to modern-day sources. 
+Other inter-related problems arise from the lack of fitting datasets and models available off-the-shelf as well as the observation that language models usually perform poorly when applied to (slightly) different domains \cite{chen_what_2024}. 
+
+As most of theses issues are typical for classification-based research endeavors in CH, the present paper focuses on a rather specific methodological problem but on the base of task adjustments transferable to similar studies. It is thus best seen as a case study investigating the effects of (i) more contextual information, (ii) more training data, and (iii) larger models on the performance of systems deemed promising in related work. 
+
+\section{Related Work} \label{sec:related_work}
+
+The present paper first and foremost builds up on attempts to infer life stages from textual cues in the form of a classification task. In addition, it investigates (dis)advantages of using a smaller imbalanced dataset compared to an augmented balanced one.
+
+\subsection{Life stage classification}
+
+Computational approaches towards a life stage classification are quite common in Natural Language Processing studies that try to approximate the age of an author based on writing styles \cite{chen_what_2024} and deal with Social Media data \cite{rosenthal_age_2011,shrestha_age_2016,hung_can_2023}.
+Due to this domain focus, infants are disregarded and older people underrepresented so that models typically also have issues with the latter \cite{shrestha_age_2016}. 
+In addition, different studies subdivide the life course differently which makes sense given the respective datasets but impairs cross-study comparisons \cite{singh_smm4h24_2024}. 
+
+In CH, there are a few attempts to predict life stages of people other than the author of a text which face different issues. 
+For instance, one study deals with dramatic characters \cite{krautter_properties_2023} and showed that ``features capturing the semantic content of character speech [...] are best suited.'' This finding is relatable to the observation that ``misclassifications appear commonly in topics predominantly addressed by one demographic group'' \cite{chen_what_2024} in the Social Media context. 
+
+The major point of reference for the present paper is my own prior work that introduced the task of inferring the current life stage of the biographical subject from sentences in memoirs \cite{brookshire_tracing_2026}. It showed that a fine-tuned BERT model was most promising albeit far from perfect with a 0.49 F1 score that beat prompted large language models (LLMs) by up to 33~\% points. These rather low performances are seen as baselines for the present paper which deals with possible improvements. 
+
+
+\subsection{Dataset balancing and data augmentation}\label{sec:related-work-balancing}
+
+Even though ``[c]lass imbalance is frequently the result of natural data distribution'' \cite{allam_text_2025}, various studies have shown that classification systems tend to have issues with minority classes \cite{shrestha_age_2016,pagel_automatic_2025,vauth_automated_2021}. 
+One way to mitigate this issue is to more heavily weight the error for underrepresented classes during model training while other ones relate to the training dataset itself. To this end, one can either downsample majority or upsample minority classes. 
+Common approaches for the latter, which is also known as data augmentation, include 
+(i) rule-based random perturbations on the token level \cite{wei_eda_2019} and (ii) model-based back translations \cite{sennrich_improving_2016}. 
+However, especially the former approach has been found to be problematic when dealing which ``domain-specific vocabulary and jargon'' as it usually relies on WordNet look ups that may not yield results in these cases \cite{feng_survey_2021}. 
+Similarly, a survey paper over data augmentation approaches found that ``the distribution of augmented data should neither be too similar nor too different from the original'' in order to actually improve model performance \cite{feng_survey_2021}. 
+
+\section{Data} \label{sec:data}
+
+For the present paper, a previously compiled dataset \cite{brookshire_tracing_2026} was reused and enriched by contextual information as well as more training samples as outlined in the following.\footnote{Examples are listed in Appendix~\ref{appdx:examples}.}
+
+\subsection{Original dataset}\label{sec:data-original}
+
+The original dataset was subsampled from a memoir corpus describing lives of Moravians -- devotees of a Christian denomination -- who lived in the 18th century \cite{brookshire_tracing_2026}. 
+It is annotated on the sentence level and comprises 2210 sentences split into 80~\% training (= 1768 sentences) and 20~\% test samples (= 442 sentences). 
+The per-class support is listed in Table~\ref{tab:data-stats}.
+
+\begin{table}[h] 
+  \centering 
+  \begin{tabular}{lrr|rr|rrr}
+    \toprule
+    Label (age range) & \multicolumn{2}{c}{Dataset} & \multicolumn{2}{c}{Test w/} & \multicolumn{3}{c}{Test Context w/}\\
+    {} & Train & Test & age & year & age & year & $\neq$label \\
+    \midrule
+    early childhood (0--5) & 88 & 19 & 1 & 10 & 2 & 6 & 14 \\
+    childhood (6--12) & 149 & 39 & 3 & 3 & 6 & 7 & 6 \\
+    adolescence (13--17) & 200 & 66 & 1 & 7 & \underline{10} & 20 & 12 \\
+    early adulthood (18--29) & 445 & 106 & 3 & 19 & 4 & 22 & 15 \\
+    adulthood (30--59) & \underline{496} & \underline{119} & 2 & \underline{32} & 0 & \underline{45} & \underline{20} \\
+    old-age (60+) & 243 & 63 & \underline{4} & 5 & 2 & 9 & 12 \\
+    NONE & 147 & 30 & 0 & 2 & 1 & 6 & 17 \\
+    \midrule
+    Total & 1768 & 442 & 14 & 78 & 25 & 115 & 96 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Statistics of the original dataset with respect to (i) training and test samples, (ii) number of test sentences comprising the current age or year, and (iii) number of test sentences with ages, years, or different labels within the preceding context. The highest per-class support is underlined.}
+  \label{tab:data-stats}
+\end{table}
+
+The table lists certain peculiarities of test sentences classification systems could exploit. For instance, the current age of the biographical subject is mentioned in 14 sentences (=~3.2~\%) and the current year in 78 (= 17.6~\%). 
+It should be noted, though, that the latter is only useful after calculating the age based on the year of birth. 
+
+Still, both numbers indicate the fact that the sources include age-related information and this becomes even more apparent when also considering up to two preceding sentences from the respective biographies the test sentences were sampled from. In these, an age was mentioned in 25 cases (= 5.7~\%) and a year in 115 (= 26.0~\%). This kind of information may, however, be misleading, as 96 test sentences (= 21.7~\%) are preceded by sentences that describe a different life stage. 
+
+Finally, it should be added that considering years and/or ages is more beneficial for annotation approaches which can solve arithmetic problems to some extent than for ones which solely consider textual cues. 
+
+\subsection{Adding context}\label{sec:data-contextualised}
+
+In order to test the assumption that ``additional context may come at the cost of (potentially) adding more ambiguities'' \cite{brookshire_tracing_2026}, two contextualised variants of the original training and test sentences are investigated here:
+
+\textbf{+Metadata}. In this setting, models see the year of the subject's birth and death in the form of the German phrase \textit{\{B\} geboren, \{D\} gestorben} `born in \{B\}, died in \{D\}'. 
+A slight exception are two biographies: 
+For one subject, the birth year is unknown and the death year only inferable which is why sentences from this biography are marked with \verb|???| and \verb|>1762| instead. For another subject, the death year is unclear and the respective metadata field \verb|1804?| was kept as is.
+
+\textbf{+Context}. In this second setting, models see the preceding two sentences from the original biographies. Please note that no sentence was used whenever the actual sentence was the very first, and only one whenever it was the second.
+
+
+\subsection{Adding training data}\label{sec:data-augmented}
+
+As the training dataset is imbalanced (see Table~\ref{tab:data-stats}), a second balanced one was derived in the following way: 
+Training samples of all classes but \verb|adulthood| were translated with transformer models trained on the OPUS corpus \cite{tiedemann_opus-mt_2020} from German to English\footnote{https://huggingface.co/Helsinki-NLP/opus-mt-de-en} and back to German\footnote{https://huggingface.co/Helsinki-NLP/opus-mt-de-en}. This kind of data augmentation was conducted iteratively over three rounds until all classes had a support of 496 sentences (see Table~\ref{tab:data-augmentation-rounds}). Random sampling was used whenever the amount of missing sentences was lower than the support in the previous augmentation round.
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lrrrr}
+    \toprule
+    Label & \multicolumn{4}{c}{Back translation rounds}\\
+    {} & 0 & 1 & 2 & 3 \\
+    \midrule
+    early childhood & 88 & 176 & 352 & \underline{496} \\
+    childhood & 149 & 298 & \underline{496} & \underline{496} \\
+    adolescence & 200 & 400 & \underline{496} & \underline{496} \\
+    early adulthood & 445 & \underline{496} & \underline{496} & \underline{496} \\
+    adulthood & \underline{496} & \underline{496} & \underline{496} & \underline{496} \\
+    old-age & 243 & 486 & \underline{496} & \underline{496} \\
+    NONE & 147 & 294 & \underline{496} & \underline{496} \\
+    \midrule
+    Total & 1768 & 2646 & 3328 & 3472 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Statistics of the augmented test dataset after each back translation round. The highest per-class support is underlined.}
+  \label{tab:data-augmentation-rounds}
+\end{table}
+
+It should be noted that the use of translation models trained on modern-day sources does not only increase the amount of training samples but also adds sentences with a modernized phrasing. This affected all linguistic levels but first and foremost graphematics (e.g. \textit{wolte} > \textit{wollte} `wanted to') and the lexicon (e.g. \textit{Symbolum} > \textit{Symbol} `symbol'). Furthermore, it led to mistranslations in some cases (e.g. \textit{Husten und Röcheln} `coughing and wheezing' > \textit{cough and tussles} > \textit{Husten und Miesmuscheln} `coughing and mussels'). While a modernized phrasing could have a positive side effect on models (pre-)trained on contemporary sources, (some) mistranslations likely impair the down-stream task at hand so that the overall effect is difficult to assess a priori.
+
+
+\section{Experimental Setup}\label{sec:experimental_setup}
+
+In order to evaluate effects of the dataset variations described in the previous section, two transformer models and two LLMs are evaluated in classification experiments.
+
+\subsection{Transformer fine-tuning}
+
+The German BERT\footnote{https://huggingface.co/google-bert/bert-base-german-cased} and ELECTRA\footnote{https://huggingface.co/german-nlp-group/electra-base-german-uncased} models were fine-tuned with the original 1768 sentences as well as the augmented 3472.\footnote{The training arguments are listed in Appendix~\ref{appdx:train-args}.} 
+In the +metadata and +context settings, both models were fine-tuned and evaluated with input in the form \verb|{CONTEXT}[SEP]{SENTENCE}|.
+
+\subsection{LLM prompting}
+
+Due to their popularity and the possibility to run them locally on institutional servers, the two open-weight instruction-tuned LLMs Gemma 4 (in the 31B version)\footnote{https://huggingface.co/google/gemma-4-31B-it} and Llama 3.1 (in the 8B version)\footnote{https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct} were selected as representatives of LLM-based classifiers. They were prompted in a zero-shot setting with prompt templates from related work \cite{zhang_sentiment_2024,brookshire_tracing_2026}.\footnote{The prompt parameters and templates are listed in Appendix~\ref{appdx:prompt-templates}.}
+
+
+\section{Results} \label{sec:results}
+
+The results of the classification experiment are presented in the following by first looking at F1 scores and confusion matrices, then the handling of samples comprising temporal information, and finally a TF-IDF analysis of predictions from the best performing model.
+
+\subsection{Model performances}
+
+Table~\ref{tab:f1-scores} lists weighted F1 scores of all evaluated systems and two baselines for the three test settings. 
+% setting differences
+It shows that all models (but the baselines) perform better in the +metadata and best in the +context setting. 
+% BERT
+BERT performed best in all settings with back translation yielding minor improvements in the +metadata setting but minor F1 score declines in the other two. 
+% ELECTRA
+In the case of ELECTRA the data augmentation yielded 3--8~\% point gains so that the F1 score gap towards BERT becomes less pronounced. 
+% Gemma/LLama
+Both evaluated LLMs yielded significantly worse results and, as the standard deviation between runs was less than 1.5~\% points, it is unlikely that this will change with further runs. 
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{llrrrrrr}
+    \toprule
+    Model & \multicolumn{2}{c}{Sentence} & \multicolumn{2}{c}{+Metadata} & \multicolumn{2}{c}{+Context} \\
+    {} & F1 & {\small \textit{std}} & F1 & {\small \textit{std}} & F1 & {\small \textit{std}} \\
+    \midrule
+    Random & 0.168 &  & 0.168 &  & 0.168 \\
+    Majority & 0.114 &  & 0.114 &  & 0.114 \\
+    \midrule
+    BERT* & \underline{0.490} &  & 0.603 &  & \underline{0.857} \\
+    BERT*augmented & 0.487 &  & \underline{0.611} &  & 0.832 \\
+    ELECTRA* & 0.396 &  & 0.529 &  & 0.812 \\
+    ELECTRA*augmented & 0.476 &  & 0.561 &  & 0.851 \\
+    \midrule
+    Gemma 4 31B & 0.269 & {\small \textit{±0.011}} & 0.333 & {\small \textit{±0.013}} & 0.364 & {\small \textit{±0.011}} \\
+    Llama 3.1 8B & 0.137 & {\small \textit{±0.014}} & 0.169 & {\small \textit{±0.014}} & 0.236 & {\small \textit{±0.006}} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Weighted F1 scores of baselines and evaluated models. The highest value per test setting is underlined and fine-tuned models are marked with *.}
+  \label{tab:f1-scores}
+\end{table}
+
+A deeper understanding of the per-model classification behaviour can be gained from confusion matrices for the most promising +context setting (see Figure~\ref{fig:confusion-matrices}).\footnote{ The confusion matrices of all evaluated settings can be found in Appendix~\ref{appdx:confusion-matrices}.} 
+% ELECTRA
+They support the positive effect of data augmentation on ELECTRA's performance as some issues with the classes that had the lowest support in the unbalanced dataset (= \verb|(early) childhood|, \verb|adolescence|, and \verb|NONE|) were resolved. Yet, the performance with respect to the original majority class \verb|adulthood| declined at the same time. 
+
+% BERT
+Similarly, the better performing BERT showed fewer confusions between the classes \verb|(early) cildhood| and \verb|old-age| when fine-tuned with the balanced dataset but more between other classes. This explains the mixed results with regard to F1 scores. 
+
+What differentiates the matrices of BERT and ELECTRA from the ones of Gemma and Llama is that most label confusions of the former two are off-by-one. This is noteworthy because subsequent life stages can be expected to be described similarly. 
+% LLama
+Llama, by contrast, preferred the labels \verb|childhood| and \verb|early adulthood| while avoiding \verb|adolescence|, \verb|adulthood|, and \verb|NONE|. 
+Still, there are fewer confusions in the case of \verb|early childhood| and \verb|old-age| so that Llama may have identified more relevant textual cues than inferable from the low F1 score alone. 
+
+% Gemma
+Gemma showed less pronounced signs of label preferences but appears to avoid the labels \verb|early childhood| and \verb|early adulthood|. 
+In addition, it yielded outputs other than the labels of the task at hand.\footnote{This was not observed in previous experiments with Gemma3 that used the same prompt template and parameters so that it may be a side effect of the improved reasoning capabilities of Gemma4.}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=.7\linewidth]{images/img1.png}
+  \caption{Confusion matrices of all evaluated models in the +context setting.}
+  \label{fig:confusion-matrices}
+\end{figure}
+
+Neither F1 score standard deviations nor confusion matrices hint at notable signs of non-deterministic behaviour of Gemma or Llama impairing reproducibility. Yet, a look at inputs with varying predictions paints a different picture. 
+Gemma, for instance, labelled 10--23~\% of the sentences differently between runs and Llama even 48--58~\% (see Table~\ref{tab:unstable-predictions}).\footnote{It is quite likely that a lower temperature would have yielded more deterministic results. Nevertheless, the disparity between the F1 score stability and prediction instability found in the current setting is still worth highlighting as it underlines the necessity to report both values. } 
+Interestingly, the amount of such "unstable" predictions was the highest in the +metadata setting for both evaluated models.
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lrrr}
+    \toprule
+    Model & Sentence & +Metadata & +Context \\
+    \midrule
+    Gemma 4 31B & 17.6~\% & \underline{23.1~\%} & 10.2~\% \\
+    Llama 3.1 8B & 48.2~\% & \underline{58.6~\%} & 48.2~\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Relative amount of instances with varying labels between runs. Highest amount per model underlined.}
+  \label{tab:unstable-predictions}
+\end{table}
+
+\subsection{Exploitation of temporal information}
+
+As mentioned in Section~\ref{sec:data-original}, the dataset comprises sentences with temporal information. Hence, it is quite insightful to evaluate how this affected language models. 
+In this regard, the accuracies listed in Table~\ref{tab:exploitable-sentence-accuracies} show that fine-tuned BERT models outperform the two evaluated LLMs when years are mentioned whereas the opposite is true in all settings but +context when the actual age is mentioned. 
+This disparity may relate to the fact that actual ages are quite infrequent in the training data so that the fine-tuned models did not learn the relevance of respective tokens for the task at hand. This interpretation is supported by the fact that both BERT and ELECTRA are better in the first (sentence-only) setting when fine-tuned with the augmented dataset which included more sentences with ages. However, the latter is not the case in the two contextualised settings so that there are likely more factors involved.
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Model & \multicolumn{2}{c}{Sentence} & \multicolumn{2}{c}{+Metadata} & \multicolumn{2}{c}{+Context}\\
+    {} & age & year & age & year & age & year \\
+    \midrule
+    BERT* & 35.7~\% & 57.7~\% & 42.9~\% & \underline{61.5~\%} & \underline{78.6~\%} & 82.1~\% \\
+    BERT*augmented & 50.0~\% & \underline{61.5~\%} & 35.7~\% & 60.3~\% & 71.4~\% & 79.5~\% \\
+    ELECTRA* & 42.9~\% & 57.7~\% & 57.1~\% & 56.4~\% & \underline{78.6~\%} & \underline{85.9~\%} \\
+    ELECTRA*augmented & 50.0~\% & 59.0~\% & 28.6~\% & 59.0~\% & \underline{78.6~\%} & 73.1~\% \\
+    \midrule
+    Gemma 4 31B & \underline{85.7~\%} & 33.3~\% & \underline{71.4~\%} & 42.3~\% & 71.4~\% & 47.4~\%\\
+    Llama 3.1 8B & 57.1~\% & 15.4~\% & 42.9~\% & 20.5~\% & 57.1~\% & 24.4~\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Accuracies per model and test setting with respect to test sentences comprising the current age or year. The highest value per test setting is underlined and fine-tuned models are marked with *.}
+  \label{tab:exploitable-sentence-accuracies}
+\end{table}
+
+
+Considering Llama and even more so Gemma, the high accuracies with respect to sentences that include the current age imply that they actually ``understand'' the task at hand despite low F1 scores. However, both are seemingly ``confused'' by more context -- be it the addition of demographic metadata or preceding sentences -- when trying to base their decision on ages mentioned in the input. 
+
+When years are mentioned in input sentences, the net gains of adding birth and death years are more pronounced for the LLMs than BERT and ELECTRA. This implies that an age calculation could be involved which would further support the assumed focus on ages if true. 
+BERT and ELECTRA, by contrast, seem to rely on more implicit textual cues which may explain why they profit significantly more from the +context setting. 
+
+Similar inferences are possible from a closer look at the +context setting where BERT and ELECTRA consistently outperform the two LLMs no matter if an age or year is mentioned in the context. The same is true for descriptions of different life stages (see Table~\ref{tab:exploitable-context-accuracies}). 
+Hence, it looks like BERT and ELECTRA are better at distinguishing contextual information from the main sentence and that they have learned textual cues hinting at the subject's life stage.
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lrrr}
+    \toprule
+    Model & \multicolumn{3}{c}{+Context w/}\\
+    {} & age & year & $\neq$label \\
+    \midrule
+    BERT* & 76.0~\% & 84.3~\% & \underline{72.9~\%} \\
+    BERT*augmented & 72.0~\% & \underline{86.1~\%} & 66.7~\% \\
+    ELECTRA* & 80.0~\% & 80.9~\% & 71.9~\% \\
+    ELECTRA*augmented & \underline{88.0~\%} & 78.3~\% & 66.7~\% \\
+    \midrule
+    Gemma 4 31B & 68.0~\% & 50.4~\% & 50.0~\% \\
+    Llama 3.1 8B & 40.0~\% & 26.1~\% & 21.9~\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Accuracies per model with respect to test sentences  with ages, years, or different labels within the preceding context. The highest value per test setting is underlined and fine-tuned models are marked with *.}
+  \label{tab:exploitable-context-accuracies}
+\end{table}
+
+\subsection{TF-IDF analysis} 
+
+In order to investigate textual cues identified by the fine-tuned models, the following final analysis looks at predictions of the best performing model (= BERT*+context) on the test dataset. In this context, model predictions were preferred over manual annotations to explicitly analyse model biases -- be they due to pre-training or fine-tuning. 
+To this end, the input sentences were grouped by the predicted label, lower cased, tokenised, and sorted with TF-IDF. 
+Afterwards, the top 25 words per class were manually grouped into notable lexical fields (see Appendix~\ref{appdx:tfidf-top-25_test_BERT}).
+
+The most distinct words found in \textbf{early childhood} experiences are relatable to birth dates and places as well as the respective religious background. 
+In addition, there is the title \textit{Oberjägermeister} `Chief Master of Hunting' which may appear misplaced at first glance but refers to the father of a subject and thus also to a demographic background. 
+The few character traits, such as \textit{fleißig} `diligent', \textit{activ} `active', and \textit{gros} `big', by contrast, characterise the child and especially the first one does so in a rather positive way. The other two describe the well-being which is important to note given the high infant mortality rate at the time. 
+
+Therefore, it is also not surprising that \textit{gesund} `healthy' is one of the most distinct words of descriptions of the subsequent \textbf{childhood}. 
+Other words in the childhood list deal with seafaring and food which fits the high degree of mobility of the people described in the analysed sources \cite{prell_moravianssea_2022}.
+
+Interestingly, BERT relates the word \textit{Schule} `school' rather with \textbf{adolescence} than childhood where it would also fit in general. However, it commonly forms the collocation \textit{harte Schule} `tough school [of life]' which is in line with a ``troubled adolescence'' found in a related close reading analysis \cite{faull_american_1992}. 
+This also applies to the mix of positively connoted character traits like \textit{offenherzig} `open-hearted' and \textit{gnädig} `gracious' with more negative ones, such as \textit{elend} `miserable' and \textit{verlegen} `abashed'. 
+The comparably high amount of religious terms, by contrast, are relatable to the fact that an important religious initiation event occurred during adolescence. 
+
+Religious vocabulary plays also a role in sentences about \textbf{early adulthood} but with slightly different foci: The words \textit{gnade} `grace' and \textit{[Gottes] Führung} `[God's] guidance' express a gratitude for how the life course has turned out up until this point whereas \textit{Ostern} `Easter' was mainly used for temporal situations. 
+Both foci fit the lexical fields of movement or housing changes, on the one hand, and contact with people working in different fields, such as child-care or the military, on the other.
+
+Temporal and local situations may also be important cues for \textbf{adulthood} -- probably due to major life events, such as the marriage in the list. 
+In addition, health issues and death-related religious vocabulary like \textit{Friede} `peace' and \textit{Abendmahl} `supper' fit the fact that some subjects died as adults. 
+
+As expectable, a declining health and the eventual death occur in the context of an \textbf{old-age}, too, and are typically again combined with temporal references. The textual similarity of death descriptions could, hence, be another reason besides training dataset support why the model sometimes confused \verb|old-age| with \verb|adulthood|. 
+
+In a similar vein, it is noteworthy that \textit{gestorben} `died' is also in the list of the class \verb|NONE|. The reason is a quote from the bible so that it actually underlines how well the model has learned to distinguish between phrases of this kind and biographical events. The same is true for the other religious words in the list whereas the references to human beings appear commonly in introductory phrases. 
+
+
+\section{Conclusion} 
+
+This paper investigated the effects of (i) more context, (ii) more data, and (iii) larger models in a somewhat prototypical CH setting. 
+To this end, a memoir dataset manually annotated with life stages, was resampled and used to evaluate language models of different sizes in a classification experiment. 
+
+The effect of (i) was analysed with regard to the addition of a) birth and death years and b) up to two preceding sentences. 
+While a) yielded mixed results, b) led to major F1 score gains for fine-tuned BERT and ELECTRA models and minor ones for zero-shot prompted Gemma and Llama models. 
+
+The effect of (ii) was assessed by increasing fine-tuning samples with a back translation approach which yielded mixed results. Only in the case of ELECTRA, the performance with respect to minority classes improved in a notable way but was outweighed by the gains of adding context. 
+
+Similarly, the effect of (iii) is not as clear-cut. The larger LLM Gemma, for instance, yielded higher F1 scores than Llama but was always outperformed by the even smaller fine-tuned models. 
+In addition, it produced a significant amount output other than task labels which Llama did not. Yet, the latter showed even more output variation between runs despite the same parameter settings so that down-stream analyses are expected to be even less reproducible than inferable from F1 score standard deviations. 
+
+Regarding down-stream analyses, a TF-IDF analysis of predictions of the best performing model BERT*+context hinted at topical differences between life stages. These appear to be worth investigating further in future studies in order to explore not only differences within one religious group but also broader sociocultural contexts.
+
+\section*{Acknowledgements}
+
+I want to thank the three anonymous reviewers for their feedback.
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+\clearpage
+% You can include an appendix using the following command
+\appendix
+
+\section{Test dataset examples} \label{appdx:examples}
+
+\begin{longtable}{p{.11\linewidth}p{.28\linewidth}p{.12\linewidth}p{.40\linewidth}}
+  \textbf{Label} & \textbf{Text} & \textbf{Metadata} & \textbf{Context} \\
+  \hline
+  early childhood & Mein Vater starb, da ich etwa im 3ten Jahr war: & 1732--1789 & Lebenslauf des seligen Bruders \{NAME\}, zeithergen Arbeiters des Gemeinleins zu Hebron, welcher den 20ten Juni 1789 in seine ewige Ruhe einging. Ich bin geboren im Jahr 1732 den 3ten Febr. in dänischen Hollstein im Amte Tondern. \\
+  {} & \textit{My father died when I was about three years old:} & \textit{} & \textit{Life story of the blessed Brother \{NAME\}, a former laborer of the Hebron congregation, who entered into his eternal rest on June 20, 1789. I was born on February 3, 1732, in Danish Holstein, in the \mbox{district} of Tondern.} \\
+  \hline
+  childhood & die letzten 4 Wochen der Reise war kein Brot mehr zu sehen und mein Vater erhielt für sich, meine Schwester und mich täglich nur 1 Pint Wasser. & 1720--1808 & Nun bekamen wir erst Windstille und dann fürchterlichen Sturm. Nach Verlauf von 8 Wochen wurde uns schon an unsrer Portion Brot und Wasser abgebrochen; \\
+  {} & \textit{during the last 4 weeks of the journey, no more bread was to be seen, and my father received only 1 pint of water a day for himself, my sister, and me.} & \textit{} & \textit{First we encountered a dead calm, and then a terrible storm. After 8 weeks had passed, our rations of bread and water were already being cut back;} \\
+  \hline
+  adolescence & Im Merz 1749. wurde ich zum ersten mal des Heil. Abendmahls theilhaftig. & 1735--1805 & a. 1748. d. 17. Nov. gelangte ich zur Aufnahme in die Gemeine. Nun ging eine besonders Gnaden=Arbeit des Heil. Geistes bey mir vor, und ich kriegte Grund im Herzen. /// \\
+  {} & \textit{In March 1749. I partook of the Holy Communion for the first time.} & \textit{} & \textit{On Nov. 17, 1748, I was received into the congregation. A special work of grace by the Holy Spirit then took place within me, and I found a firm foundation in my heart. ///} \\
+  \hline
+  early \mbox{adulthood} & bau dir ein Haus und heirate die Person, die du gerne wolltest, & 1720--1808 & hier sind die 60 Acker Land, die will ich dir geben bis zu meinem Absterben, da du dann die Plantage übernehmen kannst; \\
+  {} & \textit{build yourself a house and marry the person you wanted,} & \textit{} & \textit{here are the 60 acres of land; I want to give them to you until I pass away, at which point you can take over the plantation;} \\
+  \hline
+  aduldhood & Im Frühjahr darauf kam ich in die Farm; wo ich etwa 2 Jahr gewesen, & 1714--1795 & Das hat Er auch gethan, und ich traue es Ihm zu, daß Er es thun wird, bis ich Seine Wunden leiblich küßen kan. Den ersten Winter /// verbrachte ich im Chorhause recht vergnügt. \\
+  {} & \textit{The following spring I came to the farm; where I stayed for about 2 years,} & \textit{} & \textit{He has done this, too, and I trust Him to do so until I can physically kiss His wounds. I spent the first winter /// quite happily in the choir house.} \\
+  \hline
+  old-age & Sie hat ihre Wallfahrts=Tage gebracht auf 71 Jahr 6 Monat weniger 2 Tage. & 1738--1809 & sie verstund noch alles u. antwortete auf befragen: ob sie jezt zum Hld: gehen würde? Ja! sie wurde immer schwächer lag nun wie im Schlummer, bis um 3 Uhr nachm: ihre Erlöste Seele in die Arme ihres Erlösers überging. \\
+  {} & \textit{She brought her days of pilgrimage to a total of 71 years and 6 months, less 2 days.} & \textit{} & \textit{she was still fully conscious and, when asked: whether she would now go to the Lord, she answered: Yes! she grew steadily weaker and lay as if in a slumber, until, at 3 o'clock in the afternoon: her redeemed soul passed into the arms of her Saviour.} \\
+  \hline
+  NONE & So weit des seligen \mbox{Bruders} eigenhändiger Aufsaz. & 1713--1778 & O was für ein seliges Fest war das für mich, das erstemal in meinem Sterbens Leben an diesem Tage. Ich küßte Ihm im Geist die Hand mit ihren Nägel-Schrunden. \\
+  {} & \textit{So much for the blessed brother's own account.} & \textit{} & \textit{Oh, what a blissful celebration that was for me, the first time in my mortal life, on that day. I kissed His hand with the scars from the nails in my mind's eye.} \\
+  \hline
+  \caption{Examples from the test dataset per life stage class with years of birth and death as metadata and two preceding sentences as context.}
+  \label{tab:contextualised-examples}
+\end{longtable}
+
+\section{BERT/ELECTRA training arguments} \label{appdx:train-args}
+
+\begin{lstlisting}[caption=Training arguments,label=lst:train-args]
+learning_rate = 5e-5
+optim = "adamw_torch"
+num_train_epochs = 3
+eval_strategy = "epoch"
+save_strategy = "epoch"
+seed = 0
+\end{lstlisting}
+
+\section{Prompt parameters and templates} \label{appdx:prompt-templates}
+
+\begin{lstlisting}[caption=Prompt parameters,label=lst:prompt-params]
+max_tokens = 8
+temperature = .5
+top_p = .5
+\end{lstlisting}
+
+\begin{lstlisting}[caption=Basic LLM prompt,label=lst:prompt-template]
+Please perform a life stage classification task. 
+Given the sentence, assign a life stage label from 
+["NONE", "adolescence", "adulthood", "childhood", 
+"early adulthood", "early childhood", "old-age"]. 
+Return label only without any other text. 
+Sentence: {SENTENCE} ... 
+Label:
+\end{lstlisting}
+
+\begin{lstlisting}[caption=LLM prompt in the +metadata and +context setting,label=lst:contextualised-prompt-template]
+Please perform a life stage classification task. 
+Given the context and the sentence, assign a life 
+stage label from ["NONE", "adolescence", "adulthood", 
+"childhood", "early adulthood", "early childhood", 
+"old-age"]. Return label only without any other text. 
+Context: {CONTEXT} ... Sentence: {SENTENCE} ... 
+Label:
+\end{lstlisting}
+
+\begin{lstlisting}[caption=System prompt,label=lst:system-prompt]
+You are a helpful assistant
+\end{lstlisting}
+
+
+\section{Confusion matrices} \label{appdx:confusion-matrices}
+
+\begin{figure}[ht!]
+  \centering
+  \includegraphics[width=\linewidth]{images/img2.png}
+  \caption{Confusion matrices of the fine-tuned BERT models.}
+  \label{fig:confusion-matrices-BERT}
+\end{figure}
+
+\begin{figure}[ht!]
+  \centering
+  \includegraphics[width=\linewidth]{images/img3.png}
+  \caption{Confusion matrices of the fine-tuned ELECTRA models.}
+  \label{fig:confusion-matrices-ELECTRA}
+\end{figure}
+
+\begin{figure}[ht!]
+  \centering
+  \includegraphics[width=\linewidth]{images/img4.png}
+  \caption{Confusion matrices of Gemma4.}
+  \label{fig:confusion-matrices-Gemma}
+\end{figure}
+
+\begin{figure}[ht!]
+  \centering
+  \includegraphics[width=\linewidth]{images/img5.png}
+  \caption{Confusion matrices of Llama 3.1.}
+  \label{fig:confusion-matrices-llama}
+\end{figure}
+
+\clearpage
+\section{Top TF-IDF weighted tokens per class} \label{appdx:tfidf-top-25_test_BERT}
+
+\begin{longtable}{p{.18\linewidth}p{.55\linewidth}p{.17\linewidth}}
+    \textbf{Label} & \textbf{Words} & \textbf{Lexical Field} \\
+    \hline
+    early childhood & geboren, gebürtig & birth \\
+    {} & \textit{born, native} & {} \\
+    {} & vater & persons \\
+    {} & \textit{father} & {} \\
+    {} & bin, d, ward, güter & \textit{generic} \\
+    {} & \textit{am, the, was, goods} & {} \\
+    {} & lutherischen, religion, getauft, reformirter & religion \\
+    {} & \textit{Lutheran, religion, baptised, reformed} & {} \\
+    {} & dresden, rhaden, waldeckischen, schweiz, \mbox{naßauischen}, landen, niederlausiz & places \\
+    {} & \textit{Dresden, Rhaden, Waldeck, Switzerland, \mbox{Nassau, lands,} Lower Lusatia} & {} \\
+    {} & 1714, 1702, 12ten & dates \\
+    {} & \textit{1714, 1702, 12th} & {} \\
+    {} & fleißig, activ, gros & character traits \\
+    {} & \textit{diligent, active, big} & {} \\
+    {} & oberjägermeister & occupations \\
+    {} & \textit{Chief Master of Hunting} & {} \\
+    \hline
+    childhood & captain, schiff & movement \\
+    {} & \textit{captain, ship} & {} \\
+    {} & antwortete, ziegen, legte, verstund, abends, \mbox{erhielten,} zur, gerne, krigte, anfangs, dann, dies & \textit{generic} \\
+    {} & \textit{answered, goats, layed, understood, evening, \mbox{received,} to, gladly, got, beginning, then, this} & {} \\
+    {} & brot, essen & food \\
+    {} & \textit{bread, food} & {} \\
+    {} & alt, 5, 20 & ages/numbers \\
+    {} & \textit{old, 5, 20} & {} \\
+    {} & land & places \\
+    {} & \textit{country} & {} \\
+    {} & vater, leuten & persons \\
+    {} & \textit{father, people} & {} \\
+    {} & herze, geist & religion \\
+    {} & \textit{heart, spirit} & {} \\
+    {} & gesund & health \\
+    {} & \textit{healthy} & {} \\
+    \hline
+    adolescence & mr & persons \\
+    {} & \textit{Mr.} & {} \\
+    {} & mir, dachte, fühlte, kraft, gedacht, just, herunter, sowol [... als], handeln, bilde, besuch, verlangen & \textit{generic} \\
+    {} & \textit{me, thought, felt, power, thought, just, downward, ... [as well as], to act, picture, visit, longing } & {} \\
+    {} & schule & education \\
+    {} & \textit{school} & {} \\
+    {} & offenherzig, elend, gnädig, verlegen & character traits \\
+    {} & \textit{open-hearted, miserable, gracious, abashed} & {} \\
+    {} & kammer & places \\
+    {} & \textit{chamber} & {} \\
+    {} & bein & body parts \\
+    {} & \textit{leg} & {} \\
+    {} & aufnahme, absolution, vers, heil & religion \\
+    {} & \textit{reception, absolution, verse, salvation} & {} \\
+    {} & 1766 & dates \\
+    {} & \textit{1766} & {} \\
+    \hline
+    early adulthood & hörte, nur, würde, helfen, daß, mir, wo, hätte, solen, kann, beschreiben, theils, anzunehmen & \textit{generic} \\
+    {} & \textit{heard, only, would, to help, that, me, where, had, ought to, can, to describe, in part, to attent to} & {} \\
+    {} & ging, geschickt, fiel, gehen & movement \\
+    {} & \textit{went, sent/skillful, fell, to go} & {} \\
+    {} & fromm, gnade, [gottes] führung, ostern & religion \\
+    {} & \textit{devout, grace, [God's] guidance, Easter} & {} \\
+    {} & frau, person & persons \\
+    {} & \textit{woman, person} & {} \\
+    {} & kinder-anstalt, soldaten & occupations \\
+    {} & \textit{children's home, soldiers} & {} \\
+    \hline
+    adulthood & frau, br[uder] & persons \\
+    {} & \textit{women, brother} & {} \\
+    {} & vergnügen, zur, anfang, ab, erholte, hieß [es], jünger, wurde, nachdem & \textit{generic} \\
+    {} & \textit{pleasure, to, beginning, from, recovered, was time, younger, was, after} & {} \\
+    {} & monath, 1770, jahre, jahres & dates \\
+    {} & \textit{month, 1770, year, of the year} & {} \\
+    {} & philadelphia, marienborn, pensylvanien, ort & places \\
+    {} & \textit{Philadelphia, Marienborn, Pennsylvania, place} & {} \\
+    {} & verbunden, ehe & marriage \\
+    {} & \textit{united, marriage} & {} \\
+    {} & husten, krankheit & health \\
+    {} & \textit{cough, illness} & {} \\
+    {} & friede, abendmahl & religion \\
+    {} & \textit{piece, supper} & {} \\
+    \hline
+    old-age & krieger, würde, gleiches, hatten, würden, nahe, sollten, sein, daß, ergeben, andere, möchten, \mbox{können} & \textit{generic} \\
+    {} & \textit{warrior, would, the same, had, would, near, should, to be/his, that, surrender, other, wish to, could} & {} \\
+    {} & schwach & health \\
+    {} & \textit{weak} & {} \\
+    {} & 9, lezten, seit, 20, monat, november & dates/numbers \\
+    {} & \textit{9, last, since, 20, month, November} & {} \\
+    {} & enkel & persons \\
+    {} & \textit{grandchild} & {} \\
+    \\
+    {} & bauten & places \\
+    {} & \textit{buildings} & {} \\
+    {} & heimgang & death \\
+    {} & \textit{home-going} & {} \\
+    {} & h[ei]l[an]d & religion \\
+    {} & \textit{saviour} & {} \\
+    {} & gehen & movement \\
+    {} & \textit{to go} & {} \\
+    \hline
+    NONE & folgendes, seiten, etc, aufsaz, dein, denen, o, \mbox{unsers,} weit, übergeben, unsertwegen, innigen, \mbox{erworben,} ausnehmenden & \textit{generic} \\
+    {} & \textit{the follwoing, sides, etc, account, your, their, oh, ours, wide, to hand over, for our sake, intimate, acquired, exceptional} & {} \\
+    {} & höhlgen, [jesu] schooß, seelen, seligen, ewig, lamm, gnadenbeweisen & religion \\
+    {} & \textit{hole, [Jesus's] bosom, souls, blessed, eternal, lamb, proofs of grace} & {} \\
+    {} & gehülfin, bruders, freund & persons \\
+    {} & \textit{helper, brother's, friend} & {} \\
+    {} & gestorben & death \\
+    {} & \textit{died} & {} \\
+    \hline
+    \caption{Top 25 TF-IDF weighted tokens per class in test dataset sentences as predicted by BERT*+context}
+    \label{tab:tfidf-top-25_test_BERT}
+\end{longtable}
+
+\section{Code and Data Availability}
+
+See https://github.com/pdbro2k/CHR27\_MoravianLifeStages for the source code and data used in the context of this contribution.
+
+\end{document}

@@ -1,0 +1,879 @@
+\documentclass[final]{anthology-ch} %
+
+\TeXXeTstate=1
+
+\usepackage{booktabs}
+\usepackage{soul,url}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{subcaption}
+\usepackage{tabularx}
+\usepackage{siunitx}
+\usepackage{versions}\excludeversion{ignore}\excludeversion{comment}
+\newif\ifsubmissionbuild
+\submissionbuildfalse
+\ifsubmissionbuild
+  \usepackage[disable]{todonotes}   %
+\else
+  \usepackage{todonotes}   %
+\fi
+\newcommand{\PH}{\textcolor{red}{\textbf{--}}}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\usepackage{csquotes} 
+\title{The Dataset of Joins (DJ): A Validated Benchmark for the Computational Rejoining of Cairo Genizah Fragments}
+
+\author[1]{Gal Grudka-Juster}[
+  orcid=0009-0009-6505-6156
+]
+
+\author[1]{Sharva Gogawale}[
+  orcid=0009-0000-5230-5197
+]
+
+\author[1]{Omer Ventura}[
+  orcid=
+]
+\author[1]{Iddo Hakim}[
+  orcid=0009-0000-3860-8941
+]
+
+\author[1]{Avichai Levy}[
+  orcid=0009-0003-7257-5962
+]
+\author[1]{Berat Kurar-Barakat}[
+  orcid=0000-0002-7240-7286
+]
+\author[1]{Daria Vasyutinsky-Shapira}[
+  orcid=0000-0002-4257-7882
+]
+\author[2]{Daniel Stökl Ben Ezra}[
+  orcid=
+]
+\author[2]{Judith Olszowy-Schlanger}[
+  orcid=
+]
+\author[3]{Avi Shmidman}[
+  orcid=
+]
+\author[1]{Nachum Dershowitz}[
+  orcid=
+]
+\affiliation{1}{School of Computer Science and AI, Tel Aviv University, Ramat Aviv, Israel}
+\affiliation{2}{Section of Historical and Philological Sciences, École Pratique des Hautes Études, Paris, France}
+\affiliation{3}{Department of the Literature of the Jewish People, Bar-Ilan University, Ramat Gan, Israel}
+\keywords[eng]{Cairo Genizah, manuscript joins, Hebrew paleography, dataset,
+benchmark, image retrieval, writer identification, digital humanities}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{843}
+\pageend{860}
+\paperorder{39}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/bQRQDYnfA1WB}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+\begin{document}
+\maketitle
+ 
+\begin{abstract}
+A longstanding challenge in Cairo Genizah scholarship is the identification of
+\emph{joins} -- manuscript-fragments that were originally part of the same manuscript but now may be scattered
+across multiple libraries and collections. Reuniting these fragments
+restores their lost context and reveals more about the texts, communities and
+networks of the medieval Mediterranean region.
+Existing computational methods assist scholars by providing a ranked list of likely join partners for a given fragment image, a task called \textit{join retrieval}. To compare such methods fairly, there is a need for an open dataset of expert-verified joins. We present the \emph{Dataset of
+Joins (DJ)}, an open expert-verified benchmark of Genizah \textit{strong} joins, matches for which the fragments share both the same scribal hand and page layout, as confirmed by an expert Hebrew paleographer. The dataset is built based on the join records collected by the Friedberg Genizah Project.
+We document DJ's sources, preprocessing and composition, and specify a shared evaluation protocol that reports within-institution and cross-institution joins separately. Using this protocol, we compare two handwriting-based baselines. Both use the same preprocessing and the learned handwriting features of the most recent published Genizah join-retrieval method. One uses an adaptive vocabulary for each page to form a page representation, while the other uses a single shared vocabulary. Evaluated on DJ, the shared vocabulary baseline retrieves known join partners as its most likely candidates more often.
+We also report on a \textit{previously unrecorded join} confirmed by expert review.
+The dataset and evaluation code 
+are available at \url{https://github.com/TAU-CH/midrash_DJ}.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+For centuries, the Jewish community of Fustat in Old Cairo deposited worn-out 
+writings
+in its \enquote{genizah} -- a storeroom in the gallery of the Ben Ezra synagogue -- following Jewish law that forbids destroying any written text containing the name of God
+\cite{adina2011sacred}. 
+The material preserved in the Cairo Genizah spans approximately from the 11th to the 19th centuries, although most of the corpus dates from the medieval period~\cite{goitein1967mediterranean,hathaway2026ottoman}. It preserves religious works together with letters,
+contracts, legal documents, accounts and other records of daily life~\cite{shweka-yaacob2012-6910cc10eb53432d847b9b3395a4c55e}. 
+Most of the items are written in Hebrew script and in the Hebrew, Judaeo-Arabic, 
+or Aramaic languages, although the corpus also contains texts in several other languages~\cite{princeton_geniza_languages}.
+This treasure trove was mainly brought to the attention of Western scholarship when
+Solomon Schechter transferred the mass of the manuscript fragments to 
+Cambridge in 1896--7, though additional codices and fragments had been traded and sold by dealers, collectors and scholars to other institutions, even before that~\cite{adina2011sacred, shweka-yaacob2012-6910cc10eb53432d847b9b3395a4c55e}. As a result, fragments from
+the same folio or manuscript were spread across institutions worldwide~\cite{jefferson2018deconstructing,cambridge_ts_collection,princeton_geniza_languages}.
+
+Today, the Cairo Genizah corpus contains over 350,000 fragments, held in more than sixty institutions and collections.
+Reconstructing these fragmented works requires identifying {joins} between such
+fragments~\cite{wolf2011identifying,benshalom2014otherhalf}.
+Once found, a join can
+recover a textual continuation, restore the order and the physical
+structure of a codex, and supply evidence for dating, provenance and scribal
+practice. Furthermore, it may reconnect isolated fragments to their broader social and historical context~\cite{goitein1960documents,jefferson2018deconstructing}. 
+Other sources of medieval Hebrew fragments include books that were recycled as wrapping and binding material~\cite{lehnardt2014books}.
+
+Traditionally, a scholar began with one manuscript-fragment and searched catalogs and
+collections for its missing parts, looking for the same
+handwriting, contents, dimensions and material features. 
+The process depends
+heavily on individual expertise, memory and access to distant collections.
+Digitization has reduced the access barrier without eliminating the search
+problem. 
+Today, fragments can be viewed online, but the number of 
+pairs that require examination is too large for systematic expert review at the scale of the corpus.
+This has created a need for automated potential-candidate suggestions. Such methods have been developed in recent years (Section~\ref{sec:related}). However, because they each use different datasets and
+evaluation protocols, their results cannot be compared directly. Other writer-retrieval datasets are often based on a single collection~\cite{icdar2017} or on artificially cut fragments from the same page~\cite{hisfrag2020}, so they cannot be used to test whether a method finds matches from other institutions.
+Addressing these limitations requires an open, expert-\emph{validated} benchmark of joins from several collections and an explicit cross-institution evaluation protocol.
+We introduce the \emph{Dataset of Joins (DJ)} to meet this need.
+
+Join research, including methods and evaluation practices developed for the
+Genizah, may be relevant for other fragmentary collections, such as the
+Elephantine papyri, where
+researchers face similar reconstruction problems~\cite{porten1996elephantine}.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \textbf{The DJ dataset}: an expert-validated benchmark of Genizah joins, verified by paleographic and codicological criteria (shared hand and layout), with documented sources, preprocessing and filtering
+  (Sections~\ref{sec:sources}--\ref{sec:pipeline}).
+\item \textbf{Dataset characterization and evaluation}: an analysis of DJ's
+  composition and a cross-institution retrieval protocol (Sections~\ref{sec:composition}--\ref{sec:protocol}).
+\item \textbf{Reference systems and a new join}: two
+  baselines measured under those settings, and a previously unrecorded join,
+  confirmed by expert review
+ (Sections~\ref{sec:benchmark}--\ref{sec:newjoins}).
+\end{enumerate}
+
+\section{Related Work}\label{sec:related}
+ 
+
+\paragraph{Cairo Genizah fragments as a retrieval problem.}
+The documentary fragments of the Genizah preserve evidence of everyday life that is rarely found in literary sources, making the corpus invaluable for studying the medieval Mediterranean region~\cite{goitein1967mediterranean,rustow2020lost,Frenkel_2017,hathaway2026ottoman}. Much of this research depends on first knowing which fragments belong together, and the dispersal of the corpus makes this challenging~\cite{shweka2011ginzeiqedem}. Finding the partners of a fragment is a \textit{fine-grained} retrieval problem. The true partners must be distinguished from many other fragments that look similar for other reasons: they may share the same script, language or layout, or show similar states of degradation~\cite{wolf2011identifying,wolf2011paleographic,gogawale2026bob}. In addition, fragments that are cataloged under the same collection might share imaging conditions~\cite{wolf2011identifying}. The evidence is often incomplete, because fragments are torn or faded, and few expert labels are available. Similar problems arise in other fragmented collections, and fragmentary papyri have been studied with retrieval networks~\cite{pirrone2019papysnet,degregorio2024neuropapyri}.
+
+\paragraph{Computational joins.}
+Computational Genizah join-finding began with image-based systems that used
+the Scale-Invariant Feature Transform (SIFT)~\cite{lowe2004sift}
+to extract a handwriting-style signature for each fragment. The signatures were
+then compared by similarity, and high-similarity pairs were reviewed by human
+experts as likely join candidates~\cite{wolf2009joincandidates,wolf2011identifying}. Later work incorporated
+catalog metadata and cluster-level inference~\cite{wolf2011active}, reranked
+candidates by their mutual congruency~\cite{
+benshalom2016activecongruency}, and developed catalog-extraction and
+paleographic tools~\cite{shweka2011dhcatalog,shweka2013catalog,
+wolf2011computerized,wolf2011paleographic}. Most recently,~\textcite{gogawale2026bob} replaced the engineered SIFT signatures with learned
+features of connected components, grouped into an adaptive visual Bag of Bags vocabulary 
+for each page (BoB). We adopt this method as a
+reference system (Section~\ref{sec:method}). Some of these automatic tools are
+available today
+through the \href{https://fjms.genizah.org/}{Friedberg Genizah
+Project (FGP) research platform}, currently in transition to the \href{https://www.nli.org.il/en/discover/manuscripts/hebrew-manuscripts}{National Library of
+Israel} (NLI). These platforms and their role as sources for DJ are described in detail in Section~\ref{sec:sources}.
+
+Across these computational systems, handwriting served as the primary retrieval signal,
+sometimes in combination with layout and some codicological features~\cite{wolf2011identifying,wolf2011paleographic,shweka2011ginzeiqedem}.
+Previous computational research distinguished two relationships between
+fragments. A \emph{strong} join connects fragments from the same manuscript, sharing the same layout and
+written by the same scribe, whereas a \emph{weak} join connects different
+manuscripts attributed to the same scribe~\cite{wolf2011paleographic,shweka2011ginzeiqedem}. This distinction matters for our
+benchmark design: DJ focuses on strong joins,
+aligning its join labels with both manuscript identity and scribal hand.
+
+\paragraph{Writer retrieval and historical fragments.}
+A closely related task in document analysis is \emph{writer retrieval},
+where handwriting samples are ranked to find those written by the
+same person. \textcite{icdar2017} evaluated this task on historical
+documents. Earlier work used Vector of Locally Aggregated Descriptors (VLAD) to combine local handwriting
+features for writer retrieval, including both hand-designed features
+based on letter contours (Contour-Zernike moments) and features
+learned in an unsupervised way \cite{christlein2015,christlein2017}.
+\textcite{hisfrag2020}
+studied the retrieval of historical handwritten
+fragments generated from complete page images. DJ focuses on expert-validated joins between fragments of the same original manuscript, including those held in different institutions.
+
+ 
+\paragraph{Benchmark availability.}
+A clear definition of which fragments are known join partners must be accompanied by accessible
+data and a reproducible evaluation protocol. Previous work assembled an
+expert-validated Genizah benchmark \cite{wolf2011identifying,gogawale2026bob}; to our knowledge,
+however, it is not publicly available. 
+DJ provides an
+open benchmark (see \nameref{sec:availability}) with documented labels
+and images, a specified protocol, and
+separate within- and cross-institution evaluation. Its emphasis on
+cross-institution joins tests retrieval across differences in institutional
+imaging and processing, rather than only within a single institution. 
+
+\section{Dataset Sources}\label{sec:sources}
+ 
+DJ join candidate records are from FGP and we obtained digital images and catalog
+metadata through FGP, the holding institutions and Ktiv. 
+Ktiv, hosted by the National Library of Israel, gives centralized digital
+access to Hebrew manuscripts worldwide and provides, among other resources, catalog records in
+MARC~21 format. We combine the information on the candidate joins from FGP with the corresponding metadata and images in order to build the DJ dataset.
+
+FGP organizes together images, catalogs,
+bibliography and makes more than a century of join identifications from
+institutional catalogs, specialist research teams, and attributed user
+contributions accessible through FOLUS
+\cite{choueka2012genazim,fgp_platform,fgp_princeton}. 
+It defines a \emph{join}
+broadly for fragments that are either parts of the same folio or are distinct folios from
+the same original manuscript~\cite{choueka2012genazim,fgp_platform}. 
+By December
+2020, the project reported that more than 10,000 joins are available through its
+digital platforms~\cite{fgp_history}.
+
+\section{Dataset Construction: Clustering, Sampling, and Filtering}
+\label{sec:pipeline}
+
+Figure~\ref{fig:pipeline} summarizes how DJ was constructed, from sources and recorded
+joins to released fragments and reports for each stage, the remaining counts.
+\begin{figure*}[t]
+  \centering
+  \resizebox{\textwidth}{!}{
+
+\begin{tikzpicture}[
+  x=1cm,
+  y=1cm,
+  font=\sffamily,
+  card/.style={
+    rounded corners=2.5mm,
+    draw=black!10,
+    line width=0.45pt,
+    minimum width=3.2cm,
+    minimum height=7.7cm,
+    inner sep=0pt
+  },
+  stage/.style={
+    circle,
+    fill=blue!28!black,
+    text=white,
+    minimum size=8.2mm,
+    inner sep=0pt,
+    font=\bfseries\fontsize{11}{11}\selectfont
+  },
+  title/.style={
+    anchor=north,
+    text=blue!25!black,
+    text width=2.8cm,
+    align=center,
+    font=\bfseries\fontsize{9.2}{10.7}\selectfont
+  },
+  body/.style={
+    text=black!78,
+    text width=2.75cm,
+    align=center,
+    anchor=north,
+    font=\fontsize{9}{10.8}\selectfont
+  },
+  count/.style={
+    rounded corners=1.6mm,
+    fill=blue!5,
+    draw=blue!14,
+    text=blue!30!black,
+    text width=2.8cm,
+    align=center,
+    anchor=north,
+    inner xsep=1mm,
+    inner ysep=1.4mm,
+    minimum height=1.45cm,
+    font=\bfseries\fontsize{8.0}{9.2}\selectfont
+  },
+  flow/.style={
+    -{Latex[length=2.4mm,width=1.8mm]},
+    line width=1.25pt,
+    draw=teal!72!black,
+    rounded corners=1mm
+  }
+]
+
+\colorlet{navy}{blue!28!black}
+\colorlet{accent}{teal!72!black}
+
+\def\bodyY{-0.2}
+\def\countY{-3.2}
+
+\foreach \x in {0,3.55,7.10,10.65,14.20}{
+  \fill[black!7,rounded corners=2.5mm]
+    (\x-1.54,-4.82) rectangle (\x+1.66,2.88);
+}
+
+\node[card,fill=white] (c1) at (0,-0.85) {};
+\node[card,fill=white] (c2) at (3.55,-0.85) {};
+\node[card,fill=white] (c3) at (7.10,-0.85) {};
+\node[card,fill=white] (c4) at (10.65,-0.85) {};
+\node[card,fill=white] (c5) at (14.20,-0.85) {};
+
+\draw[flow] (1.64,0.05) -- (1.91,0.05);
+\draw[flow] (5.19,0.05) -- (5.46,0.05);
+\draw[flow] (8.74,0.05) -- (9.01,0.05);
+\draw[flow] (12.29,0.05) -- (12.56,0.05);
+
+\foreach \n/\x in {1/0,2/3.55,3/7.10,4/10.65,5/14.20}{
+  \node[stage] at (\x,3.18) {\n};
+}
+
+\node[title] at (0,2.68) {Recorded joins\\from FGP};
+
+\draw[fill=white,draw=navy!25,rounded corners=.5mm]
+  (-1.08,0.42) rectangle (1.08,1.58);
+\node[anchor=west,text=black!72,font=\fontsize{4.0}{5.8}\selectfont]
+  at (-.98,1.46) {Joined to:};
+\node[anchor=west,text=blue!72!black,font=\bfseries\fontsize{5.1}{6.4}\selectfont]
+  at (-.98,1.28) {Shelfmark A};
+\draw[navy!22,line width=.35pt] (-1.08,1.16)--(1.08,1.16);
+
+\node[anchor=west,text=black!72,font=\fontsize{4.6}{6.0}\selectfont]
+  at (-.88,1.02) {Shelfmark B};
+\node[anchor=west,text=black!72,font=\fontsize{4.6}{6.0}\selectfont]
+  at (-.88,.86) {Shelfmark C};
+\draw[navy!16,line width=.25pt] (-.94,.94)--(.94,.94);
+\draw[navy!16,line width=.25pt] (-.94,.78)--(.94,.78);
+\node[anchor=west,text=black!55,font=\itshape\fontsize{4.8}{5.2}\selectfont]
+  at (-.98,.55) {Source: FGP catalog};
+
+\node[align=center,font=\fontsize{6.5}{7.4}\selectfont] at (0,0.10)
+  {$\{(A,B),\,(B,C)\}$\\[-0.5pt]
+   \scriptsize recorded pairs};
+
+\node[body] at (0,\bodyY) {Each pair links two manuscript fragments.};
+\node[count,text width=3cm] at (0,\countY) {10,029\\inventory numbers\\60,557\\recorded pairs};
+
+\node[title] at (3.55,2.68) {Graph\\construction\\and clustering};
+
+\coordinate (g1) at (2.78,1.10);
+\coordinate (g2) at (3.31,1.40);
+\coordinate (g3) at (3.73,.87);
+\coordinate (g4) at (4.25,1.26);
+\coordinate (g5) at (3.13,.54);
+\coordinate (g6) at (4.08,.46);
+\foreach \a/\b in {g1/g2,g2/g3,g3/g4,g1/g5,g3/g5,g3/g6,g4/g6}{
+  \draw[blue!32,line width=.65pt] (\a)--(\b);
+}
+\foreach \p in {g1,g2,g3,g4,g5,g6}{
+  \fill[blue!55] (\p) circle (.075);
+  \draw[white,line width=.4pt] (\p) circle (.075);
+}
+
+\node[body] at (3.55,\bodyY) {Convert links into an undirected graph; connected components form candidate clusters.};
+\node[count] at (3.55,\countY) {2,290 clusters\\1,821 with each \\frag. cataloged \\ in Ktiv };
+
+\node[title] at (7.10,2.68) {Filtering and\\ sampling};
+
+\draw[fill=accent!11,draw=accent,line width=.7pt]
+  (6.22,1.46) -- (7.98,1.46) -- (7.43,.85) -- (7.43,.45)
+  -- (6.77,.45) -- (6.77,.85) -- cycle;
+\draw[accent!65,line width=.45pt] (6.53,1.20)--(7.67,1.20);
+\draw[accent!65,line width=.45pt] (6.72,.98)--(7.48,.98);
+
+\node[body,font=\fontsize{8.4}{9.8}\selectfont] at (7.10,\bodyY) {Keep clusters of 2--10 members with $\geq$2 fragments of $\geq$10 OCR lines. Sample 100, targeting one third per join type.};
+\node[count,fill=teal!9,draw=teal!24] at (7.10,\countY) {1,566 clusters remain\\100 sampled};
+
+\node[title] at (10.65,2.68) {Image selection};
+
+\draw[fill=white,draw=navy!35,rounded corners=.6mm]
+  (10.02,.41) rectangle (11.28,1.51);
+\draw[navy!24,line width=.4pt] (10.18,1.25)--(11.10,1.25);
+\draw[navy!24,line width=.4pt] (10.18,1.04)--(10.98,1.04);
+\draw[navy!24,line width=.4pt] (10.18,.83)--(11.08,.83);
+\draw[navy!24,line width=.4pt] (10.18,.62)--(10.84,.62);
+\fill[accent] (11.20,.50) circle (.24);
+\draw[white,line width=1pt] (11.08,.50)--(11.17,.41)--(11.34,.62);
+
+\node[body] at (10.65,\bodyY) {Select each manuscript's page with the most text lines.};
+\node[count] at (10.65,\countY) {100 clusters\\289 images};
+
+\node[title] at (14.20,2.68) {Expert review\\and release};
+
+\draw[navy!65,line width=.8pt] (13.38,.96)--(14.03,.96);
+\draw[accent,dashed,line width=.8pt] (14.36,.96)--(14.95,.96);
+\fill[blue!62] (13.28,.96) circle (.16);
+\fill[blue!62] (14.13,.96) circle (.16);
+\draw[orange!85!black,line width=.8pt] (15.08,.96) circle (.19);
+\draw[orange!85!black,line width=1pt]
+  (14.95,.80)--(15.21,1.12) (14.95,1.12)--(15.21,.80);
+\node[align=center,font=\fontsize{6.8}{7.4}\selectfont,text=navy!75] at (13.70,1.42) {verified\\strong join};
+\node[font=\fontsize{6.8}{7.4}\selectfont,text=orange!85!black] at (14.78,.54) {member removed};
+
+\node[body] at (14.20,\bodyY) {Experts check hand, script, layout, material, and text; remove uncertain matches.};
+\node[count,fill=orange!10,draw=orange!28] at (14.20,\countY) {86 verified joins\\234 images};
+
+\end{tikzpicture}
+}
+  \caption{Construction of DJ from the recorded joins to the released dataset.
+  Each stage reports the number remaining. In step (1), a recorded pair is one FGP pairwise join record. In step (2), a cluster is a group of physical manuscript-fragments connected by recorded pairs (Section~\ref{subsec:candidate-clusters}).
+  In step (3), clusters are sampled with a target of about one third for each join type (within-institution, cross-institution and mixed; Section~\ref{subsec:sampling}).
+  } %
+  \label{fig:pipeline}
+\end{figure*}
+
+\subsection{From Links to Clusters}
+\label{subsec:candidate-clusters}
+Graphs are a common method to represent pairwise relations; items become
+vertices and recorded relations between items become links (edges).
+This representation helps to surface \textit{connected components} -- groups of items linked either directly or through intermediate items.
+Graph-based clustering is also used in FGP's
+computational join-suggestion tools \cite{fgp_platform}; here we apply this
+representation to the scholarly joins recorded in FGP. 
+
+Each FGP join record notes two physical manuscript-fragments that are identified as parts of the same original manuscript. 
+FGP identifies each physical manuscript-fragment by an \textit{inventory number}, its internal inventory identifier in its catalog, and by a \textit{shelfmark}, a call number that the holding institution assigns to it~\cite{zinger2019finding}.
+In total, there are 60,557 recorded pairs in our FGP source, where each pair appears only once, from 10,029 distinct inventory numbers. We build the join relation graph based on these pairs. In our graph, a vertex is one inventory number,\footnote{To check that each inventory number referred unambiguously to one cataloged
+shelfmark in this database, we rebuilt the graph such that a vertex is defined by both
+\emph{(inventory number, shelfmark)}. This key would keep records separate if
+the same inventory number appeared under different shelfmarks. It produced the
+same graph as the main vertex definition.} and a \emph{link} (edge) is one recorded join pair described above.
+Because a join relation is symmetric, every recorded pair in FGP becomes an undirected edge (a link), and 
+each connected group of links becomes a \emph{cluster}, which we treat as a candidate join. This grouping resulted in 2,290 candidate joins. For 1,821 of them, we could map every manuscript-fragment to its corresponding Ktiv catalog record. Therefore, only
+these clusters are sampled in Section~\ref{subsec:sampling}.
+
+To evaluate how well methods find joins in the dispersed Genizah corpus, we classify
+each link and each cluster by institution;
+ a link is denoted as \textit{within-institution} when both its fragments are held in the same institution,\footnote{We define a fragment's institution as the holding library listed in its Ktiv catalog record. Because the Mosseri collection is held at Cambridge University Library only on temporary loan, we count it as a separate institution~\cite{cambridge_ts_collection}. The Lewis--Gibson collection was acquired by Cambridge and the Bodleian Libraries in 2013. The catalog records this collection under Cambridge, and it was digitized by the
+FGP and the Cambridge Digital Library, so we assign it to
+Cambridge~\cite{zinger2019finding}.} and across institutions otherwise. 
+We can use these definitions to classify a cluster; when all fragments share one institution it is \emph{within-institution}, if every pair connects different institutions it is \emph{cross-institution}, and if both kinds of pair occur it is \emph{mixed}. Therefore, mixed clusters contain at least three fragments and other types at least two. Figure~\ref{fig:join-types} shows an example of each type from DJ.
+
+\begin{figure}[t!]
+    \centering
+    \resizebox{\textwidth}{!}{
+    \includegraphics{fig_join_types_bands.pdf}
+    }
+  \caption{ Three join types in DJ.
+  \textbf{Left:} Graph representations, with
+  vertices denoting physical manuscript-fragments (labeled by their shelfmarks) and colored by their holding institutions. A \textit{dashed} link connects fragments from the same institution, and a \textit{solid} link connects fragments from different institutions. \textbf{Right:} The corresponding fragment images.}
+  \label{fig:join-types}
+\end{figure}
+
+\subsection{Filtering and Sampling} \label{subsec:sampling}
+
+Candidate join clusters were then sampled under a set of rules that shape the
+dataset's composition. 
+First, for consistency we only kept clusters in which each recorded fragment's scan is a digital colored image; clusters with b/w microfilm images were
+discarded.
+Second, to ensure enough handwriting signal, we kept a manuscript-fragment only if one of its image scans has at least ten text lines detected by an Optical Character Recognition (OCR) model, and a cluster was kept if at least two of its fragments pass this requirement. 
+For each manuscript-fragment, the page with the most text lines was selected. Third, we excluded clusters with more than ten recorded members to prevent severe imbalance, where a large fraction of the dataset’s fragments match one another. Fourth, we sampled 100 clusters from the remaining candidates for manual expert review.
+
+To represent several collections and different types of candidate joins, the sample of 100 clusters was required to contain at least four institutions and was balanced
+across the three cluster types, targeting about one third of each type.
+This was necessary because the remaining candidates' cluster types are not
+distributed evenly. Roughly three quarters are within-institution, and only about one in
+fourteen is cross-institution. Therefore, a proportional sample of 100 clusters would contain only about seven cross-institution joins. 
+The resulting balance is a
+benchmark design choice, and not an estimate of the distribution of Genizah joins. The text-line threshold and the densest-page choice favor text-rich material, and excluding large clusters prefers small joins.
+
+ 
+
+ 
+ 
+ 
+\subsection{Expert Review}\label{subsec:verification}
+ 
+FGP defines a join by shared manuscript origin
+\cite{benshalom2014otherhalf,wolf2011identifying}, whereas DJ additionally
+requires %
+the same scribal hand and layout to be visible in every selected image.
+To that end, each candidate join was manually examined by an expert Hebrew paleographer who applied paleographical and codicological criteria (as much as possible for an image), including
+handwriting, page layout, and letter size. It was also targeted to discard outdated FGP joins or errors. 
+Both sides of a leaf (a fragment) are usually
+digitized \cite{fgp_platform}, but they may contain different hands or even
+different languages. For this reason, the expert verified that each selected image
+matched its recorded shelfmark and that the selected side carried the relevant
+hand. 
+
+Manual review reduced the candidate set from 100 joins (289 fragments) to
+86 joins (234 fragments). The expert excluded fourteen joins that could not be confirmed as strong joins, removed three images from retained joins, and replaced three selections. 
+Every join in the resulting dataset is therefore a \emph{strong} join (Section~\ref{sec:related}). The shared manuscript origin is based on FGP join records, and the shared scribal hand and layout on the paleographer's review.
+
+ 
+\section{Composition of the Dataset}\label{sec:composition}
+ DJ consists of 86 joins spanning 234 fragments held in ten institutions,
+including the Cambridge University Library, the Jewish Theological
+Seminary, the Bodleian Libraries, and the British Library. 
+Table~\ref{tab:composition} summarizes this composition, and 
+Figure~\ref{fig:distributions} shows the distributions of join size and
+fragments across holding institutions.
+
+\begin{table}[t]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.04}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{llr}
+    \toprule
+    & \textbf{Measure} & \textbf{Value} \\
+    \midrule
+    {\bf Dataset scale} &
+    Join clusters & 86 \\& Fragments & 234 \\
+     & Holding institutions & 10  \\[3pt]
+     \midrule
+    {\bf Fragments per join} & Minimum &
+       2\\
+    &  Mean & 2.7 \\
+    & Median & 2 \\
+    & Maximum & 8  \\[3pt]
+    \midrule
+    {\bf Institutional span} 
+   &  Cross-institution joins & 29 \\ 
+    & Within-institution joins & 32  \\
+  &  Mixed joins & 25 \\ 
+    \bottomrule
+  \end{tabular}
+  \caption{Composition of DJ. The join types are defined in
+Section~\ref{subsec:candidate-clusters}. } 
+\label{tab:composition}
+\end{table}
+
+Beyond this overall scale, writing style, join size, amount of visible text and institutional coverage
+are particularly relevant to retrieval.\footnote{Material and date are not recorded often enough to report.}
+The selected manuscripts are written mainly in Hebrew script but represent
+multiple languages and \textit{script modes}, ranging from relatively square handwriting 
+with mostly separate letters to more cursive ones with ligatures.
+
+Fragment images vary in their preservation state and in their amount of visible text in
+both within- and cross-institution links. The mixed cluster in Figure~\ref{fig:join-types} shows that this variation cannot be explained by
+institution alone, because even two fragments held by the same institution under different
+shelfmarks can differ noticeably in preservation. In addition, the cross- and
+within-institution examples in the same figure show cluster members with different amounts of text. While we illustrate these differences, we do not quantify them in this paper. 
+
+Each join contains between two and eight fragments (mean 2.7, median 2). Because 51
+of the 86 joins are pairs, the distribution is strongly concentrated at the
+smallest possible size of a join.
+Finally, the distribution across institutions reflects both the wider Genizah
+corpus and DJ's sampling design.
+Cambridge University Library, which holds approximately two-thirds of Genizah fragments \cite{posegay2024illustrated}, contributes
+123 of DJ's 234 fragments.
+At the same time, 54 joins connect fragments held by more than one institution. 
+
+ 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_dj_distributions.pdf}
+  \caption{Distributions over DJ. \textbf{Left:}~Join size: 51 of the 86 joins are
+  pairs, concentrating the distribution at the smallest size.
+  \textbf{Right:}~Number of fragments
+  per holding institution.
+  The institutional span of the joins is given in
+  Table~\ref{tab:composition}.}
+  \label{fig:distributions}
+\end{figure}
+ 
+\section{Benchmarking Join Retrieval}\label{sec:benchmark}
+Given a fragment page, a scholar wants to find its likely join partners, so a useful automatic system should place them near the top of a ranked list for the scholar to review.
+Therefore, we frame join finding as a \textit{retrieval problem}. A fragment page used as input is called a \textit{query}. It searches all other pages, excluding itself, and the system ranks them from the most similar to the least similar.
+We use DJ to evaluate a system based on how well it ranks these partners for a given query. In particular, we examine how retrieval performance changes depending on the pages included in the evaluation, denoted as \textit{the evaluated population}, and on whether a query and its partner come from the same institution or from different ones. 
+
+\subsection{Evaluation Protocol}\label{sec:protocol}
+We evaluate join retrieval at the page level.
+Each DJ fragment has one selected page, so the pages represent the fragments.
+The searched set, called the \textit{gallery}, contains only pages from DJ.
+A page is used as a query only if at least one other page from its join is in the gallery. These other pages are the query’s known partners, so each query has at least one known partner (a closed-set setting).
+Any page without such a partner stays in the gallery as a \textit{distractor} (an incorrect option).
+A retrieved page is correct when it belongs to the same join as the query.
+Following~\cite{wolf2011identifying}, pairs that are not recorded as joins are treated as non-relevant results during evaluation,\footnote{We verified against the source records that no known join links fragments from two different DJ clusters.} although some may correspond to joins not yet identified (Section~\ref{sec:newjoins} presents such a join).
+These unrecorded joins can lower the scores.
+We leave evaluation with a larger gallery, and in an open-set setting, for future work. In our main setting, a page must have at least 50 valid connected components (ink regions that pass the filters in Section~\ref{sec:method}) to be included in the gallery, and we vary this threshold in Section~\ref{sec:performance}. Pages below the threshold are removed from the gallery. The gallery and its queries form the \textit{evaluated population}.
+This setting leaves us with a gallery of 215 pages, 9 distractors and 206 evaluable queries from 76 joins. We compute all metrics over these evaluable queries.
+
+\paragraph{}
+To measure how effectively a system shortens a scholar's search, we report several standard retrieval metrics:
+hit@1,
+hit@5, hit@10, MRR, mAP@10, mAP (not truncated), and macroF1@1.
+The hit@$k$ metric indicates whether a
+known join partner appears among the first $k$ results. When $k$ is small, the scholar can verify the top suggestions manually. Mean Reciprocal Rank (MRR) is the average of $1/r_{f}$ over the evaluable queries, where $r_{f}$ is the rank of the
+first known partner in the full ranking list. %
+Because a join can have several partners, we report mAP@10, which rewards placing all known partners early in the top ten results. For a query with a gallery of $N$ pages and $R$ known partners, the average precision at $k$ is calculated as follows:
+$\mathrm{AP@}k = \frac{1}{\min(R,k)}\sum_{r=1}^{k} P(r)\,\mathrm{rel}(r)$,
+where $P(r)$ is the precision at rank $r$ and $\mathrm{rel}(r)$ is 1 if the
+retrieved page at rank $r$ is a known partner, and 0 otherwise. 
+The mAP@10 is the mean of $\mathrm{AP@}10$ over the evaluable queries, and mAP uses the same formula for all other gallery pages ($k=N-1$).
+Because the joins in DJ have at most eight
+fragments, and we exclude the query page itself from its gallery, a query never has more than seven partners to find ($R \le 7$). Therefore, the equation is always normalized by $R$, which means any partner missing from the first ten results will lower the score.
+Finally, to ensure that each join contributes equally to the final score, even though the dataset has an unbalanced distribution of join sizes (Section~\ref{sec:composition}), we also report macroF1@1. To calculate this, for each query, we treat the join of the top result as the query's predicted join, compute the F1 score for each join that has at least
+one query, and average the results.
+
+Fragments of a DJ join are verified to share the same hand, so queries from the same join share a writing style and are each other's partners. Their retrieval scores therefore tend to be correlated, and one hard join can lower the scores of several queries at once. For this reason, standard confidence intervals (CIs) that treat every query as independent do not fit our setting. To account for this, we use a cluster bootstrap method, in which whole joins are resampled with
+replacement 1,000 times~\cite{field2007bootstrapping,miller2024errorbars}, so the intervals reflect variation across joins. We report 95\% bias-corrected and accelerated intervals~\cite{efron1993introduction}, which are suitable because they can be asymmetric for metric scores close to 0 or 100\%.
+Two systems evaluated on the same queries tend to find the same joins either easy or hard. As a result, their separate CIs might overlap even when one system is consistently better. 
+Therefore, when comparing two systems, we compute the per-query difference in
+performance, and then report the CI of this mean difference using the same cluster resampling method.
+
+\subsection{Baselines and Fitting Protocol}\label{sec:method}
+Following previous work (Section~\ref{sec:related}), we provide baselines that use the handwriting of the writer for retrieval. Other cues for finding joins, such as the physical shape of the fragments and matching torn edges, are not used in this paper. The baseline systems learn handwriting representations using BoB's connected-component
+backbone~\cite{gogawale2026bob}. 
+To obtain these representations, pages are preprocessed as in BoB;\footnote{Preprocessing code obtained from the BoB authors on request.}
+each page is
+segmented from the background using GrabCut~\cite{rother2004grabcut} and
+cropped to the largest foreground shape. The cropped image is smoothed with a
+bilateral filter and binarized using Sauvola's method ($k'=0.2$, window about one tenth of the shorter image side, at least 25~pixels)~\cite{sauvola2000adaptive}.
+Then, the median character height is estimated from the connected components of
+this binary image. This value determines a scale factor that sets the median height to
+70~pixels. After resizing, the image is center-cropped and binarized again using Sauvola's method with the same settings.
+
+To stay comparable with BoB, we keep its component extraction unchanged~\cite[Sec.~3.3]{gogawale2026bob}. Only connected components whose area is
+300--3{,}000 ink pixels are kept.
+BoB chose these thresholds by visual
+inspection of the distribution of component sizes. According to it, smaller
+components are mainly noise, ink specks, and binarization artifacts, while larger
+ones are typically ink blobs or partly merged groups of letters. Each kept
+component is scaled so its longer side is 60~pixels and centered in a
+$64\times64$ patch. Components with less than 5\% ink inside their bounding box or
+less than 2\% ink in the patch are dropped. Pages containing fewer than a minimum
+number of kept components are excluded. BoB uses a minimum of 200, and we
+report results for several values (Section~\ref{sec:performance}).
+
+Next, the kept components are encoded as 128-dimensional vectors by a convolutional
+sparse autoencoder.
+These learned component features are then aggregated into
+page-level representations. To that end, both baselines use %
+a vocabulary of $k$ centroids
+(called a codebook for VLAD), but they build it differently. BoB builds an adaptive vocabulary for each page, while
+VLAD uses one global codebook~\cite{jegou2010aggregating}.
+BoB clusters each page
+into $k$ centroids using $k$-means and compares these sets by symmetric Chamfer distance. This
+page-local $k$-means is part of representation construction; it does not fit a
+corpus-level codebook. VLAD instead aggregates the same vectors with a global
+codebook of $k$ centroids; each page's representation stores how its components differ from each centroid in the order of that codebook, and those page descriptors are compared by cosine
+similarity. In
+the main setting, BoB uses $k=20$, as in its original paper, while VLAD uses
+$k=64$. We report two VLAD variants: the codebook is fitted either on DJ
+itself (in-corpus) or on 500 Genizah pages, distinct from DJ's pages %
+(codebook external).
+
+Following BoB~\cite{gogawale2026bob}, the autoencoder is shared for both systems and trained without using join labels to reconstruct components from the gallery pages of DJ. As a result, this setting measures retrieval within a fixed indexed set and not generalization to unseen fragment images. Also, BoB's published results use an earlier release and a different gallery, so a
+direct comparison of scores would hide differences in method and protocol. We
+therefore rerun BoB under the same setting and not quote its published
+results.\footnote{Where our numbers differ, the cause
+may be due to the protocol, the release, or our re-implementation.}
+
+\subsection{Results}\label{sec:performance}
+
+Under the main setting, both VLAD variants place known join partners earlier in
+the candidate join list than BoB. 
+A known join partner appears first for 61.7\% of queries
+with the external codebook and 66\% with the in-corpus one, compared to
+48.5\% for BoB.\footnote{On the same queries, VLAD minus BoB in hit@1 is $+17.5$
+percentage points with the in-corpus codebook (95\% CI [10.7, 23.8]).} 
+The same pattern also holds
+on macroF1@1, which weights every join equally. %
+With each VLAD codebook, a partner appears in the ten-result
+shortlist for about four queries in five.
+A random order of the candidates (Random ranking) does this for fewer than
+one query in ten.
+Table~\ref{tab:perf-global}
+reports the retrieval metrics. %
+Matching both the vocabulary size and the representation size at $k=20$ keeps the same order, so the larger VLAD codebook does not explain the gap.
+Using this same shared codebook ($k = 20$), we also tested a bag-of-words aggregation (BoW~\cite{shekhar-BoW}) that counts assignments per centroid instead of storing the differences, as VLAD does. With cosine similarity, hit@1 is 24.8\% for the in-corpus codebook and 22.3\% for the external one, below BoB's 48.5\%.
+This suggests the shared codebook is not enough, and the way VLAD summarizes the components matters.
+We did not test VLAD with a Chamfer-like comparison, so we cannot fully separate the aggregation effect from that of the similarity measure.
+
+\begin{table}[t]
+\centering
+\caption{Page-level retrieval on DJ (values in \%) under the closed-set
+setting, using GrabCut--Sauvola binarization and a minimum of 50 valid
+connected components (206 queries from 76 joins).
+\textit{Baseline:} Random ranking shows the expected score of uniform random ranking (same queries). 
+For BoB, $k$ counts centroids fitted
+separately on every page, and for VLAD it counts centroids shared across the
+corpus. %
+}
+\label{tab:perf-global}
+{\small\setlength{\tabcolsep}{3.2pt}%
+\begin{tabular}{llrrrrrrrr}
+\toprule
+Method & Codebook & $k$ & Hit@1 & Hit@5 & Hit@10 & MRR & mAP@10 & mAP & MacroF1@1 \\
+\midrule
+Random ranking & -- & -- & 1.0 & 5.0 & 9.7 & 4.8 & 1.4 & 3.3 & 0.7 \\
+\midrule
+BoB {\scriptsize{(Chamfer) ~\cite{gogawale2026bob}}} & page-local & 20
+  & 48.5 & 61.7 & 68.0 & 55.1 & 42.7 & 44.7 & 44.8 \\
+VLAD & shared, in-corpus & 20 & 60.2 & 70.4 & 76.7 & 65.0 & 50.7 & 52.6 & 51.6 \\
+VLAD & shared, external & 20 & 55.8 & 73.3 & 79.1 & 63.2 & 49.8 & 51.9 & 50.3 \\
+\midrule
+VLAD & shared, in-corpus & 64
+  & \textbf{66.0} & 75.2 & \textbf{81.1} & \textbf{71.2}
+  & \textbf{56.9} & \textbf{59.0} & \textbf{59.4} \\
+VLAD & shared, external & 64
+  & 61.7 & \textbf{76.2} & 80.1 & 67.7 & 52.2 & 54.5 & 54.1 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{table}[t!]
+\centering
+\caption{Effect of the minimum connected-component threshold on BoB's
+evaluation population and hit@1 (\%). In each row, only the pages with at least the given minimum number of components are kept. BoB's autoencoder is trained in two ways. In the rightmost column, it is trained once only on the pages of the \enquote{10-component} row, then used unchanged for each row, so only the evaluated pages differ and not the learned features. In the second rightmost column, it is re-trained on the pages kept in that row.
+Brackets give the 95\% CI of each score.} 
+
+\label{tab:component-threshold}
+{\small
+\begin{tabular}{rrrrr}
+\toprule
+ & & & \multicolumn{2}{c}{BoB, hit@1 (\%), autoencoder trained on} \\
+\cmidrule(lr){4-5}
+\shortstack[r]{Minimum\\components} & \shortstack[r]{Gallery\\pages} & Queries
+  & \shortstack[c]{the row's\\own pages} & \shortstack[c]{the 10-component\\pages} \\
+\midrule
+10  & 230 & 228 & 45.2 \scriptsize{[34.9, 54.9]} & 45.2 \scriptsize{[34.9, 54.9]} \\
+50  & 215 & 206 & 48.5  \scriptsize{[39.2, 58.7]} & 50.0  \scriptsize{[39.3, 60.6]} \\
+200 & 92  & 70  & 91.4  \scriptsize{[77.5, 97.4]} & 87.1  \scriptsize{[70.1, 95.4]} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+\paragraph{}
+Pages with little surviving ink are often those for which scholars most need assistance, yet they also produce few connected components and may be excluded before retrieval begins. 
+In contrast, component-rich pages give these systems more examples of the same letter shapes to build a page representation from. Table~\ref{tab:component-threshold} shows how raising the minimum component count shrinks the evaluated population while hit@1 rises. At the strict threshold of 200 components, only 70 queries remain and BoB
+reaches 91.4\% hit@1. 
+To separate the effect of the evaluated population from the effect of
+retraining, we also score each row with a fixed autoencoder, which was trained on the
+10-component pages. In that case, hit@1 still rises from 45.2\% to 87.1\%, so most of the rise comes from the
+evaluated population and not from retraining the autoencoder.
+Therefore, a score on the DJ benchmark is interpretable only together with
+its threshold and evaluated population, and systems should be compared on the
+same population. The sensitivity to the evaluated population is unsurprising given the diversity of Genizah fragments. No single representation is likely to perform equally well across the entire collection. A method that performs well on a particular class of fragments can nevertheless be useful, directly assisting scholars, by suggesting candidate joins among those fragments. Once such candidates are reviewed and confirmed, they can be used to expand the set of known joins available for developing and evaluating methods on more challenging cases. Because DJ does not provide preservation labels, the number of components may reflect image quality, page content, and the behavior of the processing pipeline.
+
+\begin{table}[t!]
+\centering
+\caption{The hit@1 (\%) scores by institutional pair type, under the main setting of
+Table~\ref{tab:perf-global}. Of the 206 queries, 61 have only within-institution partners, 75 only cross-institution, and 70 have both and contribute to both evaluations (131 within-institution queries; 145 cross-institution queries). The final column reports the difference between the cross-institution and within-institution hit@1 scores (cross minus within, in percentage points), computed before rounding. Scores are conditional and not a decomposition of overall hit@1.}
+\label{tab:institution}
+{\small
+\begin{tabular}{lrrr}
+\toprule
+Method & Within institution & Cross institution & Cross $-$ within \\
+\midrule
+BoB {\scriptsize{(Chamfer) ~\cite{gogawale2026bob}}} & 46.6 & 37.2 & $-9.3$ \\
+VLAD (in-corpus codebook) & \textbf{67.2} & \textbf{51.0} & $-16.1$ \\
+VLAD (external codebook) & 59.5 & 46.9 & $-12.6$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{}
+Cross-institution joins are an important test for retrieval methods. Their fragments are spread across institutions and collections, and often photographed and preserved under different conditions, so a useful method needs to rely on features of the manuscript itself, such as the hand. In contrast, within-institution pairs may also share imaging conditions that are not only related to the hand, making this the comparison we examine next. 
+A mixed join includes both link types, so a known same-institution partner and a known cross-institution partner would both count as correct. 
+To keep the two cases separated, we evaluate within- and cross-institution pairs separately.
+In the within-institution case, only known partners from the same institution count as correct, while known partners from other institutions are removed from the ranking (and vice versa for the cross-institution test). Each evaluation then tests only one type of retrieval.
+
+As Table~\ref{tab:institution} shows, all three methods perform worse across institutions (last column). Comparing the two systems within each pair
+type, VLAD with each codebook scores higher than BoB both within institutions %
+and across them. 
+In all four paired comparisons on the same queries, VLAD performs better than BoB; the confidence interval of the 
+VLAD-minus-BoB difference is above zero, with the smallest
+difference is for the external codebook across institutions.\footnote{On the same
+queries, the hit@1 differences (VLAD minus BoB), in percentage points, with 95\% CI:
+in-corpus: within $+20.6$ [11.5, 32.0]; across $+13.8$ [5.7, 22.6]; external: within $+13.0$ [4.4, 21.6]; across $+9.7$ [2.3, 18.3].} 
+
+The lower cross-institution scores in DJ do not appear to be explained by the number of available partners, because on average, cross-institution queries have more available partners than within-institution queries (1.9 vs 1.3). Those lower scores 
+might reflect imaging and preservation differences, or other properties of cross joins that our current evaluation does not control. %
+DJ's per-fragment institution labels and images make it possible to analyze these factors in future work.
+
+
+
+
+\section{A Newly Identified Join}\label{sec:newjoins}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=\linewidth]{fig_joinA_plate.pdf}
+  \caption{
+A newly identified and expert-verified join pair. \textbf{Left:} Ms. ENA 3045.11 from the Adler collection at the Jewish Theological Seminary (JTS) in New York (shown by courtesy of The Jewish Theological Seminary). \textbf{Right:} Ms. III.B.249 from the Alliance Israélite Universelle (AIU) in Paris (from the collections of Alliance Israelite Universelle (Paris), The National Library of Israel). Both fragments are displayed at the same physical scale, which was reconstructed using the measuring reference on each image.}
+  \label{fig:new-strong-join-scaled-by-plate}
+
+\end{figure}
+DJ records known, verified strong joins, so it can measure whether a proposed
+system recovers joins scholars have already established. The end goal, however,
+is to discover new joins. We close with one such join,\footnote{Not recorded as a join in FGP at the time of
+checking (13 August 2026), and not part of the DJ dataset.} a pair suggested by a
+handwriting-similarity search %
+and confirmed by expert inspection.\footnote{This was a learned similarity search over roughly
+6,000 Genizah fragments, outside DJ's fragments, developed by the authors and distinct from
+the reference systems of Section~\ref{sec:benchmark}. Nothing below depends on
+it.}
+That search was filtered to include likely join candidates and yielded 79 cross-institution candidate groups ranked by cohesion. We manually reviewed it
+and the pair discussed here is the 29th entry.\footnote{The ranking shows the size of the
+search, not the system's accuracy. We make no claim about the entries we did
+not reach, or those we read past.}
+
+The pair is Ms. ENA 3045.11, a single paper leaf from the Adler collection at the Jewish Theological Seminary (JTS) in New York, and Ms. III.B.249, a fragment of four leaves held at the Alliance Israélite Universelle (AIU) in Paris (Figure~\ref{fig:new-strong-join-scaled-by-plate}).
+Their written areas match in
+width. On the AIU leaf the written area is
+$13.0$--$13.3$\,cm wide (based on the ruler visible in the full image), and 
+for the JTS leaf, the Danzig catalog
+records $13.2$\,cm. 
+Their heights cannot be compared directly, since the JTS leaf has lost much of its upper half.
+An expert Hebrew paleographer found them to be written by the same hand and to have the same page layout. %
+The catalogs identify both fragments as belonging to Joseph Karo's \emph{Shul\d{h}an `Arukh} with commentary, at near-adjacent points, with the JTS leaf covering sections 586--588 of
+\emph{Ora\d{h} \d{H}ayyim} and the AIU leaf resuming at section 590.\footnote{Danzig and Lieberman catalogs (JTS); Schwab and Yad Harav Herzog catalogs (AIU), sourced from \href{https://fgp.genizah.org/FgpFrames.aspx?mode=home}{FGP}.}
+
+ 
+ 
+
+ 
+\section{Limitations and Future Work}\label{sec:limitations}
+
+The main bottleneck of our DJ dataset is the manual expert verification work needed for strong joins, which limited the number of clusters we sampled. 
+The manual strong join review relies on a single Hebrew expert paleographer, so we cannot report inter-annotator agreement on it.
+However, it was based on already existing scholarly work that identifies each candidate cluster as a join. 
+Our dataset of strong joins is small, which limits the
+statistical power of the reported metrics. To address this, we compare the systems with paired differences on the same queries and report bootstrap CIs that resample whole joins (Section~\ref{sec:protocol}). 
+In future work, we plan to release a larger set that includes other types of joins beyond strong joins and potentially the remaining unreviewed clusters as a \enquote{silver} set.
+
+Another limitation is that DJ is evaluated as a closed set and on a small gallery (Section~\ref{sec:protocol}). On the one hand, only the
+reviewed selected fragments are in the gallery, so that partner fragments that are outside DJ are not considered as errors. 
+On the other hand, if
+two fragments in different DJ joins are in fact an unrecorded join, our evaluation counts them as errors. 
+Because each cluster is a connected group of recorded links (Section~\ref{subsec:candidate-clusters}), fragments in one DJ cluster are not linked to other DJ clusters; it affects only joins within DJ that FGP does not record. Evaluating on a larger gallery with many more distractor pages, and in an open-set setting, which is closer to real join discovery, remains for future work.
+
+The baselines inherit BoB's backbone encoder, pipeline and preprocessing, and with them its limitations. %
+ The minimum valid component-count filter changes which pages are evaluated and through them the systems' performance (Section~\ref{sec:performance}). Other preprocessing steps that we do not control might have the same effect. For example, binarization quality determines how many connected components remain, and the component-area thresholds are in absolute pixels, so they
+depend on a successful letter-height normalization. Per page, a median of 37\%
+of the ink pixels (IQR 23--57\%) falls outside the area range, and manual 
+inspection of sample pages suggests that the removed components sometimes include whole letters or groups of touching letters. Repeating the evaluation with a wider area range would test whether these components carry useful information about the hand. Thus, results on DJ should
+be interpreted together with the preprocessing steps that produced them.
+Finally, the shared backbone encoder is trained (without join labels) on the same DJ pages we test their retrieval. So, the encoder already saw these images. Therefore, the reported scores may be higher than they would be on unseen pages. The natural next step is training on fragments and libraries outside DJ to test if the representations transfer.  
+
+\section{Conclusion}\label{sec:conclusion}
+In this work, we introduced DJ, an open benchmark of 86 expert-verified strong Genizah joins from ten institutions, with an evaluation protocol that separates
+within-institution and cross-institution retrieval. Our baseline results suggest that cross-institution retrieval is harder. Finally, our newly
+identified join illustrates how retrieval can help scholars find unrecorded
+joins, and DJ provides a shared benchmark for comparing future methods.
+
+ 
+
+
+\section*{Data and Code Availability}\label{sec:availability} %
+
+The labels and metadata are released under CC BY-NC 4.0 and  
+are available at \url{https://github.com/TAU-CH/midrash_DJ}.
+Fragment images are released by courtesy of each holding institution and
+follow its conditions. For example, British Library images are limited to
+2,000 pixels on the long edge, and Bodleian Libraries fragments are given as
+links to the library's own images.
+For each institution, the dataset lists the required credit line and the
+fragments it covers.
+These conditions may cause differences from the reported results in this paper.
+
+\section*{Ethics and Rights}
+The joins underlying DJ are the product of generations of Genizah
+scholars, as aggregated by \href{https://fjms.genizah.org/}{Friedberg Genizah
+Project (FGP) research platform}. 
+The scholarly attributions behind each join remain in FGP. 
+All material is medieval to early modern and concerns no living person (other than attributions). %
+
+\section*{Acknowledgments}
+We are grateful to the Friedberg Genizah Project (FGP) and Dr.\@ Roni Shweka for their contribution to the construction of the dataset. 
+This research was funded in part by the European Union as part of \enquote{MiDRASH} [\url{https://www.midrash.eu}] (ERC project no.\@ 101071829, with 
+principal investigators: Nachum Dershowitz, Tel Aviv University; Judith Olszowy-Schlanger, EPHE-PSL; Avi Shmidman, Bar-Ilan University; and Daniel Stökl Ben Ezra, EPHE-PSL).
+Views and opinions expressed are, however, those of the authors only and do not necessarily reflect those of the European Union or the European Research Council Executive Agency. Neither the European Union nor the granting authority can be held responsible for them. 
+
+\printbibliography
+ 
+
+\end{document}

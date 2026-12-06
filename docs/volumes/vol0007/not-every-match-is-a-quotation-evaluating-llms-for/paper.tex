@@ -1,0 +1,308 @@
+% CHR 2027 camera-ready version (submission 167). Compile with XeLaTeX + Biber.
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+
+\title{Not Every Match Is a Quotation: Evaluating LLMs for Quotation Detection in Literary Reception}
+\author[1]{Erik Ketzan}[
+  orcid=0000-0003-0264-2157
+]
+\author[2]{Irina Torde}[
+  orcid=0009-0005-1440-1854
+]
+\affiliation{1}{Department of Digital Humanities, King's College London, London, United Kingdom}
+\affiliation{2}{Faculty of Philology, University of Belgrade, Belgrade, Serbia}
+
+\keywords[eng]{quotation detection, text reuse, generative language models, literary reception, Thomas Pynchon}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2155}
+\pageend{2167}
+\paperorder{111}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/drIt0a1m9i8T}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Which passages of a literary text do scholars quote most? Answering this at scale requires a reliable list of every quotation that each scholarly article makes. In this paper, we evaluate methods for detecting marked direct quotations of five words or more from American novelist Thomas Pynchon's fiction. Using a human-annotated gold standard of sixteen openly licensed (CC BY) articles, we compare two established text re-use methods (Quid and text-matcher), a quotation-mark heuristic, an open-weights LLM (gemma4:26b-mlx) and a commercial frontier LLM (claude-fable-5). On twelve held-out articles containing 367 quotations, the frontier LLM performed best (detection precision 0.973, recall 0.978, end-to-end F1 0.958 when correct source attribution was also required). Quid detected nearly as many quotations (recall 0.946), but roughly two-thirds of its 1,012 proposals were false positives; many were ordinary phrases in the scholars' own prose that also occur in Pynchon's texts. We also report evidence that Quid's precision declines as the corpus of fiction being searched grows, and discuss how copyright limits the sharing of source texts in quotation detection research.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Literary scholars quote literary texts in the process of interpretation, and identifying these scholarly quotations computationally can reveal new knowledge: the most frequently cited passages in a text, passages which scholars have overlooked (and thus potential research gaps), and how the diachronic change of such quotations might uncover how scholars of different time periods find interpretive value in different textual locations. Which passages of Shakespeare's plays do scholars quote and comment on the most, for example? Effective methods exist for this computational task, from the text-matcher script of Reeve, Terlunen and Eckert to Arnold and Jäschke's Quid and its extensions (Section~\ref{sec:related-work}), and they have achieved substantial results. As an example of what such methods make visible, Eckert and Terlunen, applying the text-matcher Python script to George Eliot's \textit{Middlemarch} and a large corpus of scholarly reception, found that most scholars quote from just a few of \textit{Middlemarch}'s eighty-six chapters \cite[pp. 566–67]{eckert2024whatwequote}.
+
+Such text re-use methods have known limitations for scholarly quotation identification. Primarily, the shorter the quotation, the less reliably it can be detected in the original text, because the shorter the n-gram, the more likely it is to appear by chance in any literary corpus. Suppose a scholarly article about the novels of contemporary author Thomas Pynchon contains the phrase ``in a manner of speaking'' in the body of its own commentary, not as a literary quotation. If this common English phrase happens to occur in Pynchon's fiction, the text re-use method would detect the phrase in the scholarly text, confirm that ``in a manner of speaking'' also occurs in a Pynchon novel, and return a false positive: a Pynchon quotation that was never actually quoted. Arnold and Jäschke mitigate this in two ways. First, they set an n-gram length threshold, proposing that ``quotations of a length of five words or more, can be identified using text reuse detection methods'' \cite[p. 1]{arnold2023short}, citing \cite{arnold2021lotte}. Then, below that threshold, they route quotations to a separate fine-tuned pipeline (Section~\ref{sec:related-work}) \cite{arnold2023short}. We therefore adopt the same five-word minimum: every quotation we annotate and evaluate is a marked direct quotation of at least five words (Section~\ref{sec:sample-gold}), the range in which text re-use detection has been considered reliable. Detecting shorter quotations presents a distinct challenge and falls outside the scope of this study.
+
+This paper investigates whether increasingly capable large language models (LLMs), which read context rather than match strings, can overcome these limitations. We evaluate one open-weights LLM (\texttt{gemma4:26b-mlx}) and one commercial frontier LLM (\texttt{claude-fable-5}), together with hybrid methods combining each with Quid, text-matcher, and a new quotation-mark heuristic, on a gold standard of scholarly quotations built by exhaustive human annotation, with five of the sixteen sampled articles independently double-annotated (Section~\ref{sec:methodology}). Our sample is drawn from the Open Pynchon Reception Corpus (OPRC), a corpus of CC BY scholarship on Pynchon \cite{ketzan2026oprc}, and its quotations are searched against Pynchon's nine novels and six short stories, as a methodological step toward a planned study of the scholarly reception of Pynchon. 
+
+Why is Pynchon chosen as a test case for this method? Pynchon could plausibly be the most studied living author in the English language; Ketzan reports the existence of over 2,500 Pynchon studies (including 84 monographs, 1,234 articles, 915 book chapters and sections, and 300 reviews \textit{of} Pynchon studies), ``a staggering amount of scholarship and discourse on a living author’s texts: 53,805 pages of more-or-less academic commentary on Pynchon'' \cite[p. 5]{ketzan2025bibliometric}. This exceptional amount of scholarly reception motivates us to apply scholarly quotation detection methods to Pynchon studies.
+
+On a held-out set of 367 annotated quotations from twelve scholarly articles (Section~\ref{sec:results}), the two text re-use methods show opposite precision–recall trade-offs. Quid recovers nearly every genuine quotation, but about two-thirds of its proposals are false positives. In its default configuration, text-matcher returns mostly genuine quotations but recovers only about one fifth of the gold-standard quotations. The frontier LLM outperforms both text re-use methods (detection F1 0.976, compared with 0.503 for Quid) and achieves a higher F1 than Quid on all twelve test articles. The difference is primarily one of precision: both methods recover more than 94\% of the annotated quotations, but Quid returns 1,012 proposals to the LLM's 369, burying genuine quotations among false positives. Most of Quid's false positives are phrases from the scholars' own prose, typically 5-grams that also occur somewhere in Pynchon's fiction. None of the eleven evaluated hybrid combinations outperforms the frontier LLM alone. The open-weights LLM achieves high precision but recovers fewer than two-thirds of the quotations; producing usable output from it also required considerable harness engineering (Section~\ref{sec:detection-methods}).
+
+Beyond raw performance, we show why text re-use methods fail at this task and why established safeguards do not prevent these errors. False positives increase with the size of the primary corpus: Arnold and Jäschke's published results already show Quid's precision declining as the corpus being searched grows, and precision falls still further applied to the larger corpus of Pynchon's collected fiction (1.8 million word tokens; Section~\ref{sec:text-reuse-failure}). These errors are not confined to short n-grams. In one sampled case, the ordinary scholarly phrase ``that would not be out of place in'' produces an eight-word match with Pynchon's \textit{Bleeding Edge}, calling the five-word reliability threshold into question. Verbatim matches also occur where the scholar is not quoting Pynchon. Scholars often use lines from fiction in article titles, so reference lists contain Pynchon wording within cited titles that text re-use methods classify as quotation. In each case, the matched string alone cannot establish whether the passage functions as a quotation; that determination requires article-level context, which an LLM can evaluate but a string matcher cannot. We also discuss the copyright and licensing constraints facing large-scale quotation studies.
+
+Why does improving scholarly quotation detection matter for the humanities? Despite substantial progress in open access, digital archives, and persistent identifiers such as DOIs, scholarly quotations from literary works remain largely unlinked to their source passages. Linking quotations to those passages would enable close and distant reading of quotation patterns across individual works and larger literary corpora, opening new perspectives on literary reception. This paper's methodological evaluation lays the groundwork for a forthcoming study of quotation across approximately 1,000 Pynchon studies.
+
+\section{Related work}
+\label{sec:related-work}
+
+Text re-use detection has supported studies of reprinting, intertextuality and influence across historical corpora \cite[e.g.][]{buchler2014tracer,coffee2013tesserae,smith2013infectious}. On scholarly quotation detection, the two closest methods are text-matcher \cite{reeve2020textmatcher}, applied in the \textit{Middlemarch} reception study \cite{eckert2024whatwequote}, and Quid (formerly called Lotte) by Arnold and Jäschke \cite{arnold2021lotte}, which also matches when a scholar quotes out of order, elides, or slightly misquotes. We evaluate both: text-matcher in the two configurations its own literature uses, and Quid as our primary lexical baseline, the method against which our predeclared contrast is drawn (Section~\ref{sec:detection-methods}).\footnote{Arnold and Jäschke's evaluation also records a limitation that bears directly on our design. Their gold standard annotates only ``clearly marked quotations, that is, with quotation marks'' \cite[p. 58]{arnold2021lotte}, so quotations set off by typography alone — block quotations, a routine scholarly practice — are absent from their gold, but included in our study's evaluation. Because the annotation designs differ, the precision reported below for either lexical baseline should not be read as contradicting theirs.}
+
+Arnold and Jäschke later developed ProQuo and ProQuoLM to address the harder problem of quotations \textit{shorter} than five words, through a fine-tuned classifier rather than a generative model \cite{arnold2023short}. Arnold, Jäschke and Kraut \cite{arnold2025indirect} extend this work to paraphrase and summary, and identify direct LLM prompting as an avenue for future research — precisely the approach tested here.\footnote{We do not evaluate ProQuo or ProQuoLM, as they were developed and evaluated for quotations below the five-word boundary, whereas every quotation in our sample contains at least five words (Section~\ref{sec:sample-gold}). Our findings nevertheless suggest that LLMs warrant evaluation below this threshold. The language-model memorization literature also questions the five-word boundary; five-word matches are too short to separate memorization from coincidence, and the extraction literature instead requires matches of roughly 50 tokens \cite{cooper2026whackamole,cooper2025extracting}.} A recent book-length study of the scholarly reception of von Droste-Hülshoff's \textit{Die Judenbuche} and von Kleist's \textit{Michael Kohlhaas} detects quotations with ``ProQuoLM… for one to four words and Quid for longer quotations from five words'' \cite[p. 20]{kraut2026schluesselstellen} and bases its literary analysis on the resulting automatically detected quotation sets.
+
+A related benchmark, RELiC (``Retrieving Evidence for Literary Claims''), tests retrieval rather than detection. Each RELiC item presents a passage of literary criticism in which one quotation has been removed; the system is told which novel contains the quotation and must retrieve the missing passage \cite{thai2022relic}. A later reformulation supplies a long-context language model with the entire novel and asks it to perform the same retrieval task \cite{thai2025literary}. RELiC therefore takes as given two facts that our methods must establish: that a quotation is present, and which work it comes from. By contrast, our task begins with a complete article and turns on a question that RELiC does not pose—whether a passage functions as a quotation at all. Related work beyond scholarly discourse includes Walsh's study of quotations from James Baldwin's writings circulated on social media during the 2014--15 \#BlackLivesMatter protests \cite{walsh2018tweets}.
+
+\section{Methodology}
+\label{sec:methodology}
+
+\subsection{Corpora}
+\label{sec:corpora}
+
+Our scholarly studies corpus, the Open Pynchon Reception Corpus \cite{ketzan2026oprc}, is a collection of 52 CC BY licensed Pynchon studies: 46 articles from \textit{Orbit: A Journal of American Literature}, five from other journals, and one monograph (597,608 word tokens total). Articles are processed in full, including their notes and reference lists, and these reference lists will have implications for the results (Section~\ref{sec:text-reuse-failure}). 
+
+The primary text corpus comprises .txt versions of Pynchon's nine novels and six short stories from 1959 to 2025, collected by the first author following the terms of the United Kingdom's Text and Data Mining exception, which allows for noncommercial text and data mining of copyright-protected works for scientific research where the access is lawful and the works are not subsequently shared \cite{uksi2014tdm,ipo2014exceptions}. To meet the standard of ``lawful access'', the first author purchased physical copies and e-books of the texts, OCR-ed them, and post-processed the .txt files for OCR errors. This corpus of primary texts cannot be shared, which poses a challenge for experiment replication. Arnold and Jäschke have recently proposed technical means to openly share annotations of copyrighted texts \cite{arnold2026sharing}. We take a simpler step in the same spirit: our released evaluation files contain no Pynchon text — every annotation and prediction is reduced to exact character offsets into the openly licensed articles, with source works and chapters cited by label alone — so detection results can be audited and re-scored without the primary texts.
+
+\subsection{Sample and annotated gold}
+\label{sec:sample-gold}
+
+As a sample we selected sixteen CC BY Pynchon studies articles: four for the development set and twelve for the held-out test set, stratified by publication venue and period. The sample size was a pragmatic decision based on the resources available for the project.
+
+An in-scope scholarly quotation string is a marked direct quotation of at least five words from Pynchon's fiction, following Arnold and Jäschke's division between long and short quotations \cite{arnold2023short}. Quotation marks and typographically distinct block quotations count as marked, and titles, scare quotes, quotations of critics or other writers, and quotations from Pynchon's nonfiction are excluded, as are summary, paraphrase, and allusion. Both annotators worked from a written annotation manual, released with our materials (Data availability), which sets out these scope rules, specifies each label to be recorded (source work, chapter or episode, quotation form, and the scholar's alterations), and instructs annotators to treat automatic suggestions as aids to be checked rather than answers, and to consult the published PDF of the scholarly article wherever the plain text leaves unclear whether wording is marked as a quotation.
+
+Based on these criteria, the gold standard was then built in four steps. First, a quotation-mark extractor (later evaluated as a baseline, Section~\ref{sec:detection-methods}) extracted every quotation-marked span from each article as a candidate list. Second, the first author read each of the sixteen articles in full, confirming or rejecting every quotation candidate through a purpose-built web interface, and adding quotations the script had missed: mainly block quotations, which carry no quotation marks. Third, each accepted quotation was labelled, aided by the annotation platform, with its exact Pynchon text, chapter or episode, typographic form, and any alterations the scholar made. Fourth, the second author, as second annotator, repeated the process independently on five of the sixteen articles, working from untouched templates: the same full read, the same confirm-or-reject decisions, the same labels, without knowledge of the first author's annotations.
+
+Disagreements between the two annotators were adjudicated only after their agreement had been measured and preserved. At a 0.5 span-overlap threshold, inter-annotator agreement was near-perfect (macro span F1 0.999; Cohen's \(\kappa\) 0.989 for scope decisions), with complete agreement on source and locus. High agreement is expected here rather than impressive, as the annotation web interface and script suggested the source of most quotations, and the five-word scope rule excludes many judgement-heavy textual categories (such as short paraphrase by a scholar). Neither annotator opened a test article until every method was frozen, and neither consulted predictions from Quid, text-matcher or either LLM during annotation. Every suggestion from the locator—our deterministic script for finding a candidate's best-matching work and chapter in Pynchon's texts (Section~\ref{sec:detection-methods})—was verified by an annotator, and unresolved cases were investigated manually. The gold-standard source assignments were therefore not limited to matches found by the locator.\footnote{After measuring agreement, we audited locator-confirmed proposals that had no gold match. The held-out audit included a random sample of 40 of the 209 short unmatched candidates. We identified one omitted quotation and added it before final scoring.}
+
+\subsection{Scholarly quotation detection methods}
+\label{sec:detection-methods}
+
+Using the gold-standard quotations and source assignments, we evaluate two text re-use methods, a new quotation-mark heuristic and two LLMs (Figure~\ref{fig:pipeline}). Every proposal passes through the same deterministic locator, so differences in verification procedure do not confound the comparison. We froze the evaluation protocol before examining the held-out test articles. The study also uses supporting infrastructure that is not part of the method comparison: the annotation interface (Section~\ref{sec:sample-gold}), the shared locator and the scoring code. All three are released for inspection (Data availability).
+
+\textbf{Quotation-mark heuristic.} A rule-based extractor returns spans of 5+ words inside paired quotation marks.\footnote{Curly double, straight double, or curly single marks; straight single marks, which must be distinguished from apostrophes, are handled by a deliberately conservative rule.} This method cannot recognize block quotations.
+
+\textbf{Quid.} Quid 2.6.7, our primary lexical baseline, identifies text re-use between each scholarly article and Pynchon's texts, proposing matching spans as candidate quotations.
+
+\textbf{text-matcher.} A second text re-use method, which we run in two published configurations: the library defaults used in \cite{eckert2024whatwequote} and the looser settings from the authors' evaluation notebook \texttt{evaluation-metrics-notebook.ipynb} at \url{https://github.com/lit-mod-viz/middlemarch-critical-histories}. Neither was tuned on our data.\footnote{We preserve the method's source-order constraint and stopword trimming; scoring tolerates the resulting trimmed span boundaries.}
+
+\textbf{LLMs.} An LLM reads the complete article body, the frozen task definition, and the list of eligible Pynchon works, and returns, in a fixed output schema, the quotations of Pynchon it finds in the article, each optionally labelled with the specific Pynchon work. Because generative models do not reliably reproduce exact strings, returned spans are fuzzily re-aligned to article offsets and alignment failures recorded as method errors rather than silently repaired.
+
+The LLMs are a commercial model accessed by API (Anthropic \texttt{claude-fable-5}) and an open-weights model run locally under Ollama (\texttt{gemma4:26b-mlx}, 26B parameters, MLX build); exact versions, inference dates, context windows and decoding parameters were frozen before any test article was opened. Both LLMs receive the same prompt, the same schema and the same task. \texttt{claude-fable-5} returned valid structured output on the first attempt. At list API prices, running the frontier LLM cost about US\$0.55 per article (roughly US\$7 for the twelve test articles). Running \texttt{gemma4:26b-mlx} resulted in numerous failed runs and a considerable amount of bug fixing in the harness. Thus in our experiment, an open-weights LLM was monetarily free, but not free in terms of research-team resources.\footnote{Only one of the sixteen frozen open-weights runs produced natively valid structured output; a deterministic recovery procedure parsed the remaining fifteen. For reasons we could not determine, the model also performed worse when kept resident in memory than when freshly loaded (detection F1 0.680 versus 0.804); we report the sustained-warm results.}
+
+\textbf{Hybrids.} We also report eleven hybrids combining the methods above (Table~\ref{tab:systems}; Section~\ref{sec:discussion}), formed in two ways: a \textit{union} keeps every span that either partner proposes (raising recall); an \textit{agreement} keeps only the spans both propose (raising precision). One hybrid contains no LLM at all; this control shows whether gains come from the language model or merely from combining methods. When overlapping proposals are merged, a shorter quotation nested inside a longer one is kept as its own item.\footnote{Deleting nested spans removed two development-set quotations re-quoted from within earlier block quotations. The corrected rule was frozen before testing and raised recall in seven combinations without lowering it in any.}
+
+The shared locator confirms a candidate only if its wording closely matches a passage in Pynchon, and records the best-matching work and chapter.\footnote{The locator ignores typographic variation and requires at least 75\% similarity, a threshold set on development data alone and left unchanged for the held-out run. Where a second location scores nearly as well (within 0.02), it keeps both: when Pynchon repeats language, the ambiguity is recorded rather than silently resolved.}
+
+Predictions are paired one-to-one with gold quotations, so that no prediction is credited twice.\footnote{Pairing uses bipartite matching at a token-similarity threshold of 0.60, selected on development data, which prevents duplicate or sprawling predictions from receiving credit against multiple gold quotations. Confidence intervals resample at article level because quotations within an article are not independent. These scores are not directly comparable with the published evaluation of Quid (then called Lotte), which awards partial credit from character overlap \cite{arnold2021lotte}.} Detection asks whether a method found the quotation in the article; end-to-end asks whether the confirmed, source-attributed record that leaves the pipeline is correct. Detection metrics accordingly score in-scope method outputs before source verification, while end-to-end F1 scores only candidates subsequently confirmed by the locator.\footnote{A proposal shorter than five words is out of scope by definition (Section~\ref{sec:sample-gold}): no gold span exists for it to match, so it is set aside from scoring rather than counted as a false positive. Where a method emits such proposals in quantity, we report the count (Section~\ref{sec:text-reuse-failure}).}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{images/pipeline_figure.pdf}
+  \caption{The detection-and-verification pipeline: four method families read each article in parallel, none trusted as source arbiter; every proposal passes through the same deterministic locator, which confirms it against Pynchon's texts or rejects it.}
+  \label{fig:pipeline}
+\end{figure}
+
+All thresholds, prompts, decoding parameters and merge rules were frozen before any test article was opened, and the primary statistical contrast — the frontier LLM against Quid on detection F1 — was predeclared at that freeze.\footnote{text-matcher was added one day after the freeze, still before any test article was opened, and nothing frozen was altered to accommodate it (Section~\ref{sec:related-work}).} The frozen artifacts can be inspected in the repository accompanying this paper (see Data availability).
+
+\section{Results}
+\label{sec:results}
+
+Table~\ref{tab:systems} reports the frozen evaluation on the twelve held-out articles. The reference is the gold standard, 367 quotations identified by the human annotators, and scores in this section measure detection alone: whether a method found the quotations the annotators found. Precision is the share of a method's proposals that are genuine quotations, recall is the share of the genuine quotations the method proposed, and F1 combines the two.
+
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}Xrrr@{}}
+    \toprule
+    Method & \shortstack[r]{Detection\\P} & \shortstack[r]{Detection\\R} & \shortstack[r]{Detection\\F1} \\
+    \midrule
+    Quotation-mark heuristic & 0.321 & 0.899 & 0.473 \\
+    Quid 2.6.7 & 0.343 & 0.946 & 0.503 \\
+    text-matcher, authors' defaults \textsuperscript{\(\dagger\)} & 0.935 & 0.196 & 0.324 \\
+    text-matcher, evaluation setting \textsuperscript{\(\dagger\)} & 0.785 & 0.278 & 0.410 \\
+    Frontier LLM (\texttt{claude-fable-5}) & \textbf{0.973} & \textbf{0.978} & \textbf{0.976} \\
+    Open-weights LLM (\texttt{gemma4:26b-mlx}) & 0.917 & 0.629 & 0.746 \\
+    Hybrid: Quid + frontier LLM (union) & 0.341 & 0.997 & 0.508 \\
+    Hybrid: Quid, marked spans only, + frontier LLM (union) & 0.720 & 0.997 & 0.837 \\
+    Hybrid: heuristic + frontier LLM (union) & 0.340 & 1.000 & 0.507 \\
+    Hybrid: heuristic + open-weights LLM (union; no API) & 0.330 & 0.973 & 0.492 \\
+    Hybrid: frontier + open-weights LLM (union) \textsuperscript{\(\ddagger\)} & 0.888 & 0.973 & 0.928 \\
+    Hybrid: Quid + frontier LLM (agreement) & 0.977 & 0.937 & 0.957 \\
+    Hybrid: Quid + heuristic + frontier + open-weights LLM (union) & 0.301 & 1.000 & 0.463 \\
+    Hybrid: text-matcher + frontier LLM (union) & 0.873 & 0.970 & 0.919 \\
+    Hybrid: text-matcher + open-weights LLM (union; no API) & 0.805 & 0.687 & 0.741 \\
+    Hybrid: Quid + text-matcher (union; no LLM) & 0.337 & 0.954 & 0.498 \\
+    Hybrid: text-matcher + frontier LLM (agreement) & 0.973 & 0.294 & 0.452 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Detection scores for single methods and all eleven declared hybrid combinations, measured against the 367 gold quotations. Bold marks the best single-method value in each metric. End-to-end pipeline scores are reported in Table~\ref{tab:endtoend} (Section~\ref{sec:verification}).}
+  \label{tab:systems}
+  \vspace{2pt}
+  \begin{minipage}{\textwidth}
+    \footnotesize
+    \textsuperscript{\(\dagger\)} Added after the freeze, before any test article was opened (Section~\ref{sec:detection-methods}).\par
+    \textsuperscript{\(\ddagger\)} Slightly below the frontier LLM's own recall (0.978), though adding a second method should never lose quotations. The cause is bookkeeping, not detection: when the two methods' overlapping proposals were merged, the kept version of two quotations no longer matched the gold wording closely enough to count.\par
+  \end{minipage}
+\end{table}
+
+
+
+
+The frontier LLM leads all single methods on every detection metric, while Quid, the stronger text re-use method, comes close to its recall but at far lower precision. The two text-matcher configurations show the opposite trade-off, high precision at low recall, and no hybrid combination improves on the frontier LLM alone. Section~\ref{sec:experimental-learnings} and Section~\ref{sec:text-reuse-failure} examine the sources of these differences.
+
+Table~\ref{tab:per-article} shows the article-by-article results for Quid and the frontier LLM. Because the article count (\textit{n} = 12) is small, these paired results complement the aggregate scores.
+
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
+    \toprule
+    Article & \shortstack[r]{Gold\\quotations} & \shortstack[r]{Frontier LLM\\F1} & \shortstack[r]{Quid\\F1} & Difference \\
+    \midrule
+    2013 Harvey & 23 & 0.957 & 0.529 & +0.428 \\
+    2014 Maragos & 18 & 0.947 & 0.439 & +0.508 \\
+    2014 Rossi & 54 & 0.991 & 0.483 & +0.508 \\
+    2014 Wallhead & 22 & 0.913 & 0.389 & +0.524 \\
+    2015 Martinson & 28 & 1.000 & 0.509 & +0.491 \\
+    2016 Sweeney & 18 & 1.000 & 0.515 & +0.485 \\
+    2017 Palmeri & 32 & 0.984 & 0.464 & +0.520 \\
+    2018 Carswell & 6 & 1.000 & 0.200 & +0.800 \\
+    2019 Thomas & 38 & 0.950 & 0.507 & +0.443 \\
+    2021 Sezer & 76 & 0.973 & 0.706 & +0.267 \\
+    2023 Johnson & 20 & 1.000 & 0.432 & +0.568 \\
+    2025 Leupold & 32 & 1.000 & 0.556 & +0.444 \\
+    \textbf{All twelve} & \textbf{367} & \textbf{0.976} & \textbf{0.503} & \textbf{+0.472} \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Per-article detection F1, Quid against the frontier LLM. Differences are calculated from unrounded scores.}
+  \label{tab:per-article}
+\end{table}
+
+
+For additional nuance on the full pipeline, Section~\ref{sec:verification} evaluates the end-to-end results, in which the deterministic locator (Section~\ref{sec:detection-methods}) checks each proposal's wording against Pynchon's text and attaches a work and chapter.
+
+\section{Discussion}
+\label{sec:discussion}
+
+The choice of detection method depends in part on how a scholar intends to use the resulting quotation list. For a reception study that aims to count every marked direct quotation, the frontier LLM (\texttt{claude-fable-5}) performed best and was straightforward to run: it accepted each article in full via API and returned valid structured output on the first attempt. The LLM's advantage is, precisely, that the model reads the article as an article, not as a character string, recognizing a quotation whether it appears in quotation marks, an indented block quotation, or is altered by the scholar's own elisions and insertions.
+
+Established text re-use methods nevertheless retain real strengths. Quid finds nearly every quotation (recall 0.946), but returns nearly two false positives for every genuine quotation (precision 0.343). Quid's high recall thus makes it useful when a scholar can review the candidates manually. Text-matcher shows the opposite trade-off: most of its proposals are genuine quotations, but it misses many quotations (especially in its default configuration), and is thus better suited to collecting high-confidence examples. The open-weights LLM (\texttt{gemma4:26b-mlx}) offers a local option with high precision, although it recovered fewer than two-thirds of the gold quotations, and using it required the harness troubleshooting described above (Section~\ref{sec:detection-methods}).
+
+None of the eleven hybrid methods improved on the frontier LLM's detection F1. Some unions recovered every gold quotation, but at a substantial cost in precision. Requiring agreement between Quid and the frontier LLM had the opposite effect: precision rose slightly, from 0.973 to 0.977, while recall fell from 0.978 to 0.937.
+
+\subsection{The performance gap is a precision gap}
+\label{sec:experimental-learnings}
+
+Our predeclared comparison was between the frontier LLM and Quid on detection F1. The frontier LLM scored higher on all twelve held-out articles, with an aggregate advantage of 0.472 F1 (95\% article-level bootstrap interval [0.403, 0.537], Table~\ref{tab:per-article}). The two methods were close in recall. Quid recovered 94.6\% of the 367 gold quotations and the frontier LLM recovered 97.8\%. The larger difference was in precision. Only 34.3\% of Quid's 1,012 candidates matched gold quotations, compared with 97.3\% of the frontier LLM's 369 candidates. Using Quid's list to identify frequently quoted passages would therefore require substantial review.
+
+The frontier LLM returned 369 candidates, of which 359 matched gold quotations. Four of its ten false positives arose when it split two block quotations into individual dialogue turns, and six of its eight misses were repeated quotations or shorter reprises of passages it had already found. In most of its errors, then, the model had recognized the quoted wording but miscounted the quotation instances. Across the twelve articles, the frontier LLM produced a nearly complete list of scholarly quotations, and 97.3\% of its entries were correct.
+
+\subsection{Sources of false positives in text re-use methods}
+\label{sec:text-reuse-failure}
+
+One reason for Quid's low precision is the size of the corpus against which it matches each article. Across Pynchon's nine novels and six short stories, totalling 1,817,371 words, an ordinary phrase in a scholar's prose has many opportunities to match a passage in the fiction by chance. To estimate how many such matches came from works outside the scope of a given article, we retained only those Quid candidates with a possible source in a work the article actually quotes, as identified in the gold standard. Precision rose from 0.343 to 0.472, while recall remained at 0.946. Searching across the other works had thus added false positives without recovering any further gold quotations.
+
+Arnold and Jäschke's results suggest a similar pattern on a smaller scale. They report Quid's precision at 0.82 on \textit{Die Judenbuche} and 0.70 on \textit{Michael Kohlhaas}, with recall of 0.90 on both works \cite{arnold2021lotte}. \textit{Kohlhaas} is about twice the length of \textit{Judenbuche}, and our Pynchon corpus is approximately fifty times the length of \textit{Kohlhaas}. The studies differ in language, annotation and scoring (Sections~\ref{sec:related-work} and~\ref{sec:detection-methods}), so the comparison across studies is suggestive. The comparison within our own sample shows how much precision changes when the articles and gold quotations are held constant.\footnote{Text-matcher also showed the high-precision, low-recall pattern reported on \textit{Middlemarch}. Its authors report precision near 100\% and recall near 30\%. Using their default settings, we found precision of 0.935 and recall of 0.196.}
+
+Quid's precision was lowest for short spans, which made up most of its output. Of its 1,059 raw proposals,\footnote{The main evaluation excludes proposals shorter than five words, leaving 1,012 for Quid. Table~\ref{tab:length} includes all proposals, including the 47 below the minimum from Quid and 45 from the open-weights LLM.} 728 (69\%) were seven words or fewer, and only 11\% of these matched a gold quotation. Precision rose to 0.669 for spans of eight to twelve words and 0.889 for spans of thirteen words or more (Table~\ref{tab:length}). Even an eight-word match could occur by chance. In one article, the scholar's phrase ``that would not be out of place in'' matched a passage in \textit{Bleeding Edge}.
+
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}Xrrr@{}}
+    \toprule
+    Method & \(\leq\)7 words & 8–12 words & 13+ words \\
+    \midrule
+    Quotation-mark heuristic & 0.293 & 0.339 & 0.331 \\
+    Quid 2.6.7 & 0.110 & 0.669 & 0.889 \\
+    text-matcher, evaluation setting & 0.375 & 0.760 & 0.867 \\
+    Frontier LLM & \textbf{0.947} & \textbf{0.989} & \textbf{0.979} \\
+    Open-weights LLM & 0.390 & 0.929 & 0.925 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Detection precision by span length on the held-out set, scored over each method's full raw output. Gold spans per band: 97, 88, and 182.}
+  \label{tab:length}
+\end{table}
+
+Most of Quid's false positives (83.6\%) occurred outside quotation marks, usually in the scholar's own prose. Only 4\% of the matches Quid found outside quotation marks were genuine quotations, compared with 73\% inside them. This distinction matters when comparing our results with Arnold and Jäschke's, since their gold standard included only passages enclosed in quotation marks (Section~\ref{sec:related-work}).
+
+Even a verbatim match inside quotation marks can be misleading. Notes and reference lists contained 23\% of Quid's proposals but only one genuine quotation in the gold standard. Scholars sometimes incorporate lines from fiction into article titles, as in ``\,`Take Me Anyplace You Want': Pynchon's Literary Career as a Maternal Construct in \textit{Vineland}.'' Quid correctly traces the opening words to \textit{Vineland}, but a scholar who lists that title in a bibliography is citing the article. Counting the match would credit that scholar with quoting the novel as well.
+
+Restricting Quid to passages in quotation marks gave the best detection F1 we measured without an LLM (0.816).\footnote{An eight-word minimum instead yielded a detection F1 of 0.768.} The filter raised the share of correct proposals from 34\% to 76\%, making Quid's list easier to review. The cost is that scholars also quote by indentation alone. The filter misses those block quotations, and Quid's overall recall fell from 94.6\% to 88.0\%.
+
+\subsection{What verification fixes, and what it cannot}
+\label{sec:verification}
+
+Section~\ref{sec:results} compared the methods on their ability to find quotations in scholarly articles. A reception study also needs to know which work and chapter each quotation comes from. We therefore passed every method's proposals through the same source check. A Python script, the \textit{locator}, searched Pynchon's fiction for each proposed quotation and recorded the work and chapter when it found a close match (Section~\ref{sec:detection-methods}). Table~\ref{tab:endtoend} compares detection F1 (the evaluation reported above) with this end-to-end F1, which measures how well each method and the \textit{locator} together recovered the 367 gold quotations and identified their sources in Pynchon's texts.
+
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}Xrr@{}}
+    \toprule
+    Method & Detection F1 & End-to-end F1 \\
+    \midrule
+    Quotation-mark heuristic & 0.473 & 0.883 \\
+    Quid 2.6.7 & 0.503 & 0.607 \\
+    text-matcher, authors' defaults & 0.324 & 0.324 \\
+    text-matcher, evaluation setting & 0.410 & 0.412 \\
+    Frontier LLM (\texttt{claude-fable-5}) & 0.976 & \textbf{0.958} \\
+    Open-weights LLM (\texttt{gemma4:26b-mlx}) & 0.746 & 0.742 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Detection and end-to-end F1 on the held-out articles.}
+  \label{tab:endtoend}
+\end{table}
+
+Checking the source text in Pynchon's fiction via the \textit{locator} script helped the quotation-mark heuristic most. The \textit{locator}  removed 665 of its 698 false positives, raising precision from 0.321 to 0.905. A passage in quotation marks might, for example, quote another writer and yield no match in Pynchon's fiction. Quid's precision rose more modestly, from 0.343 to 0.452, because Quid had already selected its candidates for their resemblance to Pynchon's wording. Consider the cited article title discussed in Section~\ref{sec:text-reuse-failure}. A second search of \textit{Vineland} confirms where the words come from, even though the scholar is citing an article. These differences explain why the quotation-mark heuristic scored below Quid on detection alone but above it after the source check.
+
+The source check via the \textit{locator} script could also discard genuine quotations. Even when we supplied all 367 gold quotations directly, the locator found only 353 in Pynchon's fiction, although it identified the correct work and chapter for each one it found. Among the misses were passages that scholars had shortened or slightly misquoted. One article, for example, twice quotes ``God help this tattooed man,'' omitting ``old'' before ``tattooed.'' The annotators identified the source, but the locator missed both occurrences. Such losses help explain the slight decline in the frontier LLM's score after verification. The model found 359 of the 367 gold quotations, and the locator traced 345 of those to the correct work and chapter, giving the frontier LLM the highest end-to-end F1 (0.958).
+
+\subsection{Possible prior exposure to the study texts}
+\label{sec:prior-exposure}
+
+The LLMs may have encountered Pynchon’s novels—and perhaps some evaluation articles—during training. Prior work finds verbatim memorisation of copyrighted book passages across several model families \cite{karamolegkou2023copyright}, while Ahmed et al. extracted varying amounts of in-copyright text from production systems offered by Anthropic, OpenAI, Google, and xAI \cite{ahmed2026extracting}. Our locator limits one consequence of such exposure: it independently re-derived every source attribution from local copies of Pynchon’s texts. But it cannot exclude the possibility that prior exposure improved quotation-span recall by the LLMs, an advantage unavailable to conventional text re-use baselines. Future work could test obscure or synthetic literary and scholarly texts absent from training data.
+
+One result weighs against the interpretation that the frontier model merely recognised memorised Pynchon strings. Reference lists contain locator-confirmable Pynchon in article titles, which the text re-use methods proposed as quotations; the frontier model proposed none. Conversely, it accepted block quotations in article bodies. None of this reveals how the model reached its decisions, or rules out memorisation-assisted recall; but its judgements evidently track whether words are being quoted, not merely whether they occur in Pynchon.
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+This study asked whether directly prompted LLMs can improve scholarly quotation detection over established text re-use methods. On twelve held-out articles, the frontier LLM produced a near-complete, high-precision quotation list (F1 0.976), whereas Quid recovered almost as many genuine quotations but mixed them with numerous accidental matches (F1 0.503). The difference lies primarily in contextual judgement: establishing that words occur in a source text does not establish that an article is quoting them. This also explains why deterministic source verification removes errors from a typography-based method but cannot reliably repair a text re-use method whose candidates were selected through source matching.
+
+The most effective division of labour in this experiment therefore assigns different tasks to different components: a context-reading LLM determines whether a passage functions as a quotation, while a deterministic locator verifies its wording and attaches a source and chapter. The result is not merely a larger candidate list but a set of located quotation records that can support reception analysis.
+
+These findings remain bounded by a small sample of scholarly articles drawn mostly from a single journal (13 of the 16 from \textit{Orbit}), one author whose fiction may have appeared in model training data, and marked direct quotations of at least five words. Future evaluation could test more varied house styles, languages and authors, especially obscure or synthetic sources, as well as shorter quotations, paraphrase and allusion. The next analytical step is to scale from detecting quotations to studying how critical attention is distributed: not only how often a passage is quoted, but how many separate articles return to it and in what interpretive contexts. This paper is a methodological evaluation for an intended future study of Pynchon's reception, which aims to include around 1,000 Pynchon studies, compared to the 16 in this paper. 
+
+\section{Data availability}
+
+Code, the frozen prompt and output schema, run manifests, gold annotations, every system's candidate lists and all reported metrics are available in the repository accompanying this paper,\footnote{\url{https://github.com/erikannotations/Quotation_detection_in_literary_reception}} together with the sixteen CC BY articles. Pynchon's copyrighted fiction is not shared; quotations are recorded as character offsets into the articles (Section~\ref{sec:corpora}).
+
+\section{Statement on AI-assisted research}
+\label{sec:ai-statement}
+
+Generative and agentic AI assisted development of the annotation interface, the pipeline code, and the experimental calculations. The authors remain responsible for the research design and manually verify the code, annotations, and numerical results.
+
+\printbibliography[heading=bibintoc]
+
+
+\end{document}

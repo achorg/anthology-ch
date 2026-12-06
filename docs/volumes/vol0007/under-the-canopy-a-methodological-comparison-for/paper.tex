@@ -1,0 +1,620 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{pifont}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+
+% ADD your own packages using \usepackage{}
+\usepackage{subcaption}
+\usepackage{changepage}
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Under the Canopy: A Methodological Comparison for Computational Motif Analysis in Nineteenth-Century Painting}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+
+\author[1]{Rie S. Eriksen} [orcid=0009-0002-1010-9627
+]
+\author[1]{Marta Kipke} [orcid=0000-0003-0130-261X
+]
+\author[2]{Katrine L. Baunvig} [orcid=0000-0001-6706-6694
+]
+\author[1]{Kristoffer L. Nielbo} [orcid=0000-0002-5116-5070
+]
+
+%\author[1,2]{Author One}[
+%  orcid=0000-0000-0000-0000
+%]
+
+%\author[1]{Author Two}[
+%  orcid=0000-0000-0000-0001
+%]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+%\author[2]{Author Three}[
+%  orcid=
+%]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Center for Humanities Computing, Aarhus University, Aarhus, Denmark}
+\affiliation{2}{Center for Grundtvig Studies, Aarhus University, Aarhus, Denmark}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{image classification, object detection, art history, methodology}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{599}
+\pageend{622}
+\paperorder{29}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/mEk4F2qUDzt9}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper presents a methodological comparison of computational approaches for analyzing symbolic motifs in paintings, specifically the relationship between semantic and formal, as well as global and local features. Our case study focuses on how trees -- a seemingly obvious, but symbolically loaded motif -- are represented in nineteenth-century Northern European landscape painting. First, we employ an object detection approach, which quantifies trees along explicitly formal dimensions including count, spatial occupancy, placement, and color. Then, we utilize an embedding-based classification and ablation with several vision transformer architectures to infer how our understanding of the tree motif relates to different models' feature spaces and classification behavior. Finally, we compare the epistemological processes behind the approaches. We discuss how semantic and formal features are deeply intertwined and how this relationship is reflected in the algorithms and computational analysis:  Although object detection begins from a semantically grounded starting point, the resulting measurements primarily describe its formal properties. Conversely, classification operates on visual signals, yet recovers patterns that align with meaningful semantic associations of light, foliage, and tree type. What emerges are clear clusters of visual strategies that relate to the motifs' meaning and regional depictions of landscape. We argue that comparing the two methods not only clarifies the entanglement of formal and semantic features in computational models, but also parallels the iterative practices of art-historical looking, in which recognition, description, and interpretation continuously inform one another.\footnote{To ensure reproducibility, code and data are available via https://github.com/centre-for-humanities-computing/LandscapePaintingsCHR2027 and https://huggingface.co/datasets/chcaa/CHR\_detection\_trees}
+\end{abstract}
+
+
+
+\section{Introduction}
+When art historians look at a painting, they effectively decode it. Their trained eyes catch details that carry meaning, emotion, or simply an interesting motif through knowledge of the period and painter. One example of this can be found in landscape painting, where trees, a seemingly obvious choice of motif in this genre, can be heavily loaded with symbolic meaning of place, nationality, and identity. This paper applies a computational lens to this art-historical practice of seeing and meaning-making by evaluating and comparing different approaches to computer vision and machine learning, aiming at symbolically loaded motifs and their representation in art. Instead of treating computational tools as interchangeable, we ask what each approach reveals about the same visual phenomenon and how meaning is constructed methodologically. With this comparative framework, we present a nuanced algorithmic perspective on artworks, making the methodological choices that shape a computational reading of a symbolic motif explicit.
+
+Our central contribution is this methodological comparison, applied to a case study of Northern European landscape painting of the nineteenth century. This genre shares a visual grammar and is suited for nuanced historical inquiries about identity, nationality and romanticism. We compare two approaches to the tree motif: First, segmentation-based motif quantification, using metrics that capture not only the occurrence of trees but also their visual representation, number, scale, placement, and low-level features such as color. In addition to the semantic task of object detection itself, this approach focuses primarily on formal characteristics and geometric signals where we ask what is present and how it is arranged. Second, embedding-based image classification using transformer models and finetuned projection heads trained specifically on landscape paintings, chosen for their architectural differences regarding semantic and local-versus-global visual information. We conduct an ablation study as a comparison point to the segmentation approach and, as a synthesis of both, include a classifier trained on tree segments.
+
+Overall, these two approaches touch on different information levels of the paintings: Semantic information, on the one hand, is tied to what we know to be a tree and what meaning it carries. Formal information, on the other hand, pertains to how something is presented in a painting. There are also two levels of explainability: Where one approach is grounded in explicit, human-legible formal metrics, the other captures the more diffuse visual and semantic regularities that are not typically interpretable as compositional metrics. With this, we can evaluate what each approach is sensitive to and how the motif-analysis is conducted depending on the algorithmic approach, offering insights into the epistemological values of different methodologies. 
+
+Our research questions can be stated as follows:
+\begin{itemize}
+    \item [R1] Conceptually, we ask how we can approximate a nuanced humanities approach to motif-analysis in paintings using computational approaches such as object detection and classification.
+    \item [R2] Methodologically, we challenge the role of semantic vs. visual features and their interconnection in the task of motif analysis in paintings.
+    \item [R3] Art-historically, we inquire into the role of trees as a national symbol in nineteenth-century landscape painting and their depiction throughout different schools and regions.
+\end{itemize}
+
+
+\section{Background and Motivation}
+\subsection{The Symbolic Meaning of Trees}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{images/b140.jpg}
+    \caption{P. C. Skovgaard, \textit{Summer Day}, 1846. Oil on canvas, 65.5 x 93.5 cm. Horsens Kunstmuseum.}
+    \label{fig:skovgaard}
+\end{figure}
+
+Our approach is embedded in a theoretical argument in which landscape and nature are complex and multifaceted phenomena. Nature operates on several levels: as a physical environment, as a conceptual category, as cultural representations, and as a symbolic vessel through which ideas of nation, identity, and belonging are articulated and shared.
+In this context, Benedict Anderson's definition of nations as ``imagined communities'', in which the importance of shared media and visual representations of the community is critical for making the ideas of nation \textit{visibly thinkable} \cite{AndersonBenedict}. Furthermore, W.J.T. Mitchell's account of the landscape painting as actively engaging with power and political discourse suggests that the depiction of landscape is never a neutral choice. It participates in the larger construction of national identity \cite{mitchell2002landscape}. This makes the presence, occupation, and presentation of trees a meaningful signal of narratives of national identity and nation-building. As for the visual vocabulary, our work aligns with \cite{alma99123895215405763}, who engage with composition and colors as carriers of meaning.
+
+
+Denmark offers a concrete example: the beech tree became a national symbol from the nineteenth century onward. The first half of the nineteenth century was characterized by a series of national crises \cite{Berg27052014, glenthoj2012}: the British bombardments of Copenhagen, state bankruptcy, and the loss of territory, including Norway. As the Danish conglomerate state shrank, national self-understanding turned inward, an orientation famously expressed in the slogan ``Outward losses
+must be made up by inward gains" \cite{oestergaard}.\footnote{first by H.P. Holst, however, often ascribed to Enrico Dalgas during the reclamation of the Danish heathland.}
+Nature and the idea of place and belonging therefore came to compensate for the loss of territory. The remaining physical landscape -- and its representation -- took over the task of embodying the nation \cite{Olwig, Oelsner2012}. National-romantic literature and landscape painting, in turn, became vessels for this visual stabilization of national identity \cite{gunnarsson1998nordic}. 
+
+Within this imagery, the beech tree emerged as a strong national symbol of Denmark, where the ``lovely land" of Denmark was tied to its ``broad beeches", for example, in the Danish national anthem \cite{yndigtlands}. (Art) historical research has pointed out how the tree motif in landscape painting also plays a prominent symbolic role, especially in a political sense \cite{Oelsner2012, pennonen2020search} (more broadly, see \cite{hildebrand2022wald}). This is especially the case in Denmark, where it is closely tied to the national-liberal milieu. In painting \autoref{fig:skovgaard}, for example,  the beech is considered to serve the light, green, and open ``Democratic" space that was particularly contrasting the oak, which was the emblem of the old (absolutist) order \cite{Oelsner2012}. Therefore, the beech was not only an aesthetic choice, but a promise that Denmark would once again flourish \cite{Oelsner2012}.
+
+This symbolism of the tree is comparable across Europe. In Germany, the oak was a symbolic center, with the poet Klopstock creating its image as the holy tree of the German nation \cite{bernhard2011deutsche}. Norwegian, Finnish and Swedish painters who were otherwise active from Copenhagen, Dresden and Düsseldorf turned to the pine tree, birch forests and spruces (together with mountains) as vessels of a northern idealized landscape, often going hand in hand with contemporary trends in the natural sciences \cite{pennonen2020search, alma990002106102009152}. Trees were, in other words, heavily distributed across Northern Europe as national symbols: They were a visually recurring motif, sometimes regionally patterned, but often ideologically charged. 
+
+ 
+
+
+\subsection{Related Work: Distant Viewing and Object Detection and Art Historical Research}
+Like computational literary studies and \textit{distant reading}, computational approaches to deal with large image corpora have been theorized as \textit{distant viewing} \cite{arnoldtilton2019, arnoldtilton2023}. Just like distant reading, the features chosen for this ``view from afar" strongly shape the nature of the results. In Digital Art History and Cultural Analytics, these features can range from low- to mid-level features such as color, shape or texture to high-level, abstract representations such as image embeddings. Low-level features are still prominently used when it comes to, for example, compositional and stylistic analysis \cite{stork2023pixels}, while image embeddings are often used in retrieval tasks \cite{castellano2021visual}. In this paper, we utilize features from both levels, reflecting on their epistemological value for the same research inquiry. Object detection, in this context, serves as a vehicle for applying low-level metrics to semantic areas of the painting.
+
+Art historical research greatly benefits from object detection approaches, where they are utilized for core tasks, such as large-scale iconographic analysis \cite{bell2018computer} (for an overview, see \cite{lang2021transforming}). On the one hand, traditional models such as YOLO, localize and classify search terms based on a fixed vocabulary. They can be easily adjusted to art historical research by adding more classes and finetuning the models (f. e. \cite{DEArt}). On the other hand, multimodal LLMs are becoming increasingly popular in image-description tasks, which also encompass the occurrence of certain motifs, but typically without localizing them \cite{fanelli2026understanding}. They are also not easy to evaluate, whereas proper object detection comes with probability scores that can be compared against ground truth data. Open-vocabulary models such as the segment-anything family offer a middle way between these two approaches, in that they are promptable with any search term, but still offer localization in the shape of bounding boxes and masks.
+
+This is why we use the latest SAM 3 model \cite{carion2025sam3segmentconcepts}. Since the landscape paintings from the nineteenth century feature realistic depictions of trees, fine-tuning to the domain is not necessary. Previous benchmarking \cite{kipke2026benchmark}, where the model's performance in recognizing trees was compared against a ground truth, supports our decision: In an initial binary detection, the model achieved an F1 score of 0.93, on the count-level an F1 score of 0.76, and an IOU rate of 0.70 compared to a human annotator. The performance gap is shaped both by human underperformance in dense forest scenes and underperformance by the model in anything that is not a frontal view of a standing tree. This operationalization limits the interpretative scope to explicit tree depictions and does not include more ambiguous representations.
+
+For classification, we employ established methods from Digital Art History: Transformer models have previously shown to outperform CNNs in the art historical domain \cite{hansen2025multimodal}, and the concept of transfer learning and finetuning is commonly applied to art historical data \cite{conde2021clip}. Our finetuning of projection heads aligns with current trends in domain adaptation \cite{pmlr-v119-chen20j}. Although projection heads themselves tend to be less generalizable to other tasks \cite{xue2024investigating}, their immediate output remains useful for highly specialized tasks such as studying national romanticism in nineteenth-century landscape painting \cite{radford2021learning}. Since the task is so narrow and the data is scarce, projection heads are more applicable than finetuning the actual model backbone \cite{kumar2022finetuningdistortpretrainedfeatures}. The resulting heads are tailored to this specific genre, representing its visual grammar more faithfully, and they are based on features that are more fine-grained than the backbone could offer by itself.
+
+Our study carefully constructs these perspectives and brings them together with one, historically grounded motif, comparing segmentation-based quantification, low-level features, classification tasks, and vision transformer finetuning on their epistemological value for art historical research.
+
+
+
+\section{Methodology}
+
+\subsection{Dataset}
+
+The dataset consists of 4,616 paintings filtered to 1800–1910.\footnote{Undated paintings were left out of temporal analyses.}\footnote{Mind that the British group is primarily included as a sanity check and comparison point, consisting of only two majorly notable painters from that period, John Constable and William Turner. Thus, the group should be interpreted with caution throughout.}\footnote{Further 64 paintings could not be mapped for nationality and are also excluded in analyses where relevant.} Our corpus distribution peaks in the decades 1820–1850 with more than 500 paintings per decade and then declines from the 1870s onward. This renders the diachronic figures relatively reliable for the mid-century decades, while claims about late-century trends should be modest.
+The paintings were collected from both WikiData and relevant museum collections \footnote{Statens Museum for Kunst: \url{https://open.smk.dk}, Finnish National Gallery: \url{https://www.kansallisgalleria.fi/api/swagger}, The National Gallery in Oslo: \url{https://api.dimu.org/doc/public_api.html} and the National Gallery of Sweden: \url{https://byabbe.se/2020/02/18/the-nationalmuseum-api}.}. They contain metadata including artist, year, location, school, exhibition history, and the mobility and nationality of artists.
+
+However, due to the nature of this domain, this is not an exhaustive collection and is shaped by digitization practices, canonization processes, and art historical research history. Some classes are better represented than others, such as Norwegian and Danish painters who benefit from extensive digitization efforts by museums, whereas the Düsseldorf painters are represented by only a few paintings.\footnote{We are mindful of the limitations in doing such a national split, especially in the nineteenth century, but for pragmatic purposes, schools (such as Dresden and Düsseldorf) were grouped together under a regional tag such as "German". We are mindful of the ambiguities of national identities during that time and potentially more fine-grained differences throughout our analysis.} And even then, they are often the paintings considered canonical. In this case, the dataset is furthermore shaped by a seasonal skew, as the warmer seasons are more often depicted than winter. An overview of the dataset can be found in \autoref{tab:corpus_overview}.
+
+\subsection{Object Detection Pipeline and Metrics}
+
+Since we aim to extract placement and composition, not just presence, granularity matters. SAM 3 is promptable with any vocabulary, so we conducted preliminary tests on different terms, including ``tree", ``trees", ``forest" and ``woods". The tests showed that woods and forest produced one single mask spanning all areas of trees, while the simple prompt ``tree" produces individual masks per detected tree, and therefore preserves the nuance we need for the spatial analysis. This might result in a loss of smaller trees in larger forest areas covered by the other prompts, but allows for a more fine-grained analysis overall.
+
+    
+
+
+Following segmentation, masks and boxes are post-processed to derive the quantitative metrics: 
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\setlength{\parskip}{0pt}
+\setlength{\parsep}{0pt}
+    \item \textbf{Inclusion metrics}: Presence and number of tree masks, enabling distinctions between compositional types (e.g., forest painting vs. single tree).
+    \item \textbf{Relative spatial occupancy}: Proportion of the image area covered by tree masks and bounding boxes, capturing visual prominence and geometric scale.
+    \item \textbf{Spatial distribution}: Mask coordinates used to assess compositional placement, foreground-background relations, and perspective-positioning.
+    \item \textbf{Low-level features}: Color and texture statistics, indicating atmospheric qualities, style, and seasonal variation.
+\end{itemize}
+
+\noindent Together, the metrics capture the formal characteristics of tree depiction across four complementary dimensions: whether trees appear and how many, how much visual space they take up, where they are positioned in the composition of the painting, and the formal characteristics surrounding them. Applying these metrics to our corpus, we follow Mitchell's notion of landscape as an instrument in the construction of (national) identity. This means that the trees' position, their size, their amount, etc., can be interpreted as part of a broader visual vocabulary in which the national landscape traditions contribute to, and constitute themselves in.
+
+
+\subsection{Classification}
+
+\subsubsection{Task}
+The chosen task covers a classification between Danish and Norwegian painters. These two classes were chosen for several reasons: First, the relationship between those two countries is historically interesting because Norway was part of Danish territory up until 1811, which makes the classes more ambiguous in regard to identity. ``Danish" painters traveled to Norway (f. e. Eric Paulsen) and ``Norwegian painters" studied in Copenhagen (f. e. J. C. Dahl). Furthermore, in both classes, we observe different artist mobilities, with Norwegian painters studying together in Düsseldorf and Danish painters traveling to Italy together. Finally, the two classes offer different flora, geography and style, with Danish paintings usually considered more lighthearted and bright, whereas Norwegian paintings are characterized by dark and gloomy mountains \cite{gunnarsson1998nordic}. This might also concern the depiction of trees, with pines and other needle trees being more present in Norwegian landscapes and the tree-lines being higher due to the mountains.
+
+Thus, this task revolves around nuanced insights into identity and visual representation of space: On one hand, they are easy to distinguish from the depicted regions and atmospheres, but on the other hand, they are hard to differentiate because of nuances in the artists' identities and mobility, which might have affected their style and choice of motif.
+
+\begin{table*}[b]
+\centering
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Backbone} & \textbf{Projection Head} & \textbf{Tree (single)} & \textbf{Tree (image)} \\
+\midrule
+EVA-02     &  0.80 $\pm$ 0.04 & 0.77 $\pm$ 0.04 & -- & -- \\
+EVA-02-II  & 0.78 $\pm$ 0.06 & 0.80 $\pm$ 0.03 & 0.68 $\pm$ 0.03 & 0.71 $\pm$ 0.04 \\
+DINO-base  & 0.78 $\pm$ 0.03 & 0.77 $\pm$ 0.04 & -- & -- \\
+DINO-giant & 0.78 $\pm$ 0.03 & 0.78 $\pm$ 0.04 & 0.67 $\pm$ 0.03 & 0.70     $\pm$ 0.03 \\
+SigLip-SO400M &  0.75 $\pm$ 0.06 & 0.78 $\pm$ 0.05 & 0.69 $\pm$ 0.03 & 0.72 $\pm$ 0.03\\
+\bottomrule
+\end{tabular}
+\caption{Comparison of mean accuracy and standard deviation between folds in a logistic regression classification between Danish and Norwegian paintings. Backbone performance includes the full image embeddings by the models, and the head is the finetuned projection head. The DINO-backbone performances are based on CLS tokens, for EVA-02 von CLS tokens (I) and with an additional attention pooling mechanism (II). The tree classifier shows both the classification of single trees and their aggregations over the paintings by averaging their calibrated tree probabilities.}
+\label{tab:classifier-comparison}
+\end{table*}
+
+
+\subsubsection{Model Selection and Set-Up}
+
+In this classification, we employ both backbones and projection heads that were previously finetuned to image segments.
+The projection heads were trained on fine-grained features in an artist classification task in the context of prior benchmarking \cite{kipke2026benchmark}. The training set consists of 35 landscape paintings by 22 painters (excluding Danish and Norwegian), each painting cut into 16-24 segments depending on image ratio (similar to Gram matrices used in style transfer \cite{gatys2015neural}). These crops are passed through the frozen backbone to produce a dense style descriptor, capturing the distribution of local features across the image rather than their spatial arrangement, making it composition-invariant. We train a lightweight two-layer MLP projection head on these descriptors, which is optimized by a cosine-distance triplet loss. The head is optimized with AdamW \cite{loshchilov2019decoupled} using a cosine decay schedule with an optional linear warm-up phase of a set number of epochs.
+
+
+Our model choice was guided by architectural diversity: DINO (base, giant) are uni-modal transformers, potentially capturing purely visual information rather than explicitly semantic content. EVA-02 was chosen as an all-rounder from the CLIP-derivatives family and is pre-trained on multimodal data, potentially pertaining stronger to semantic content. Finally, SigLIP was chosen for its different aggregation approach: it lacks a native class token, so unlike DINOv2 and EVA-02, where it continuously mixes global context into every patch via self-attention, SigLIP's patch-level tokens may emphasize local information more strongly. Furthermore, we include a classification based on the tree segments using embeddings by the projection heads.
+
+For the specific task in this analysis, the classifiers were evaluated and compared using different metrics: First, we employ a McNemar test on both in-model and in-embedding-level pairwise significance \cite{pembury2020effective}. Secondly, we compute Cohen's Kappa between the classifiers to test them on their inter-rater reliability \cite{gisev2013interrater}. Furthermore, we test for simple error overlap, comparing whether the models agree on misclassifications, and we compare per-artist classifications to identify areas of disagreement (\autoref{fig:artist-heatmap}). 
+
+The classifiers are logistic regression models with 5-fold cross-validation, trained on 2294 images, 1193 classed as ``Danish" and 1121 as ``Norwegian" based on the nationality of the artist and splits preventing artist leakage across folds. The decision to employ the label at the artist level is motivated by research questions pertaining to national identity and whether it is expressed in the paintings. For the tree-classifier, each class contained 2700 cut-out tree masks with the background filled in black. The results can be found in \autoref{tab:classifier-comparison}.
+
+\subsubsection{Ablation Study}
+
+To assess feature relevance -- including the tree's potential role -- we ran an ablation study, removing each segment once from the pooled descriptor, thus potentially shifting it in embedding space. By measuring how this shift changes the classification output, we approximate the feature importance represented by the segment. We conduct this both for the full model (in-sample feature importance) and with a fold-consistent approach (generalization to unseen images). The baseline difference between these approaches is a modest 6.3 percentage points, but it is still significant in 8.4\% of cases (193 paintings) where the classification is flipped.
+
+
+To evaluate this study, we employ both quantitative metrics of segment strength, gap, and discriminability (\autoref{fig:segment-comparison-all}) as well as a qualitative analysis of ablation maps with high differences between the segment scores, thus capturing images where local features dominate the classification (\autoref{fig:ablation-maps}). In this setup, the tree is not a given semantic unit of analysis. Instead, we investigate how its appearance correlates with features relevant to the classification. This approach could also be translated to and combined with other motifs for more general inquiries into the building blocks of landscape paintings.
+
+
+\section{Results: Object Detection and Metrics}
+
+First, we present an analysis of spatial and color metrics based on the extracted tree masks. This allows for insights regarding the presentation of trees and also regional differences in their depictions. As the masks are semantically unambiguous, this allows for a detailed interpretation of their functional role in the visual narrative of the paintings and thus their symbolic qualities as well.
+
+\subsection{Detection and Quantitative Metrics}
+\autoref{tab:corpus_overview} and \autoref{tab:corpus_nationality} display the results for the tree detection task. 62.9\% of our paintings contain at least one detected tree, which represents more than 26.000 individual trees, showcasing the dominance of this motif in Northern landscape painting of that time. 
+
+Before turning to the occupancy in detail, we ask a baseline question: how consistently does the motif appear across the corpus? If, following Anderson, a shared visual vocabulary is part of what makes a national community ``thinkable", the recurrence here is itself a first, quantitative trace of that vocabulary being visually rehearsed again and again.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Total paintings & 4,616 \\
+Dated paintings & 3,946 \\
+Undated paintings & 670 \\
+Year range & 1800--1910 \\
+Paintings with $\geq$1 tree detected & 2,905 (62.9\%) \\
+Total tree instances detected (without region) & 26,259 \\
+\bottomrule
+\end{tabular}
+\caption{Corpus overview. Tree detection performed using SAM 3 with prompt \textit{tree}.}
+\label{tab:corpus_overview}
+\end{table}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Origin} & \textbf{Artists} & \textbf{Paintings} & \textbf{With trees} & \textbf{Tree rate} & \textbf{Instances} \\
+\midrule
+Danish                     & 91 & 1,305 & 793 & 60.8\% & 6,883  \\
+Norwegian                  & 69 & 1,206 & 710 & 58.9\% & 7,042  \\
+German-speaking  & 84 &   798 & 531 & 66.5\% & 4,984  \\
+British                    &  2 &   787 & 487 & 61.9\% & 3,725  \\
+Finnish                    & 23 &   306 & 226 & 73.9\% & 2,020  \\
+Swedish                    & 33 &   133 &  94 & 70.7\% &   773  \\
+\midrule
+\textbf{Total}             & \textbf{302} & \textbf{4,535} & \textbf{2,841} & \textbf{62.6\%} & \textbf{25,427} \\
+\bottomrule
+\end{tabular}
+\caption{Corpus breakdown by regional origin. Tree detection rate = share of each group's paintings containing at least one detected tree.}
+\label{tab:corpus_nationality}
+\end{table}
+
+
+\subsection{Inclusion}
+\autoref{fig:tree_presence_decade} displays tree presence per decade. The tree paintings in our corpus remain stable but rise in absolute counts during the 1820s and peak in the 1850s. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\linewidth]{images/perdecade2.png}
+    \caption{Tree paintings per decade, dated paintings only. Top row normalized, bottom row absolute counts ($N = 3{,}946$).}
+    \label{fig:tree_presence_decade}
+\end{figure}
+
+
+The grouped bar (\autoref{fig:nationality-normalized-tree-painting}) shows the compositional balance in the corpus while controlling for group size. Each bar represents the share of each region's own paintings that contain trees over time. Here it is indicated that the Finnish and Swedish painters maintain the highest tree inclusion rates throughout the period in our corpus, and Norwegian painters the lowest.
+The artist-level stacked bar (\autoref{fig:active-artists-normalized}) demonstrates the number of distinct active artists per decade, split by whether they painted trees in this period. The ratio of tree to non-tree painters is consistently high. This indicates that the vast majority of the active painters (in our corpus) in every decade incorporated trees into at least some of their work, and demonstrates the integral role trees play in this genre. This leads from the question of "if" to the question of "how much" of a painting is covered by trees.
+
+
+\subsection{Occupancy}
+\autoref{fig:maskoccupancy} illustrates how much of the canvas area is covered with tree masks in a single painting. The mean is 14.6\% of the canvas. Only a small tail of the trees in a painting occupies 35\%+ of the canvas. This indicates that trees are most commonly used as compositional elements rather than an overarching motif -- most paintings feature a tree, but their canvas is not entirely covered by treenery. This is consistent with Mitchell's argument that the depicted landscape works as an instrument rather than a passive backdrop. The trees in our corpus are structuring the scene. 
+Over time, occupancy does not show a consistent change, indicating that overall the compositional role of the motif did not change in this regard.
+
+
+Coming from the "how much", we can now turn to a more detailed analysis of the "how", pertaining to their compositional arrangement. 
+
+\subsection{Distribution}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.55\linewidth]{images/heatmap.png}
+    \caption{Heatmap of normalized centroid positions of individual tree masks.}
+    \label{heatmap}
+\end{figure}
+
+A centroid heatmap (\autoref{heatmap}) offers first insights into the spatial distribution of trees in landscape paintings. Each point represents every tree's (masks) centroid position.\footnote{Horizontal (cx, 0= left, 1 = right) and vertical (cy, 0 = foreground, 1 = background/sky.} The log-density map shows a concentration in the lower third of the canvas (the foreground), and the trees cluster toward the left and right edges more than the center. This could be the computational visualization of what is called the repoussoir convention, where trees are placed at the left and/or right edges of the foreground to create spatial depth and framing \cite{Bikrsted}. The trees we detect function predominantly as framing elements, drawing the viewer's eye into the scene. Rather than serving as a backdrop, they were placed at the very front of the composition, dominating the foreground.
+This consistent placement at the compositional forefront suggests that they played a leading role in shaping the visual narrative of nature and place. Having established where trees tend to sit within the composition, we now ask what they look like once placed there.
+
+\subsection{Color}
+To investigate more detailed differences of trees within their own painting, we compare the pixels of the masks against the remaining pixels of the same painting. We therefore isolate the color palette of the trees themselves against the palette of the painting. The metric most worth noting is brightness. In \autoref{fig:tree-colour-comparison}, it can be observed that the tree pixels are \(\approx0.17\) darker than the rest of the canvas on a 0–1 scale. This is quite a visible difference (approximately 34\% relative reduction in brightness). This indicates that the trees stand out as the darkest elements in these paintings. 
+
+For greenness, the tree pixels are greener than the surrounding canvas (\(\Delta\approx +0.006\)). However, this is a very small difference and not something that would create an actual perceivable contrast. Green is present in the trees, but it is the darkness that visually distinguishes their areas. The trees are slightly warmer than the surrounding canvas (sky, water, light) (\(\Delta\approx +0.007\)), although this effect also remains minimal. Tree pixels are also slightly less saturated than the rest of the canvas. To a small degree, sky and water areas are slightly more chromatically vivid. Overall, we see that regardless of regional differences, all schools share very similar color palettes. This confirms that the shared medium, motif, and genre norms produced more similarity than region-level differences (see \autoref{fig:colour-statistics-nationality}). This complicates a strict application of Anderson's framework. While national imagined communities are typically defined against one another and each tradition here is explicitly understood, at the time, as visually and symbolically distinct, the shared visual grammar of the tree motif across regions suggests that the genre itself (Northern European Romantic landscape painting) may have functioned across, rather than strictly within, national lines.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/colorall2900.png}
+    \caption{Comparison of color properties between tree-mask pixels and the rest of the canvas. Bars show mean values, with error bars indicating standard error.}
+    \label{fig:tree-colour-comparison}
+\end{figure}
+
+\autoref{fig:relativecolornationality} extends this analysis to compare differences in color metrics with respect to regional differences, using 100 sampled paintings per group. This controls for each region's color palette. For brightness, all regions show negative deltas, which means that the trees appear darker than the canvas across all regions. However, the intensity does vary slightly: British and Danish paintings show the largest drop in brightness, and the Norwegian paintings show the smallest. This could be explained by the Norwegian landscape paintings already having dark elements (fjords, storms, mountains), which may reduce the relative contrast. Greenness differences across regions are mostly small. Norwegian paintings show the largest positive difference (+0.009), plausibly a contrast effect by the overall darker color palette, while the remaining regions show little to no difference. Danish and Norwegian trees appear the warmest relative to their canvas backgrounds. This could likely reflect the cool-toned surroundings typical of Scandinavian landscape depictions, for example, the blue-gray sky and lakes, where a more brown/green motif like the tree appears warmer by contrast. 
+
+To further investigate the range of contrast, we sampled the paintings with the most extreme brightness difference between tree and canvas. 
+In this approach, all tree masks within a painting are averaged, and their brightness is compared to the surrounding canvas, ranking the paintings by how much their trees collectively stand out. In \autoref{fig:contrast_paintings}, the top row visualizes the largest differences between canvas and trees (dark trees on bright canvas) and includes British, Danish and Swedish painters. They all work with radiant open skies or bright atmospheric backgrounds that push the trees into silhouette. The large negative deltas reflect the characteristically high-key canvases of British landscape painting, in particular.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{images/average_contrast_painting.png}
+    \caption{Paintings ranked by average brightness contrast between all detected tree pixels 
+    and the surrounding canvas. Top row: trees darkest relative to canvas; 
+    bottom row: trees brightest relative to canvas. $\Delta$ denotes the 
+    mean brightness difference (tree $-$ canvas).}
+    \label{fig:contrast_paintings}
+\end{figure}
+
+The bottom row (trees brightest relative to canvas) shows German and Norwegian painters, depicting dense forest interiors or dark dramatic landscapes where the surrounding environment is as dark or darker than the trees themselves. This is consistent with the finding we have already stated: Norwegian painters work with an overall darker palette, so the relative contrast between tree and canvas clearly appears smaller or even reversed.
+
+In these examples, the different compositional strategies and color choices become apparent as well: In the painting by J. Th. Lundbye, where all the tree masks were included as measurement, we can see how the dark forest line is used as a horizontal structure, marking approximately the lower quarter of the left half of the painting. Conversely, the painting by Christen Købke is an example where only a single tree mask stands out from the background: The tree dominates the left part of the image and its branches, contrasted by the light backdrop, follow the same direction of the street, drawing the viewer into the painting. Both examples showcase how trees can be used to navigate the viewer's gaze through the images through compositional means, with our metrics being an indicator for such visual strategies.
+
+
+\subsection{Trees and Formal Metrics}
+Taken together, these findings suggest that trees in nineteenth-century landscape painting were consistently patterned along dimensions of color, count, occupancy, and placement, indicating a deliberate compositional role that carried expressive significance. The leading questions become formal features we can analyze quantitatively: How are they placed? Do they stand out and, if so, how? What meaning do they carry?
+
+Their consistent clustering in the foreground of the canvas reveals a shared pictorial grammar in which trees functioned (and continued to function) as framing elements that structured depth, guiding the viewer's gaze into the scene. They appear consistently darker than the surrounding canvas, appearing as a tonal anchor in the composition, making them much more the focal point of the image than the lighter points. This contrast appears to have been the primary way trees were visually distinguished across regional schools. This finding crosses the otherwise shared palette and motif of the period.
+
+Where regional differences do emerge, they seem to carry ideological weight, resonating with the National Romantic investment in the forest and trees as distinctively national motifs (or at least the narrative of it). In this sense, these trees seem to be consciously deployed.
+
+\section{Results: Classification and Ablation}
+
+In the previous section, we deduced the compositional role of trees and their importance in the narrative of landscape painting. This section presents the results of the classification and pertains to the role of global vs. local features as class-indicating characteristics of the paintings. Since no explicit semantic information on trees is given, this section focuses on the explainability of models and a comparison of features to infer their potential role, basically asking the question: Are trees also important features in machine learning contexts, even if not pointed out specifically?
+
+
+\subsection{Model Comparison}
+The performance between the finetuned projection heads, the raw backbone performance, and the tree-based classification can be found in \autoref{tab:classifier-comparison}. The finetuned performance of EVA-02 can be lifted by employing an attention pooling mechanism, making the finetuned head the best-performing model by 0.02 points compared to DINO-giant, which is still very close in performance. However, the agreement between the models (\autoref{tab:agreement}) hints at a more nuanced picture: While the projection heads and models of the same family are mostly in agreement ($\kappa$ > 0.61), they do not make the same mistakes as the backbones according to McNemar's p-value. Furthermore, the EVA-02 backbone is in heavy disagreement with both backbones and projection heads of other models. As for the tree-based classifier (based on the SigLIP-SO400M projection head), the agreement rates are generally low ($\kappa$ <0.45), but higher for the other projection heads than for the backbones, with the exception of EVA-02.
+
+
+This indicates that the projection heads learned meaningfully different features based on the image segments than the backbones, but still different ones than a pure tree-based classifier. Furthermore, those features still slightly vary between the different architectures and warrant a closer inspection. 
+
+\begin{figure*}[h]
+    \centering
+
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/segment_strength_comparison-fold.png}
+        \caption{Segment Strength Fold Consistent}
+        \label{fig:strength-fold}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/segment_strength_comparison-full.png}
+        \caption{Segment Strength Full}
+        \label{fig:strength-full}
+    \end{subfigure}
+
+    \vspace{0.9em}
+
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/segment_difference_comparison-fold.png}
+        \caption{Segment Difference Fold Consistent}
+        \label{fig:difference-fold}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/segment_difference_comparison-full.png}
+        \caption{Segment Difference Full}
+        \label{fig:difference-full}
+    \end{subfigure}
+
+    \vspace{0.9em}
+
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/segment-decisivness-fold.png}
+        \caption{Segment Decisiveness Fold Consistent}
+        \label{fig:decisiveness-fold}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/segment-decisivness-full.png}
+        \caption{Segment Decisiveness Full}
+        \label{fig:decisiveness-full}
+    \end{subfigure}
+
+    \caption{Comparison of overall segment metrics, trained on embeddings extracted by finetuned projection heads based on different transformer models.}
+    \label{fig:segment-comparison-all}
+\end{figure*}
+
+Comparing the misclassification rates of artists (\autoref{fig:artist-heatmap}) reveals that some of this disagreement is specific to certain subclasses, such as Frederik Collett, Amaldus Nielsen, and Georg Emil Libert, which constitute hard-to-classify edge cases. However, other edge cases such as Johan Dahl or Louis Gurlitt, who both have historical reasons for their misclassifications motivated by their mobility, are misclassified in equal degrees between the models, which hints at the models' issues dealing with less common motifs. Frederik Collett, for instance, is primarily represented by winter landscapes, which are harder to generalize in either class since they are rare otherwise. The specific tree-based classifier also struggled with that class. 
+
+
+To infer how much of these disagreements are based on global vs. local -- and potentially tree-related -- features, the next step is an analysis of the ablation study. 
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=1\linewidth]{images/maps-with-trees.png}
+    \caption{Fold-consistent ablation maps from a classification between Danish and Norwegian landscape paintings.}
+    \label{fig:ablation-maps}
+\end{figure}
+
+\subsection{Ablation Study and Tree-Based Classifier}
+To evaluate the significance of segments as such, we compare the models with regard to segment strength (\autoref{fig:strength-fold}-b) and segment range within one image (\autoref{fig:difference-fold}-d). The numbers indicate that EVA-02 might have the strongest segments, meaning dropping one segment leads to a significant drop in the initial class attribution. However, SigLIP-SO400M features the highest segment-strength-\textit{gap} within one image, meaning certain areas influence the classification more than others. Looking at the decisiveness of single segments in the overall painting also shows SigLIP as the leading model in both the fold-consistent and the full model (\autoref{fig:decisiveness-fold}-f), meaning single segments tend to flip the classification from Danish to Norwegian and vice versa more often. Interestingly, the fundamental differences between the multi-/unimodally pre-trained EVA-02 and DINO do not make a major difference in this regard. Instead, the fold-consistent SigLIP ablation emerges as the strongest candidate for local feature analysis. This also aligns with SigLIP's architectural difference in the lack of global CLS tokens in the pre-training pipeline.
+
+This tendency becomes evident in the ablation maps (\autoref{fig:ablation-maps}): Many maps feature both segments with supposedly ``Danish" and ``Norwegian" evidence. Since they are fold-consistent and not aggregated yet, some of it might be considered noise. However, there are strong indications that tree-segments, among others, play an important role in the model's feature space. Particularly lighter segments and leafy parts of the trees are often featured as ``Danish" evidence. 
+
+As a final synthesis, we investigate how this aligns with our tree-based classifier. The most confident attributions in either class and misclassifications can be found in \autoref{fig:top-danish-conf}-\autoref{fig:top-miss}. Overall, we see a trend where trees being in front of a lighter backdrop, shining through distinct accumulations of leaves, are considered Danish, and darker visual contexts are constituted as Norwegian. One particular example shows an alignment between this observation and the ablation study (\autoref{fig:top-norw-conf}, bottom right), which features a tree classified as Norwegian in a section which was identified to carry Norwegian evidence in the ablation as well (\autoref{fig:ablation-maps}, bottom left). Most telling are the cases where the model was unsure, with only a small margin between class probabilities (\autoref{fig:top-amb}). These ambiguous classifications feature three instances of pine trees before a light backdrop, hinting at this combination of a genuinely Norwegian tree with the qualities of light shining through leaves to create confusion in the model. This relates to the color metrics from the object detection analysis, showcasing that contrast and brightness are central for the presentation of trees in different regions.
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1\linewidth]{images/top-ambig.png}
+    \caption{Selection of strongest ambiguous cases where the margin between class probabilities is the smallest.}
+    \label{fig:top-amb}
+\end{figure}
+
+\section{Discussion}
+
+In the end, both approaches ended up being complementary to each other. The set-up and also the kind of inquiries associated with each are vastly different, both algorithmically and art historically. However, both ended up describing a relationship between what we know to be a symbolic motif and its formal representation within the image. Although object detection started as semantically motivated, with the occurrence of the tree being a ground truth, the analytical parameters and metrics imposed on it --  color, count, occupancy, placement -- were fundamentally formal, hinting at their role within different visual strategies. The image classification approach started reversely with visual strategies as a starting point: The overall appearance of the painting and the shared visual grammar are the basis for Danish vs. Norwegian classification analysis. 
+This leads us to answering our initial research questions: 
+
+Conceptually, approaching this task from two different methodological perspectives approximates not only how art historians might see a painting, but also follows their process of pre-assuming, seeing, recognizing, interpreting, and finally combining it with counting, measuring, and identifying. Thus, we not only parallelize how art historians look at specific paintings, but also how they focus on and interpret certain details. The classification approach aligns with an overall perception of the image, where other relevant features are still as important on the basis of what and how it is depicted. The object detection aligns with the strict focus of an art historian, when they isolate an observation, analyze and finally re-contextualize it. When art historians see a painting, they not only see the depiction, but they also apply their analytical criteria and knowledge of the period to it. Throughout, their role changes in where it comes into play. On the one hand, it can be the input, the knowledge already associated with a certain motif. On the other hand, it is their role to interpret the meaning of similarity in the misclassifications. With this, a major difference between the two approaches can be pointed out: The embedding-based classification approach puts everything into play --- style, composition, etc.-- and a domain expert is needed for analyzing and interpreting that information, whereas object detection is focused on a specific inquiry on pre-existing knowledge.
+
+This leads us to our methodological inquiry on semantic vs. formal features. Our analysis aims to combine an art historical perspective on these features with that of machine learning models. The classification task does not contain the same level of explicit semantic information as object detection but still encompasses it to an unknown degree in the model pre-training. Especially the ablation study and the comparison with the tree-based classifier reveal how strongly they are interconnected. The pine trees in front of a light backdrop serve as a perfect example of a highly semantic aspect -- a specific type of tree important to the region -- in combination with a formal aspect -- the play with light and detailed leaves that is popular in Denmark, thus causing confusion in the model and hinting at the complex relationships behind the characteristics of such a representation. 
+
+Art historically, we identify different strategies in the representation and employment of trees within the painting. However, these are not only about the tree itself, but also its immediate context and compositional function. In its historical context, the tree is clearly a carrier of ideological meaning. Within the paintings, it also leads the viewer through the composition. It sets the stage and frames the view. The meaning of trees is obvious when it comes to the historical sources, but in the paintings they go beyond a simple occurrence to being a major compositional feature. 
+
+
+
+\section{Limitations and Outlook}
+One method is not going to simulate how a human expert approaches a problem in the humanities. Just as an art historian looks at images in an iterative way, the algorithms also have to reflect the processes between seeing, recognizing, and interpreting the phenomena. 
+
+
+With this baseline work, we plan to continue our work in the following directions: 
+
+\begin{itemize}
+    \item More specific case studies, investigating the painters' mobility and identity in a more nuanced approach by tagging Italian paintings by Scandinavian painters as such and adding a temporal component to align with painters' travels.
+    \item A deeper analysis of different tree-types, finetuning an object detection model to identify pine and beech trees, which we now have regional significance. 
+    \item Using our metrics for clustering to identify not only the most prevalent strategies, but also outliers and unexpected clusters. 
+    \item Looking deeper into the differences between model architectures with regard to art historical methods, such as EVA-02's disagreement or the implications of uni- vs. multimodal pre-training.
+\end{itemize}
+Bridging the semantic and the formal remains, in the end, as much an art historical challenge as a computational one. It is in that intersection that our work continues, and as our methods grow, we move closer to a computational practice that does not just detect motifs, but surfaces them as material for interpretation.
+
+
+\section{Acknowledgments}
+The authors affiliated with Aarhus University were supported by grants from the Carlsberg Foundation (The Golden Array of Danish Cultural Heritage) and the Aarhus Universitets Forskningsfond (Golden Imprints of Danish Cultural Heritage).
+
+%\section{Code and Availability}
+%Code and data are available at: 
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+
+\newpage 
+
+\appendix
+
+\section{Appendix} \label{appdx:first}
+
+\vspace{1cm}
+
+
+
+
+
+
+
+\begin{figure}[ht]
+\begin{adjustwidth}{-1.5cm}{-3.0cm}
+    \centering
+
+    \begin{subfigure}{0.6\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/nationalitynormalizedtree.png}
+        \captionsetup{justification=raggedright,singlelinecheck=false}
+        \caption{Share of each nationality's own paintings with trees per decade.}
+        \label{fig:nationality-normalized-tree-painting}
+    \end{subfigure}
+
+    \vspace{0.5cm}
+
+    \begin{subfigure}{0.7\linewidth}
+     %   \hspace*{+0.1cm}
+        \includegraphics[width=\linewidth]{images/artist.png}
+        \caption{Artist-level stacked bar: active artists in corpus with tree paintings vs. without trees per decade.}
+        \label{fig:active-artists-normalized}
+    \end{subfigure}
+
+    \caption{Normalized distributions of tree paintings by nationality and active artists in the corpus.}
+    \label{fig:normalized-tree-paintings}
+\end{adjustwidth}
+\end{figure}
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.6\linewidth]{images/relativemaskoccupancy.png}
+    \caption{Mask occupancy: proportion of the canvas covered by tree masks.}
+    \label{fig:maskoccupancy}
+\end{figure}
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/600paintingcolour.png}
+    \caption{Color statistics by artist nationality across 600 paintings. Bars show mean values for greenness, warmth, and saturation, with error bars indicating standard error.}
+    \label{fig:colour-statistics-nationality}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/colourrelative.png}
+    \caption{Relative color differences between tree-mask pixels and the rest of the canvas by artist nationality. Values show the mean difference between tree pixels and non-tree canvas pixels for brightness, greenness, warmth, and saturation. Error bars indicate standard error.}
+    \label{fig:relativecolornationality}
+\end{figure}
+
+\begin{table}
+\centering
+\begin{tabular}{llcc}
+\toprule
+\textbf{Model A} & \textbf{Model B} & \textbf{Cohen's $\kappa$} & \textbf{McNemar $p$-value} \\
+\midrule
+Dinov2-base-raw & Dinov2-giant-raw & 0.853 & 1.000 \\
+Dinov2-giant-raw & SigLIP-SO400M-raw & 0.812 & 1.000 \\
+Dinov2-base-raw & SigLIP-SO400M-raw & 0.790 & 1.000 \\
+EVA-02-head & SigLIP-SO400M-head & 0.765 & 0.862 \\
+Dinov2-base-head & SigLIP-SO400M-head & 0.745 & 0.868 \\
+SigLIP-SO400M-head & SigLIP-SO400M-raw & 0.730 & 0.049 \\
+Dinov2-base-head & Dinov2-giant-head & 0.729 & 0.936 \\
+Dinov2-base-head & Dinov2-base-raw & 0.701 & 0.030 \\
+Dinov2-giant-raw & SigLIP-SO400M-head & 0.700 & 0.052 \\
+EVA-02-head & SigLIP-SO400M-raw & 0.695 & 0.105 \\
+Dinov2-base-head & EVA-02-head & 0.693 & 0.705 \\
+Dinov2-base-head & EVA-02-raw & 0.690 & 0.498 \\
+Dinov2-base-raw & SigLIP-SO400M-head & 0.690 & 0.056 \\
+EVA-02-raw & SigLIP-SO400M-head & 0.688 & 0.367 \\
+Dinov2-giant-head & Dinov2-giant-raw & 0.686 & 0.048 \\
+Dinov2-giant-head & EVA-02-raw & 0.685 & 0.410 \\
+Dinov2-giant-head & SigLIP-SO400M-head & 0.673 & 1.000 \\
+Dinov2-giant-raw & EVA-02-head & 0.665 & 0.106 \\
+Dinov2-base-head & Dinov2-giant-raw & 0.665 & 0.040 \\
+Dinov2-base-raw & EVA-02-head & 0.662 & 0.107 \\
+Dinov2-base-raw & Dinov2-giant-head & 0.655 & 0.060 \\
+EVA-02-head & EVA-02-raw & 0.654 & 0.284 \\
+Dinov2-giant-raw & EVA-02-raw & 0.644 & 0.007 \\
+Dinov2-base-raw & EVA-02-raw & 0.642 & 0.007 \\
+Dinov2-giant-head & EVA-02-head & 0.635 & 0.834 \\
+Dinov2-base-head & SigLIP-SO400M-raw & 0.633 & 0.058 \\
+Dinov2-giant-head & SigLIP-SO400M-raw & 0.633 & 0.078 \\
+EVA-02-raw & SigLIP-SO400M-raw & 0.624 & 0.010 \\
+SigLIP-SO400M-head & tree\_classifier & 0.455 & 0.000 \\
+EVA-02-raw & tree\_classifier & 0.453 & 0.000 \\
+EVA-02-head & tree\_classifier & 0.446 & 0.000 \\
+Dinov2-base-head & tree\_classifier & 0.415 & 0.000 \\
+Dinov2-giant-head & tree\_classifier & 0.405 & 0.000 \\
+Dinov2-base-raw & tree\_classifier & 0.384 & 0.019 \\
+Dinov2-giant-raw & tree\_classifier & 0.377 & 0.020 \\
+SigLIP-SO400M-raw & tree\_classifier & 0.372 & 0.018 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise comparison of classifier predictions using Cohen's $\kappa$ and McNemar's test.}
+\label{tab:agreement}
+\end{table}
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/artist-heatmap.png}
+    \caption{Heatmap of artist misclassifications rates, sorted by highest degree of disagreement between the models.}
+    \label{fig:artist-heatmap}
+\end{figure}
+
+
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/top-danish-selection.png}
+    \caption{Selection of most confident Danish tree-based-classifications.}
+    \label{fig:top-danish-conf}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/top-norwegian-selection.png}
+    \caption{Selection of most confident Norwegian tree-based-classifications.}
+    \label{fig:top-norw-conf}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/top-misclass.png}
+    \caption{Selection of most confident misclassifications.}
+    \label{fig:top-miss}
+\end{figure}
+
+
+
+
+\end{document}
+
+

@@ -1,0 +1,426 @@
+% !TeX spellcheck = en_GB
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+%\title{From stemmata to models to stemmata (again): Bayesian approaches to the transmission of 12th century French literature}
+\title{Evaluating Computational Phylogenetics for Textual Transmission: a Study based on Simulated and Empirical Data}
+%Now: Benchmarking stemmatological methods: a study… ?
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Jean-Baptiste Camps}[
+  orcid=0000-0003-0385-7037
+]
+\author[1]{Ulysse Godreau}[
+  orcid=0009-0006-5409-709X
+]
+\author[1]{Benedetta Salvati}[
+  orcid=0000-0002-9921-1769
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{École nationale des chartes, Université Paris Sciences \& Lettres, Paris, France}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{phylogenetics, stemmatology, agent-based models}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{896}
+\pageend{912}
+\paperorder{41}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/AX4pd6wLK7hD}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+
+%%Packages added by us%%
+\usepackage{multirow}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Evaluating the efficiency of stemmatological methods is a problem hindered by the lack of ground truth data. In this paper, we build a model to simulate textual variation, with parameters selected to match real historical examples, drawn from the tradition of a work of Chrétien de Troyes. Using this model, we simulate textual traditions, and use them to evaluate a wide array of cladistic-based stemmatological methods, from classic distance-based approaches to maximum likelihood, maximum parsimony and Bayesian phylogenetics. Results show that homoplasy may be more frequent than true scribal innovation, at least in the traditions envisioned. 
+%For instance
+They also show that maximum likelihood, maximum parsimony, and Bayesian inference with carefully selected priors (in particular, a relaxed clock and a Fossilised Birth-Death tree prior), are the best performing methods, without a clear difference between them. Bootstrapping and taking majority-rule consensus trees at 50\% also outperforms single point estimates, on all methods except neighbour-joining, maybe because these consensus trees better reflect the `hard' polytomies that can exist in stemmatological data. Finally, Bayesian inference seem to be very sensitive to prior choices, especially tree prior and clock model. 
+These two last results point to improvements when the theoretical differences between continuous species evolution and discrete manuscript transmission were partly remedied, hinting at the need to transpose phylogenetic approaches to the specifics of text transmission. 
+\end{abstract}
+
+\section{Introduction} 
+
+% From macro studies: elaboration of models (cf. P1)
+% Now back to real traditions, looking at textual variance, building on priors from modelling approaches
+
+% But what is the research question???
+%Methodological research question
+
+A variety of methods are used for computational stemmatology, some of them inspired by traditional philology, others borrowed from phylogenetics or other domains~\cite{zundert_5_2020}.
+%Refs: dico stemmato, CAS des Finlandais, etc.
+Yet, a common difficulty lies in providing an objective estimation of their performance, as these methods are mostly applied to historical textual traditions for which the true genealogy is not known.
+Sometimes, results from computational stemmatology are evaluated with regard to stemmata built by human expertise~\cite{camps_genealogical_2014,moors_computer-assisted_2025}, 
+but this does not constitute, strictly speaking, an evaluation, but rather a confrontation of hypotheses.
+Some have tried to build artificial textual traditions, by running controlled experiments in which subjects were asked to manually copy a text provided to them, 
+then constituting small scale datasets, that can be used for benchmarks or competitions~\cite{baret_testing_2004,spencer_phylogenetics_2004,roos_evaluating_2009}. These evaluations are limited and costly, because producing an artificial tradition implicates getting many participants to manually copy texts. In consequence, the number of available artificial traditions is very limited (only five, to our knowledge) and the samples themselves very short (around 1,000 words)~\cite{roos_evaluating_2009,roos_artificial_2015}. 
+Above all, these experiments are far from the real parameters of historical traditions, where manuscripts were often copied over the course of several centuries, in a variety of cultural contexts, and then incurred destruction for perhaps more than 95\% of them~\cite{kestemont_forgotten_2022,camps_transmission_2026}.
+Despite these limitations, current practice in the application of phylogenetics to textual transmission seem to favour maximum parsimony approaches, especially the more exhaustive approaches integrated in the PAUP* software~\cite{roos_evaluating_2009}, and bootstrapping to recover hard polytomies~\cite{spencer_phylogenetics_2004,howe_responding_2012}. Still, methods applied to texts include distance-based, maximum parsimony, maximum likelihood or bayesian analyses, as well as algorithms specifics to stemmatology~\cite{manafzadeh_52_2020,roos_53_2020}. 
+
+Biological phylogenetics is faced with a similar problem, in the evaluation of their methods, and the absence of objective ground truth data.
+To overcome this, studies have resorted to simulating trees and morphological variants, using models such as the Lewis Mk model~\cite{lewis_likelihood_2001,wright_bayesian_2014}. 
+Their results have tended to show that maximum likelihood (ML) or Bayesian inference (BI) methods, using the Lewis-Mk model for estimation, usually outperformed parsimony-based analyses on accuracy~\cite{wright_bayesian_2014,keating2020morphological}, even if sometimes at the cost of resolution (e.g. less resolved polytomies)~\cite{oreilly_bayesian_2016,smith_bayesian_2019}. Yet, for some of these studies, it has been noted that results are biased towards the Mk-model, used by them for simulating datasets as well as a core features of the ML and BI inference methods. 
+To overcome this limitation, Keating et al. have turned to design new models for simulating, in the same time, trees and morphological data, and including factors such as selection: their results tend to confirm that Bayesian majority-rule consensus trees have higher relative accuracy, but lower resolution than parsimony strict consensus trees~\cite{keating2020morphological}.
+
+In this paper, we suggest a similar approach for benchmarking these algorithms in the context of stemmatology, by building a model to simulate textual transmission and the evolution of variants (for previous work in simulating traditions, see~\cite{hoenen_simulation_2014,hoenen2015artifizielle}). We select the parameters of this model based on empirical data, collected for the transmission of a work of Chrétien de Troyes, \textit{Cligés}.
+We then use a sample of 100 simulated traditions to benchmark a wide array of methods borrowed from phylogenetics, including Bayesian methods, which have recently gained traction~\cite{mccollum_using_2024,moors_computer-assisted_2025}. 
+
+Another motivation for this study stems from the fundamental conceptual differences between philological stemmata and biological phylogenies. While biological evolution is assumed to be an essentially continuous process where mutations accumulate over time in \emph{taxa} -- therefore represented as branches of phylogenetic trees, manuscript text transmission is discrete by nature, each manuscript -- represented by nodes in usual stemmata -- being a fixed instance of the text, and mutation happening punctually upon copy. In addition, while a biological taxon is assumed to be split in two descendants distinct from their common parent upon speciation, a manuscript keeps a distinctive identity after giving rise to copies. Thus, the properties reconstructed by computational phylogenetics methods cannot be straightforwardly translated into actual, material properties of manuscript traditions.
+
+
+
+\section{Material and Methods}
+
+\subsection{Empirical data}
+
+An empirical data set was collected to help evaluate models of textual variation, and infer parameters consistent with the transmission of the  12th century French romances. It consists of a sample of 1,289 verses from Chrétien de Troyes' \textit{Cligés}, transcribed and collationed as part of an ongoing edition project by Benedetta Salvati. It contains 6,635 variant locations and 12,798 variants, for a total of 8 manuscript witnesses.  
+The sample was encoded in TEI P5, and its variant locations were annotated following the rules set out in a forthcoming guide~\cite{duval_modeliser_2026}. Variant locations (i.e. places where variations happen and a number $\geq 2$ of variants coexist) were delimited using the longest same-type covariation units, meaning the longest text portions where the different witnesses show the same groupings and the variation is of any given type (e.g. graphematic, semantic…). 
+The dataset was initially typed using the full array of the descriptive typing provided in the aforementioned guide, and the types were then simplified to a manageable number of categories (\autoref{tab:types}).
+The `sequence' category groups variation of presence or absence (Sanbloit \textit{S} | ø \textit{ABCPR}), or order (Bretaigne fu \textit{S} | fu Bretaigne \textit{B}). The `graphemic' category groups variants in spelling (paroient \textit{ABCPR} | parroient \textit{S}). The `grammatical' category groups purely flexional variants --\,alternative flexions of the same mode, tense, genre, number or person (Le \textit{P} | Lo \textit{S})\,--, morphosyntactic variants, that register flexional changes that affect the morphosyntax (Le \textit{ABC} | Les \textit{PRS}), and lexical variants on grammemes (molt \textit{ACPRS} | mius \textit{B}). Finally, the `semantic' category groups minor or major variants that are lexical or semantic in nature, such as variants by morphological derivation (retiegne \textit{PBR} | deteingne \textit{A}), synonymy (Naie \textit{P} | Nenil \textit{ABCR} | Nom \textit{S}), semantic similarity (apeler \textit{ABPS} | clamer \textit{C}) or major semantic change (mostrer \textit{AB} | penser \textit{P}).
+
+After simplification, immediately adjacent variant locations of the same type and witness groups were merged, following the ``longest same-type covariation units'' principle, meaning that immediately adjacent variant locations of the same type, that exhibit the same groupings of witnesses, were merged. For instance, the two semantic subsequent variant locations `contes \textit{ABCPR} | livres \textit{S}' and `estrais \textit{ABCPR} | restraiz \textit{S}' were merged into `contes estrais \textit{ABCPR} | livres restraiz \textit{S}'.
+
+\begin{table}[htbp]
+    \centering \small
+    \begin{tabular}{lrr|lrr}
+        Duval et al. & N & Simplified & N\\ \hline \hline
+        pres|abs & 591 & \multirow{2}{*}{sequence} &  \multirow{2}{*}{556} \\
+        order & 141 &  & & \\ \hline
+        graph  & 2667  & graphemic & 2079 \\ \hline
+        flex & 285 & \multirow{3}{*}{grammatical} & \multirow{3}{*}{1079} \\
+        morsynt & 813 &  & & \\
+        semlex:minor:gramm & 597 &  && \\\hline
+        semlex:minor:constrmorph & 99 & \multirow{4}{*}{semantic} & \multirow{4}{*}{611} \\
+        semlex:minor:syn & 3 &  & \\
+        semlex:minor:semsim & 104 &  & \\
+        semlex:major & 866 &  & \\
+    \end{tabular}
+    \caption{%
+    The descriptive types in Duval et al.~\cite{duval_modeliser_2026} are divided in the categories presence/absence (pres|abs), order, graphemic (graph), flexional (flex), morphosyntactic (morsynt), semantico-lexical minor (semlex:minor) --\,with subcategories grammeme (gramm), constructional morphology (constrmorph), synonymy (syn), semantic similarity (semsim)\,-- and semantico-lexical major (semlex:major).
+    }
+    \label{tab:types}
+\end{table}
+
+%Annotation scheme for textual variants + traditions
+
+%Figure on distributions of types/variants per line ?
+
+\subsection{Modelling textual variation}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{images/textual_variation_schema.pdf}
+    \caption{Principle of the model of textual variation used to construct simulated tradition. At the level of the whole tradition, manuscript copying and loss is modeled by a birth-and-death process keeping track of the genealogical relation between individuals (left). The textual content of a manuscript is modeled by a list of verses that can host several variant \emph{loci} that can take values indexed by integers (default authorial variant is $0$). At the level of a single copy event (right), the child manuscript inherit its parent content, along with random modifications occurring at fixed rates. }
+    \label{fig:textual_variation}
+\end{figure}
+The data generation model considered in this work is the combination of two agent-based stochastic models.  The first is a random tree generation model emulating the copy and loss of manuscripts within a given textual tradition, each node of the tree representing a manuscript and its parent-node the manuscript from which it was copied. Its dynamics is ruled by two parameters, the reproduction rate $\lambda$ which is the probability per unit time that an extant manuscript produces a child, and the death rate $\mu$, representing the rate at which manuscripts are lost, destroyed, and excluded from the dynamics. This model was extensively studied by Camps et al.  \cite{camps_transmission_2026} and fitted against data coming from the same corpus as featured here, namely medieval Old French chivalric literature. Being primarily interested in the dynamics of textual variation we retain the values $\lambda = 3,2.10^{-2}$ and $\mu = 1,4.10^{-2}$ (in years time) they obtained, running the process for 250 years of active reproduction, corresponding to the period between the early 13th century to the advent of the printing press, followed by an additional 250 years of pure death, where $\lambda$ is set to zero. We further restrict the simulations results to resulting trees with a fixed number of witnesses for consistency.
+
+The second process models variations in the text between a source manuscript and its offspring. A text is represented by a sequence of roughly fixed length units, representing verses. Each verse can display a certain number of variant \emph{loci}, that in turn may take different values indexed by integers.
+Upon a single copy event, the text can undergo several types of modification between source and offspring:
+\begin{itemize}
+    \item
+    With probability $r_n$ per verse, a new locus is introduced to a verse. The new manuscript takes the value $1$ at this locus, while all others existing keep the value $0$
+    \item
+    With probability $r_h$ per all variant loci in the current state of the tradition, the value of the new text is changed at an already existing locus. In that case, the new value is either chosen randomly among all existing values in the tradition at this site, with probability $(1-p_i)$ or innovated with probability $p_i$, adding a new variant to this locus across all manuscripts in the tradition
+\end{itemize}
+This process is then applied to a given rooted tree, starting with an original root manuscript with no variant locus leading to different sequences of variants for each surviving witnesses. From simulation data, one can then compute the resulting distributions $\rho_\mathrm{loc}(k)$ of the number of variant loci per verses and $\rho_\mathrm{var}(k)$ of the number of variant per locus as a function of model parameters $(r_n,r_h,p_i)$. One expects these parameters to vary depending on the type of variant considered, assumed here to be independent which is a in fact an oversimplification, as sets of -- for instance graphemic or grammatical -- variants can be nested within a larger -- semantic or sequential -- single variant. The transition by which a variant, with probability $r_h(1-p_i)$, is selected among the set of previously existing variant may seems artificial, as a scribe has generally no access to the state of the whole tradition. There are however many reasons why such \emph{homoplasies} may occur. For instance, shared linguistic context can explain convergence toward a same graphemic variant, or scribal correction based on inferred authorial meaning can lead to reversion to a previous semantic variant.
+
+It is to be noted that, under our model, variant locations may ultimately become invariant, due to the loss of witnesses. For the same reason, the only preserved reading need not be the original one, and variant reading that have existed at some point in the tradition may be completely lost. 
+
+\subsection{Inference of parameter values}
+
+The theoretical distributions $\rho_\mathrm{loc}$ and $\rho_\mathrm{var}$ are first computed over a grid of points $(r_n,r_h,p_i)$ spanning the parameter space by averaging simulations  results  of the process outlined above over 100 independent runs and 100 different tree topologies, with a fixed number of 8 witnesses.
+The parameters are then inferred through a maximum likelihood fit on empirical distributions computed from corpus texts, distinguishing between the four simplified categories of variant types.
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{l|c|c|c}
+         Variant type & $r_n~(10^{-2})$ & $r_h~(10^{-2})$ & $p_i$ \\
+         \hline \hline
+         Sequence & 0.7 & 0.5 & 0.045 \\
+         Graphemic & 1.0 & 8.8 & 0.39\\
+         Grammatical & 0.4& 3.3& 0.42\\
+         Semantic & 0.4 & 3.2 & 0.39 \\
+    \end{tabular}
+    \caption{Inferred parameters from maximum likelihood fit on variants count distributions from \textit{Cligès}}
+    \label{tab:mle_params}
+\end{table}
+We obtain quite good agreements of the inferred distributions with empirical ones (see fig.~\ref{fig:variant_distribs}). In particular, graphemic variants expectedly form the most produced and innovative type of variant. Interestingly, grammatical and semantic variations display quite similar behaviours.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/figure_distributions.png}
+    \caption{Empirical (dots) and modelled distributions (solid lines) of the number of variant per loci $\rho_\text{var}$ (left)
+    and the number of  loci per verse $\rho_\text{loc}$ (left) 
+    for all four types of variants considered. Uncertainty intervals correspond to the variance of the distribution under all runs of the process and sampled topologies}
+    \label{fig:variant_distribs}
+\end{figure}
+
+For our stemmatological benchmark, we generate 100 artificial traditions, with variant locations generated using the parameter values obtained from semantic data, a category often preferred for stemmatological analyses, that tend to disregard simple graphemic variation.  
+
+
+Once relevant parameters values have been computed, simulated traditions are created using these parameters, and turned into sequences of variants that can be given as input to various computational phylogeny tools, We compared several different methods of inference widely used in biological or linguistic computational phylogenetics, using both point estimates and 50\% majority rule consensus trees (MRC) at 50\% based on 100 resampling bootstrap estimates. We scored them using two common tree distances metrics, quartet divergence (that focuses on families) and information based generalised Robinson-Foulds (igRf), and also looked at their relative accuracy and resolution (See \autoref{app:suppMethods}, \textit{Supplementary Methods}).
+
+
+\section{Results}
+
+The estimation of model parameter values by variant type, based on the \textit{Cligès} data (\autoref{tab:mle_params}), shows  three main patterns:
+first, graphemic variant locations, as expected, have the highest probability of appearing, and the number of competing graphemic variants of increasing inside each variant location. Comparatively, grammatical and semantic variant locations form a group that exhibits an almost identical pattern: their probability of appearing, and developing new variants is less than half that of graphemic variants. Interestingly, for all of them, when a scribe adopts a new variant (instead of copying literally his or her model), the probability of an homoplasy is higher than that of a true innovation. In genealogical terms, this would mean that variants are more locally than globally significant. 
+
+Compared to those, sequence variant locations sit somewhere in between in terms of apparition, and display by far the lowest rate of innovation, probably due to the limited number of possible options, since they are mostly binary (e.g. presence/absence). 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/branch_length_benchmark.pdf}
+    \caption{Correlation between topological branch length (number of intermediate lost manuscripts) on simulated stemmata and their inferred counterpart. The inferred branch legnth are normalized by the height of the whole tree for comparability. The edges considered are restricted to the maximal agreement subtrees between ground-truth and MCC inferred trees, computed using the `Espalier` python module \cite{rasmussen_2023}. Although all methods display significant correlation, the dispersion remains very high, which is to be expected, as textual variation along a branch is the result a small number (typically $\leq 10$) of independent copy events, leading to a large variance.  }
+    \label{fig:branch_length}
+\end{figure}
+
+
+%\subsection{Tree inference benchmark}
+
+We simulate 100 traditions, with parameters consistent with semantic variants. For each simulated tradition, we run all mentioned phylogenetic algorithms on the matrix of variants, taken as morphological phylogenetic data. We then score the predictions against the ground-truth. The distribution of Quartet divergences and information based igRF distances can be seen in \autoref{fig:dists}. Additionally, the agreement between predicted and ground-truth branch length is represented in \autoref{fig:branch_length}.
+
+\begin{figure}[phtb]
+    \centering
+    %\includegraphics[width=0.7\textwidth]{images/quartet.png}
+    \includegraphics[width=\textwidth]{images/six_panel_figure.png}
+    \caption{\textbf{Results of the stemmatological benchmark}. 
+    First row, quartet divergences boxplots between ground truth and predictions, for \textbf{A} point estimates made using neighbour joining (NJ), unweighted neighbour joining (UNJ), maximum parsimony strict consensus trees with equal weights (MPEW) or implied weights with concavity$=3$ (MPIW), as well as maximum likelihood (ML) and bayesian inference (BI) with a fossilised-birth-death tree prior and a relaxed clock; \textbf{B}, for 50\% MRC of bootstrapped methods. 
+    Second row, Information-based generalized Robinson–Foulds distances for the same set of methods, \textbf{C} point estimates and \textbf{D} bootstrapped.
+    Third row, \textbf{E} and \textbf{F}, accuracy/resolution plots for the same methods. 
+    As expected, MRC show an increase in accuracy at the cost of resolution, bringing the resolution results closer to the ground truth value of 1 (because the ground truth can include polytomies). Globally, MP, ML and BI fare better than distance-based methods.}
+    \label{fig:dists}
+\end{figure}
+
+\section{Discussion}
+
+%Our generation model can, blabla
+%Types of variants, blabla
+
+The data generation model used in this work produced results that are interesting in their own right. Fitting this elementary model to a large set of empirical data allowed us to obtain estimates of scribal error and innovation rates upon a single copy, which is not an observable data in historical traditions, due to the quasi absence of attested manuscripts related by a direct copy. This model could be in turned used to fine-tune priors of existing substitution models in the framework of Bayesian inference.
+
+One of the most interesting results of this generation model is the fact that, even if, on one hand, the inheritance of variants from the model largely dominates over scribal innovation, on the other, when a scribe changes the reading of his model, he or she is more likely to adopt a reading already existing in the tradition (e.g. by reverting an error to its previous original state; by independently making the same mistake as another scribe, or by contamination). This makes homoplasy the dominant form of innovation, and would mean that variants are more locally (to identify lower level families that share inherited variants) than globally (to identify the higher splits in the tree) significant. Yet, these results would need to be checked against a variety of other textual traditions, since the works of Chrétien de Troyes have a tradition that is known to be quite irregular and probably contaminated~\cite{micha_tradition_1939}.
+
+Through its birth-death component, our model accounts for the passage of time, as well as the simultaneous loss and copy of manuscripts, yet it does not account, for now, for variations in copy and destruction rates (for instance influenced by extrinsic historical factors~\cite{camps_transmission_2026}), nor for different classes of manuscripts, such as preservation or diffusion copies~\cite{godreau2025}. Neither the birth-death model, nor the textual variation model account for any type of selection, for the influence of different cultural `niches', or the potential correlation between variants due to the behaviour of a given scribe. These elements could be included in more refined models, which in turn would need to be constrained by strong priors informed by further theoretic and empirical research on text transmission, historical context and scribal practice.
+
+The results of the benchmark clearly separate simple distance-based methods from the more accurate results of maximum parsimony, maximum likelihood and bayesian inference (with carefully selected priors). They also show that using a MRC based on bootstrapping improves results (for all methods except NJ), by removing low support splits, and perhaps also by accounting for hard polytomies that exist in stemmata. %Finally, the  Quartet divergences to the ground truth are on average smaller than the iGRF distances, which suggests that families of manuscripts are better identified than the higher level topology of the stemmata. 
+On the other hand, the benchmark does not allow to establish a clear winner between MP, ML and BI. 
+%Surprisingly, the results of the benchmark positions maximum likelihood as possibly the most accurate and most reliable method, in competition with maximum parsimony. This relative success of the maximum likelihood method does not seem to echo the findings of the benchmarks existing in the phylogenetic literature, that usually rank Bayesian inference, sometimes maximum parsimony, as the best scoring methods~\cite[esp. table~1]{keating2020morphological},
+%with some exceptions where ML has been showed to perform equally well as BI~\cite{o2018probabilistic,brown2017bayesian}. Comparatively, the efficiency of the maximum parsimony approach is less surprising. 
+
+Despite its good performance, the BI setup chosen here has proven very sensitive to prior choices (see \autoref{appdx:ml}), without a clear gain of performance, compared for instance to maximum likelihood.
+Yet it remains to be seen if adding more (or more relevant) prior information could make this type of approach more effective. It should also be noted that Bayesian inference can be useful in cases where text transmission is not strictly tree-like -- when \emph{contaminations} are present, a case that we disregard here.
+
+This remains a relatively crude benchmark, based on a limited number of simulated traditions. Future work should increase the quantity of data taken into account, to increase the statistical reliability of the results. Furthermore, this could help explore several directions. First, the predicted branch lengths -- and eventually, the dating of subfamilies and hypothetical ancestors -- could be more thoroughly investigated, on subtrees where prediction and ground truth agree (see \autoref{fig:branch_length}) on overall family splits.
+
+The Bayesian method could be evaluated in presence of additional prior information, such as ancestral reading priors or root dating, a case where it may outperform other methods that do not integrate external information.
+
+Finally, some of the methods tested here could have hit a hard ceiling, suggesting that some aspects of manuscript traditions, including their discrete and largely polytomic nature, could be better accounted for by computational methods, either by designing inference methods that natively use stemmata as models of evolutionary history, or by translating inferred properties of phylogenies into interpretable stemmatic properties from systematic comparison of simulated and predicted trees. Also, the possible higher rate of homoplasies could be a specificity of textual traditions, where variants probably appear less randomly than mutations in biology, and are less independent from one another.
+
+\section*{Data and code availability}
+The data and code accompanying this paper are available on Zenodo, doi: \href{dx.doi.org/10.5281/zenodo.24395066}{10.5281/zenodo.24395066}.
+
+\section*{AI statement}
+Claude (Sonnet 5.5) was used for expertise on the R code.
+  
+\section*{Funding}
+Funded by the European Union (ERC, LostMA, 101117408). Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union or the
+ European Research Council. Neither the European Union nor the granting authority can be held responsible for them.
+
+This work has received support under the Major Research Program of PSL Research University ``CultureLab'' launched by PSL Research University and implemented by ANR with the references ANR-10-IDEX-0001.
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Supplementary Methods}
+\label{app:suppMethods}
+
+
+\subsection{Stemmatological approaches}
+
+The first family of methods produce point estimates of the reconstructed tree by following a deterministic procedure
+\begin{description}
+	\item[Neighbour joining (NJ)] is an agglomerative clustering method that reconstructs the tree by iteratively minimizing pairwise distances between the variant sequences of each taxa. Starting from a given matrix of distances between pairs of observed taxa, the distance between the parent taxon $a$ of taxa $u$ and $v$ and any other taxon $b$ is set to $d(a,b) = [d(u,b) + d(v,b) - d(u,v)]/2$ at each step. This quite simple distance-based algorithm can serve as a baseline that other methods are expected to out-perfom.
+	\item[Unweighted neighbour joining (UNJ)] with respect to default NJ, this method corrects the previous computation of distances between higher (internal) taxa to balance the representativity  of their children. It is especially relevant when subfamilies display large differences in rates of changes or diversification across the tree.
+	\item[Maximum parsimony (MP)] the method selects the tree topology and evolutionary history that minimizes the number of individual mutation events needed to explain the  observed distribution of characters/variants among taxa/witnesses. Note that this minimum in not unique in general, and several equally parsimonious trees can be produced. Branch lengths in resulting tree represent the number of character state changes leading to corresponding child taxon. We apply both equal weights, where all variant locations are treated as equally important, and implied weights, that seeks to lower the weight of variant locations displaying higher homoplasy, with a concavity value of 3 that strongly penalises homoplasy. We also benchmark additional parametrisations (\autoref{appdx:mp}). %And is TNT default
+	We start from a random tree, register all equally parsimonious trees, if there are several, using the Branch and Bound algorithm, and then take a strict consensus tree.
+\end{description}
+Although computationally efficient and conceptually simple, these methods make strong simplifying assumptions on the latent evolutionary process, and do not allow for the integration of prior external information on the history of the studied family of taxa. 
+
+In order to better account for complex evolutionary models and aggregate observational data beyond mere character state sequences, one may turn to \emph{likelihood-based} methods. They rely on the definition of a stochastic processes ruling the evolutionary history of a family of taxa, from which the likelihood of a proposed tree can be computed:
+
+\begin{description}
+	\item[Maximum likelihood (ML)] The ML method select a tree topology that maximises the likelihood of the corresponding evolutionary history according to a given \emph{substitution model}. The substitution model consist in the data of the probability per unit time for a given locus to switch its state to other values. In our case, since each locus can have an arbitrary number of state values, we use the Mk-Lewis model with symmetric rates, where each variant can switch to any other variant present in the tradition with equal rates. The ML method allows for heterogeneous rates of change across branches or loci. The likelihood of a tree can then be computed in a bottom-up way using the \emph{Felsenstein pruning algorithm}. We initialise the method using the tree predicted by the NJ algorithm. Given the small size of the datasets, we can use the more computationally demanding stochastic rearrangement search strategy for the point estimate, while we use the faster NNI strategy for bootstrapping (we benchmark different algorithms in \autoref{appdx:ml}).
+	
+	\item[Bayesian inference (BI)] In addition to a substitution model, the probability of a tree proposal also depends on a tree prior distribution according to a given random tree model, representing the absolute probability of a topology (independently from character data). The tree prior and substitution model may depend on parameters that themselves have prior distributions informed by field expertise. The method output a full probability distribution on trees rather than a point estimate, sampled using a Monte-Carlo Markov chain algorithm. Additionally, proposal and estimates are rooted trees, which allows to integrate the dates of observed taxa in the inference, as well as prior probability on the character states of the root. In our case, we used the fossilised birth-death process as tree prior, that allows for internal witnesses (fossils), i.e. observed nodes that are direct ancestors of other observed node(s)~\cite{gavryushkina2014bayesian}. We also use a relaxed clock (uncorrelated log-normal), instead of a strict clock, to better approximate the differences between species evolution (with continuous change along branches) and manuscript transmission (where edges denote filiation, but changes only occur at copy), since an edge in the stemma corresponds to an unknown number of successive copies.  
+	We include exact tip dates (i.e. dates of the witnesses) as priors, but do not place any priors on variants, and use uniform priors on model parameters. The set-up of the Bayesian analysis is detailed in \autoref{tab:priors}.
+\end{description}
+
+
+% Requires \usepackage{booktabs}. Values read from the generated BEAST 2 XML (tradition 0).
+% Check the sampling interval (logEvery) and the Gamma parametrisation against your XML before submitting.
+
+\begin{table}[t]
+	\centering
+	\small
+	\begin{tabular}{@{}lllr@{}}
+		\toprule
+		Component & Parameter & Prior & Start \\
+		\midrule
+		FBD tree prior & Diversification rate $d=\lambda-\mu$ & $\mathrm{U}(0,\infty)$ & 0.02 \\
+		& Turnover $r=\mu/\lambda$ & $\mathrm{U}(0,1)$ & 0.45 \\
+		& Sampling proportion $s=\psi/(\mu+\psi)$ & $\mathrm{U}(0,1)$ & 0.05 \\
+		& Origin (age) & $\mathrm{U}(w,\,w+250)$ & $w+50$ \\
+		& Removal probability & fixed to 0 & -- \\
+		& Sampling probability at present $\rho$ & fixed to 1 & -- \\
+		\addlinespace
+		Relaxed clock  & Mean rate & $\mathrm{Gamma}(0.01,\,100)$ & 0.002 \\
+		& Log-normal standard deviation $\sigma$ & $\mathrm{Gamma}(0.5396,\,0.3819)$ & 0.1 \\
+		& Branch rates & log-normal & -- \\
+		\addlinespace
+		Substitution   & Lewis Mk, $k$ states ($k$ = largest state $+\,1$), equal rates & fixed & -- \\
+		model          & Mutation rate & fixed to 1 & -- \\
+		& Among-site rate variation, invariant sites & none & -- \\
+		\addlinespace
+		MCMC           & Chain length & $10^7$ steps, 10\,\% burn-in & -- \\
+		& Starting tree & random tree & -- \\
+		\bottomrule
+	\end{tabular}
+	\caption{Set-up of the Bayesian analysis (BEAST~2: fossilised birth--death tree prior with sampled ancestors,
+	uncorrelated log-normal relaxed clock, Lewis Mk substitution model).
+	$\mathrm{U}(a,b)$ is a uniform distribution on $[a,b]$; $\mathrm{Gamma}(\alpha,\beta)$ has shape $\alpha$ and scale $\beta$.
+	$w$ is the age of the oldest witness of each simulated tradition.
+	Tip dates are exact, expressed as ages before the most recent witness.}
+	\label{tab:priors}
+	% TODO: might add a sentence on the sensitivity test with a looser prior on sigma
+\end{table}
+
+
+\subsection{Bootstrapping and Evaluation of predictions}
+
+
+
+We compare the similarity (or distance) between the trees produced by the different methods and the ground truth. We compare on one hand, single point estimates for methods who produce them (NJ, UNJ, ML) as well as strict consensus tree for MP and maximum clade credibility tree for BI (i.e. the tree that maximises the product of posterior clade probabilities).
+
+Since several studies have pointed towards a positive effect of bootstrapping and taking majority-rule consensus trees or MRC (at 50\%)~\cite{brown2017bayesian,keating2020morphological,spencer_phylogenetics_2004,howe_responding_2012}, we also perform bootstrapping for each method that allows it and compare it to the conceptual equivalent in the Bayesian inference context, i.e. a MRC taken on posterior trees (after a burnin of 10\%). 
+
+%Since some of those methods output multiple trees, we need first to decide which result we are going to measure:
+%NJ, UNJ and ML all output a single tree. On the other hand, MP may output several equally parsimonious trees, while BI outputs by design a large sample of trees weighted by their likelihood. So we select two measures for each, giving us an outlook on how the method performs as a whole, and how it fares when asked to output a single most certain tree:
+%\begin{description}
+%\item[MP mean] the mean distance to all the output trees to the ground-truth. This gives an estimate of how well the method performs as a whole;
+%\item[BI MRC] the majority-rule ($p=0.5$) consensus tree (after a burnin of 10\%), also to give a view of the general performance of the method;
+%\item[MP SC] the strict ($p=1$) consensus tree, containing only the groupings that appear in all output trees. This is the most certain part of the prediction, and resembles most the tree that would be used as a basis for a stemma.
+%\item[BI MCC] the maximum clade credibility tree; this is the single tree with the highest likelihood. 
+%\end{description}
+
+To measure similarity (or distance) between the inferred trees and the ground truth, a variety of similarity measures have been suggested in the literature, some of them able to work with unrooted trees, and other only on rooted trees. Since some methods (distance-based and MP) offer no obvious rooting, we look first for methods that support unrooted trees. Also, since our stemmata can have legitimate polytomies in the ground truth, we need metrics that can accommodate for this.
+Finally, since most phylogenetic distance measures (as well as methods) do not accommodate internal non extinct nodes, that can exist in stemmata, we transform them into leaves with zero-length edges, potentially creating additional polytomies.
+
+We select two fairly standard measures that offer us alternative outlooks on the data:
+\begin{description}
+	\item[Quartet divergence] accommodates undirected and partially resolved trees (i.e. including polytomies). It considers at all possible quartets of leaves, and count if they belong to those identically resolved, $s$ (e.g. ab|cd in both trees) or differently, $d$ (e.g. ab|cd vs ac|bd), as well as those resolved only in the first tree, $r_1$ or the second, $r_2$, and those unresolved in both trees, $u$ (e.g. abcd). Several variants of this metric exist, but in our case, since our ground truth has hard (genuine) polytomies, we want to penalise both missed and spurious resolutions, so we opt for the quartet divergence metric~\cite{smith_bayesian_2019}, computed as $\frac{2d + r_1 + r_2}{N}$, where $N$ denotes the total possible quartets ($N = s + d + r_1 + r_2 + u$), including unresolved ones.
+	Qualitatively, this gives an indication of the accuracy of the families predicted by a given algorithm, which is something of interest to philologists, as well as the level of agreement on polytomies. Yet, it has the weakness of mixing accuracy with resolution, and is not weighted by the informativeness of each split.
+	\item[Information-based generalized Robinson–Foulds distance (igRF)] In contrast to the previous metric, generalized Robinson–Foulds measures 
+	the distance between two trees by finding an optimal matching between the splits (bipartitions) of the two trees, including similar but non-identical splits. It then assigns a similarity score to each pair of splits and sum them 
+	\cite{bocker2013generalized}. The specific variant of this metric we use here integrates the notion of information content, and more precisely clustering entropy~\cite{10.1093/bioinformatics/btaa614}: a split that separates all 8 taxa in two groups of 4 being more informative than one that isolates only 2 taxa from the 6 others. 
+	If $M$ is the shared information (the trees similarity score), and $H_p$ and $H_g$ the entropy (total information capacity) of the predicted tree $p$ and the ground truth tree $g$, then the absolute igRF metric is:
+	\[
+	igRF = H_p + H_g - 2M
+	\]
+	and the normalised version, bounded by 0 and 1,
+	\[
+	igRF_{\text{norm}} = \frac{H_p + H_g - 2M}{H_p + H_g}
+	\]
+	This last metric gives a global and standardised score for the relation between each tree and the ground truth, yet it aggregates between:
+	\begin{description}
+		\item[accuracy] which measures how much of the groupings predicted by a given method are correct
+		\item[resolution] which measures how much a tree is resolved (i.e. whether it has all the necessary splits)
+		\item[recall] which measures how much of the true groupings are recovered
+	\end{description}
+	From the iGRF metric, we can recover and show separately accuracy, $\frac{M}{H_p}$, and resolution, as $\frac{H_p}{H_g}$. Tracking accuracy and resolution separately allows us to disentangle how much different methods predict accurate groupings, versus how informative or `bold' they are. In this way, a method that results in a non-informative, nearly unresolved (star-like) tree will have a high accuracy (no wrong groupings) but a low resolution, while a method that overpredicts groupings (including by resolving hard polytomies present in the ground truth) will have a high resolution (possibly superior to 1) but a low accuracy.
+\end{description}
+
+To generate the trees, we use the implementations of 
+NJ, UNJ, MP, and ML from the R `phangorn' package~\cite{schliep2011phangorn};  as well as the fossilized birth-death~\cite{gavryushkina2014bayesian} and MCC/MRC implementations of `BEAST 2'~\cite{bouckaert2019beast}. 
+To evaluate them, we use 
+`consensus' from the R `ape' package (for SC and MRC)~\cite{paradis2019ape}, as well as quartet similarity from the R `Quartet' package, and igRF from the R `TreeDist' package~\cite{Smith2019,10.1093/bioinformatics/btaa614}.
+
+
+
+\section{Benchmarking Maximum Parsimony variants: EW vs IW} \label{appdx:mp}
+
+For maximum parsimony, we compared equal weights and implied weights approaches, with various concavity levels. In terms of search strategies, we compared the Branch and Bound as well as Parsimony Ratchet approaches, using their \texttt{phangorn} implementations~\cite{schliep2011phangorn}. The first one finds all most parsimonious trees, while the other is fastest but with no such guarantee. We also compared point estimates, to MRC at 50\% made on 100 bootstrap replicates (\autoref{fig:mp_bench}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{images/MP_benchmark.png}
+    \caption{\textbf{Comparison between different maximum parsimony strategies}. Boxplots of \textbf{A} quartet divergence and \textbf{B} igRF distance from ground truth, for two equal weights (EW) search algorithms, for implied weights (IW) at different concavity ($k$) values, and for an MRC at 50\% done on 100 bootstrap replicates of the equal weights parsimony ratchet search.}
+    \label{fig:mp_bench}
+\end{figure}
+
+\section{Benchmarking Maximum likelihood variants} \label{appdx:ml}
+
+Studies have shown that, when producing a single MLE estimates, ML methods could underperform significantly others, such as BI, but that this difference disappeared when using a 50\% MRC tree based on bootstrapping with 1,000 replications~\cite{brown2017bayesian}. 
+In addition, several algorithms of tree search exist, and have different computational requirements as well as ability to escape local optima: nearest neighbour interchange (NNI), stochastic and ratchet. NNI is the fastest, only accepting tree moves that immediately improve the likelihood score, and can be trapped in local optima. Stochastic uses NNI until it reaches a local optimum, and then performs a random move and starts again, keeping the new tree if it outperforms previous ones. Ratchet uses temporary sites weighting to escape local optima. In addition, since our tradition is relatively small, we can also asses the likelihood of all possible trees. Finally, bootstrapping, using the fastest NNI strategy, can be performed.  We compare all these alternatives (\autoref{fig:ml_bench}), using implementations available in the R \texttt{phangorn} package~\cite{schliep2011phangorn} (\autoref{fig:ml_bench}). 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{images/ML_benchmark.png}
+    \caption{\textbf{Comparison between different maximum likelihood strategies}.  Boxplots of \textbf{A} quartet divergence and \textbf{B} igRF distance from ground truth, point estimates using different search strategies, nearest neighbour interchange (NNI), stochastic rearrangement, likelihood ratchet, or exhaustive search; as well as a 50\% MRC based on 100 bootstrap replicates. These results used a different seed than those presented in \autoref{fig:dists}.
+    }
+    \label{fig:ml_bench}
+\end{figure}
+
+\section{Benchmarking Bayesian Inference variants} \label{appdx:BI}
+
+The choice of relevant priors is an important step in an analysis made using bayesian inference. After preliminary tests ruled out the Birth-Death-Skyline tree prior, we compared the results obtained using the Fossilised Birth-Death tree prior, with a strict and a relaxed clock (uncorrelated log-normal clock) on a development set of 200 simulated traditions. The intuition is that the relaxed clock, that allows rate to fluctuate between branches, may better accommodate for the difference between the continuous evolution of species across time, and the discrete evolution of texts, determined by the (hidden) number of lost intermediary copy events. Results confirmed this intuition and are presented in \autoref{fig:clocks_bench}.
+
+\begin{figure}[hp]
+    \centering
+    \includegraphics[width=\linewidth]{images/BI_benchmark.png}
+    \caption{\textbf{Comparison between different clock priors}.  Boxplots of \textbf{A} quartet divergence and \textbf{B} igRF distance from ground truth, point estimates using strict and relaxed clocks, as well as 50\% MRC with strict and relaxed clocks. Results show a clear improvement using the relaxed clock, pushing BI from the lowest performing method to one of the best.
+    }
+    \label{fig:clocks_bench}
+\end{figure}
+
+\end{document}

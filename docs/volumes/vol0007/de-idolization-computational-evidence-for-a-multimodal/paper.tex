@@ -1,0 +1,589 @@
+% =====================================================================
+%  ACH / CHR 2027 SUBMISSION  (anthology-ch class; compile with XeLaTeX)
+%
+%  HOW TO USE:
+%   1. Open the official template:
+%      https://www.overleaf.com/latex/templates/ach-proceedings-paper-template
+%      -> "Open as Template".
+%   2. Replace the template's paper.tex with THIS file (keep the file name
+%      paper.tex, or set this as the main document). Keep anthology-ch.cls.
+%   3. Upload the figures_polished/ folder and bibliography.bib.
+%   4. Ensure the compiler is XeLaTeX (Menu -> Settings -> Compiler).
+%
+%  Single-column layout: figures use `figure` (NOT figure*).
+%  Bibliography: biblatex (\parencite / \printbibliography).
+%  Camera-ready: author/affiliation filled in.
+% =====================================================================
+\documentclass[final]{anthology-ch}   % DO NOT change (final version: [final])
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{placeins}
+\graphicspath{{images/}}
+
+\title{De-idolization: Computational Evidence for a Multimodal Aesthetic
+Shift in Taiwanese Popular Music, 1990--2025}
+
+% --- Double-blind: keep anonymized for submission; fill in for camera-ready ---
+\author[1]{Shuo Wang}[orcid=0009-0008-5429-4397]
+\affiliation{1}{Department of Design, National University of Singapore, Singapore, Singapore}
+
+\keywords[eng]{computational aesthetics, album covers, lyric analysis,
+de-idolization, Taiwanese Hokkien, popular music, multimodal}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1338}
+\pageend{1351}
+\paperorder{65}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/7b7ZDHAcx0eB}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+As popular-music production in Taiwan shifted from major-label industry to
+decentralized independent scenes, its aesthetics were transformed on two
+registers at once: the visual (album covers) and the textual (lyrics).
+We assemble a Taiwan-specific corpus of $\sim$950 studio albums (88
+artists, 1990--2025), pair each cover with its lyrics, and quantify the
+shift with computer-vision and text features. Our central finding is
+\emph{de-idolization}: independent covers are far less person-centered
+than mainstream ones, and the recession of the human face is filled
+chiefly by abstract illustration. Person-centered imagery falls from 60\%
+to 22\%, and by decade from 61\% to 16\%. Two convergent detectors, pixel
+level face detection and a CLIP semantic axis, agree ($p<10^{-26}$). A
+textual counterpart corroborates the shift: independent lyrics retreat
+from the romantic-ballad idiom, with lower sentiment and reduced direct
+second-person address. Controlling for release year, the effects load on
+\emph{production mode} (independent vs.\ mainstream) rather than a mere
+time trend, and survive Benjamini--Hochberg correction, an artist-clustered
+bootstrap, and a control for solo-versus-band composition. We read the
+change as a move from ``selling the idol'' to ``selling mood.''
+\end{abstract}
+
+% ------------------------------------------------------------
+\section{Introduction}
+Album covers and lyrics are among popular music's most quotidian cultural
+texts. The cover is the interface a listener meets before any sound, a
+surface into which the recording industry has historically poured
+considerable effort to shape a first impression, and lyrics are where a
+song carries its narrative, address and affect. Neither is a mere
+appendage to sound. Each sediments the visual and linguistic taste of its
+moment, and their historical drift offers a window onto how popular
+culture is reshaped when the underlying structure of production changes.
+Recent computational work has shown that such drift is measurable at scale,
+from the evolution of musical style \parencite{mauch2015,serra2012} to long-run
+change in lyrics \parencite{napier2018,hunke2025}, and it exemplifies a broader
+turn toward cultural analytics and computational cultural history
+\parencite{manovich2020,moretti2013,underwood2019}.
+
+Over the past three decades, music-making in Taiwan shifted from a
+major-label, industrialized, idol-centered mainstream toward a
+decentralized independent ecology enabled by cheap digital production and
+distribution and by platforms that lowered the barrier to release
+\parencite{hracs2012}. The two
+eras invite an intuitive contrast (Figure~\ref{fig:montage}). Mainstream
+pop (c.\ 1990s--2000s) foregrounded the retouched singer portrait, the
+``head shot,'' and a standardized romantic balladry, making the artist's
+face and persona the core product, an arrangement that echoes the
+standardization long diagnosed in the culture industry \parencite{adorno1941}
+and the commercial logic of major-label production \parencite{negus1999}. The
+independent new wave (2010s--),
+represented by acts such as No Party For Cao Dong, Sunset Rollercoaster,
+Eggplant Egg and Amazing Show, turned toward abstract illustration,
+collage, retro and lo-fi textures, with the human figure receding; its
+lyrics reached for everyday, local and often melancholic registers rather
+than the grand love song. Widely felt by listeners and
+critics, this contrast has remained a matter of qualitative assertion.
+Whether it left a \emph{measurable}, \emph{reproducible} imprint across both
+registers at once has not been systematically tested.
+
+% ---- FIG: montage ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig_montage}
+  \caption{Representative Taiwanese album covers, ordered by release year
+  within each row. \textbf{Top}: mainstream artists (highest CLIP
+  person-centered score per artist); the singer's face dominates.
+  \textbf{Bottom}: independent acts (highest de-idolization score); the
+  face gives way to abstract artwork. Covers shown for scholarly
+  illustration; rights remain with the respective owners.}
+  \label{fig:montage}
+\end{figure}
+
+We take up two questions. First, did the move from mainstream to
+independent production leave a quantifiable \emph{joint} imprint on cover
+imagery and lyrics? Answering it requires measuring both modalities on one
+corpus, since our claim is that they move together. Second, to what extent is
+any such imprint attributable to the change in \emph{production mode},
+as opposed to the mere passage of time? This matters because ``era'' and
+``mainstream/independent'' are strongly collinear, since independent music
+is itself a recent phenomenon, so a change over time can be mistaken for a
+difference in industrial logic, and vice versa.
+
+We make three contributions. First, we build the first Taiwan-specific
+``cover $\times$ lyric'' feature dataset, stratified by era and label
+type. Second, we propose two reproducible measures: a visual
+\emph{de-idolization index} that combines face detection with CLIP
+semantic axes, and a textual \emph{Hokkien orthographic density} that
+operationalizes vernacular writing. Third, a decoupling design
+separates production mode from calendar time, showing the shift is a feature
+of independent production rather than generational drift.
+
+% ------------------------------------------------------------
+\section{Related Work}
+\textbf{Album covers, computationally.} A growing body of work treats
+covers as data, quantifying visual-complexity trends across decades and
+genres \parencite{disccover}, or using covers as an input modality for genre
+recognition and music annotation \parencite{libeks2011}. Such work typically targets genre or global style rather than the cover as
+evidence of a culture's changing self-presentation, and rarely measures
+whether a \emph{person} is the subject of the cover, the dimension tied to
+the idol economy. We instead make ``is the cover about a
+person?'' a first-class, quantified variable.
+
+\textbf{Lyrics and music, computationally.} Large-scale analyses have
+traced the evolution of musical style \parencite{mauch2015,serra2012}, the
+predictability of chart success \parencite{interiano2018}, and long-run
+affective and thematic change in lyrics, including a decades-long decline
+of positive sentiment in Anglophone pop \parencite{napier2018} and NLP
+analyses of a single-language corpus over time \parencite{hunke2025}. These
+studies are overwhelmingly Anglophone or European. Mandarin lyrics, and
+especially the use of Taiwanese Hokkien as a vernacular, code-switching
+signal, are largely absent from the computational literature.
+Operationalizing dialect as a reproducible textual measure is one of our
+contributions.
+
+\textbf{Taiwanese popular music.} Humanities scholarship provides
+indispensable interpretive context on the industry, scene and aesthetics
+of Taiwanese and Chinese-language popular music
+\parencite{madeintaiwan,moskowitz2010}, including the reinvention of Hokkien
+song by a younger generation. This literature is rich but largely
+qualitative; following the cultural-analytics program \parencite{manovich2020},
+we translate several of its claims into measurable, corpus-level
+quantities. No prior work jointly computes covers and lyrics on one corpus
+to trace a single music culture's mainstream-to-independent shift, nor
+decouples era from production mode.
+
+\textbf{Production, genre and cultural capital.} Our framing draws on the
+sociology of cultural production, which reads aesthetic form as shaped by
+the economic organization of its field
+\parencite{bourdieu1993,hesmondhalgh2019,frith1996}, links production
+concentration to output homogeneity \parencite{peterson1975}, and traces how
+genres shift conventions between commercial and autonomous poles
+\parencite{lena2008}. The independent turn is a move toward the autonomous
+pole, where distinction rests on subcultural capital and authenticity
+rather than mass appeal \parencite{thornton1996,bourdieu1984,hibbett2005}.
+
+% ------------------------------------------------------------
+\section{Data}
+We compiled a list of 88 representative Taiwanese artists, stratified along
+two axes: \emph{era} (a mainstream period, 1990s--2000s, and an independent
+period, 2010s--present) and \emph{label type}. To avoid circularity, label
+type is coded objectively from the release's label attributes. A major
+label or its subsidiary counts as \emph{mainstream}, an independent label
+or self-release as \emph{indie}, with a \emph{mixed} category for bridge
+cases, rather than from genre or fame. We deliberately included
+Hokkien-singing artists in \emph{both} eras (mainstream ``Taiwanese-song''
+veterans as well as independent Hokkien acts), so that any dialect effect
+can be tested against production mode rather than merely reflecting the
+presence of a Taiwanese-song specialist genre. To limit curation bias, the
+list was drawn from public rosters rather than our own judgment: Golden
+Melody nominees, relevant major and independent label catalogues, and
+widely cited scene overviews. We return to selection sensitivity in the
+Results with an artist-clustered bootstrap.
+
+% ---- FIG: corpus ----
+
+Cover images and metadata come from MusicBrainz and the Cover Art Archive;
+lyrics come from open aggregators. A recurring pitfall is homonym mismatch,
+since a romanized-name query readily returns a more famous Western
+namesake, so each artist was first resolved to a unique MusicBrainz
+identifier using the native name plus region and then verified manually
+before harvesting. We filtered out compilations, live records and reissues,
+retaining studio albums and EPs to keep the cover--lyric unit consistent.
+After feature extraction we obtain visual features for 718 covers and
+textual features for 862 albums (639 with both), spanning 83 artists; the
+median release year is 2007 (Figure~\ref{fig:corpus}). For copyright
+reasons we do not redistribute cover images or lyric text; derived features
+and code will be released upon acceptance.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.80\linewidth]{fig_corpus}
+  \caption{Corpus composition by decade $\times$ label type. Both eras
+  contain covers from more than one label type, which the decoupling
+  design exploits.}
+  \label{fig:corpus}
+\end{figure}
+
+% ------------------------------------------------------------
+\section{Methods}
+Figure~\ref{fig:pipeline} summarizes the pipeline: paired covers and lyrics
+yield visual and textual features, which enter a regression that isolates
+the effect of production mode net of release year.
+
+% ---- FIG: pipeline ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig_pipeline}
+  \caption{Analysis pipeline. Paired covers and lyrics are turned into
+  visual and textual features; a decoupling regression isolates the
+  partial effect of production mode (independent vs.\ mainstream).}
+  \label{fig:pipeline}
+\end{figure}
+
+\textbf{Visual features.}
+For every cover we compute four groups of features. First, \emph{face
+metrics}: whether a face is present, the maximum face-area ratio, and the
+face count, using a modern deep face detector \parencite{mtcnn2016}, with
+``face present'' serving as a robust, box-size-insensitive indicator.
+Because even a modern detector can miss heavily stylized or illustrated
+faces, we treat the CLIP semantic axis (below) as the \emph{primary}
+de-idolization measure and use the detector as corroboration.
+Second, \emph{color}: mean saturation, value, warm-color ratio and color
+entropy in HSV space. Third, \emph{complexity}: Canny edge density and
+spatial frequency. Fourth, \emph{CLIP semantic axes}: we score each cover
+with a pretrained vision--language model \parencite{radford2021} against four
+prompt groups (person/portrait, abstract/illustration, scene/landscape,
+text/typography), take the per-group maximum similarity, and apply a
+softmax to obtain category probabilities. We define the
+\textbf{de-idolization index} as $1 - p_{\text{person}}$. CLIP complements the
+face detector: the detector asks whether a face is present, CLIP whether
+the whole image is about a person, robust to stylized or illustrated faces
+that frontal detectors miss. We also record a continuous idol--lofi axis.
+
+\textbf{Textual features.}
+For each album's pooled lyrics we compute sentiment (a Chinese sentiment
+model, averaged over sentences); the rates of first-person, first-person
+plural, and second-person pronouns; a density of concrete local referents;
+and a \textbf{Hokkien orthographic density}, the share of distinctively
+Hokkien graphs, from a curated lexicon that excludes characters which are
+substrings of common Mandarin words. We validate it against artists'
+primary language: it scores a median of $\approx 0.0003$ on
+Mandarin-primary albums versus $0.093$ on Hokkien-primary albums, and
+separates the two classes with $\mathrm{AUC}=0.94$. Counting only
+high-salience graphs, the measure is conservative: it under-detects
+Hokkien, biasing \emph{against} a group difference, so a significant effect
+is the more credible. It measures \emph{orthographic marking}, not the
+share of a song sung in Hokkien; token-level Mandarin--Hokkien
+identification is left to future work. The pronoun and sentiment measures
+let us test whether lyrics retreat from the first- and second-person,
+affect-laden address that characterizes the romantic ballad.
+
+\textbf{Decoupling design.}
+Because era and label type are collinear, we fit for each feature the
+model $\text{feature} \sim \text{year} + \mathbb{1}[\text{indie}]$, which,
+in controlling for a linear time trend, isolates the partial effect of
+production mode. The coefficient on $\mathbb{1}[\text{indie}]$ is the net
+independent-versus-mainstream difference \emph{within} a given year. When it
+is significant while the year term is not, the change is specific to
+production mode, an inference the design licenses. Year and the indie indicator are not
+problematically collinear: the point-biserial correlation is $0.43$, and
+regressing the indicator on year gives $R^2=0.18$, a variance-inflation
+factor of $1.22$, so the two are separately estimable. We restrict the
+sample to Taiwanese artists in the two eras, report standardized
+coefficients with artist-clustered 95\% confidence intervals
+(Figure~\ref{fig:forest}), and apply Benjamini--Hochberg correction
+\parencite{benjamini1995} across all tests.
+
+% ------------------------------------------------------------
+\section{Results}
+Of the ten features, eight are significant after correction
+(Figure~\ref{fig:forest}); the two pronoun measures point in the predicted
+direction but do not clear significance under artist-clustered errors. Two
+of the significant results run counter to intuition and are reported
+alongside the rest.
+
+% ---- FIG: forest ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.88\linewidth]{fig_forest}
+  \caption{Standardized effect of independent (vs.\ mainstream) production
+  on each feature, controlling for release year (BH-corrected). Blue:
+  indie higher; red: indie lower. ${*}\,p<.05$, ${*}{*}\,p<.01$,
+  ${*}{*}{*}\,p<.001$.}
+  \label{fig:forest}
+\end{figure}
+
+\textbf{De-idolization of covers.}
+Four visual measures agree. An independent cover contains a face with
+probability about 39\%, against about 86\% for a mainstream cover
+($\mathbb{1}[\text{indie}]=-0.35$, $p_{\text{adj}}=3\times10^{-16}$), and
+the maximum face-area ratio falls in step. The CLIP idol--lofi axis gives
+the single strongest effect in the study
+($\mathbb{1}[\text{indie}]=-0.061$, $p_{\text{adj}}=3\times10^{-24}$).
+That two detectors on different principles agree makes the direction
+robust despite the detector's known under-counting of stylized faces. A semantic decomposition shows
+\emph{what} replaces the face (Figure~\ref{fig:deidol}A): person-centered
+imagery falls from 60\% to 22\%, abstract illustration rises from 7\% to
+35\%, and scene and text stay flat. Read by decade, the probability that a
+cover is person-centered declines from 61\% in the 1990s to 16\% in the
+2020s (Figure~\ref{fig:deidol}B). The face does not simply recede; it is
+displaced by abstract artwork, the signature Figure~\ref{fig:montage}
+illustrates.
+
+% ---- FIG: deidolization ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig_deidolization}
+  \caption{(A) Cover semantics by label type: person imagery
+  $60\%\rightarrow22\%$, abstract illustration $7\%\rightarrow35\%$.
+  (B) Probability a cover is person-centered, by decade:
+  $61\%\rightarrow16\%$.}
+  \label{fig:deidol}
+\end{figure}
+
+\textbf{The textual counterpart.}
+Independent lyrics move away from the romantic-ballad idiom. Sentiment is
+lower ($\mathbb{1}[\text{indie}]=-0.052$, $p_{\text{adj}}=5\times10^{-12}$),
+echoing the long-run sentiment decline reported for Anglophone pop
+\parencite{napier2018}. Direct interpersonal address, the grammatical hallmark
+of the love song, also tends to recede: first- and second-person pronouns
+are both lower in independent lyrics, fewer of the ``I--you'' constructions
+(``I love you,'' ``I miss you'') on which the ballad depends, though under
+artist-clustered errors these pronoun effects are directional rather than
+individually significant. The density of concrete local referents rises
+($\mathbb{1}[\text{indie}]=+0.034$, $p_{\text{adj}}=3\times10^{-4}$).
+
+Hokkien orthographic density is markedly higher in independent lyrics,
+about $4.7\times$ the mainstream mean
+($\mathbb{1}[\text{indie}]=+0.013$, $p_{\text{adj}}=1\times10^{-9}$), and,
+tellingly, the \emph{year} term is not significant, so the rise is tied to
+production mode rather than to the calendar (Figure~\ref{fig:hokkien}). The
+distribution is also instructive: mainstream Hokkien is concentrated in a
+handful of veteran ``Taiwanese-song'' specialists, whereas independent
+Hokkien is diffused across many acts (Appendix,
+Figure~\ref{fig:diffusion}). Hokkien is thus less an invention of the
+independent generation than a \emph{re-distribution}, in which a
+once-specialized genre marker becomes a broadly shared vernacular. We read
+this, and the local referents, as an aesthetic embrace of vernacular
+locality and nostalgia.
+
+% ---- FIG: hokkien ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.72\linewidth]{fig_hokkien}
+  \caption{Hokkien orthographic density by decade $\times$ label type; from
+  the 2000s onward independent lyrics carry more Hokkien than mainstream,
+  while the year term alone is not significant.}
+  \label{fig:hokkien}
+\end{figure}
+
+\textbf{Honest reversals.}
+Two of our predictions fail, and we keep them in view to guard against an
+over-tidy narrative (Figure~\ref{fig:color}). First, independent covers
+are, if anything, \emph{more} color-saturated than mainstream ones,
+contrary to a ``desaturated lo-fi'' intuition. This suggests the
+independent lo-fi look lives in grain, palette temperature and composition
+rather than low saturation; saturated millennial-pink and neon tones are
+part of its vocabulary. Second, first-person ``I'' is slightly \emph{lower}, not
+higher, in independent lyrics, so a simple ``individualization'' reading is
+not supported. Both effects are statistically significant but small.
+
+% ---- FIG: color ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.78\linewidth]{fig_color}
+  \caption{Color by label type. Against the hypothesis that lo-fi implies
+  desaturation, independent covers are \emph{more} saturated, a reversal we
+  report openly.}
+  \label{fig:color}
+\end{figure}
+
+\textbf{A coordinated shift.}
+Standardizing several measures by decade (Figure~\ref{fig:timeline}) shows
+the idol and face aesthetic peaking in the 2000s and then collapsing, while
+vernacular and low-affect signals climb. Two independent evidentiary
+chains, visual and textual, trace the same trajectory. This convergence
+across modalities, not any single coefficient, is the core of the finding.
+
+% ---- FIG: timeline ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.80\linewidth]{fig_timeline}
+  \caption{Standardized levels of five cover and lyric measures across
+  decades: the idol aesthetic peaks and collapses as vernacular and
+  low-affect signals rise.}
+  \label{fig:timeline}
+\end{figure}
+
+\textbf{Within-artist transformation.}
+The shift is visible not only \emph{between} artists but \emph{within} the
+careers of individual mainstream stars. Tracing the de-idolization index
+across the discographies of idol-era singers, we find the same artists
+moving toward abstract artwork over time (Figure~\ref{fig:transform}). Jay
+Chou, Jolin Tsai, Elva Hsiao, Cyndi Wang and Jam Hsiao each show a rising
+within-career trend, from person-dominated covers to markedly less
+person-centered artwork. That de-idolization appears within single careers,
+not only in the mainstream-to-independent turnover, indicates a broad
+reorientation that even established idols followed.
+
+% ---- FIG: transform ----
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.84\linewidth]{fig_transform}
+  \caption{Within-artist de-idolization. Each line is a per-artist linear
+  trend of the cover de-idolization index ($1-p_{\text{person}}$) over that
+  artist's studio discography; endpoints mark first and last albums. Five
+  idol-era singers each move from face-forward portraits toward abstract
+  artwork.}
+  \label{fig:transform}
+\end{figure}
+
+\textbf{Production mode vs.\ band composition.}
+Mainstream pop is disproportionately singer-led and independent music
+band-led, so one might ask whether de-idolization is merely ``bands put
+fewer faces on covers.'' We hand-code every artist in the analysis sample
+as a solo act or a multi-member band (100\% coverage, 797 albums) and add
+an $\mathbb{1}[\text{band}]$ control to each model
+(Figure~\ref{fig:robcov}). Every core effect keeps its sign and
+significance; for face presence, the idol--lofi axis and lyric sentiment
+the band term is itself not significant, so the effect is carried by
+production mode rather than ensemble size. Band composition does load
+independently on person-centered framing and face area, but in no case
+absorbs the production-mode effect.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.88\linewidth]{fig_robustness_covariate}
+  \caption{Standardized indie effect before (grey: year $+$ indie) and
+  after (coloured: $+$ solo/band control) adding a band indicator, with
+  artist-clustered 95\% CIs. Every core effect keeps its sign and
+  significance; the solo-vs-band control does not explain it away.}
+  \label{fig:robcov}
+\end{figure}
+
+\textbf{Overlapping years and language.}
+Restricting the sample to the window in which both label types occur
+(1987--2026) leaves every coefficient within rounding of the full-sample
+estimate, so the effect is not an artifact of early mainstream-only years.
+Re-fitting the sentiment model on the Mandarin-dominant subset (Hokkien
+density $<0.05$, $n=590$) gives essentially the same indie coefficient as
+the full sample, and sentiment correlates with Hokkien density at only
+$-0.04$: the affective retreat is not a language artifact.
+
+\textbf{Curation and selection.}
+Because the 88 artists were curated, we probe how much the results depend
+on that choice (Figure~\ref{fig:robustness}). Under an artist-clustered
+bootstrap (1{,}000 resamples of artists with replacement, respecting
+within-artist correlation) and under leave-one-artist-out re-estimation,
+all five re-estimated effects (the CLIP idol axis, face presence, Hokkien
+density, lyric sentiment and local referents) retain their sign and a 95\%
+interval that excludes zero, and barely move when any single artist is
+removed. Had the corpus been curated to
+confirm the hypothesis, the two reversals (saturation and first-person
+``I'') would not appear; their presence argues against such curation.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.82\linewidth]{fig_robustness}
+  \caption{Robustness of the standardized indie effect. Thin bars:
+  artist-clustered bootstrap 95\% interval; thick bars: range under
+  leave-one-artist-out. All five effects keep their sign with an interval
+  excluding zero.}
+  \label{fig:robustness}
+\end{figure}
+
+\FloatBarrier
+% ------------------------------------------------------------
+\section{Discussion}
+The recession of the human face from covers, together with the rise of
+abstract artwork in its place, suggests a shift in what the visual
+packaging is \emph{for}. Under the idol logic, the cover is a face to
+remember, an instrument for marketing a star's persona and its aura
+\parencite{benjamin2008}; under the independent logic, it becomes a carrier of
+mood, atmosphere or aesthetic stance. The textual retreat from the affect-laden, first- and
+second-person address of the love ballad is the lyrical counterpart of the
+same move. Together they describe a reorientation from ``selling the idol'' toward
+``selling mood,'' a claim that rests on two independent evidentiary chains
+rather than any one indicator.
+
+That the effects load on $\mathbb{1}[\text{indie}]$ rather than on year
+points to a mechanism in the economic base of production
+\parencite{bourdieu1993,negus1999,hesmondhalgh2019}. Independent and
+self-releasing practice lowers the commercial pressure toward the
+idol-centered, standardized uniformity of the major-label system
+\parencite{adorno1941,peterson1975}, opening space for abstract visual
+identities and for
+vernacular, local and low-affect writing, and for the authenticity claims
+by which independent scenes mark their distinction \parencite{thornton1996}. The Hokkien result sharpens this reading. Because
+dialect writing is intrinsically tied to Taiwan, it is a signal a global
+trend cannot substitute for; and because it is re-distributed rather than
+invented, the story is one of a specialized marker becoming a broadly
+shared vernacular under a new mode of production.
+
+We remain cautious about the local--global contrast. The saturation
+reversal and the global ubiquity of lo-fi design suggest some of the visual
+shift is a local inflection of a global independent aesthetic rather than a
+Taiwan-specific reaction. The dialectal signal is the exception,
+region-specific by construction: a methodological lesson that claims of
+locality should be anchored on a measure a global trend cannot explain
+away.
+
+% ------------------------------------------------------------
+\section{Limitations}
+Even a modern face detector can miss heavily stylized or illustrated
+faces, which is why we treat the CLIP axis, not the detector, as the
+primary visual measure; the two agree. The Hokkien measure is a validated
+but lexicon-based proxy (AUC $0.94$), and context-sensitive, token-level
+Mandarin--Hokkien identification, which written Hokkien makes genuinely
+difficult, is left to future work. Lyric coverage is uneven across
+artists; the design is correlational; and the study covers a single music
+culture, so a cross-region control is needed to fully separate global from
+local trends. Selection sensitivity is addressed by the artist-clustered
+bootstrap and leave-one-artist-out analyses above, but a larger and
+independently sampled corpus would strengthen external validity. Natural
+next steps are a cross-region control group, richer person and scene
+detection, and topic modeling of lyric themes.
+
+% ------------------------------------------------------------
+\section{Conclusion}
+From mainstream to independent, Taiwanese albums were transformed on two
+registers at once. Covers grew \emph{de-idolized}, the human face giving
+way to abstract artwork, while lyrics retreated from the romantic-ballad
+idiom toward lower-affect, more local writing. Controlling for release
+year, the shift loads on production mode rather than time and survives
+multiple-comparison correction, tracing, across image and text alike, a
+move from selling the idol to selling mood.
+
+\textbf{Use of AI.}
+The authors used AI-assisted tools for code and figure generation; all
+analyses and results were verified by the authors.
+
+\FloatBarrier
+% ------------------------------------------------------------
+
+\printbibliography
+
+\appendix
+\section{Appendix}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.66\linewidth]{fig_hokkien_diffusion}
+  \caption{Artist-level Hokkien density. Mainstream Hokkien is concentrated
+  in a few veteran specialists; independent Hokkien is diffused across many
+  acts (black bar is the group mean).}
+  \label{fig:diffusion}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.86\linewidth]{fig_crossmodal}
+  \caption{Artist map: de-idolization (cover) versus Hokkien density
+  (lyric). Independent acts occupy the high-de-idolization region.}
+  \label{fig:crossmodal}
+\end{figure}
+
+\FloatBarrier
+% ------------------------------------------------------------
+
+\end{document}

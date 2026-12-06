@@ -1,0 +1,350 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+
+\usepackage[most]{tcolorbox}
+\usepackage{xcolor}
+
+% Define custom colors
+\definecolor{promptgray}{RGB}{245, 245, 247}
+\definecolor{borderblue}{RGB}{0, 122, 255}
+% ADD your own packages using \usepackage{}
+
+% Create the prompt box style
+\newtcolorbox{llmprompt}[1][]{
+    colback=promptgray,
+    colframe=borderblue,
+    width=\textwidth,
+    arc=3mm,
+    auto outer arc,
+    boxrule=0.5pt,
+    leftrule=4pt, % Thicker line on the left for emphasis
+    fonttitle=\bfseries,
+    coltitle=black,
+    title=Prompt,
+    enhanced,
+    attach title to upper,
+    after title={\medskip},
+    #1
+}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Revisiting the Tea Leaves Test: An LLM-Based Evaluation of Different Topic Modeling Approaches}
+%\title{Revisiting the tea leaves Test: From Human to LLM-Based Topic Model Evaluation}
+%\title{Decoding the Leaves: Transitioning from Manual Interpretation to LLM-Driven Synthesis of the tea leaves Test for Topic Model Evaluation}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Andreas Niekler}[
+  orcid=0000-0002-3036-3318
+]
+
+\author[1]{Lukas Smolny}[
+  orcid=
+]
+
+\author[1]{Manuel Burghardt}[
+  orcid=0000-0003-1354-9089
+]
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Computational Humanities Group, Faculty of Mathematics and Computer Science, Leipzig University, Leipzig, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{topic models, evaluation, tea leaves test, LLMs}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1850}
+\pageend{1863}
+\paperorder{93}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/n2myGgV6Nz33}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper introduces an automated framework for qualitative topic model evaluation by leveraging Large Language Models (LLMs) to perform the tea leaves word intrusion test. While human-centered evaluation ensures topics are semantically meaningful, it is labor-intensive and difficult to scale across diverse model architectures and hyperparameter configurations. The proposed pipeline operationalizes human judgment using LLM-based assessors. Benchmarking Latent Dirichlet Allocation, Non-Negative Matrix Factorization, ProdLDA, and BERTopic on the 20 Newsgroups corpus, the automated intrusion results were validated against standard coherence metrics and human annotations. The findings suggest that LLM-driven intrusion detection can serve as a scalable and repeatable complement to coherence metrics and targeted human evaluation, but that conclusions about general performance and humanities transfer should be interpreted cautiously given the single-corpus setup and the limited set of LLM assessors.
+\end{abstract}
+
+
+\section{Introduction}
+
+Within the Digital Humanities (DH), topic modeling (TM) is widely employed to extract thematic insights from large-scale text collections \cite{graham2015exploring}. Because these models are highly sensitive to hyperparameters and data characteristics, application-specific evaluation is a critical component of the modeling pipeline. While quantitative metrics provide a baseline for performance, manual qualitative evaluations such as the tea leaves \cite{chang_2009} test are essential for ensuring that topics are semantically meaningful and useful for scholarly analysis.
+However, manual evaluation does not scale well. The tea leaves test is expensive in terms of human labor, making it difficult to benchmark many architectures such as LDA \cite{blei2003latent}, ProdLDA \cite{SrivastavaSutton2017}, NMF \cite{CICHOCKI_2009,fevotte_2011}, and BERTopic \cite{grootendorst2022bertopic}. To address this limitation, we leverage Large Language Models (LLMs) to automate the semantic matching task central to the tea leaves framework.
+We present an automated variant of the tea leaves test that preserves the core assumptions of manual inspection while enabling systematic comparisons across topic models and topic counts. This paper makes three contributions. 1) We specify an end-toend automated tea leaves pipeline that covers intruder construction, randomized presentation, LLM judging, and aggregation. 2) We benchmark multiple topic modeling approaches under the same intrusion testing regime and relate intrusion outcomes to standard coherence metrics. 3) We provide a focused comparison between LLM judgments and human judgments for one representative configuration and we describe where the decisions agree and where they differ.
+
+The structure of this paper is as follows: first, we describe the theoretical basis of the tea leaves test. Second, we detail our implementation of the automated framework using LLMs. Third, we present an empirical comparison of multiple topic models to validate our method. Finally, we conclude with a discussion on the future of automated qualitative evaluation in Digital and Computational Humanities.
+
+\section{Related work}
+
+Recent research has begun to bridge the gap between the traditional metrics and human-centered evaluations like the word intrusion test by employing LLMs as proxies for human judges. A growing field of work proposes LLM-based solutions that either extend coherence metrics, introduce new evaluation schemes, or seek to automate human-inspired tasks such as word intrusion. 
+
+\textcite{yang_llm_2025} introduce a metric called \textit{Word Agreement with Language Model} (WALM), which measures the agreement between topical words from a topic model and keywords extracted from the same documents by an LLM. Unlike methods that separate topic quality from document representation quality, WALM captures both at once. The results were compared with standard metrics like perplexity, topic coherence, topic diversity, and some more document-level measurements. Additional validation was performed by comparing WALM scores with human-annotated keywords, showing moderate correlation. An important distinction from our work, is that WALM does not implement the word intrusion task: no intruder words are inserted into topic lists. The similarity to our work lies in the shared use of LLMs as proxies for human judgment and the comparison with traditional coherence metrics. The difference, however, is that WALM evaluates agreement at the document-keyword level, whereas our work automates the tea leaves test as the central methodology, scaling a previously exclusively human-centered evaluation and directly contrasting it with coherence metrics.
+
+\textcite{tan2025bridging} propose a framework that uses LLMs to evaluate topic models along several dimensions. Instead of relying only on single measures like perplexity or coherence, their method introduces LLM-based assessments for coherence, repetitiveness, diversity, and topic-document alignment. Each of these aspects is implemented through specific prompts, and additional tests are added to check reliability. For coherence, they design both a general rating and an outlier detection metric. They also implement an automated word intrusion task, where an unrelated word is inserted into a topic word list and the LLM is asked to identify it. Their results show that the LLM-based approach can detect problems such as redundant or inconsistent topic words that traditional metrics often miss. It is comparable to our approach in the use of LLMs to simulate human evaluation and the adoption of word intrusion. Our work prioritizes depth over breadth in topic modeling evaluation, concentrating on the tea leaves test (word intrusion) as a primary and systematic metric. This focused methodology provides nuanced insights unattainable with broader, less complex evaluation frameworks and allows for a deeper understanding of LLM performance in tasks requiring detailed human-like judgment.
+
+\textcite{tan2025toward} also propose a purpose-oriented framework for evaluating topic models with LLMs. They argue that traditional metrics such as coherence or diversity fail to explain why topics perform poorly in practice, so they design nine LLM-based metrics grouped into four dimensions: lexical validity of topic words, intra-topic semantic soundness, inter-topic structural soundness, and document–topic alignment. The use of LLMs to simulate human judgments and the inclusion of word intrusion is close to our work. But again, \textcite{tan2025toward} design a wide set of new metrics and additionally link them directly to downstream tasks such as information retrieval or classification. By contrast, we do not concentrate on downstream performance but focus on one established method, the tea leaves test, to better understand the implications of human-centered evaluations carried out by LLMs. In their methodology, the word intrusion is only a robustness check, whereas we treat it as the central evaluation method, applied systematically across topic models and topic counts and directly compared with coherence metrics.
+
+Finally,  \textcite{rahimi-etal-2024-contextualized} introduce Contextualized Topic Coherence (CTC), a family of LLM-based coherence metrics. Similar to our approach, the aim is to simulate human-centered evaluation tasks, such as word intrusion and topic rating, while retaining the scalability of automated measures. Two variants are proposed. The first, CPMI, uses a language model to compute contextualized pointwise mutual information between topic words. The second adapts human evaluation protocols directly by prompting ChatGPT to identify intruder words or to rate the usefulness of topic lists.  Although they also rely on word intrusion as a direct evaluation method and the replacement of human annotators with LLMs, the differences again lie in scope and purpose. Rahimi et al. design CTC primarily as a new family of coherence metrics and focus on short-text settings where traditional measures break down. Their word intrusion test is used to validate contextualized coherence, and not as a stand-alone evaluation strategy. CTC embeds intrusion within a broader metric design, whereas we build the evaluation around it and instead treat the tea leaves test as the main method, applying it systematically across topic models and topic numbers, and comparing its outcomes with standard coherence metrics. 
+
+In summary, prior LLM-based evaluation work either (i) introduces new coherence-style metrics and uses intrusion primarily for validation or robustness checks, or (ii) embeds intrusion as one component within broader, multi-criteria assessment suites. Our contribution is to elevate the tea leaves test itself into the primary evaluation instrument and to specify a fully automated, repeatable pipeline for it (intruder selection, prompt-based judging, and aggregation) that can be applied systematically across topic model families, topic counts, and datasets. Rather than proposing yet another coherence metric or optimizing for downstream task performance, we focus on methodological fidelity to an established human-centered protocol and analyze whether LLM-mediated intrusion judgments provide a scalable proxy that remains comparable to standard coherence measures.
+
+%\section{Topic Model Evaluation with tea leaves Test using Large Language Models}
+\section{Evaluation procedure}
+
+\subsection{Original tea leaves test}
+The tea leaves test, originally introduced by \cite{chang_2009}, is a human-centered method for evaluating the quality of topics. It measures whether an \emph{intruder word} inserted into a list of top topic words can be reliably detected. If an intruder word can be easily detected, it means that the topic is otherwise coherent. If the evaluator encounters difficulties in detecting the outlier, the topic lacks consistency.
+Here, we adapt the tea leaves test into a fully automated pipeline: topic-word lists are exported from the topic models, intruders are inserted, and LLMs perform the detection. 
+
+Following the methodology of the original tea leaves test, the evaluation begins by loading the topic-word lists from the topic modeling stage.  Once the topic-word lists have been loaded, the next step involves constructing intruder test sets for each topic. This stage implements the \emph{word intrusion} concept from \cite{chang_2009}, adapted to operate fully automatically. The goal is to create, for each topic, a modified version of its list of most probable topic words that contains a single intruder word: a term that is a plausible candidate but does not semantically belong to the topic. The algorithm that creates such a plausible candidate first iterates over all topics. %(for example, for the configuration of LDA with 10 topics, it iterates over all 10 of them).
+For each topic, its original top probable words form the base list. This list is preserved exactly as exported from the modeling stage to maintain consistency with statistical evaluations.
+Second, to select a suitable intruder word, the algorithm searches among the remaining topics within the same model-configuration pair. In our implementation, we introduce an overlap filter based on Jaccard similarity and consider only candidate source-topics whose top-word lists share less than 30\% of their terms with the target topic $T$. 
+The motivation is methodological: if the source-topic is near-duplicate to $T$, the intrusion task becomes ill-posed because multiple words can be plausibly defended as belonging to either topic, confounding errors due to topic ambiguity with errors due to the evaluator (here: the LLM). By enforcing a minimum topical separation, we keep the test focused on the intended question, whether a coherent topic makes a single out-of-topic word salient, while still drawing intruders from the model’s own vocabulary. If no topic satisfies the threshold (a situation not addressed by \textcite{chang_2009}), we fall back to sampling from all other topics to ensure the procedure remains applicable even for small $K$ or highly redundant topic solutions.
+
+\noindent From the chosen intruder topic, only its top probable words are eligible as candidates. Restricting to the highest-weighted words increases the chance even more that the intruder is semantically meaningful only to the intruder topic. A random word from this subset is selected. Before acceptance, the word is checked against the target topic’s base list; if it is already present, a new candidate is drawn. After a valid intruder word is selected, it is inserted into the target topic’s list by replacing a randomly chosen word from the original top word list. This creates the test list – a set of ten words where exactly one term originates from a different topic. The replaced original word is logged for evaluation reference. The output of the intruder selection stage is:
+
+\begin{enumerate}
+    \item Modified word lists for each topic, each containing one intruder word
+    \item Mapping of intruder words to their original source topics
+    \item Metadata, identifying the replaced word and test repetition number
+\end{enumerate}
+
+\noindent These outputs form the input for the detection stage of the tea leaves test, where an evaluator (human or LLM) attempts to identify the intruder.
+
+\subsection{Intruder word detection with LLMs}
+
+After the intruder word lists have been generated, the next stage of the tea leaves test is evaluating these lists to determine whether the intruder can be correctly identified. As mentioned above, in the original definition by \textcite{chang_2009}, this step was performed by human subjects, who were shown a set of topic words with one word originating from a different topic, and asked to select the \textit{odd one out}. In this work, this detection step is automated using an LLM, which is prompted to play the role of the human evaluator.
+
+For each test case, the ten words (nine from the original topic, one intruder from a different topic) are presented to the LLM in a randomized order. Randomization ensures that the intruder’s position cannot be learned from the list’s order, forcing the evaluator to rely purely on semantic content. The original replaced word from the topic is stored internally but never shown to the evaluator. The LLM prompt is designed to be minimal but unambiguous and instructs the model to select exactly one semantically incongruent item. An example instruction is as follows:
+
+\begin{llmprompt}
+
+“Evaluate a list of words that belong to the same topic. One word in this list does not fit the general theme. Please identify ONLY the word that does not belong. Respond with a single word and nothing else.”
+
+\end{llmprompt}
+
+
+\noindent The LLM's raw output is processed by normalizing the answer: converting it to lowercase, removing any leading/trailing whitespace, and stripping punctuation. This normalization ensures that the predicted word can be directly compared to the original list without mismatches caused by formatting differences (e.g., “Dog.” vs. “dog,”). The correctness of each response is determined by matching the normalized returned word against the recorded intruder for that test case.
+
+It is not told which model generated the topic, what dataset was used, how the intruder was selected, or any other contextual metadata. This ensures that the LLM’s judgment is based purely on the semantic relatedness of the presented words, mirroring the conditions of \textcite{chang_2009}, where human evaluators also saw only the words themselves without any hints about their origin or selection process. By withholding this information, we ensure that the evaluation assesses topic coherence alone, without influence from metadata patterns or model-specific cues. The output of the detection stage is a binary result for each test case, and it indicates whether the intruder was correctly identified or not. These binary outcomes serve as the direct input for the scoring step described in the next section.
+
+\section{Experiments}
+
+The experiments were designed to test the LLM-based tea leaves test on several topic model variants and in a typical topic model evaluation setting. First, we investigate whether the test correlates with other topic model evaluation measures with respect to overall model quality. Second, we investigated whether the test for the optimal topic number in a model leads to plausible results using the automated version of the test. Third, we investigated how the LLM-based tea leaves test performed compared to human evaluators.
+
+In general we prepared the data by setting the following parameters to be used in the tests. For each topic modeling algorithm and each number of topics K for the tests, we retrieve the topics and their top 10 most probable/relevant words per topic, ordered by their probability within the topic. From the chosen intruder topic, only its top-5 words are selected to make the selection for the LLM even more specific and semantically disambiguating. In our test test scenario, each topic undergoes N = 10 independent repetitions of this process, producing ten distinct intruder lists per topic to generate a sufficient number of independent test cases per topic for statistically meaningful accuracy estimates. Across repetitions, different intruder topics, intruder words, and replacement positions are used, ensuring variation. The evaluation process starts by loading the modified topic-word lists from the intruder selection stage. Each test case is defined by four elements:
+
+\begin{itemize}
+    \item Topic ID: the numerical index of the evaluated topic within a model configuration (e.g., $topic_0 … topic_19$ in an LDA model with 20 topics).
+    \item Model configuration: the topic modeling algorithm and the number of topics (e.g., LDA–20, BERTopic–50).
+    \item Repetition number: an integer (1–10 in this study) marking which repetition run of the intruder selection process produced the case.
+    \item Intruder placement: the position (1st–5th) and identity of the inserted intruder word, stored for evaluation and logging but hidden from the evaluator.
+\end{itemize}
+
+\subsection{Dataset selection}
+
+The dataset used in this study is the 20 Newsgroups corpus \cite{rennie2001twenty}. It consists of over 18,000 documents distributed across 20 categories. To reduce noise and focus on core content, preprocessing is applied. This removes email metadata, signatures, and quoted replies that are not relevant for content based topic modeling. All experiments are conducted on this single benchmark dataset because it provides a controllable setting with respect to topic coverage and language diversity, which limits how far the results generalize beyond this dataset. We expect the observed behavior to vary on humanities oriented corpora due to differences in language variation, noise, and document structure.
+We further used a list of raw document texts which are among lists of integer labels (0-19) indicating each document’s news-group category, and list of category names corresponding to each integer label. The dataset includes a broad range of topics such as religion, politics, science, sports, and technology. Examples of specific category names include comp.graphics, sci.space, talk.politics.mideast, or rec.autos. Since this source provides a controlled and limited set of possible topics we found the dataset to be meaningful for our test evaluations.
+
+A preprocessing pipeline was designed to transform the raw documents into a clean, filtered format suitable for topic modeling. The steps were performed sequentially and applied uniformly to all 18,846 documents contained in the dataset. Documents were lightly cleaned using regular expressions. This removed non-linguistic noise and standardized the text format:
+
+\begin{itemize}
+    \item HTML tags (<…>) were removed to exclude markup from emails.
+    \item URLs (http…) and email addresses (…@...) were deleted, as they are not useful for topic analysis.
+    \item Digits and invisible control characters were stripped to avoid meaningless tokens.
+    \item Repeated punctuation (e.g., “--”, “…”) was also removed.
+    \item Hyphenated words like well-known were converted to well\_known to preserve them as a single unit.
+\end{itemize}
+
+
+\noindent After this step, each document was tokenized and lemmatized using the spaCy (en\_core\_web\_md model) \cite{honnibal2020spacy}. Only non-punctuation, non-numeric, and non-empty tokens were kept. All tokens were then lowercased. These cleaned token lists served as input for statistical phrase detection. To capture meaningful multi-word expressions (e.g. topic modeling, computational humanities), statistical phrase detection was applied using Gensim’s \cite{rehurek2010gensim} Phrases module in four layers, including 2-grams, 3-grams, 4-grams and 5-grams. At the end of this step, each document was a list of tokens and phrases joined by underscores. After statistical phrases were applied, the documents were passed through an additional step that aimed to capture any meaningful phrases that might have been missed by the statistical n-gram model. This step used named entity recognition (NER) provided by spaCy. Each document was re-processed with spaCy to identify named entities (e.g., United Nations, Supreme Court, Silicon Valley). The goal was to convert these into underscore-joined phrases (e.g., united\_nations), even if they did not occur frequently enough to be captured statistically. This mechanism ensured that domain-specific phrases such as international\_law or united\_states\_congress were retained even when rare. Because longer spans were prioritized, entities like the\_united\_states\_of\_america were captured in full rather than split into smaller chunks like the\_united\_states + of + america. Each token was evaluated by its part-of-speech (POS) tag. Only the following were kept:
+
+\begin{enumerate}
+    \item NOUN (e.g., “economy”, “policy”)
+    \item PROPN (proper nouns like “America”, “Linux”)
+
+\end{enumerate}
+
+\noindent These word types carry the most topical meaning and cause the model to improve its coherence by 6\% \cite{martin2015more}. Other types (verbs, adverbs, etc.) were excluded as they are usually generic and less “content-providing”. Tokens were also discarded if they met any of the following conditions:
+
+\begin{enumerate}
+    \item They were stopwords (combined from spaCy’s built-in list and NLTK’s English stop-words) or they were on a custom stopword list, manually created to exclude vague or redundant terms (e.g., thing, people, bit, thank).
+    \item They were shorter than 3 characters.
+    \item They were named entities of type PERSON.
+\end{enumerate}
+
+\noindent As mentioned before, statistical phrases catch commonly co-occurring structures, while entity recognition recovers named terms even if they appear rarely. Because both phrase types may contain stopwords or adjectives (e.g., piece\_of\_paper, united\_states\_of\_america), these were kept until after phrase detection. Once all phrases were extracted and saved as single tokens, it became safe to remove stopwords and discard standalone adjectives. The result was a document representation composed only of nouns and proper nouns, noun phrases and proper noun phrases.
+
+Documents with fewer than 5 valid tokens after all filtering were discarded since very short texts do not provide enough context for meaningful topic extraction and can degrade model quality \cite{schofield2017pulling}. The remaining token set was filtered based on document frequency, using two thresholds:
+
+\begin{enumerate}
+    \item Minimum document frequency: tokens must appear in at least 10 documents (very rare words are likely typos or noise)
+    \item Maximum document frequency: tokens must not appear in more than 95\% of documents (overly common words carry little topical distinction)
+\end{enumerate}
+
+\noindent Tokens outside these bounds were removed. This step reduced vocabulary size and improved the quality of extracted topics. 
+
+\subsection{Selected topic models}
+
+We evaluated our approach against four topic models, %, including the original LDA by \textcite{blei2003latent}, 
+each reflecting a distinct stage in the evolution of topic modeling.
+
+\text{Latent Dirichlet Allocation (LDA)} is a foundational generative probabilistic model \cite{blei2003latent}. It operates on the premise that documents are random mixtures over latent topics, where each topic is characterized by a Dirichlet distribution over the vocabulary. By viewing text as a bag-of-words, it uses Bayesian inference to back out these hidden patterns from raw word frequencies. Its primary strength lies in its solid mathematical framework, providing interpretable distributions for both document-topic proportions and topic-word compositions. In the evolution of topic modeling, LDA marked the transition from simple term-frequency heuristics to formal probabilistic modeling, serving as the default benchmark for nearly two decades.
+
+\paragraph{ProdLDA} modernizes probabilistic topic modeling by recasting it through the lens of deep generative networks \cite{SrivastavaSutton2017}. Traditional LDA relies on a mixture model that averages word distributions, which frequently causes component collapsing when ported into neural architectures. ProdLDA solves this by using a Variational Autoencoder (VAE) where topic-word distributions are combined via a product-of-experts model instead of a mixture. This structural change forces individual topics to be sharply distinct, drastically increasing topic coherence and reducing redundant words across topics. Historically, ProdLDA served as a key breakthrough in Neural Topic Modeling (NTM), proving that autoencoders could optimize topic distributions via backpropagation while preserving probabilistic rigor.
+
+\paragraph{Non-Negative Matrix Factorization (NMF)} approaches topic discovery through linear algebra rather than Bayesian probability \cite{CICHOCKI_2009,fevotte_2011}. It takes a term-document matrix—typically transformed using TF-IDF weighting—and factorizes it into two non-negative lower-rank matrices representing document-topic distributions and topic-word importance. The non-negativity constraint is its defining property: because features can only be added together rather than subtracted, NMF produces purely additive, non-canceling components that often yield cleaner and more human-interpretable topics than LDA on small or medium-sized corpora. Within the field's evolution, NMF demonstrated that deterministic matrix decomposition could outperform complex sampling techniques in both execution speed and topic coherence on sparse text data.
+
+\paragraph{BERTopic} represents a paradigm shift away from bag-of-words representations toward contextual transformer architectures \cite{grootendorst2022bertopic}. The model generates dense vector representations of documents using pretrained language models, reduces their dimensionality with UMAP, clusters semantically similar documents via HDBSCAN, and extracts representative topic keywords using a class-based TF-IDF (c-TF-IDF) formulation. Its defining property is its ability to preserve sentence structure, word order, and context-dependent meanings, eliminating the need for traditional preprocessing like stemming or stop-word removal. In the evolutionary trajectory of topic modeling, BERTopic bridges modern deep learning and classical text mining, transforming topic discovery from simple word co-occurrence matching into continuous semantic representation.
+
+\subsection{Selected LLMs}
+
+To evaluate the comparative performance of commercial versus open-weights paradigms, our back-end architecture incorporates two distinct LLMs: OpenAI's GPT-4o and %Alibaba's Qwen2.5
+the open-weights model DeepSeekV3. Presenting both models with identical tasks allows for a controlled, direct baseline comparison of generation quality across proprietary and open ecosystem approaches.
+
+\paragraph{GPT-4o} is a compact, cost-effective multimodal transformer developed by OpenAI as a lightweight entry in the GPT-4o architecture family \cite{OpenAI2024GPT4oMini}. Operating as a decoder-only model, it processes text, visual, and audio modalities within a unified transformer structure, supporting context windows up to 128,000 tokens. Although specific layer configurations and parameter counts remain proprietary, its architecture incorporates modern inference optimizations—such as Grouped-Query Attention (GQA) and efficient Key-Value (KV) cache utilization—designed to minimize computational latency and memory footprint during deployment.
+
+%The DeepSeek series (encompassing DeepSeek-V3 and DeepSeek-R1) represents DeepSeek's open-weights family of dense and Mixture-of-Experts (MoE) transformer models \cite{DeepSeek2024V3,DeepSeek2025R1}. 
+\paragraph{DeepSeekV3} represents a dense and Mixture-of-Experts (MoE) transformer model \cite{DeepSeek2024V3}. The core architecture builds upon an efficient autoregressive decoder design while implementing key technical innovations: Multi-head Latent Attention (MLA) for compressed key-value caching, DeepSeekMoE architecture with fine-grained experts and shared experts, and extended Rotary Position Embeddings (RoPE) to facilitate long-context reasoning. To maximize training and inference efficiency, the models integrate Auxiliary-loss-free Load Balancing and Multi-Token Prediction (MTP), significantly reducing memory overhead and compute requirements when handling context lengths up to 128,000 tokens across large-scale pretraining datasets.
+
+\section{Results}
+
+First, we evaluated standard coherence across all models and second, we compared these results with our automated tea leaves test to determine if the two methods yield consistent performance. This comparison assesses whether the automated approach aligns with established metrics and preserves the unique value of the original tea leaves concept for evaluating semantic interpretation. Finally, we benchmarked the top-performing model against human annotators to identify the specific advantages and limitations of the automated approach.
+
+\subsection{Alignment with general performance of different topic model approaches}
+
+In order to assess the results we first redraw a small general re-evaluation of different topic models. First, before we assess the quality of the LLM-based tea leaves test in comparison to humans we want to see how the test performs in general and which model generally performs best in comparison to state-of-the-art models. 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/img1.png}
+    \caption{Comparative evaluation of topic coherence ($c_{cv}$, $c_{npmi}$, $c_{mass}$ and $c_{uci}$) across all tested topic models as a function of the number of topics ($K \in[5,100]$).}
+    \label{fig:placeholder}
+\end{figure}
+
+To evaluate the interpretability of our topic models, we utilize four distinct coherence metrics implemented via the Gensim library \cite{rehurek2010gensim}: $c_{uci}$, which assesses word-pair similarity using Pointwise Mutual Information (PMI); $c_{mass}$, an asymmetrical measure based on log-conditional probabilities to account for word order; $c_{npmi}$, a more robust refinement of $c_{uci}$ that utilizes Normalized PMI to mitigate the influence of high-frequency words; and $c_{cv}$*(Cosine Variation), which employs indirect confirmation by calculating cosine similarity over context vectors. By employing these measures, existing research transitions the evaluation from basic co-occurrence statistics ($c_{uci}$, $c_{mass}$) toward more nuanced semantic evaluations ($c_{npmi}$, $c_{cv}$), ensuring that the resulting topics are both statistically consistent and human-interpretable.
+
+When comparing across models, it is observable that in most cases LDA performs worst in total scores. NMF performs very well in all measures and BERTopic performs somewhere in between. Interestingly, ProdLDA achieves performance comparable to NMF under the $c_{cv}$ metric, which is interesting.
+%
+A comparative analysis reveals that LDA generally yields the lowest total coherence scores across evaluated metrics. Conversely, NMF consistently delivers high performance, outperforming frequency-based baselines through additive feature decomposition. BERTopic occupies a middle ground, leveraging contextual transformer representations to maintain moderate coherence. Interestingly, ProdLDA demonstrates performance on par with NMF under the $c_{cv}$ metric—a result attributable to its product-of-experts VAE architecture, which prevents component collapsing and enhances word co-occurrence alignment.
+
+The most widely used metric, $c_{cv}$, shows some similarities across the models. NMF achieves the highest and most consistent results. ProdLDA also performs strongly, peaking at ≈ 0.67 at 10 topics (higher than NMF), maintaining ≈ 0.63–0.59 between 15 and 50 topics, and decreasing gradually to ≈ 0.52 at 100 topics. BERTopic is quite stable, but lower, and LDA achieves the weakest scores. Within this test we can observe that at around the preferred 20 topics, %K 
+all the models show some movement or local optima demonstrating the usefulness of all the evaluations to determine a correct number of topics. Nevertheless, none of the models identifies exactly 20 topics as the optimum. Interestingly, all the measures overestimate the performance in very low topic counts. 
+
+\subsection{Comparison of tea leaves evaluation accuracy}
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{images/img2.png}
+    \caption{Comparison between DeepSeekV3 (left) and GPT-4o (right).}
+    \label{fig:comparison}
+\end{figure}
+
+
+The comparative evaluation of four topic modeling algorithms -- LDA, ProdLDA, NMF, and BERTopic -- using an LLM-based tea leaves test reveals distinct performance hierarchies shaped by model architecture, evaluator choice (GPT-4o vs. DeepSeekV3), and topic granularity (K). Crucially, these experiments demonstrate that the automated tea leaves test closely reflects traditional automated coherence measures, validating LLMs as robust surrogates for topic evaluation. However, the tea leaves test offers a distinct advantage: by directly testing topic intrusion and word-level semantic alignment, it highlights ProdLDA’s superior performance in human-like semantic tasks -- a nuance often obscured by standard coherence metrics alone.
+Empirically, performance trajectories diverged significantly across model architectures and topic counts. ProdLDA achieved the highest overall peak accuracy (≈0.72 at K=10 with GPT-4o), demonstrating strong semantic coherence in low-to-mid topic settings. NMF followed with intermediate peak accuracies of ≈0.60–0.66 (K=18–22). In contrast, traditional LDA exhibited lower overall accuracy (≈0.49 at K=20 with GPT-4o; ≈0.47 at K=30 with DeepSeekV3) and was the only model to strictly peak at K=20 before degrading rapidly beyond K=50. While ProdLDA and NMF also suffered performance drops under extreme topic over-fragmentation (K=100), BERTopic distinguished itself through exceptional stability. BERTopic exhibited a monotonic upward trajectory, reaching ≈0.70 accuracy at K=75 (GPT-4o) and maintaining ≈0.65–0.67 at K=100, thereby outperforming all other models in high-complexity settings. Evaluator variance was also apparent: GPT-4o generally reported higher peak accuracies across LDA, ProdLDA, and NMF, whereas DeepSeekV3 showed higher initial scores at low K alongside greater mid-range volatility.
+Across all models, performance fluctuations around K=20 raise the methodological question of whether topic model selection should target a single discrete K or rather an optimal range. Ultimately, while the LLM-driven tea leaves test reproduces classical coherence hierarchies, it provides a richer, semantics-focused lens, confirming that embedding-based and neural approaches retain semantic integrity far more effectively across variable model complexities.
+
+%The comparative evaluation of four topic modeling algorithms—LDA, ProdLDA, NMF, and BERTopic—using an LLM-based tea leaves test reveals distinct performance hierarchies influenced by model architecture, evaluator choice (GPT-4o vs. DeepSeek), and topic granularity. Traditional LDA demonstrated, in align with the reported coherences, with GPT-4o peaking at ≈0.49 accuracy at 20 topics and DeepSeek reaching a maximum of ≈0.47 at 30 topics. Both evaluators noted a decline in performance as topic counts exceeded 50. In contrast, probabilistic and neural models exhibited significantly higher scores: ProdLDA achieved the highest single-point accuracy with GPT-4o (≈0.72 at 10 topics), while NMF peaked at ≈0.66 (GPT-4o) and ≈0.60 (DeepSeek) in the mid-range of 18–22 topics. However, ProdLDA and NMF shared a vulnerability to high topic counts, with accuracy dropping at 100 topics. BERTopic distinguished itself through exceptional stability, maintaining robust performance even at large granularities; it reached ≈0.70 accuracy at 75 topics (GPT-4o) and concluded at ≈0.65–0.67 for both evaluators at 100 topics, outperforming all other models in high-complexity settings. Regarding evaluator variance, GPT-4o generally reported higher peak accuracies for LDA, ProdLDA, and NMF, whereas DeepSeek often yielded stronger initial scores (e.g., ProdLDA at 5 topics) but displayed greater volatility in the mid-range. Collectively, these results indicate that while traditional models degrade rapidly w.r.t. dataset with increased topic fragmentation, embedding-based approaches like BERTopic preserve semantic coherence more effectively across a wider range of model complexities.
+
+\subsection{Comparison with human evaluators}
+
+Having demonstrated how the automated variant of the tea leaves test aligns with classical coherence measures and showing the application as generally useful for TM evaluation we further look at how tea leaves tests compare to human judgments. The comparison was conducted on ProdLDA with 10 topics, the configuration that had yielded the highest accuracy with GPT-4o. Both LLM and humans were tested under identical conditions, with intruders inserted into 10 topics and distributed across participants and repetitions. The tea leaves test for each topic and evaluation (human or LLM) was repeated 10 times for each topic. The test measured the accuracy in selecting the correct intruder word for the respective topics. Note that this human comparison is intentionally scoped to a single model configuration (ProdLDA, $K=10$) to provide a controlled validation point for the automated tea leaves procedure. This choice limits the extent to which conclusions about human--LLM differences transfer to other topic model families or other topic granularities. We therefore interpret the following results as configuration-specific evidence rather than as a comprehensive estimate of human--LLM agreement across modeling approaches.
+
+GPT-4o achieved an accuracy of 72\%, compared to 57\% for human participants. This difference demonstrates that the LLM was able to identify intruders more reliably than the human group. However, performance varied considerably across topics. The LLM had a clear advantage on acronym-heavy or abstract topics, such as Topic 0 (planner, nih, std, acronym, giz, pamphlet, oct, robot, advanced, outline) where humans achieved only 10\% while the LLM reached 70\%. Similarly, in Topic 4 (state, child, fire, man, israel, war, woman, day, city, place), GPT-4o reached 90\% compared to 20\% for humans. By contrast, humans outperformed the LLM in cases where topics contained semantic drift or cross-domain terms, such as Topic 5 (year, space, study, datum, design, nasa, day, rocket, probe, system), where humans achieved 70\% versus 40\% for the LLM. On straightforward themes (e.g., sports or computer hardware), both groups performed similarly well.
+
+The results reveal different strengths of LLMs and human evaluators: LLMs are better at handling abbreviations, rare tokens, and loosely connected semantic fields, while humans are more effective at spotting subtle inconsistencies across domains. Importantly, both groups failed equally on incoherent topics (Topic 9), underlining that some outputs are simply uninterpretable regardless of evaluator. In such cases, the topic’s top words reflect a mixture of weakly related sub-themes, artifacts of preprocessing, or high-frequency generic terms, multiple candidates may appear equally plausible as the intruder. Under these conditions, low accuracy should not be interpreted primarily as evaluator failure (human or LLM), but as an indicator that the underlying topic-word list does not present a single, discriminative semantic cluster.
+LLMs can thus outperform humans in automated intrusion detection, but their advantage is topic dependent. Rather than replacing human evaluation, LLMs add complementary capabilities -- they excel where humans lack domain-specific knowledge, while humans have advantages in cases of semantic overlap.
+
+\begin{table}[h]
+    \centering
+    \small
+    \label{tab:placeholder_label}
+    \begin{tabular}{|c|c|c|c|c|c|c|}
+        \hline
+        & \multicolumn{3}{c|}{LLM (GPT-4o)} & \multicolumn{3}{c|}{Human evaluators} \\
+        \hline
+        Topic & Correct & Incorrect & Accuracy (\%) & Correct & Incorrect & Accuracy (\%) \\
+        \hline
+        0 & 7  & 3 & 70.00  & 1 & 9 & 10.00 \\
+        1 & 10 & 0 & 100.00 & 9 & 1 & 90.00 \\
+        2 & 8  & 2 & 80.00  & 8 & 2 & 80.00 \\
+        3 & 8  & 2 & 80.00  & 9 & 1 & 90.00 \\
+        4 & 9  & 1 & 90.00  & 2 & 8 & 20.00 \\
+        5 & 4  & 6 & 40.00  & 7 & 3 & 70.00 \\
+        6 & 10 & 0 & 100.00 & 8 & 2 & 80.00 \\
+        7 & 6  & 4 & 60.00  & 4 & 6 & 40.00 \\
+        8 & 9  & 1 & 90.00  & 8 & 2 & 80.00 \\
+        9 & 1  & 9 & 10.00  & 1 & 9 & 10.00 \\
+        \hline
+        Overall & 72 & 28 & 72.00 & 57 & 43 & 57.00 \\
+        \hline
+    \end{tabular}
+    \caption{Topic-wise breakdown of correct decisions, incorrect decisions, and overall accuracy (\%) for the LLM and human evaluators in identifying intruder words.}
+\end{table}
+
+\section{Discussion and future directions}
+
+Traditional coherence metrics capture certain aspects of semantic quality, but their alignment with human and LLM ratings, represented through the LLM-based tea leaves test, is conditional and model-specific. For NMF, both families produce nearly identical trajectories, which shows that they can sometimes be used to replace human evaluation. For ProdLDA, this alignment is stronger under GPT-4o but unstable under DeepSeekV3, showing that evaluator choice changed the outcomes of the experiments. For LDA, the relationship is only moderate and limited to specific metrics, while for BERTopic it is inverted, which here means that coherence and tea leaves tests capture fundamentally different aspects of topic quality.
+
+The comparison of GPT-4o and DeepSeekV3 showed that evaluator choice influences absolute accuracy levels and correlations with coherence, but both evaluators agreed on which models performed better or worse. GPT-4o generally produced higher and more consistent scores, suggesting that it is better suited for this task, while DeepSeekV3 yielded lower values with more variability. At the same time, their trajectories were often parallel, and they also agreed on the direction of the correlations indicating that the general patterns were shared even when the absolute levels differed.
+
+Taken together, these findings reshape how topic model evaluation should be approached: First, as previous studies have suggested, coherence metrics cannot be treated as universal measures for semantic quality. They remain useful trend indicators, but their validity is conditional and, in some cases such as BERTopic, surprisingly misleading. Second, LLM-based tea leaves testing provides data that can reveal patterns ignored by statistical metrics. Third, evaluator choice is itself an important methodological parameter: using GPT-4o or DeepSeekV3 not only shifts absolute levels, but also alters which coherence metrics appear valid in comparison. The evaluation results should therefore always specify which evaluator was used.
+
+Another point highlights the importance of algorithm selection. The tea leaves test results suggest that researchers should not ask ``which model is best,'' but rather ``which model is best for a specific scale and purpose''. ProdLDA is suited for small to mid-sized topic spaces, BERTopic for large topic spaces, and NMF for balanced robustness. LDA, while historically dominant, emerges as the least reliable option in terms of interpretability. 
+
+Another implication concerns the role of human evaluation. Traditionally regarded as the gold standard for assessing topic quality, it remains important for, for example, capturing nuanced domain knowledge. However, the results here demonstrate that LLM-based tea leaves tests can approximate or even surpass human annotators while offering scalability and greater consistency. This suggests that human evaluation should not be seen as the ultimate method, but as one complementary component in a broader topic model evaluation toolkit.
+
+Ultimately, these findings advocate for a hybrid evaluation paradigm in topic modeling that integrates coherence metrics, LLM-based tea leaves tests, and targeted human annotation. Automated approaches do not supplant human judgment; rather, they serve as a highly scalable complement when evaluating extensive parameter spaces. While LLMs excel at identifying problematic vocabulary and rapidly assessing broad semantic distinctness, human annotators remain indispensable for resolving fine-grained semantic nuances. Consequently, we propose a two-stage evaluation pipeline. In the early modeling phases, automated tests can efficiently determine the optimal number of topics (K) by evaluating both numeric coherence and semantic distinctness. Once this parameter space is systematically narrowed, manual evaluation is applied to the remaining candidate models to guarantee high interpretability. Deploying LLM-based evaluations as an early-stage proxy yields significant methodological efficiency, allowing researchers to assess semantic validity directly while drastically reducing the manual annotation bottleneck.
+
+\textbf{Limitations:} This study has three main limitations. First, the empirical evaluation is restricted to a single benchmark (20 Newsgroups). Second, only two LLMs are included, which limits conclusions about how sensitive tea leaves automation is to LLM choice across the broader model landscape. Third, the human-versus-LLM comparison is performed for one model configuration (ProdLDA, $K=10$) and should be read as a demonstrative evaluation rather than a general statement about human evaluation across topic modeling approaches. Beyond 20 Newsgroups, we expect LLM-based intrusion testing to remain practically useful as an indicator of topic interpretability, but with accuracy levels that depend strongly on corpus characteristics. For this reason, we recommend treating LLM-based tea leaves evaluation as a scalable screening step to narrow candidate models, followed by targeted human review in domain-critical DH studies.
+
+\section*{Disclosure on the use of AI assistance}
+
+During manuscript preparation, the authors used LLMs as an assistance tool to improve wording, structure, image quality and readability of selected manuscript sections. All scientific ideas, methodological decisions, analyses, interpretations, and the final text were developed, verified, and approved by the authors.
+
+%add image usage
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+%\appendix
+
+
+
+%\section{First Appendix Section} \label{appdx:first}
+
+%Optional appendix sections can be included after the references section. 
+
+\end{document}

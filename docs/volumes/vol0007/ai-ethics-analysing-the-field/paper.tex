@@ -1,0 +1,371 @@
+%TC:macro \footnote [text]
+%TC:ignore
+% Working camera-ready preparation. Author list, affiliations and submission number remain to be confirmed.
+% Compile with XeLaTeX, Biber, XeLaTeX, XeLaTeX.
+% All manuscript content is in this one .tex file.
+\documentclass[final]{anthology-ch}
+\usepackage{tabularx}
+\usepackage{placeins}
+\usepackage{xurl}
+\ExecuteBibliographyOptions{maxbibnames=99}
+% Local fixes for spacing diagnostics in the supplied class; the .cls is unchanged.
+% Replace the abstract's forced blank line with the same amount of vertical space.
+\patchcmd{\endabstract}{\\\\}{\par\vspace{\baselineskip}}{}{}
+\patchcmd{\endabstract}{\\\\}{\par\vspace{\baselineskip}}{}{}
+% Allow the class's first-page citation to fit its footnote line exactly.
+\makeatletter
+\patchcmd{\@firstpagefootnote}{\linewidth}{\dimexpr\linewidth-1pt\relax}{}{}
+\makeatother
+% Avoid stretched bibliography lines around long author lists and DOI links.
+\AtBeginBibliography{\raggedright}
+\title{AI Ethics: Analysing the Field}
+% PROVISIONAL. DELETE OR REORDER AS APPROPRIATE!!!!!!
+\author[1]{Brian Ball}[orcid=0000-0003-2478-6151]
+\author[2]{Alex Cline}[orcid=0000-0002-7723-7175]
+\author[1]{David Freeborn}[orcid=0000-0002-2117-8145]
+\author[1]{Alice Helliwell}[orcid=0000-0003-0147-7700]
+\author[3]{Kevin Loi-Heng}[orcid=]
+\author[5]{Todd Linkner}[orcid=0009-0003-7511-0853]
+\author[5]{Zhuoqi Liu}[orcid=]
+\author[3]{Rafael Morris}[orcid=]
+\author[4]{Sean P. Rogers}[orcid=]
+
+
+
+
+\affiliation{1}{Computational Philosophy Lab, Northeastern University London, United Kingdom}
+
+\affiliation{2}{School of Physical and Chemical Sciences, Queen Mary University of London, United Kingdom}
+
+% Provisional affiliation wording: confirm with each author.
+\affiliation{3}{Northeastern University London, United Kingdom}
+
+\affiliation{4}{NULab for Digital Humanities and Computational Social Science, Northeastern University, United States}
+
+\affiliation{5}{Center for Design, Northeastern University, United States}
+\keywords[eng]{AI ethics, philosophy, computation, authors, publishers, keywords, networks, computational philosophy}
+% Publication metadata below are the publisher's template defaults, to be replaced by the editors.
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{973}
+\pageend{991}
+\paperorder{45}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/JHddObHIwmVe}
+\customhead{}
+\addbibresource{bibliography.bib}
+% AI-use reflection remains pending author confirmation; see submission-notes.txt.
+%TC:endignore
+\begin{document}
+%TC:ignore
+\maketitle
+
+
+\begin{abstract}
+In this paper we examine a corpus of AI ethics literature taken from the JSTOR repository, to understand the relationship between entities in this complex and interdisciplinary field. We begin with some preliminary (non-relational) analysis, before moving on to a variety of network analyses. We examine author networks, publisher networks, and keyword networks. From keywords, we utilise the Louvain algorithm to find communities within the corpus, which we check for robustness. Finally we utilize these communities to examine how they are served by publishers. We also present an interactive visualization of some of these networks. We close by discussing the implications of our analyses. This work reveals a fragmented field, in authors, publishers and (to some extent) themes. With this work we aim to shed light on the landscape of AI ethics research, and to demonstrate the possibilities of our methodology for philosophical enquiry.
+\end{abstract}
+%TC:endignore
+
+\section{Introduction}
+
+As artificial intelligence (AI) has advanced rapidly in the early stages of the 21st century, the ethics of its development, deployment, and use has likewise seen a flurry of activity, across sectors (e.g. government, industry, civil society) and disciplines (within academia). Some attempts have been made at mapping the former activities \cite{correa2023,jobin2019}, targeting overviews of proposed frameworks, policies, and guidelines, but what about the specifically academic literature dealing with the ethical issues arising in connection with this fast-moving technology? What is the state of the art within the multi-disciplinary research community dedicated to investigating the ethics of AI? More specifically, what can be said about the academic publication landscape for research and scholarship on AI ethics?
+
+As a growing and multi-disciplinary field, the thematic landscape of AI Ethics can be hard to identify, especially if one is working through papers manually, paper by paper. Instead, we can explore how research themes cluster and connect across the field by representing thousands of publications as networks. This allows us to gain insight not just into \textit{what} is discussed in AI ethics, but where, when, and by whom. How are the individual authors, journals, and publishers related to one another in this multi-disciplinary ecosystem, and what topics do they discuss? In this paper, we undertake an analysis of a moderately large corpus of academic papers in the field, and report some initial findings.\footnote{See e.g. \textcite{gao2024} and \textcite{qiu2025} for related work. Note, however, that our analysis employs both a distinctive (JSTOR) dataset and some methodological innovations (see below).}
+
+One of the challenges here is how to gain an \textit{indicative} picture of the AI Ethics literature. This literature spans several disciplines (business, computer science, literature, philosophy, politics, sociology...), and whilst these disciplines may sometimes interact through interdisciplinary works and journals, they may still, at times, be siloed. To tackle this problem we needed an AI Ethics dataset that would capture these potentially disparate aspects of the field. There is also a challenge of where to find a large enough sample of the academic literature to gain any insight, yet one that is not so large that it is not possible for us to process. For this analysis, we have examined a collection of several thousand documents available on JSTOR. JSTOR is a digital library of academic sources. Whilst no dataset is sure to capture all of the literature in an area, the JSTOR library is fairly comprehensive: it contains over 12 million papers \cite{jstordaily}, across more than 2800 journals, spanning some 60 disciplines \cite{jstor}
+
+As the present project involves the techniques of the digital humanities, we begin by describing this  dataset - a collection of several thousand documents available on JSTOR (and accessed through the now defunct Constellate platform from Ithaka, JSTOR’s parent non-profit organization). We also discuss the limitations of this dataset. We then give some preliminary (e.g. temporal and statistical) analysis of our data, before exploring a series of networks - of authors, publishers, and keywords - made visible within it.  The result gives an initial impression of the AI ethics research community over the years.
+
+\FloatBarrier
+
+\section{The Dataset}
+
+Our dataset comprises metadata from some 7076 documents from JSTOR, all wholly or partly in English, found with the search ‘artificial intelligence AND ethics’ through the (now defunct) Constellate platform. It is, of course, far from obvious that this search provides the most appropriate method for selecting documents from the JSTOR repository: for the category of AI ethics may not be (purely) conjunctive; ‘AI’ may modify ‘ethics’ in the phrase ‘AI ethics’ in something like the (non-intersective) way that ‘giant’ modifies ‘shrimp’ in the phrase ‘giant shrimp’ \cite{montague1970,partee2010}. Thus, in particular, it is possible that our search is too inclusive: a paper that is about the use of AI in medicine, for example, may also have some material on (e.g. research) ethics, without being clearly about the ethics of AI use in medicine; or an ethics overview paper might mention AI, and yet not be an AI ethics paper properly so-called. Still, we feel it is better for our corpus to be too encompassing, rather than too narrow - and a search using ‘AND’ is clearly more appropriate than one using ‘OR’.
+
+It is also worth noting that our corpus is neither unrepresentatively small (like, say, a case study of the 100 or so papers taught across a course or two on the topic - cf. \cite{cline2025}), nor unwieldy and huge (such as all of the papers in e.g. ArXiv might be). Thus, while it is perhaps not exhaustively indicative of the AI ethics literature as a whole, we do hope to be able to learn some interesting things about the research community and publishing landscape for AI ethics by examining it.
+
+There are some particular limitations to our dataset that are worth noting here. The data analysed here was downloaded in October 2024, so will not capture developments in the field beyond then.\footnote{With Constellate now defunct, it has not been possible to obtain a similar, more recent dataset.} Further to this, the corpus does not contain all papers up to 2024 due to licensing agreements, which result in a lag from publication to appearing on the JSTOR database. There is therefore a need to analyse a broader dataset in future. Despite this, due to the breadth, quality, and comprehensiveness of JSTOR’s archive allows us to draw some (tentative) conclusions.
+
+\FloatBarrier
+
+\section{Preliminary Analysis}
+
+In order to better understand our corpus, we conducted several preliminary analyses of the dataset.
+
+\subsection{Time of publishing}
+
+We did not explicitly restrict attention to recent years in choosing our dataset - and yet 1961 is the earliest recorded publication year in our corpus. Descriptive statistics on documents per year of publication are recorded in Table 1 below.\footnote{It is perhaps worth noting that some years had no publications - which affects these statistics.}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{*{8}{c}}
+\toprule
+\textbf{count} & \textbf{mean} & \textbf{std} & \textbf{min} & \textbf{25\%} & \textbf{50\%} & \textbf{75\%} & \textbf{max} \\
+\midrule
+62 & 114 & 135 & 1 & 24 & 92 & 119 & 674 \\
+\bottomrule
+\end{tabular}
+\caption{Descriptive statistics concerning number of documents per year.}
+\label{tab:1}
+\end{table}
+
+There is steady growth in the number of publications in the years leading up to 1988, with 152 documents in our dataset that year - a number that is not passed until 2016 (a fact that we suspect is attributable to the second AI Winter). There is then an even sharper increase in the number of documents from 2016 (194 docs) to 2020 (674). The fact that there are fewer papers after that (in the years 2021-2024) no doubt reflects JSTOR’s archiving (and copyright agreements) rather than a drop off in interest in AI ethics within the community - and there are still more than 300 per year in those most recent years. In short, the data reveals growing interest in AI ethics over the years
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1\linewidth]{images/img1.png}
+\caption{Number of articles per year, 1961-2024.}
+\label{fig:1}
+\end{figure}
+
+\subsection{Format}
+
+The literature we are examining is varied in format. Document types in our dataset include: ‘book’ (578 items); ‘research\_report’ (827 items); ‘article’ (5045 items); ‘chapter’ (514 items); ‘document’ (103 items); and ‘newspaper’ (9). Of these, 341 documents have the title ‘Front Matter’. A further 61 are called either ‘Review’ (2) or ‘Review Article’ (59). This seems to us a fairly typical, if somewhat heterogeneous, collection of research texts.
+
+\subsection{Publishers}
+
+There are some 596 unique ‘publishers’ of the documents in our corpus. Of these (at least) 25\% have published just one document, 50\% have published 3 or fewer, and 75\% have published 9 or fewer. Only 9 publishers have published more than 100 documents: together they account for 1780 documents (just over 25\%). The top 25 have published 60 or more documents.
+
+\subsection{Journals}
+
+There are 1395 unique publication venues (the metadata field under discussion is called ‘isPartOf’ - this comprises books of which chapters are parts, as well as journals, and perhaps other items as well). Of these 25\% contain just one document from the dataset, 50\% contain 2 or fewer, and 75\% contain 3 or fewer. The top 100 contain 11 or more documents. The top 50 contain 21 or more. Just 12 contain 50 or more - they are given in Table 2 below.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xr@{}}
+\toprule
+\textbf{Journal} & \textbf{Count} \\
+\midrule
+Synthese & 230 \\
+Science & 149 \\
+Proceedings and Addresses of the American Philosophical Association & 106 \\
+Metaphilosophy & 78 \\
+Journal of Business Ethics & 74 \\
+The Journal of Philosophy & 70 \\
+Isis & 69 \\
+National Defense & 58 \\
+ASEE Prism & 55 \\
+The Philosophical Review & 53 \\
+Mind & 52 \\
+Prometheus & 50 \\
+\bottomrule
+\end{tabularx}
+\caption{Top journals in the dataset and total number of articles.}
+\label{tab:2}
+\end{table}
+
+\subsection{Authors}
+
+5265 of the documents have something in the ‘creator’ (i.e. author) field (this field is blank in the remaining items in our corpus). But some of these contain multiple authors (that is, they are co-authored documents). Our dataset contains some 9297 unique authors/creators. Only 32 of these have authored 10 or more documents in the collection, however. For the sake of anonymity, we will not comment in detail on authorship in what follows - though we will use the ‘creator’ field to build networks representing the publication landscape (see below).
+
+\subsection{Keyphrases}
+
+Of our 7076 documents, all but 60 include ‘keyphrases’: and indeed, our dataset contains 30,836 unique keywords/phrases, delivered as metadata by Constellate. On average a keyphrase occurs in two and a quarter documents. Over 75\% of keyphrases occur in just a single document. Again, we will explore these keyphrases in our network analysis below - but it is worth noting some basic descriptive facts first. The most used keyphrase occurs in 667 documents: it is the word ‘philosophy’. The phrase ‘artificial intelligence’ is the third most frequently occurring keyphrase, with 567 occurrences. There are 5 keyphrases that occur in at least 500 documents: philosophy (667), university (582), artificial intelligence (567), science (539), technology (509). Some 39 occur in at least 100 documents, 12 in 200 or more, and 98 occur in 49 or more.
+
+Having established what is contained in the dataset, we moved to examining how the items are interrelated. This brings us to our network analyses, which we turn to next.
+
+\FloatBarrier
+
+\section{Networks}
+
+The above analysis is of interest: it tells us about the various individuals and other entities that have a presence in the AI ethics literature (as represented in our dataset); but it does not say much, if anything, about the relationships between those entities (as captured by the JSTOR metadata at our disposal). Network analysis can reveal the relationships between entities in a corpus. In this sense, it can be used to reveal something of how the (interdisciplinary) field is \textit{structured}. Given our interest in the field of AI ethics, conducting this kind of analysis can reveal more specifically, not only what is in the corpus, but how it is interconnected. In what follows we conduct some network-oriented analysis in an attempt to reveal the publishing landscape and research ecosystem in AI ethics (as represented in our data).
+
+It is fairly common, when constructing academic publishing networks, to focus on either co-authorship (of documents) or citation (of one document by another) to establish links between individuals (authors) and/or entities (documents).\footnote{See e.g. \textcite{petrovich2024}.} But joint authorship is not that common within fields like philosophy (cf. \cite{moravec2021}; \cite{lazebnik2025}) - which, recall, was the most common keyword in our corpus; and that sociological fact is reflected in our data, where more than three quarters of the documents list a single ‘creator’. Accordingly, any co-authorship networks we might construct would be highly disconnected, revealing very little structure within the AI ethics research community. Citation networks might be more illuminating: but our JSTOR corpus metadata does not include information about citations; and so, producing such network representations about our corpus would require (a) investigating a different dataset (e.g. the full texts of the papers in question), and/or (b) using radically different computational techniques (e.g. named entity recognition, and/or use of an external citation database).\footnote{E.g. \textcite{goyal2018}.} This is not something that we will undertake here. What our (meta)data \textit{does} (directly) contain is information that links documents to their creators, the journals (or books) they were published in, the publishers of those (books or) journals, the keywords used to describe them, etc.; and this information can in turn be used to induce relations between those items (as mediated by the documents). Whilst not revealing the shape of the field through direct connection between individuals (co-authorship) or documents (citations), this can suggest the shape of discussion in the field. Where are authors publishing, and alongside whom? We will start here by examining the network of authors and how they are linked through the available data.
+
+\subsection{Author Networks}
+
+We began by creating a network of the authors in our dataset, linked together by a shared journal or other publication venue. This was done by first removing entries in our dataset with nothing in the ‘creator’ or ‘Is PartOf’ fields, then building a list of (unweighted) edges linking remaining authors by shared publication venue, and finally turning that edge list into a network graph. The resulting network contains 7168 nodes - a little over three quarters of the  9297 unique authors/creators in our dataset.
+
+It is worth noting that this network is not connected: in fact, it contains some 695 distinct connected components, the largest of which comprises some 2536 authors, while the smallest - of which there are many - contain just two. (Only the top 3 components have more than 100 authors in them, and just 8 contain 50 or more authors.) This suggests that the literature we are reviewing is somewhat fragmented, institutionally speaking - less than a third of the authors in our dataset are connected to one another in the largest connected component of our (shared publication venue) network!\footnote{Admittedly, the network might appear less fragmented were fewer authors missing due to a lack of metadata on publication venue (see above).} At the same time, there clearly are authors who are publishing in more than one venue: for there are some 1395 different publication venues in our corpus, yet only about half that many connected components in our network.
+
+Below is an image of the network, produced using Gephi \cite{bastian2009}, depicting the (unlabelled) authors represented in our dataset, as linked by the existence of a journal, book, or other collection, containing as parts documents written by each. This includes, but is not limited to, (co-authorship) cases in which it is the same document that is co-authored by the two parties in question. Darker nodes (and edges emanating from them) indicate authors with greater ‘betweenness centrality’ \cite{brandes2001} - that is, they are authors who lie on more of the shortest paths between other authors (which in the present context means that, if one wishes to progress from a document written by one of those authors to a document written by another, via works containing documents with authors in common, one is likely to progress via works by these darkened authors). Note that one author in particular is very highly central to the network in this sense, linking various otherwise disparate communities by publishing in the different venues that sustain them.\footnote{It is perhaps worth emphasising that having high betweenness centrality in the author network we have constructed is not direct evidence of academic interaction with otherwise disparate communities of authors, as it might be in a more traditional co-authorship, or even citation, network. Nevertheless, we take it to provide at least weak evidence of some such (institutionally mediated) connection, as authors who have published in the same venues may be more likely to know one another, or have read one another’s work.}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{images/img2.png}
+\caption{Network of AI ethics authors, linked by shared publication venue, visualized using Gephi. Darkness of node colour is determined by betweenness centrality.}
+\label{fig:2}
+\end{figure}
+
+\subsection{Publisher Networks}
+
+Next, we created and visualized a (labelled) network of the publishers in our dataset, linked by the existence of (one or more) authors who have had works published by both (see Figure 3 below). Here we can see that (once again) the network is disconnected, meaning that some collections of publishers share no authors with other collections of publishers. In some sense, then, again, the AI ethics research ecosystem (of the past 60+ years, as represented in JSTOR data) comprises several distinct subcommunities. Colour here indicates modularity class, as detected using the Louvain algorithm \cite{blondel2008} (note that the algorithm is stochastic, and sometimes yields different module assignments if run on the same network). In any case, it is also clear that \textit{Springer} is (in some sense) the most influential publisher of the AI ethics research in our corpus. \textit{Springer} is responsible for 61 of the outlets in the corpus, which may explain this dominance.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{images/img3.png}
+\caption{Publisher network, coloured by modularity class. Note that the network contains several distinct connected components, and that Springer dominates the largest of these.}
+\label{fig:3}
+\end{figure}
+
+\FloatBarrier
+
+\section{Keyword Networks}
+
+As we have seen, network analyses allow us to discern relational structures; and we have hitherto used this fact to tease out some slightly less common aspects of the institutional arrangements within the field of AI ethics, through our construction of author and publisher (rather than co-authorship or citation) networks. But we have also seen that our dataset contains information about keywords used to characterize the various documents within it; and this allows us to conduct a novel, if rudimentary, form of semantic analysis, using keyword networks, to discern subject matter areas, or themes, within our AI ethics corpus. Keywords, it has been argued, are indicative of communities, including communities of academic practice \cite{garfinkel2013,williams1985}. Whilst we are not interrogating the use of these words here (and thus cannot detect, for example, polysemy) the use of particular keywords is an intentional choice to situate a paper within a conversation.  And in any case, algorithmically detected communities within our keywords network may reflect semantic themes that are present in the literature. It is this approach that we will explore in what follows.
+
+\subsection{Data Preparation}
+
+Each document in the corpus carries up to ten keywords, and these are the starting point for the first keyword network. In order to conduct an analysis of keywords, we first had to clean the keyword data. Initially, the corpus had over 30,000 unique keyphrases, as we have seen - however, this contained considerable noise. Noise appeared in two forms: unhelpful keywords like ``content uploads'' and redundant entries that were not papers at all like bibliographies. Data cleaning was conducted through a cleaning pipeline consisting of a combination of standard word filters with manually compiled word exclusion lists to catch idiosyncratic noise (such as author names and institutions). Non-substantive entries (e.g. review extracts, indexes and bibliographies) were also removed, bringing the corpus from 7,016 papers down to 5,268. Keyword reduction was handled by lemmatisation and some standardisation, which combine the different grammatical forms and spellings of a word onto one root so the network can treat them the same: thus, ``Technologies'' collapses into ``technology'', ``ethical'' into ``ethics'', and so on. After cleaning, there were 23,485 unique keywords.
+
+Following initial analysis, it was decided that too many keywords were outliers, shared by no other papers, or by very few. Such keywords are unhelpful for revealing much about the broader relationships within the field, risk distracting from any real and meaningful patterns in the data. To avoid this, we implemented a keyword threshold of 10 papers. This left 541 unique keywords to use for our network, drawn from 4,952 documents.\footnote{We also examined keyword thresholds of 3, 5, 7, 8, 10, 12, 15, 20, and 30 occurrences and their impact on the network. Keeping the threshold at 10 occurrences provided the best balance, where meaningful relationships were preserved without diluting the data. For example, at a threshold of 7 keywords, modularity increased just 0.03, yet the vocabulary nearly doubled, leaving 815 keywords, with weaker edges that might more easily constitute noise.}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{images/img4.png}
+\caption{Graph of top 40 keywords in the AI ethics corpus, with frequencies.}
+\label{fig:4}
+\end{figure}
+
+Looking at the forty most frequent keywords in the corpus, the most frequently occurring are no surprise: ``technology'' and ``artificial intelligence'' appear in 560 and 471 papers respectively.\footnote{Note that abbreviations like 'AI' (as well as 'UK', 'UN', etc.) were considered and would have been lemmatised but they never appeared in the keywords, except as noise (``university usa'').} However, further down the rankings we can begin to infer the more distinctive themes of the field. Keywords such as ``military'' (182), ``defence'' (170), ``privacy'' (110), ``Chinese'' (96), and ``fiction'' (75) point towards some of the major themes we can find running through the corpus, from defence and geo-politics to data privacy, and even science fiction.
+
+\subsection{Static Network Visualisation}
+
+We could then move to producing networks with relevant visualisations. The visualisations of the graphs are made using the software Gephi. We used the ForceAtlas family of algorithms \cite{jacomy2014}, which treat the network as a physical system where every node repels every other node while (in weight directed versions) the edge weights act as springs that pull together connected nodes, according to how closely connected they are. This makes the spatial groupings visible in our graphs, and you will see that closely connected keywords end up clustered together.
+
+We started by constructing a keyword co-occurrence graph. Here, each keyword becomes a node, and two keywords are connected by an edge when they appear alongside each other in a paper. A handful shared no co-occurrence link with any other keyphrase and dropped out of the largest connected component, leaving 534 nodes in a single connected graph, joined by 4,474 edges, with every keyword reachable from every other through some path of shared papers. For community detection, edge weights were determined using the number of documents in which each keyword pair co-occurred. We retained only edges representing co-occurrence in at least two documents.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1\linewidth]{images/img5.png}
+\caption{The keyword co-occurrence network laid out in Gephi with ForceAtlas2, 534 keywords joined by 4,474 shared-paper links. Nodes are sized by connection strength and left uncoloured, so any groupings visible here are ones that naturally emerge to us before any community detection is applied.}
+\label{fig:5}
+\end{figure}
+
+\subsection{Community Detection}
+
+With the keywords laid out as nodes and the connections between them weighted, we could then start to investigate how the field organises itself, via community detection. Community detection algorithms look for groups more densely connected to each other than to the rest of the network, measured via modularity score. Modularity captures how much more densely connected the proposed groups are than you would expect in a comparable random network. A high score means the partition has gathered tightly connected keywords together while keeping weakly linked ones apart. This plausibly provides a method for finding themes in our network efficiently. We used Louvain to construct the reference partition and compared its results with Label Propagation, Spectral Clustering, and Leiden. Label Propagation returned a single community, while Spectral Clustering placed more than half the keywords in one community. Both Louvain and Leiden returned six communities, but their assignments differed: the adjusted Rand index was 0.4437 and the adjusted mutual information was 0.5130.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1\linewidth]{images/img6.png}
+\caption{The six communities from the first pass of Louvain, numbered from largest to smallest, and coloured by community. The labels mark roughly where each one sits.}
+\label{fig:6}
+\end{figure}
+
+The first pass of Louvain produced six communities. The two largest - ``technology / digital'' and ``philosophy / science'' - each held more than a hundred keywords, and together with ``artificial intelligence / defence'', which (based on manual inspection of keywords) combines two clearly distinct themes into one cluster, they made up about 63\% of the vocabulary between them. As this is very broad, we ran Louvain again within each of those subdivisions. This produced a three-split partition of 22 communities in total.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1\linewidth]{images/img7.png}
+\caption{The twenty-two-community partition used in the analysis. Built in Python’s NetworkX. Node colours indicate community membership. Shaded regions visually group keywords assigned to the same community.}
+\label{fig:7}
+\end{figure}
+
+\subsection{Robustness Checks}
+
+We conducted two kinds of robustness check on the six high-level communities produced above - multiple seeds and resolution variation. For the seed tests, Louvain was run 50 times. For each pair of keywords, we calculated the proportion of runs in which they were assigned to the same community. We then assessed each reference community by averaging this proportion across all unordered pairs of keywords within it.
+
+Mean pairwise co-assignment was 48.2\% for technology / digital, 69.8\% for philosophy / science, 67.0\% for learning / student, 74.1\% for artificial intelligence / defence, 73.9\% for health / economic, and 48.5\% for ethics / business. Across the 50 runs, the algorithm returned between five and nine communities, with seven the most frequent count. Note that these checks concern the six top-level communities and do not establish the robustness of the complete 22-community subdivision.
+
+The resolution parameter determines how finely the network is divided: lower values generally produce fewer, larger communities, while higher values produce more, smaller communities. We varied this parameter from 0.5 to 2.0 in steps of 0.1, keeping the random seed fixed at 42. Near the default resolution of 1.0, the number of communities changed from five at 0.9 to six at 1.0 and seven at 1.1. We then compared these three partitions using the same measure, standard modularity, rather than changing the scoring rule with the resolution used to detect them. Their modularity scores were similar: 0.3663, 0.3732, and 0.3746, respectively. Modularity therefore offered little basis for choosing between these solutions, despite their different community assignments. We retained the default resolution of 1.0 as our reference partition.
+
+\subsection{Interpretation}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrrr@{}}
+\toprule
+\textbf{ID} & \textbf{Community} & \textbf{Keywords} & \textbf{Papers} & \textbf{Share} \\
+\midrule
+1.1 & algorithm / virtual & 14 & 107 & 2.2\% \\
+1.2 & big data / privacy & 13 & 105 & 2.1\% \\
+1.3 & digital / algorithmic & 24 & 261 & 5.3\% \\
+1.4 & technology / chinese & 34 & 260 & 5.3\% \\
+1.5 & design / object & 12 & 89 & 1.8\% \\
+1.6 & social / cyberspace & 35 & 357 & 7.2\% \\
+2.1 & genetic / evolutionary & 5 & 25 & 0.5\% \\
+2.2 & language / linguistic & 17 & 130 & 2.6\% \\
+2.3 & fiction / narrative & 15 & 130 & 2.6\% \\
+2.4 & cultural / anthropology & 7 & 55 & 1.1\% \\
+2.5 & commentator / speaker & 3 & 19 & 0.4\% \\
+2.6 & theory / cognitive & 39 & 375 & 7.6\% \\
+2.7 & science / philosophy & 25 & 326 & 6.6\% \\
+2.8 & religious / islamic & 6 & 34 & 0.7\% \\
+2.9 & inference / probability & 5 & 23 & 0.5\% \\
+3 & learning / student & 90 & 850 & 17.2\% \\
+4.1 & security / innovation & 22 & 155 & 3.1\% \\
+4.2 & military / strategic & 14 & 99 & 2.0\% \\
+4.3 & artificial intelligence / defence & 25 & 429 & 8.7\% \\
+4.4 & autonomous / robot & 21 & 162 & 3.3\% \\
+5 & health / economic & 65 & 635 & 12.8\% \\
+6 & ethics / business & 43 & 326 & 6.6\% \\
+\midrule
+Total: 22 &  & 534 & 4,952 & 100\% \\
+\bottomrule
+\end{tabularx}
+\caption{Final list of 22 communities. Paper count here means the number of papers assigned to each community. Each paper goes to the community holding the most of its retained keywords, so the counts show where a paper’s keyword profile is the strongest.}
+\label{tab:3}
+\end{table}
+
+The names of each community are applied automatically by collecting the cleaned keyphrases from its assigned documents and scoring them with TF-IDF, which favors terms that are common within one community but rare across the others.\footnote{TF-IDF (term frequency-inverse document frequency) is a statistical method that scores a word by how often it occurs in a particular document relative to how common it is across the whole corpus. The effect is to reward words that are distinctive rather than simply frequent everywhere, so a word that is frequent in one community but spread across all of them scores low, while one that is frequent in a single community and rare elsewhere scores high. Here each community is treated as the document, so the top-scoring terms are the ones that set it apart from the rest.} The most frequent keyphrase becomes the first part of the label and the highest-ranked TF-IDF keyphrase becomes the second. If these are the same, the second-highest-ranked TF-IDF keyphrase is used instead. These labels provide concise descriptions to aid interpretation.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1\linewidth]{images/img8.png}
+\caption{The final keyword co-occurrence network with the nodes and edges coloured by their respective 22 communities, Built in Gephi, using curved edges.}
+\label{fig:8}
+\end{figure}
+
+\subsection{Communities and their publishers}
+
+The communities line up with the publishing landscape mostly as one would expect. The philosophy and science community is concentrated around journals such as \textit{Isis}, \textit{Technology and Culture} and \textit{Synthese}, with Springer the dominant publisher (comprising 11.6\% of these community 2 papers), followed by University of Chicago Press and Wiley (with 5.2\% each). The learning/student community is centred on education and ed-tech journals, led by \textit{ASEE Prism}  and \textit{Educational Technology \& Society}, with Springer the largest publisher at about 9\% of community 3 papers. The ``ethics / business'' community is closely tied to outlets such as the\textit{ J}\textit{ournal of Business Ethics}, the \textit{Journal of Medical Ethics} and the \textit{Hastings Center Report}, with Springer alone accounting for 22\% of the community's papers.
+
+However, the artificial intelligence / defence community has a particularly distinctive publishing profile. None of its five leading publishers appears among the five leading publishers of any other top-level community. Its documents include reporting in specialist defence publications such as \textit{Inside the Pentagon} and \textit{Inside the Army}, showing that discussion of AI ethics and defence in our dataset extends beyond conventional, peer-reviewed academic journals.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1\linewidth]{images/img9.png}
+\caption{The five most common publishers in each of the six top-level communities, as a percentage of that community's papers, ordered by community size.}
+\label{fig:9}
+\end{figure}
+
+As well as being the most dominant publisher overall, \textit{Springer} is either the top or second-top publisher in 5 of the high-level communities.  Again, this suggests, along with the publisher network above, that \textit{Springer} is the most influential publisher of the AI ethics research in our corpus. However, community 4 (artificial intelligence/defence) does not have overlap with \textit{any} other community with any of its top 5 publishers, further suggesting that this community may be substantially siloed in its discussions. This again points to the wider fragmentation of the field.
+
+\subsection{Interactive visualisation}
+
+Our interdisciplinary research team has also put together an interactive visualisation of the keyword network under discussion, which is currently (at time of writing) available online at \url{https://nu-center-for-design.github.io/CPL_AI_Ethics_Network/.} The tool was built as a browser application using Svelte \cite{svelte2026} and D3 \cite{bostock2011}, with the networks drawn in SVG. It loads prepared network data into the browser and uses precomputed node positions for the keyword network. Its purpose is to allow researchers studying AI ethics to explore how particular terms cluster and connect within the corpus, and where they appear in the publishing landscape. Readers can thus follow up questions about individual keywords and their relationships alongside the overview provided by the analyses above.
+
+The ‘Network’ view shows the whole keyword network, with nodes coloured by the six high-level communities introduced above. The ‘Community’ view rearranges the same network to separate these groups spatially, allowing readers to examine the terms within each group. For example, it is possible to see immediately that the ‘learning/student’ community contains both ‘education engineering’ and ‘reinforcement learning’, bringing together terms associated with both human and machine learning.
+
+In the default ‘Explore’ mode, one can select a keyword and see its immediate network neighbours, moving from the overall pattern to the co-occurrences around a particular term. The ‘Neighbors’ mode allows two keywords to be examined together. And in ‘Path’ mode, selecting two keywords highlights a route with the fewest co-occurrence links between them; each link is labelled with the number of papers in which the pair appears together. These routes identify chains of shared-paper links for further investigation
+
+Finally, the ‘Journal’ view shows a separate bipartite network linking keywords to the publication venues associated with them in the corpus metadata. Selecting a keyword shows its associated venues, while selecting a journal shows the keywords represented there. This allows readers to examine where papers associated with particular terms are published, complementing the summaries by publisher above. To keep the display manageable, this tool shows a subset of 50 keywords and 50 publication venues. These venues include journals and other publication containers recorded in the corpus metadata.
+
+\FloatBarrier
+
+\section{Discussion}
+
+Several of our analyses reveal the fragmented nature of the AI ethics literature in the corpus. We began our analysis looking at the author and publisher networks. The analysis of the author network showed that many authors were unconnected to others at all (via journal). Furthermore, the author network was in itself considerably unconnected. There were 695 distinct connected components, not themselves connected to each other. The literature in the corpus therefore is (institutionally) quite fragmented - less than a third of the authors in our dataset are connected to one another in the largest connected component network.
+
+Through interpretation and analysis, the keyword network provides one useful picture of how the AI ethics literature holds together semantically, or thematically. A stable core of large communities, organised around artificial intelligence/defence, philosophy/science, health/economic, and learning/student is not entirely surprising. What stands out is that the hierarchical splits produce subcommunities that are immediately interpretable, revealing both familiar  and surprising areas of debate already present in the literature. Clusters concerning geopolitics or social media platforms like Facebook highlight how these topics emerge tangibly from the data, even when they are encoded as assigned keyphrases.
+
+When examining how these communities link to publishers, we also see fragmentation. \textit{Springer} is clearly the most dominant publisher in the overall corpus and in 5 of the 6 high-level communities. However, one community differs distinctly from the others, sharing no publishers in their top 5 with any other community. This again aligns with a field that is fragmented.
+
+This fragmentation is not necessarily reflected in existing overviews of the field. We can compare the topic communities we have found here to philosophical attempts to map AI ethics. \textit{The Stanford Encyclopedia of Philosophy} is a central resource within the discipline of philosophy, where ethics is standardly taught and researched. Its article on the ‘Ethics of Artificial Intelligence and Robotics’ \cite{muller2026} lists ten ‘main debates’, as follows: (1) Privacy \& Data Protection; (2) Human Autonomy \& Manipulation; (3) Epistemic Issues: Opacity \& Explainability; (4) Good Decisions: Fairness \& Bias; (5) Human-Robot Interaction; (6) Autonomous AI Systems; (7) Moral Status, Machine Ethics, Responsibility; (8) Superintelligence \& Existential Risk; (9) Society, Politics, Economics; (10) AI Policy.
+
+By contrast, our highest level categories are: (1) technology/digital; (2) philosophy/science; (3) learning/student; (4) artificial intelligence/defence; (5) health/economic; and (6) ethics/business.  There are several areas in Müller’s entry that do not overlap with the analysis we have given of our corpus. In any kind of taxonomy there will be several dimensions of variation (e.g. concepts and principles, domains of application, disciplinary/methodological approaches). These seem to be jumbled together in our semantic network analysis; indeed, there are several kinds of categorisation appearing in our analysis. We might expect that a philosophy-first approach to be organised along one particular dimension, namely conceptual issues (or issues of principle) - though, somewhat surprisingly, we do not see this in Müller’s article either. This said, our analysis is conducted on the basis of keywords and their associated communities. In order to compare further, it would be helpful to analyse the full text or abstracts of the JSTOR corpus. This will have to await future research.
+
+\FloatBarrier
+
+\section{Conclusion}
+
+In this paper, we have analysed a corpus of papers in the AI ethics literature to examine what relationships exist between authors, publishers, and keywords. There are two kinds of conclusions we can draw from this work: first, regarding the topography of the corpus, and second, regarding distinctive characteristics of the methodology employed.
+
+Regarding the corpus, it is clear that this analysis reveals fragmentation of the AI ethics literature (insofar as it is represented by the corpus) at both the level of individual authors and publishing institutions. This was in some ways expected, and was part of the reason for utilising the JSTOR dataset which includes a wider variety of outlets than discipline-specific repositories might.
+
+Thematically, we found within our corpus a relatively isolated community publishing on artificial intelligence / defence; and to our surprise (and delight), we also discovered (amongst others) a sub-community writing on language/ fiction in our corpus of AI ethics papers. Our interactive visualization tool allows for further exploration of the connections and communities revealed by our analysis - we hope readers will make extensive use of it.
+
+Further systematic research is also needed, however, to uncover more detail on what is in these surprising communities. The limitation of keyword analysis is a key issue, as it can be ambiguous. For example, the learning / education community will contain the ambiguous key word ‘learning’ - which may reference human education or machine learning.  A context-sensitive methodology. e.g. making use of BERTopic \cite{grootendorst2022} or other transformer-based techniques, would be needed to pull these apart. Further investigation with other methodologies will also allow for comparison across methods, revealing similarities and/or differences across approaches.
+
+This brings us to our second goal in this paper. Here, we have trialled new methodological approaches to the analysis of interdisciplinary (AI ethics) literature.\footnote{In particular, we have: applied bibliometric techniques in a new context, to a distinct and quite wide-ranging JSTOR corpus, including humanities and other material that is not always well covered by other analyses; used a methodology that is relatively unfamiliar in the philosophical literature, even if it is recognized elsewhere; provided several relational views of the same corpus; employed a recursive inspection of communities; explored connections between thematic communities and publication ecosystems; developed an interactive visualisation; and begun a philosophical comparison between data-derived structure and conceptually constructed taxonomies such as that of \textcite{muller2026}.} Whilst e.g. citation networks are a common method of analysing a corpus of articles, we have explored other networks of authors, publishers, and keywords. The last of these in particular pioneers a novel form of semantic analysis, the ultimate virtues and vices of which remain to be fully determined.
+
+\FloatBarrier
+
+\printbibliography
+
+\end{document}

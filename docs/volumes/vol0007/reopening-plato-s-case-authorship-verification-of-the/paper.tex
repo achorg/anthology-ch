@@ -1,0 +1,475 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE *Anthology of Computers and the Humanities*. 
+% ADD THE OPTION 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+
+% https://2027.computational-humanities-research.org/cfp/
+
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+%%% OWN PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{wrapfig}
+\usepackage{tabularx} % Helps wrap long titles nicely within a fixed width
+\usepackage{placeins} % for Floatbarrier
+\usepackage{multirow}
+\usepackage{textcomp} % for minus
+\usepackage{textgreek} %% read greek
+\newfontfamily\greekfont{NotoSerif}[
+  Path = fonts/Noto_Serif/static/,
+  Extension = .ttf,
+  UprightFont = *-Regular,
+  BoldFont = *-Bold,
+  ItalicFont = *-Italic,
+  BoldItalicFont = *-BoldItalic,
+  Scale=MatchLowercase
+]
+\newcommand{\textgreek}[1]{{\greekfont #1}}
+
+% TITLE OF THE SUBMISSION
+\title{Reopening Plato's Case: Authorship Verification of the \textit{Epinomis} and Two Disputed Letters}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Matilde Basilicati}[orcid=0009-0003-3881-4333]
+
+\author[1]{Andrea Nini}[orcid=0000-0003-4218-5130]
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Department of Linguistics and English Language, University of Manchester, Manchester, UK}
+
+
+% KEYWORDS
+\keywords[eng]{authorship analysis, stylochronometry}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2233}
+\pageend{2253}
+\paperorder{115}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/pENmdpi2tvQm}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Plato's corpus has been a favourite battleground for Authorship Analysis since the very origins of the field, with a long tradition of using linguistic features to date his dialogues and to test the authenticity of works attributed to him. Yet no previous study has approached the question of Platonic authorship as a genuine verification problem, a framing that does not presuppose the true author is necessarily among a fixed set of candidates. The paper addresses this methodological gap by applying \textit{LambdaG}, a recent verification method that has been shown to perform competitively with deep-learning approaches while remaining interpretable and linguistically motivated. We train \textit{LambdaG} on a curated dataset of Platonic and non-Platonic writings and verify three long-disputed texts: the \textit{Epinomis} and the Seventh and Eighth Epistles. Beyond the choice of comparison authors, we also test different temporal representations of Plato's linguistic profile, finding that diachronic period meaningfully affects verification outcomes. Although the quantitative results do not conclusively resolve the authenticity of all three texts, the methodology presented here shows how the transparency of \textit{LambdaG}'s language modelling makes it possible to complement computational results with a qualitative analysis that gives scholars concrete linguistic evidence to examine and discuss.
+ %% "Expand on why LambdaG as opposed to other classification models. -> there was no acknowledgement of other classification approaches nor an explanation of why LambdaG was appropriate."
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BODY
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% wrd count estim. 5.000 / 6.000
+
+\section*{Introduction}\label{sec:intro}
+
+The philological tradition of the Platonic corpus is owed to the grammarian Thrasyllus of Mendes (I BC -- I AD). He compiled the list of thirty-five philosophical dialogues and thirteen letters that established the canon of what the next two millennia would call `Plato's Nine Tetralogies'. Discussion on the authenticity of the canon engaged scholars since antiquity, with nineteenth century philosophical and literary criticism incorporating new quantitative methods of analysis that soon developed into the distinct field of study now known as Stylometry (Section \ref{sec:lit}).
+
+Since then, contemporary scholars have largely reached consensus in  labelling as pseudoplatonic the dialogues \textit{Alcibiades I }and\textit{ II, Hipparchus, Minos, Lovers, Theages, Cleitophon} and \textit{Hippias Major} \cite{katarzyna2022}, meanwhile authorship remains dubious for the dialogues \textit{Epinomis} and \textit{Menexenus}, although the latter work was recently subject to analysis that supported the argument against its authenticity \parencite{koentgesUnplatonicMenexenusStylometric2020}. Likewise, there is no debate in regarding the collection of Epistles as spurious, with two exceptions: the \textit{Seventh} and \textit{Eighth} epistles. The issue of paternity for the Seventh is especially intriguing and contentious, as it constitutes a document of immense philosophical and historical value, offering both an autobiographical account of Plato's life and a reflection on his own philosophy (Section \ref{sec:lit-statusQ}).
+ 
+This paper treats the dialogue \textit{Epinomis} and the Epistles VII and VIII as three independent authorship problems, using a method called \textit{LambdaG} \parencite{nini2026grammar} to test each against Plato's own grammar and a set of coeval, in-genre distractors. No prior study has investigated these three works by framing the question of authorship as a true verification case, with special attention paid to issues of genre and diachronic intra-author variation. %% The strength of this method...
+
+
+\section{Related Work}\label{sec:lit}
+
+\subsection{Stylometry and Plato's corpus}
+
+Classical philologists in the nineteenth century were not the first to apply quantitative methods to textual analysis, but it was Polish classicist Wincenty Lutosławski with a study on Plato's corpus who indeed coined the term ``stylometry'' \cite{kovalev2024classics}. In  \cite{lutoslawskiPrincipesStylometrieAppliques1898a} he presented the principles for tracing authorial signature through frequency of linguistic features, observing how ``indispensable linguistic elements'' i.e., function words such as determiners, prepositions, conjunctions and auxiliary verbs, not only varied across Plato’s dialogues but varied \textit{systematically}, leading him to establish a chronological ordering of the corpus by ranking each work according to its affinity with the \textit{Laws}, the author's last known work.
+
+Since then, authorship analysis on Plato has developed along two parallel axes. One line of research continues to leverage stylometry to determine the diachronic sequence in which the dialogues were written, and has since acquired its own named subfield, Stylochronometry \cite{stamouStylochronometryStylisticDevelopment2007}. A second line of research applies the same methods to investigate cases of disputed authorship, such as the one performed recently on the \textit{Menexenus} \cite{koentgesUnplatonicMenexenusStylometric2020}. Underpinning this quantitative analysis for authorship identification is the assumption that frequency of linguistic features can vary within an author's production but \textit{cross}-author variation is stark enough to allow discrimination between individuals. This principle was formalised by \cite{evertUnderstandingExplainingDelta2017} as the Key Profiles Hypothesis, which holds that a population of authors, taken together, produces a norm distribution of word frequency, and an individual's systematic pattern of deviation from this norm, rather than the actual frequencies, is what allows authorship identification. Studies such as \cite{kestemontFunctionWordsAuthorship2014, sapkotaNotAllCharacter2015} have shown how this pattern is reflected most reliably in function words and grammatical morphemes.
+
+\subsubsection{Status Quaestionis on \textit{Epinomis, Ep.~VII} and \textit{Ep.~VIII}} \label{sec:lit-statusQ}
+
+The pseudoplatonic \textit{Epinomis} addresses and reframes arguments that Plato develops throughout the twelve books of the \textit{Laws} and has, thereffore, been sometimes referred to as the `thirteenth' book. %need REF? 
+Its authenticity has been in doubt as far back as Diogenes Laertius (III AD) who attributed the dialogue to Plato's disciple Philip the Opuntian (also the editor of the \textit{Laws}, \cite{brisson2003epinomis}) and, while it shares a significant portion of vocabulary with the \textit{Laws}, previous stylometric work has flagged rhythmic and syntactic irregularities that push most scholars toward reading it as pseudoplatonic \cite{ledger1989,brandwood1992stylometry}. However, the literary debate is far from settled \cite{altman2012} and, to our knowledge, no targeted quantitative analysis has been carried out on it.
+
+Regarding the disputed Letters, the Eighth has received comparatively little attention and is generally treated as ancillary to, or an extension of, the Seventh \cite{aalders1969authenticity} since the historical circumstances are the same: civil war is once again tearing apart the city of Syracuse after Dion, one of Plato's students at the Academy, seized power in Syracuse and was subsequently assassinated in 354 BC. 
+
+While the letters are addressed to Dion's supporters and associates, it is important to understand the ancient epistolary genre \textit{not} as private correspondence, but rather as a form of open letter \cite{notomiPlatoIsocratesEpistolary2022} intended for public circulation and despite contextual similarities, the intended audience and the letters' purposes are markedly different. The apologetic intent in \textit{Ep.~VII}, together with its autobiographic details, suggests it was meant for his Athenian compatriots and people familiar with Plato and his role as philosopher. Plato had likely felt the need to justify his first-person involvement, and by extension the involvement of other scholars from his Academy, in the foreign political upheavals that had by then become of public dominion in Athens \cite{forcignanoDebolezzaStrutturaleLinguaggio2016}. The Eighth Letter, by contrast, functions as a political manifesto for Syracusan prominent figures to whom Plato is offering concrete, pragmatic council to resolve the instability. As for most of the other non-platonic epistles, the case against authenticity rests mainly on historical inconsistencies, neatly catalogued by \cite{atack2020will}. % Atack's  \cite{atack2020will} is the most recent work treating the VIII and the VII as....  intricate dependence on the Laws and the Seventh Letter suggests that the letter, as a derivative work, was written by a reader of Plato rather than by Plato himself. also other intertextual references to Isocrates' Panhellenistic thought. 
+
+For the past two centuries, it is the Seventh Letter that has often been the work at the centre of Platonic authorship debate. If authentic, it would have been written in the last decade of his life and represents the first and only account of Plato speaking as himself, recounting his education, his political views and his failed attempt to put into practice his philosophic ideas regarding good government while in Sicily mentoring Dionysius II, tyrant of Syracuse (397-343 BC). Midway through this autobiography, the letter opens onto a philosophical \textit{excursus}, where Plato discusses his philosophical theories but for once does so outside any dramatic dialogical frame and without filtering his thoughts through personae, such as Socrates.
+
+From a literary perspective, Forcignanò \cite{platonSettimaLettera2020} summarises the positions for and against the authenticity of the letter, tracing the debate between radical rejection on grounds of philosophical incompatibility with the dialogues \cite{edelstein1966plato, ademollo2013linguaggio} and linguistic inconsistency \cite{caskeyAgainPlatoSeventhLetter1974, irwin2008platonic, burnyeatPseudoplatonicSeventhLetter2015, denyer2016seventh}, to athetesis of parts, most often the philosophical \textit{excursus} at §342a3-345c2 \cite{lloyd1990plato}, and finally to argued full support in \cite{isnardi1970filosofia, isnardi2, paulobuttidelimaAncoraSullAutenticita2021}. %\cite{de2021plato}'s argument adds a fine-grained reading of the Seventh as three parts, an apology to the Athenians, advice to Dion's companions, and the excursus, and argues that single authorship is more plausible than one or more forgers imitating Plato three times over and stitching the results together.
+
+\subsubsection{Computational Approaches to \textit{Ep.~VII}}
+
+Approaching the disputed authorship from a computational perspective, one of the first studies specifically on the Seventh Letter was conducted in 1968 by Levison \cite{levinsonSeventhLetterPlato1963}, who compared the linguistic features of the letter with Plato's \textit{Apology}, concluding the former to be a forgery. Levison's results did not settle the debate, yet in fact brought into focus a potentially significant confounder not often addressed in Authorship Analysis (only extremely recently \cite{seminck2022EvolutionIdiolectLifetime} and \cite{cafiero2025too} have presented evidence in this sense), namely the assumption that an author's linguistic profile remains stable across their entire writing career, which would at least partly contradict the literature on Stylochronometry. %% EXPAND with brief deep-dive in the two studies?
+While the choice of comparison tried to match prose type and linguistic register, with the \textit{Apology} being the only work by Plato that takes the form not of a dialogue but of a first-person monologue by Socrates, the study used a text almost certainly written in the years immediately following Socrates' trial in 399 BC, to test the authorship of \textit{Ep.~VII}, which has to be dated, at a minimum, four decades later.
+
+All previous investigations into Plato's corpus, not just limited to \textit{Ep.~VII}, have primarily relied on vectorisation approaches which consist of representing a text as \textit{bag-of-words} frequencies. Vectorising frequencies follows the well-establish stylometric tradition of counting character, word or syntactic tag n-grams to train machine learning models. The General Imposters method here is the gold standard, first developed by \cite{koppelDeterminingIfTwo2014} and subsequently improved in variations such as in \cite{potha2017improved} and in \cite{nagy2024bootstrap}), and has been extensively employed in authorship analysis of Ancient Greek and Latin works (see e.g., \cite{kestemontAuthenticatingWritingsJulius2016} for Caesar's military commentaries, \cite{tuccinardiApplicationProfileBasedMethod2016} for Pliny's \textit{Letters}, \cite{vainioReconsideringAuthorshipCiceronian2019} on disputed Ciceronian texts and for Medieval Latin \cite{kabalaComputationalAuthorshipAttribution2020}). In recent years, Deep Neural Networks and Transformer-based models, which build vectors from dense word-embeddings have also been introduced. 
+
+Perry's study \cite{perryExaminingAuthenticityPlato2021} carried out the most recent analysis of the Seventh Letter, using word-embeddings and a Long Short-Term Memory network trained to separate Plato from six contemporary Attic prose authors. The Letter was split into 100-word chunks, all of which were classified as Platonic except two sections attributed to Xenophon. As Perry himself acknowledges, the study lacked validation cases of known ground truth: all data was used for training, and the test set consisted of two other disputed works, the \textit{Menexenus} and the \textit{Epinomis}, so the model’s reliability could not be independently assessed. Moreover, the use of a neural network greatly limits the possibility of inspecting which features drive the model's decisions. The matter of interpretability for scholars ought to be central especially as familiarity of Transformer-based approaches grows (see e.g., \cite{yamshchikovBERTPlutarchShadows2022} on a fine-tuned Modern Greek model for Authorship Attribution of three disputed works by Plutarch) since dense embeddings are prone to significant topical bias. Moreover, in order to reliably outperform frequency-based approaches \cite{tyoStateArtAuthorship2022}, neural networks require large amounts of compute and data, the latter being of particular scarcity when dealing with Ancient Languages.
+
+An alternative approach to comparing texts, not as commonly employed, dispenses with vectorisation altogether and consists of building a language model %REF compression algorithms such as PPM \parencite{halvaniAuthorshipVerificationBased2017},
+from the known-author texts and assessing how well, in terms of perplexity, that model predicts the disputed text. This class of methods was used, for example, in an Ancient Greek study by \cite{pavlopoulosComputationalAuthorshipAnalysis2022} who measured interpolations in the \textit{Iliad} and \textit{Odyssey} using a Markov-based character language model, and who reported very similar findings to those obtained via feature-vectorisation by \cite{sandell2023one} using unsupervised hierarchical clustering.
+
+\subsection{Re-framing Plato's Authenticity as a Verification Problem}
+
+A final methodological point concerning the configuration of the authorship question deserves brief mention here to pinpoint another key difference in this study compared to previous literature. 
+
+When dealing with authorship identification, where the language of a disputed document is compared against a collection of evidence by a known author, the case is one of \textit{closed-set attribution} if the true author is assumed to be among a fixed set of candidates. The method answers the question: `\textit{of these N candidates, who is the most likely author of the disputed document?}'. If, instead, the true author may or may not be among the considered candidates, the case is an \textit{open-set verification}, where the question becomes `\textit{how likely is it that this candidate is the author of the disputed document?}' and  should ideally be answered independently for any candidate and regardless of who else has been included in the comparison set.
+
+This latter configuration is the most accurate framing for any work in the Platonic corpus, since we have one likely candidate, i.e., Plato, but an indefinite number of other possible authors among the students of the Academy or later forgers who could have written the dialogues and letters.
+
+The present study fits into the less explored class of language modelling approaches and seeks to address the limitations of earlier work on Plato’s corpus, and on the Seventh Letter in particular. First, it builds a dataset of authors who are genuinely comparable: not only writing in Attic Greek, but coeval and matched as closely as possible in genre (see Section \ref{sec:methods}). Second, it purposefully designs a test set to control for diachronic and register variation as potential confounders in verifying the three disputed texts, which are likely all late works and, in two cases, political epistles, unlike the securely authentic dramatic dialogues. Third, it sets up the problem as one of authorship verification and employs the \textit{LambdaG} method \cite{nini2026grammar}. Our motivation for choosing this method is twofold: on one hand, unlike bag-of-word approaches, \textit{LambdaG} models grammatical dependencies that are lost in frequency-based representations and thus preserves potentially important linguistic information. On the other, in contrast to the neural models discussed above, the final attribution scores can be inspected at the token-level with a granularity that  that black-box neural architectures typically lack, all the while remaining competitive with deep learning methods in overall performance \cite{nini2026grammar}. Importantly, insight from what drove the model's decisions may offer new qualitative evidence on Plato’s linguistic habits for scholars to examine (Section \ref{sec:qualitative}).
+
+\section{Methods}\label{sec:methods}
+
+\subsection{LambdaG}\label{sec:lambdag}
+
+The \textit{LambdaG} method \cite{nini2026grammar} requires as input one questioned text ($Q$), one text from the candidate author ($K$) and a reference corpus ($\mathbb{R} = \{R_1, R_2, \dots R_n\}$). The goal of the method is to assess how likely it is that the language used in $Q$ matches that of the $K$ author. In our case, $Q$ is one of \textit{Epinomis}, \textit{Ep.~VII} and \textit{Ep.~VIII} while $K$ is the concatenation of texts from Plato's corpus. The reference corpus is the Pseudoplatonica and Xenophon data, serving as examples of comparable Attic Greek against which K's language can be measured.
+
+The first step of the method is to tokenise $Q$, $K$ and $\mathbb{R}$ into sets of sentences, respectively, $\mathbb{S}_Q$, $\mathbb{S}_K$ and $\mathbb{S}_R$. Note that this means the reference corpus becomes a set of sentences from multiple different authors. Then, using an algorithm called \textit{POSnoise} \cite{halvani2021posnoise}, content words are masked with Part of Speech tags, thus leaving only function words so that a text \textit{`the cat sat on the mat'} is turned into a sequence of grammatical tokens such as: \textit{`the N V on the N'}. This step is aimed at mitigating topical bias and focusing the analysis on grammar alone.
+
+Subsequently, the method builds an n-gram language model called a \textit{grammar model} of order $N$ for the masked texts of the candidate author ($\mathbb{S}_K$) and for the reference set ($\mathbb{S}_R$). These models give us one model of $G_K$ and several $G_R$, since the reference grammar model is estimated $r$ times, each time sampling with replacement a number of sentences from $\mathbb{S}_R$ equal to the number of sentences in $\mathbb{S}_K$. As described in Eq.~\ref{lambdag}, the grammar models are used to assess the surprisal of $Q$ under $G_K$ and under each resampled $G^i_R$.
+
+\begin{equation}\label{lambdag}
+\lambda_G(Q) = \frac{1}{r}\sum_{i=1}^{r}\log\frac{P(Q|G_K)}{P(Q|G^i_R)}
+\end{equation}
+
+This score can be turned into a calibrated Log-Likelihood Ratio, $\Lambda_G$, that expresses the strength of the evidence in favour of the hypothesis that the author of $K$ also produced $Q$ as opposed to the alternative hypothesis that someone else did. This transformation is achieved via a logistic regression trained on a set of $\lambda_G$ scores with known same-author or different-author ground truth so that $\Lambda_G>0$ indicates a same-author attribution and $\Lambda_G < 0$ indicates different author. The magnitude of $\Lambda_G$ expresses the degree of confidence in that attribution.
+
+To implement the method, the first step is to split the dataset into a training set and a test set. On the training set, we perform leave-one-out cross-validation, yielding initial accuracy scores that serve as baseline. The second step is to apply the Verification method to the held-out test set, which includes our three $Q$ documents alongside texts of known authorship, by Plato and by others, that the model never saw during training. Finally, the raw test scores are calibrated via logistic regression on the earlier training scores, so that the final $\Lambda_G$ values are directly comparable.
+
+\subsection{Experiment setup}
+
+To carry out Authorship Verification, we set the hyper-parameters $r=30$ (number of resamples) and $N=10$ (the order of the n-gram grammar model), following the best-performing configuration reported by \cite{nini2026grammar}. On the training set, we experiment with a combination of different Plato profiles (Sec.~\ref{sec:data}) and topical masking variations (Sec.~\ref{sec:processing}). We then employ the best-performing combination of profile and masking to assess authorship on the unseen test portion, drawing conclusions on the likelihood that Plato wrote the three Disputed documents (Sec.~\ref{sec:res}).
+
+\subsubsection{Data collection}\label{sec:data}
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.85\textwidth]{images/datasetClean.png}
+    \caption{Overview of the corpus by word-count per author. Note that ultimately only the "Socratic" works by Xenophon were included in the AV dataset.}
+    \label{fig:dataset}
+\end{figure}
+
+The dataset compiled for this study was drawn from the Perseus Digital Library\footnote{Open-source repository at \href{https://github.com/PerseusDL/canonical-greekLit}{github.com/PerseusDL/canonical-greekLit}.} and it includes the entirety of the Platonic Corpus and a selection of works by Xenophon.\footnote{Analysis of classical texts necessarily depends on the underlying textual traditions,and a full discussion of possible issues lies beyond the scope of this study; to minimize philological variation, we use a single critical edition for each corpus. Specifically, we rely on the Perseus Digital Library's texts from \textit{Platonis Opera}, ed. John Burnet (Oxford: Clarendon Press, 1914), for Plato, and E. C. Marchant's editions of \textit{Oeconomicus}, \textit{Convivium}, and \textit{Apologia Socratis}(\textit{Xenophontis Opera omnia}, vol. II, 2nd ed., Oxford: Clarendon Press, 1921), together with \textit{Hiero} (\textit{Xenophontis Opera omnia}, vol. V, Oxford: Clarendon Press, 1920), for Xenophon.} Fig.~\ref{fig:dataset} shows an overview of the dataset by author and number of tokens, with a noticeable imbalance given by Plato's almost 500,000 tokens to the combined non-Platonic texts comprised of the Pseudoplatonic dialogues, Xenophon's socratic works and fifteen additional letters by (Ps-)Isocrates and (Ps-)Demosthenes, which also match the genre of \textit{Ep. VII} and \textit{VIII} (see previous Introduction and Appendix \ref{appdx:data} for the complete list).  
+
+Previous studies \cites{perryExaminingAuthenticityPlato2021, koentgesUnplatonicMenexenusStylometric2020}  used a much larger dataset by including any Attic author with substantial surviving text, regardless of linguistic register or generation, therefore counting historian Thucydides, forensic orators Demosthenes and Lysias, but also Hyperides, Isocrates and Aristoteles from second-half of the IV century. We instead restrict our `non-Platonic' set to works written closer to Plato's lifespan and in a register similar to Plato's dialogues. The pseudoplatonica represent an excellent reference set, as they concern the same topics and were written in the same genre around the same time, either by students of the Academy or with the explicit intent of copying Plato's language. The Thirteen Letters (among which \textit{Ep.~VII} and \textit{Ep.~VIII} are by far the longest, ca. 8,800 and 1,700 words respectively), have also been included and constitute examples of epistolary register. To this reference set, we add Xenophon's four so-called `Socratic dialogues', which again most closely match the Platonic corpus, and exclude the historical and technical treatises. 
+
+The tripartition in Plato's corpus of ``early'', ``middle'' and ``late'' period follows long-standing literary and stylochronometric scholarship, summarised in \textcite{Ebrey_Kraut_2022} (see Table~\ref{tab:periodisation}). Titles whose periodisation remains contested, often labelled `transitional', were excluded from the training set and became part of the test set. These include: \textit{Charmides, Lysis, Euthyphro }and\textit{ Meno} debated on an early or middle periodisation.
+
+\begin{table}[htbp]
+    \centering
+    \small % {l|p{0.58\textwidth}}
+\begin{tabularx}{\textwidth}{l | >{\raggedright\arraybackslash}X | >{\raggedright\arraybackslash}X}
+\toprule
+        \textbf{Period} & \textbf{Training Set} & \textbf{Validation Set} \\
+        \midrule
+        Early & \textit{Crito, Hippias Minor, Ion, Laches, Protagoras, Gorgias, Euthydemus} & \textit{Apology, Charmides?, Lysis?, Euthyphro?} \\
+        \addlinespace
+        Middle & \textit{Cratylus, Phaedo, Phaedrus, Republic (II--X)} & \textit{Meno?, Republic.~I, Symposium, Theaetetus?} \\
+        \addlinespace
+        Late & \textit{Critias, Philebus, Statesman, Sophist, Timaeus, Laws (I--III,V--VI,VIII--XI)} & \textit{Parmenides?, Laws IV, VII, XII} \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Periodisation of the Platonic corpus, based on \cite{Ebrey_Kraut_2022} and divided between Training and Validation set. The transitional works have been marked with `?'.}
+    \label{tab:periodisation}
+\end{table}
+
+From the traditional ``middle'' phase, \cite{thesleff1989chronology} notes how Book 1 of the Republic %, also identified as the \textit{Trasymachus} 
+might have been developed earlier than the rest and is therefore moved to the test set. Finally, \textit{Theaetetus} and \textit{Parmenides}, likewise straddling `middle' and `late' and arguably forming another transitional pair, were added to test as well. The \textit{Apology}, the earliest known work by Plato, with the peculiarity of being the only non-dialogical text of certain authenticity, was also set aside and used as ground-truth in the test set.
+
+\subsubsection{Processing}\label{sec:processing}
+
+The dataset was cleaned by removing all dialogue tags, non-Greek characters and punctuation, with the exception of question marks and periods, which were retained for sentence-boundary detection.\footnote{The Greek raised middle dot ` · ' was converted to a period, since it functions as a sentence boundary. Diacritics and punctuation in Ancient Greek texts are largely the product of Alexandrian grammarians and later editors rather than the original authors, and so do not carry authorial idiosyncrasy in the way punctuation might for contemporary texts; commas and dialogue tags in particular were introduced by modern editors and were removed on the same grounds.} Topical bias from names of places, gods, and recurring characters (for instance, ``Socrates'' appears 880 times in Plato, 107 in the Pseudo-Platonic works, and 85 in Xenophon) was removed by running Named Entity Recognition with greCy, a spaCy pipeline with a model trained on Ancient Greek,\footnote{The greCy model used was the \textit{grc\_proiel\_s} model, source code: \url{https://github.com/jmyerston/greCy}.} manually correcting the resulting list, and masking all proper nouns in the dataset with `*'.
+
+We preserve diacritics (circumflex and standardized grave accent) and breathings since these markings encode not merely phonological but morphological distinctions, for example: \textgreek{τις} (indefinite pronoun `someone') \textit{versus} \textgreek{τὶς} (interrogative `who?'), or \textgreek{ἡ} (feminine nominative determiner `the') \textit{versus} \textgreek{ἤ} (conjunction `or') \textit{versus} \textgreek{ἦ} (3sg. imperfective form of the verb \textgreek{εἰμί} `to be').
+
+All texts were chunked into equal-length documents of ca. 4,000 tokens, taking care not to split sentences or aggregate different books (e.g., \textit{Laws} or \textit{Republic}). As mentioned in Sec.~\ref{sec:lambdag}, in its original implementation, \textit{LambdaG} requires  masking content words prior to grammar-model estimation, which is achieved via the \textit{POSnoise} algorithm. However, this approach was developed for English and is not guaranteed to transfer to Ancient Greek, a free word order language with complex morphology that may encode linguistically relevant information beyond what \textit{POSnoise} preserves. This concern is compounded by the fact that the greCy parser is not necessarily error-free. We therefore designed four levels of content masking, increasing in abstraction, to empirically test how much morphosyntactic detail is worth preserving:
+\begin{itemize}
+\item \textit{NER masking}: raw text which only masks proper nouns, used as baseline reference.
+\item \textit{Stem masking}: a naive, rule-based distortion that pattern-matches inflected endings on verbs, nouns and adjectives, masking the stem while preserving the suffixes that encode case, tense, mood and number.
+\item \textit{Lemmatised stem masking}: as above, with function words additionally lemmatised. This step smooths out euphonic variation (e.g., in prepositions: \textgreek{κατά, κατ', καθά, καθ'}), reducing noise from surface alternations that are phonologically rather than grammatically conditioned.
+\item \textit{Lemmatised POS masking}: content words are replaced with their part-of-speech label, leaving lemmatised function words.\footnote{These include: conjunctions, determiners, prepositions, quantifiers, discourse particles; adverbs of degree, emphasis, frequency, place, time; auxiliary and `helping' verbs (i.e.  \textgreek{εἰμί, γίγνομαι, ἔχω, ποιέω, χράω, δέω}); finally, unlike in the original \textit{POSnoise} algorithm which preserved all pronouns, due to register variation in the dataset we masked personal pronouns as 'PRONOUN' but kept all other pronouns (definite, indefinite etc.).}
+\end{itemize}
+
+
+
+\section{Analysis}\label{sec:res}
+%% RESULT ANALYSIS 1295
+
+\subsection{Training and cross-validation phase}
+In the training phase, we represented Plato's authorial profile with five variants, following the diachronic periodisation outlined in Table \ref{tab:periodisation}: the ``Early'', ``Middle'' and ``Late'' dialogues, to which we added a ``Late, excluding \textit{Laws}'' profile and an ``All" baseline, sampling randomly across the entire corpus without chronological filtering. 
+
+To find the optimal combination of variables, we look at Fig.~\ref{fig:allHeatmaps} which reports the F1 (harmonic mean of precision and recall) scores from leave-one-out cross-validation. Because of the nature of this Authorship Verification case, we will consider the best-performing model as the one with highest F1 combined with the highest precision, reflecting fewer instanced of mistaken platonic classification (i.e. False Positive) over all predicted platonic cases.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=\textwidth]{images/ALLcalibHeatmapF1prec.png}
+    \caption{Average F1 and precision scores over 10 iterations for all combinations of K Profile and masking strategy in correctly classifying non-platonic text and platonic texts grouped according to period.}
+    \label{fig:allHeatmaps}
+\end{figure}
+
+The four heatmaps show that the starker difference is given by using different texts as evidence for Plato's linguistic profile. If we focus our attention on the quadrant targeting Late Plato texts (lower right), when Plato's grammar model is built by the Late dialogues \textit{Critias, Philebus, Statesman, Sophist} and \textit{Timaeus} (with and without the \textit{Laws}) it achieves perfect F1, showing no sensitivity to masking strategy when classifying texts from its same group. The Middle K profile has the second-highest scores when classifying the Late group while the Early profile recognises the Late group only at chance level. These results would appear to lend support to the hypothesis that there is significant enough diachronic variation in authorial signature that, when texts were produced too far apart in time, the grammar profile learned by the model is not able to recognise the author. However, if that were correct, we would expect the other K Profiles to achieve the same near-perfect scores when identifying their own period texts, or at least outperform the baseline ``No Filter''. This holds for Early (top right quadrant), where the baseline has an F1 score of 0.61 whereas the model targeting Early texts with and Early profile reaches F1 score of 0.67 with POS masking, and we see Stem masking outperforming that with F1 0.74, the only such instance across all conditions. This improvement does not hold nearly as well when using the Middle profile to recognise texts from the Middle group, where the baseline scores are consistently better. 
+
+From this, we might infer that, while temporal aspect clearly has a role, the lower overall precision together with the complete separation of scores for the Late texts point to other factors at play within the data itself. Across ten iterations and with different topical masking strategies, the Pseudoplatonic \textit{Hippias Major} and, somewhat surprisingly, Xenophon's \textit{Symposium}, were by far the most confidently and consistently misclassified (see Fig.~\ref{fig:notPlatoDots}; cf. Plato's raw score distributions in Appendix Fig.~\ref{fig:trainingPlatoDots}).
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=\textwidth]{images/trainingNonPlatoDot_logit-POS.png}
+    \caption{Mean $\Lambda_G$ score across ten training iterations for non-Platonic texts with POS masking. Scores above zero get labelled `Platonic', scores below zero are labelled `Non-Platonic'.}
+    \label{fig:notPlatoDots}
+\end{figure}
+The recurring errors in the Early and Middle groups, which cause precision to drop to near-chance levels, stand in sharp contrast to the scores achieved by the Late profile. In this third case, logistic regression calibration yields quasi-complete separation of the classes, resulting in inflated $\Lambda_G$ scores. This does not invalidate the results, as the classifications remain correct, but it underlines the importance of complementing F1 and accuracy with metrics that capture the model’s confidence in each decision.
+
+We advance two possible interpretations of the reported asymmetry before moving on to the test phase. The first concerns imitation: the pseudo-Platonic dialogues were mostly written by students of Plato’s Academy, and may have been deliberately composed to imitate the Socratic dialogues of Plato’s earlier period, making it harder for the model to distinguish genuine early Platonic style from convincing imitation. The second concerns textual transmission: the ancient Greeks and Romans, and indeed even medieval copyists and authors, had a less rigid concept of authenticity, with much looser boundaries around individual authorship, especially within communities like the Academy. The earlier dialogues probably circulated for longer and underwent revision within what was effectively an open-authorship model; the later dialogues, by contrast, may have entered the corpus with comparatively little editorial interpolation, owing to Plato’s more established standing as a teacher and authority.
+
+While both hypotheses help explain the weak Platonic signal in the Early and Middle dialogues, neither fully accounts for why that signal becomes so strong and so clearly separated in the Late group specifically. We leave a more in-depth exploration of this asymmetry to future work. For present purposes, because our target $Q$ texts can plausibly be dated, if genuine, to Plato’s Late period, we can still verify them using the Late profile, which perfectly rejected all non-Platonic texts. Although we can expect this profile is to inflate confidence scores on unseen data, it remains the most reliable representation for accurately classifying positive and negative cases, and the $\Lambda_G$ values it produces can be interpreted with that caveat in mind. Given equivalent performance, between ``Late'' and ``Late (excl. \textit{Laws})'' we choose to look at the latter for the test set, since it provides a less biased K profile to use when we testing the authorship of the held-out books IV, VII, XII of the \textit{Laws}.
+
+\FloatBarrier
+
+\subsection{Test phase}
+
+Before directly looking at our $Q$ texts, we report Table~\ref{tab:valResults} with the results of the model on the test set containing 17 ground-truth works. As for the training set, all texts were chunked into ca.~4,000 tokens resulting in 41 cases, divided between ``TRUE'' for texts having Plato as the true author and ``FALSE'' for texts where the author was not Plato. To evaluate how accurately each profile performs on the unseen data, Table~\ref{tab:valResults} also splits the TRUE cases according to their estimated period and shows F1, precision and recall for each Plato profile recognising its same-period texts. 
+\begin{table}[htb]
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ll|ccccccccc@{}}
+\toprule
+\textbf{K Profile} & \textbf{Text Format} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{TP} & \textbf{FN} & \textbf{FP} & \textbf{TN} & \textbf{TRUE cases} & \textbf{FALSE cases} \\ \midrule
+\multirow{2}{*}{All} & Stem Masked & 0.96 & 0.82 & 0.88 & 27 & 6 & 1 & 7 & 33 & 8 \\
+ & POS Masked & \textit{1.00} & 0.82 & 0.90 & 27 & 6 & 0 & 8 & 33 & 8 \\ \midrule
+\multirow{2}{*}{Early Plato} & Stem Masked & 0.80 & 0.80 & 0.80 & 4 & 1 & 1 & 7 & 5 & 8 \\
+ & POS Masked & 0.80 & 0.80 & 0.80 & 4 & 1 & 1 & 7 & 5 & 8 \\ \midrule
+\multirow{2}{*}{Middle Plato} & Stem Masked & 0.76 & 0.81 & 0.78 & 13 & 3 & 4 & 4 & 16 & 8 \\
+ & POS Masked & 0.93 & 0.88 & 0.90 & 14 & 2 & 1 & 7 & 16 & 8 \\ \midrule
+\multirow{2}{*}{Late Plato} & Stem Masked & \textit{1.00} & 0.64 & 0.77 & 7 & 4 & 0 & 8 & 11 & 8 \\
+ & POS Masked & \textit{1.00} & 0.91 & \textbf{0.95} & 10 & 1 & 0 & 8 & 11 & 8 \\ \bottomrule
+\end{tabular}%
+}
+\caption{Test results by K Profile and masking strategy. Stem and Stem Lemma masking produced identical scores so only one representative is shown.}
+\label{tab:valResults}
+\end{table}
+
+Based on the training results, we expect the K Profile with later texts to be the most accurate and find this to be indeed the case also on the unseen data. In regards to type of masking there are negligible differences between scores given by POS \textit{versus} Stem masking in terms of precision: both achieve 100\%, meaning no text was mistakenly attributed to Plato. POS masking has consistently higher recall, with the only False Negative in the ``Late'' profile being one chunk of the \textit{Parmenides}. As noted before, this dialogue, along with \textit{Theaetetus}, have long been recognised by literary scholarship as having peculiar characteristics and have been alternatively placed at the start of the Late period or at end of the Middle period. Indeed, when using the Middle Plato profile, both dialogues are reliably recognised as Platonic. 
+
+\subsubsection{Results}
+Focusing on a subset of the held-out texts alongside the three genuine $Q$s, Fig.~\ref{fig:testFocus} shows the $\Lambda_G$ given by the model when scoring the test set using the best-performing K profile ``Late excluding \textit{Laws}'' with POS masking (see Fig.~\ref{fig:fullValidationDots} in Appendix for the full test set). We will review a few key ground-truth cases before turning to the disputed texts themselves, as they represent the best point of comparison to understand the robustness of final scores.  
+\begin{figure}[hbtp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/testQ-POS.png}
+    \caption{Mean $\Lambda_G$ scores (95\% CI) across five iterations, for a selection of test texts and the three disputed works (\textit{Epinomis}, \textit{Ep.~VII}, \textit{Ep.~VIII}), using the best-performing K profile (Late excl. \textit{Laws}, POS masked).}
+    \label{fig:testFocus}
+\end{figure}
+
+The \textit{Laws} all receive the highest $\Lambda_G$ scores when Plato's grammar model is built on other Late works, in line with training scores. Even Book XII, which some traditions hold to have been edited to varying degrees by Plato's secretary Philip the Opuntian, is found to be strongly consistent with Platonic authorship. Under the Middle profile, however, this same text is markedly less confidently Platonic, and under the Early profile it falls just under the threshold.
+
+\textit{Parmenides} is a case where Early and Middle $\Lambda_G$ scores are positive even if close to zero, but the Late (excl. \textit{Laws}) profile returns a mean $\Lambda_G$ of 0.56 with 95\% CI $\pm$17,  an extremely wide interval which spans both signs and therefore yields an inconclusive result. Rather like the \textit{Theaetetus}, we might thus consider \textit{Parmenides} to have been written in a language closer to ``Middle Plato'' rather than ``Late Plato''.  
+
+Somewhat similarly, Plato's \textit{Apology}, his earliest work, is classified as strongly non-Platonic under the Late profile, while neither the Middle nor the Early profile returns a confident result, with the Early profile's interval crossing zero. The conclusion with kind of results, a near-zero $\Lambda_G$ score, does not indicate forgery. It instead tells us that from this model's perspective, there is not enough sufficient evidence for either label, and we might hypothesise the cause to be due to a confounding factor such as genre mismatch, hindering stable recognition.
+
+The cross-genre explanation loses traction when we turn to one of the non-Platonic comparison texts: Xenophon's technical treatise the \textit{Hipparchicus} (\textit{On the Cavalry Commander}), a manual on the duties of a cavalry officer. Here, the Middle profile returns consistently positive $\Lambda_G$ while Xenophon's Socratic dialogue \textit{Apology} and his historiography \textit{Agesilaus} score reliably negative. 
+
+We turn, finally, to the three disputed $Q$ texts, evaluated against the best-performing ``Late (excl. \textit{Laws})" profile. The \textit{Epinomis} is classified as Platonic under both the Middle and Late profiles, returning the highest and most consistent $\Lambda_G$ of any text in the test set (mean = 48, 95\% CI $\pm$8): a linguistic signal as strong as that of securely Platonic Late texts, despite the near-consensus against authenticity in the philological literature. 
+
+Regarding the Letters, \textit{Ep.~VIII} shows a weaker but still positive signal (mean = 4, 95\% CI $\pm$3.8), closer to zero but consistently favouring Plato, meanwhile \textit{Ep.~VII} shows the most internally heterogeneous result of the three disputed texts. Across iterations, and between the two 4,000-word chunks into which it was divided, its score hovers just below zero (mean = -8, 95\% CI $\pm$8). Unlike the other texts, when scored under the Late profile that \textit{includes} the \textit{Laws}, or under Stem distortion masking (which in training matched POS masking in precision and, if anything, erred toward over-caution in classifying positive cases), its scores rise above the threshold for Platonic authorship, to a level comparable to \textit{Ep.~VIII} (compare Fig.~\ref{fig:testFocus} with Fig.~\ref{fig:testFocus-altSTEM} in the Appendix). This sensitivity to profile composition and masking strategy, matched in the entire dataset only by the instability seen in \textit{Parmenides}, does not rule out the Epistle's authenticity but it does suggest that authorial signal is considerably less stable than that of the other two texts, and warrants closer scrutiny, made possible by the transparency of the \textit{LambdaG} method. 
+
+\subsection{Qualitative Insights} \label{sec:qualitative}
+
+\textit{LambdaG} allows for closer exploration of the language model's attribution decisions. Because each token can receives an individual $\lambda_G$ score based on the probability of that token following a given contextual sequence, we can extract and visualise these scores, as in Fig.~\ref{fig:lambdag_viz}, and manually inspect concordance lines in the corpus. Unmasked text and translations are provided in Appendix Fig.~\ref{appdx:heatmap}.
+
+In analysing \textit{Ep.~VII} more closely, we can look, for example, at the sequence \textgreek{τάχα γάρ ἄν}, made up of the causal conjunction \textgreek{γάρ} and the adverb \textgreek{τάχα}, `quickly'. Here the adverb combines with the particle \textgreek{ἄν} to take on the sense `perhaps' rather than its more literal meaning, and in its entirety, the sequence was highly predictable to Plato's grammar model, all three tokens receiving a strongly positive $\lambda_G$ score from the very first one onward. 
+
+\begin{figure}[hbtp]
+    \centering
+    \includegraphics[width=\textwidth, frame]{images/heatmapBare.png}
+    \caption{Sample of token-level $\lambda_G$ scores for five POS-masked sentences from \textit{Ep.~VII}, using the best-performing K profile (Late excl. \textit{Laws}). Colour-coding shows relative importance of each token in the final $\Lambda_G$  score and it is scaled using the z-score of $\lambda_G$ over the $Q$ data used. For integral text and translation, see Fig.~\ref{appdx:heatmap} in Appendix.}
+    \label{fig:lambdag_viz}
+\end{figure}
+
+Across our dataset, excluding the $Q$ texts, \textgreek{τάχα} occurs 30 times: 9 times with the literal sense `quickly' (3 in Plato, 6 in the reference authors), against 21 times in the \textgreek{τάχα ἄν} construction (13 in Plato, 8 in the reference authors). Within this latter group, the unbroken sequence \textgreek{τάχα ἄν} accounts for 14 occurrences (8 in Plato, 6 among the reference authors), but all six reference-author use `perhaps' in this form in mid-sentence, while five out of eight times that Plato uses it, it is at the \textit{start} of a sentence (like in \textit{Ep.VII}). Moreover, Plato often interrupts the sequence with an intervening particle, either \textgreek{δέ} (also used once by the reference authors), \textgreek{οὖν}, or \textgreek{γάρ}. 
+
+This construction occurs three times in \textit{Ep.~VII}: twice in the four-gram \textgreek{γίγνομαι τάχα ἄν V}, and once, as highlighted in Fig.~\ref{fig:lambdag_viz}, in the sequence \textgreek{τάχα γάρ ἄν} at the opening of a sentence, which corresponds to what is, in our data, a distinctly Platonic habit and, interestingly, it is the exact phrase opening the controversial philosophical \textit{excursus} at §342a3.
+
+Taking a second example from Fig.~\ref{fig:lambdag_viz}, we look at the first reported sentence, the opening of paragraph 338e, which begins with a verb followed by the coordinating particle \textgreek{τε} and the discourse particle \textgreek{οὖν}, `therefore'. Opening a sentence with a verb immediately followed by a connective particle is a comparatively rare construction in the data, with only six occurrences, two of which fall in \textit{Ep.~VII}. Grouped by the first particle, the choice appears discriminating: verb + \textgreek{τε} followed specifically by \textgreek{οὖν} is found only in the \textit{Cratylus}, while the other three reference authors instead choose verb + \textgreek{τε γάρ}. On this reading, \textit{Ep.~VII}'s choice of \textgreek{τε οὖν} seems to follow the rarer, and more distinctly Platonic, pattern.
+
+The interpretation of the evidence changes, however, if the same sentences are regrouped not by the particle immediately following the verb, but by the particle immediately preceding \textgreek{οὖν}, that is, any construction of the form verb + X + \textgreek{οὖν}. Under this grouping, \textit{Ep.~VII}'s two instances of verb + \textgreek{μέν} + \textgreek{οὖν} (\textgreek{μέν} being a further delexicalised particle, often interchangeable with \textgreek{δέ}) sit apart from Plato's own favoured alternatives, which are instead verb + \textgreek{γάρ} + \textgreek{οὖν} (once in the \textit{Statesman}, four times in the \textit{Sophist}) and verb + \textgreek{δέ} + \textgreek{οὖν} (in the \textit{Cratylus}). Seen this way, \textit{Ep.~VII}'s construction looks less securely Platonic than the first grouping suggested. The strongly highlighted adverb \textgreek{ἴσως} is blue tells us that given the preceding tokens, the use of `equally' (in this construction after particle \textgreek{τε}, more likely acquiring the meaning of `probably') is much more within the norm presented by the reference corpus compared to Platonic usage.
+
+\FloatBarrier
+
+
+\section*{Conclusions}\label{sec:conclusions}
+This paper approached the disputed authorship of the \textit{Epinomis} and the Seventh and Eighth Epistles as an open-set verification problem. Framing the question this way, we employed the \textit{LambdaG} method to investigate whether Plato wrote these three texts. Compared to other authorship analysis methods, \textit{LambdaG} expresses its verdict as a likelihood ratio rather than simply a classification label, which allowed us to assess the grammar learned by the language model and the resulting degree of Platonic authorial signal in each text. Cross-validation showed marked differences in F1 and precision depending on how Plato’s grammar was represented: the profile built from the dialogues that tradition classifies as ``late’’ performed best: it consistently recognised works from that period and rejected all other texts, both non-Platonic works and Plato’s earlier dialogues, which points to a strong and internally consistent late-period signal. However, this quasi-complete separation of the classes compromised calibration, so while the test set with the ``late'' profile achieved almost perfect F1, the magnitude of the calibrated \textit{LambdaG} scores cannot be taken at face value. The analysis does not settle the authenticity of all three disputed texts with equal confidence, which can be explained, in part, with scarcity of suitable reference data for Ancient Greek prose, and, in part, to unavoidable genre confounders since the \textit{Epinomis} is a philosophical dialogue that closely matches the register and the subject matter typically found in Plato’s works, whereas the Epistles present a markedly different textual sample, closer in form to autobiography and political correspondence. The choice of method, however, allowed us to examine the model’s decisions and to complement qualitative observations alongside the quantitative results.
+
+Beyond the individual verdicts, our findings suggest that the linguistic profile used for the candidate author, operationalised here as a temporal category, can meaningfully affect authorship verification outcomes. Results shifted depending on whether the disputed texts were compared against an Early, Middle, or Late Platonic profile, or an All mixture of the three. Diachronic variation is therefore a dimension that future authorship studies of Plato, and perhaps even of other authors with comparably long careers, would do well to explore in greater depth.
+% \section*{Code}
+%%% github
+
+% \section*{Acknowledgements}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% EXCIPIT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\FloatBarrier
+
+\printbibliography
+
+\newpage
+
+\appendix
+
+\section{Appendix A} 
+
+\subsection{Supplementary Plots}
+
+%\begin{figure}[hb] \centering \includegraphics[width=\textwidth]{images/ALLcalibHeatmaps_F1.png} \caption{...} \label{appx:allHeatmaps} \end{figure}
+
+\subsubsection{Full Training Set Scores}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/trainingPlatoDot_logit-POS.png}
+    \caption{Mean $\Lambda_G$ scores for genuine Platonic texts across 10 training iterations and POS masking. Compare with non-Platonic text scores in Fig.~\ref{fig:notPlatoDots}.}
+    \label{fig:trainingPlatoDots}
+\end{figure}
+
+\FloatBarrier
+\subsubsection{Full Test Set Scores and Robustness Checks}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.80\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/testNoQ-POS.png}
+        \caption{Complete $\Lambda_G$ score distribution for the held-out test set (Late excl.\ \textit{Laws}, POS masked).}
+        \label{fig:fullValidationDots}
+    \end{minipage}
+
+    \vspace{5pt}
+
+    \begin{minipage}{0.80\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/testQ-STEM.png}
+        \caption{Mean $\Lambda_G$ scores (95\% CI) for test set and disputed works using Stem masking.}
+        \label{fig:testFocus-altSTEM}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[hbtp]
+    \centering
+    \includegraphics[width=\textwidth, frame]{images/heatmapTrad.png}
+    \caption{Original text and translation from sample of token-level $\lambda_G$ scores for five POS-masked sentences from \textit{Ep.~VII}, using the best-performing K profile (Late excl. \textit{Laws}). Colour-coding shows relative importance of each token in the final $\Lambda_G$ score, scaled using the z-score.}
+    \label{appdx:heatmap}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Dataset}
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllcll@{}}
+\toprule
+\textbf{Filename} & \textbf{Author} & \textit{\textbf{Work}} & \textbf{Length} & \textbf{Data split} & \textbf{Plato Period} \\ \midrule
+tlg0059.tlg019 & Plato & \textit{Laches} & 7,671 & Training & Early \\
+tlg0059.tlg027 & Plato & \textit{Ion} & 3,673 & Training & Early \\
+tlg0059.tlg022 & Plato & \textit{Protagoras} & 17,278 & Training & Early \\
+tlg0059.tlg003 & Plato & \textit{Crito} & 4,170 & Training & Early \\
+tlg0059.tlg026 & Plato & \textit{Hippias Minor} & 4,005 & Training & Early \\
+tlg0059.tlg023 & Plato & \textit{Gorgias} & 26,175 & Training & Early \\
+tlg0059.tlg021 & Plato & \textit{Euthydemus} & 12,482 & Training & Early \\
+tlg0059.tlg002 & Plato & \textit{Apology} & 8,750 & Test & Early \\
+tlg0059.tlg018 & Plato & \textit{Charmides} & 8,313 & Test & Early/Middle? \\
+tlg0059.tlg001 & Plato & \textit{Euthyphro} & 5,150 & Test & Early/Late? \\
+tlg0059.tlg020 & Plato & \textit{Lysis} & 6,923 & Test & Early/Middle? \\
+tlg0059.tlg012 & Plato & \textit{Phaedrus} & 16,548 & Training & Middle \\
+tlg0059.tlg004 & Plato & \textit{Phaedo} & 22,351 & Training & Middle \\
+tlg0059.tlg005 & Plato & \textit{Cratylus} & 18,208 & Training & Middle \\
+tlg0059.tlg030 & Plato & \textit{Republic II--X} & 78,164 & Training & Middle \\
+tlg0059.tlg030 & Plato & \textit{Republic I (Trasymachus)} & 9,424 & Test & Middle \\
+tlg0059.tlg024 & Plato & \textit{Meno} & 9,596 & Test & Early/Middle? \\
+tlg0059.tlg011 & Plato & \textit{Symposium} & 17,237 & Test & Middle \\
+tlg0059.tlg008 & Plato & \textit{Statesman} & 16,961 & Training & Late \\
+tlg0059.tlg032 & Plato & \textit{Critias} & 4,953 & Training & Late \\
+tlg0059.tlg007 & Plato & \textit{Sophist} & 15,948 & Training & Late \\
+tlg0059.tlg031 & Plato & \textit{Timaeus} & 23,676 & Training & Late \\
+tlg0059.tlg010 & Plato & \textit{Philebus} & 17,705 & Training & Late \\
+tlg0059.tlg034 & Plato & \textit{Laws (excl. books IV, VII, XII)} & 75,330 & Training & Late \\
+tlg0059.tlg034 & Plato & \textit{Laws (IV, VII, XII}) & 6,248 & Test & Late \\
+tlg0059.tlg009 & Plato & \textit{Parmenides} & 15,241 & Test & Middle/Late? \\
+tlg0059.tlg006 & Plato & \textit{Theaetetus} & 22,503 & Test & Middle/Late? \\
+tlg0059.tlg036 & Pseudo-Plato {[}Auth.?{]} & \textit{Ep. 7} & 8,855 & Questioned & \textit{NA} \\
+tlg0059.tlg036 & Pseudo-Plato {[}Auth.?{]} & \textit{Ep. 8} & 1,682 & Questioned & \textit{NA} \\
+tlg0059.tlg035 & Pseudo-Plato {[}Auth.?{]} & \textit{Epinomis} & 6,316 & Questioned & \textit{NA} \\ \bottomrule
+\end{tabular}
+\caption{Full detail of the dataset reporting standard Canonical Greek Literature (CTS URN) code, author, title, word-count (excluding punctuation) and whether the work was part of the training or test set.}
+\label{appdx:data}
+\end{table}
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllcl@{}}
+\toprule
+\textbf{Filename} & \textbf{Author} & \textit{\textbf{Work}} & \textbf{Length} & \textbf{Data split} \\ \midrule
+tlg0059.tlg013 & Pseudo-Plato & \textit{Alcibiades I} & 10,252 & Training \\
+tlg0059.tlg014 & Pseudo-Plato & \textit{Alcibiades II} & 4,085 & Training \\
+tlg0059.tlg025 & Pseudo-Plato & \textit{Hippias Major} & 8,454 & Training \\
+tlg0059.tlg015 & Pseudo-Plato & \textit{Hipparchus} & 2,218 & Training \\
+tlg0059.tlg033 & Pseudo-Plato & \textit{Minos} & 2,787 & Training \\
+tlg0059.tlg029 & Pseudo-Plato & \textit{Cleitophon} & 1,551 & Training \\
+tlg0059.tlg017 & Pseudo-Plato & \textit{Theages} & 3,440 & Training \\
+tlg0059.tlg037 & Pseudo-Plato & \textit{De Iusto (Appendix Spuriae)} & 1,199 & Training \\
+tlg0059.tlg037 & Pseudo-Plato & \textit{Demodochus (Appendix Spuriae)} & 2,225 & Training \\
+tlg0059.tlg037 & Pseudo-Plato & \textit{Sisyphus (Appendix Spuriae)} & 1,587 & Training \\
+tlg0059.tlg037 & Pseudo-Plato & \textit{Eryxias (Appendix Spuriae)} & 5,374 & Training \\
+tlg0059.tlg037 & Pseudo-Plato & \textit{Axiochus (Appendix Spuriae)} & 2,338 & Training \\
+tlg0059.tlg028 & Pseudo-Plato & \textit{Menexenus} & 4,810 & Test \\
+tlg0059.tlg016 & Pseudo-Plato & \textit{Lovers} & 2,388 & Test \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 1} & 233 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 2} & 1,587 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 3} & 1,514 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 4} & 413 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 5} & 288 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 6} & 393 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 9} & 189 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 10} & 68 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 11} & 272 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 12} & 91 & Training \\
+tlg0059.tlg036 & Pseudo-Plato & \textit{Ep. 13} & 1,332 & Training \\
+tlg0014.tlg063 & Demosthenes {[}Spur.?{]} & \textit{Ep. 2} & 1,491 & Training \\
+tlg0014.tlg063 & Demosthenes {[}Spur.?{]} & \textit{Ep. 3} & 2,544 & Training \\
+tlg0014.tlg063 & Demosthenes {[}Spur.?{]} & \textit{Ep. 4} & 700 & Training \\
+tlg0014.tlg063 & Demosthenes {[}Spur.?{]} & \textit{Ep. 5} & 303 & Training \\
+tlg0014.tlg063 & Demosthenes {[}Spur.?{]} & \textit{Ep. 6} & 125 & Training \\
+tlg0014.tlg063 & Demosthenes {[}Spur.?{]} & \textit{Ep. 1} & 908 & Test \\
+tlg0010.tlg024 & Isocrates {[}Spur.?{]} & \textit{Ep. 9 To Archidamus} & 1,143 & Training \\
+tlg0010.tlg025 & Isocrates {[}Spur.?{]} & \textit{Ep. 8 To Rulers of the Mytilenaeans} & 665 & Training \\
+tlg0010.tlg023 & Isocrates {[}Spur.?{]} & \textit{Ep. 6 To the Children of Jason} & 889 & Training \\
+tlg0010.tlg022 & Isocrates {[}Spur.?{]} & \textit{Ep. 1 To Dionysius} & 585 & Test \\
+tlg0032.tlg004 & Xenophon & \textit{Symposium} & 9,495 & Training \\
+tlg0032.tlg008 & Xenophon & \textit{Hiero} & 5,969 & Training \\
+tlg0032.tlg003 & Xenophon & \textit{Economics} & 17,835 & Training \\
+tlg0032.tlg002 & Xenophon & \textit{Memorabilia} & 35,631 & Training \\
+tlg0032.tlg005 & Xenophon & \textit{Apology} & 2,000 & Test \\
+tlg0032.tlg012 & Xenophon & \textit{Cavalry Commander} & 5,781 & Test \\
+tlg0032.tlg009 & Xenophon & \textit{Agesilaus} & 7,385 & Test \\
+tlg0032.tlg006 & Xenophon & \textit{Anabasis} & 57,143 & Not included \\
+tlg0032.tlg011 & Xenophon & \textit{Ways and Means} & 3,856 & Not included \\
+tlg0032.tlg001 & Xenophon & \textit{Hellenica} & 59,050 & Not included \\
+tlg0032.tlg010 & Xenophon & \textit{Constitution of the Lacedaemonians} & 4,926 & Not included \\
+tlg0032.tlg014 & Xenophon & \textit{Hunting} & 9,145 & Not included \\
+tlg0032.tlg007 & Xenophon & \textit{Cyropaedia} & 79,285 & Not included \\
+tlg0032.tlg013 & Xenophon & \textit{Horsemanship} & 6,983 & Not included \\ \bottomrule
+\end{tabular}
+\caption{Dataset cont'd.}
+\end{table}
+\end{document}

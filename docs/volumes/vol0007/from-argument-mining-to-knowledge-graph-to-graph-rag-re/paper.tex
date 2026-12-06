@@ -1,0 +1,426 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+% \documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+\usepackage{float} % add this to your preamble, near \usepackage{graphicx}
+
+% TITLE OF THE SUBMISSION
+% TODO: replace with your actual paper title
+\title{From Argument Mining to Knowledge Graph to Graph-RAG: Re-constructing Post-Disaster Discourse in Historical Newspapers}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% TODO: fill in real author names, affiliations, and ORCID IDs.
+% Note: for double-blind review, CHR requires anonymised submissions --
+% you may need to remove this information before submitting to EasyChair.
+\author[1]{Sarah Oberbichler}[
+  orcid=0000-0002-1031-2759
+]
+
+\author[2]{Venkat Sai Snehith Raja}[
+  orcid=
+]
+
+\affiliation{1}{Luxembourg Centre for Contemporary and Digital History (C²DH), University of Luxembourg, Esch, Luxembourg}
+\affiliation{2}{Faculty of Science, Technology and Medicine (FSTM), University of Luxembourg, Esch, Luxembourg}
+
+% KEYWORDS
+% TODO: adjust keywords
+\keywords[eng]{argument mining, historical newspapers, disaster discourse, digital humanities, large language models, knowledge graphs, Graph-RAG}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1171}
+\pageend{1188}
+\paperorder{56}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/skIuCvb1zCqk}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+% TODO: write a one-paragraph abstract summarising the paper.
+Natural disasters are not only moments of destruction but occasions on which political meaning is constructed and contested. This paper analyses the transnational press discourse surrounding the 1908 Messina earthquake, the deadliest natural disaster in modern European history, tracing how narratives in post-disaster recovery circulated across national borders. We introduce a five-stage, AI-assisted pipeline combining argument mining and knowledge graph construction to map argumentative discourse in historical newspapers. The pipeline identifies relevant articles and argumentative units, reconstructs implicit claims, represents their relationships in a knowledge graph, and uses a Graph-RAG layer to support interaction with the annotated corpus. Its central contribution is to make implicit, historically situated reasoning systematically comparable across three languages and at a scale difficult to achieve through close reading alone, while maintaining traceability between extracted claims and their original sources. Our approach reveals that incompatible claims about the efficiency of the Italian government and military in post-disaster recovery circulated simultaneously, sustained for the purpose of manipulation and narrative control. The earthquake exposed three compounding political vulnerabilities that the Italian government sought to cover up: the fragility of the Italian state's relationship to its southern provinces, its military's untested credibility, and Italy's contested standing as a European power.
+\end{abstract}
+
+
+\section{Introduction}
+\label{sec:introduction}
+
+Natural disasters have long been understood not only as moments of physical destruction but as events that generate political meaning. Recent scholarship recognizes that a disaster's consequences are established not only by material destruction, but by the interpretive frameworks through which actors attribute cause, assign responsibility, and construct meaning in its aftermath. \parencite{groh_naturkatastrophen_2003,vanbavel_disasters_2020}.
+
+When different actors construct different versions of a post-disaster reality, these constructions inevitably clash: such epistemic conflicts, as political theorist Jeffrey Friedman argues, arise not from individual false claims but from the erosion of the shared foundation on which truth could be distinguished from falsehood at all \parencite{friedman_post-truth_2023}. Examples include state narratives that attribute suffering to the misfortune of geography rather than governmental failure \cite{juneja_disasters_2006}, or competing claims about relief efficiency that pit an efficient state against accusations of neglect. Historical natural disaster research makes it possible to trace how such framings developed, stabilized, or were discredited.
+
+On a methodological level, the study of such contested framings is typically associated with the practice of close reading, whereby selected sources are carefully examined and interpreted against their historical and political context. However, working with narrative sources such as newspapers means working with large-scale, multilingual data that exceeds what close reading alone can process, requiring robust computational methods that can support and extend it. This study adopts argument mining for that purpose, a task that identifies the structure of inference and reasoning within a text: not only what is claimed, but the premises and relations that connect a claim to its grounds, and, where possible, the reconstruction of what remains implicit rather than stated outright \cite{lawrence_reed_2019}.
+
+This paper introduces an iterative, AI-assisted workflow that combines task-adapted argument mining with Graph-RAG retrieval.\footnote{This study's methodology uses AI tools (see Section 4, including human-in-the-loop verification and GDPR-compliant infrastructure). Generative AI was also used to support grammar and phrasing in the manuscript.} It demonstrates how small and mid-sized language models can be fine-tuned and post-trained to support highly interpretative tasks such as argumentation analysis. Although large language models (LLMs) have increasingly been explored as tools for coding and thematic analysis in qualitative research \cite{fischer_biemann_2024}, existing findings remain mixed, and some studies lack sufficient methodological rigor \cite{kempny_frings_rust_meister_fehring_2026}. These concerns become especially salient when general-purpose models are applied to interpretative tasks through prompting alone. Direct prompting can introduce systematic biases and make model outputs susceptible to manipulation \cite{baumann_llm_hacking_2025}, whereas task adaptation using high-quality expert annotations offers a means of constraining model behavior to explicitly defined analytical criteria. Evidence from argument mining supports this approach: fine-tuned open-weight models, including comparatively small models, have achieved state-of-the-art performance across multiple argument-mining subtasks and benchmark datasets \cite{cabessa_hernault_mushtaq_2025}.
+
+The aim of this methodology is to make implicit, politically-inflected reasoning of historical newspaper discourse systematically comparable across national press systems, while remaining accountable to expert historical interpretation. We propose a five-stage pipeline (see Figure ~\ref{fig:pipeline}) that identifies argumentative units in historical newspaper articles, reconstructs their implicit claims, and translates those claims into actantial claim relations (subject-predicate-object triplets), which are then aggregated into knowledge graphs. As a fifth stage, we introduce a Graph-RAG (retrieval-augmented generation over the knowledge graph) component that supports the retrieval of argumentative structures, allowing model-generated triples to be traced back to and validated against the original newspaper text, and thereby anchoring interpretive validation and close reading in the reconstructed argumentative structures rather than in the aggregated graph alone.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1\linewidth]{images/img1.png}
+  \caption{Methodological pipeline -- from unstructured data to claim relations.}
+  \label{fig:pipeline}
+\end{figure}
+
+
+We ground this method in the 1908 Messina earthquake, the deadliest natural disaster in modern European history \cite{vermiglio_1908_2024}. The earthquake became a worldwide media event almost immediately, its aftermath reported and contested across national presses within days. Analyzing the narrative strategies that shaped this coverage helps us understand how societies made sense of the disaster, and how central such strategies were to the political stakes it exposed. \cite{vermiglio_1908_2024}.
+
+\section{Argument Mining in Humanities Research -- State-of-the-Art}
+\label{sec:argument}
+
+Argument mining is the automatic identification and extraction of the structure of inference and reasoning expressed as arguments in natural language, encompassing the detection of argumentative units, their components, the relations that connect them and, where possible, the reconstruction of what remains implicit \cite{palau_moens_2009}. The computational methods for argument mining progressed from hand-crafted classifiers, through neural architectures, to transformer encoders, and now to LLMs. 
+
+Beyond claim and relation extraction, a more ambitious strand of work mines the underlying reasoning patterns themselves, drawing on frameworks such as Toulmin's model of claim, data, and warrant \cite{vaneemeren_etal_toulmin_2014}, Wodak's topoi \cite{reisigl_wodak_2001}, or Walton's argumentation schemes \cite{walton_reed_macagno_2008}. Each classifies not just what was claimed but how the conclusion is licensed by its grounds. In everyday language, however, conclusions are often not made explicit; speakers and writers routinely rely on unstated assumptions, background knowledge, or context shared with their audience, leaving the logical link between a claim and its grounds implicit rather than spelled out; classical rhetoric calls an argument with such a missing component an enthymeme \cite{sviridova_cabrio_villata_2025}.
+
+The evidence bears this out across every modelling era. Reisert, Inoue, Okazaki, and Inui built an early system to reconstruct a Toulmin argument. The system, given a debate motion like ``ban alcohol," searched millions of web pages for a matching cause-effect relation to serve as the argument's data (e.g., ``alcohol causes liver disease"), then mechanically constructed a warrant by combining the data with the claim. The rule-based pipeline could reproduce explicit causal structure reasonably well (50 \% precision), but failed where argument reconstruction becomes interpretive rather than a matter of keyword and sentiment matching \cite{reisert_inoue_okazaki_inui_2015}. Yang, Zheng, and Liu approached a different version of the same problem: rather than generating new Toulmin components from external text, their BERT-based BiLSTM-attention model classified which existing sentences within a given student essay functioned as which Toulmin component, reaching 69 \% precision. Even on this more constrained task, the authors reported a comparable limitation: components requiring interpretation of what a sentence implied, rather than what it explicitly stated, were harder for the model to identify correctly \cite{yang_zheng_liu_2023}. Kiemes, Müller, and Wengeler trained a comparable BERT classifier to detect the utility topos (roughly analogous to a Toulmin warrant as the inferential rule connecting premises and conclusion) in German bioethical debate, and found the identical split: explicit instances were reliably caught, implicit ones were not \cite{kiemes_muller_wengeler_2025}.
+
+State-of-the-art LLMs narrow this gap. Gupta, Zuckerman, and O'Connor, for example, prompted GPT-4 zero-shot to generate the implicit warrant connecting a claim and reason; human evaluators rated 61.7 percent of its warrants acceptable, compared with 45.7 percent of the human-authored warrants in the same datasets \cite{gupta_zuckerman_oconnor_2024}. At the same time, fine-tuning has substantially improved performance on more conventional argument-mining tasks. Cabessa, Hernault, and Mushtaq fine-tuned open-weight LLMs to classify argument components and their relations, achieving state-of-the-art results across established benchmarks, including with models in the 7–9B parameter range \cite{cabessa_hernault_mushtaq_2025}. But identifying components and relations is not the same as recovering the reasoning that connects them. When Ruiz-Dolz, Kikteva, and Lawrence moved to the more demanding task of identifying Walton-style argumentation schemes in natural dialogue, prompted LLMs performed poorly (best score 29.4 F1) on the full scheme classification task. The difficulty, however, was not confined to machines: expert annotators also achieved only fair agreement, with Cohen's κ=0.39, reflecting the interpretive difficulty of reconstructing implicit reasoning in natural language \cite{ruizdolz_kikteva_lawrence_2025}.
+
+That even expert annotators don't find agreement suggests that the limit is not computational but interpretive: Long-recognized debates on inter-rater reliability argue that such tasks admit multiple legitimate readings rather than a single ground truth and so cannot be resolved by convergent benchmarking alone \cite{oconnor_joffe_2020}. For historical disaster discourse specifically, where censorship and editorial caution displace contested meaning into what is implied rather than stated, this is not a peripheral difficulty: reconstruction of the implicit is where the analytical stakes of the material actually lie.
+
+Rather than treating this interpretive ceiling as a reason to avoid implicit reconstruction, this study takes it as the starting point for a more deliberately validated approach. Unlike methods that attempt to classify an argument's full reasoning pattern in a single step, this pipeline proceeds stepwise: it first reconstructs the implicit claim an argumentative unit advances, and only then moves to the more abstract task of representing that claim as an actantial relation. Its objectives follow directly from the gaps identified above: to (1) establish whether fine-tuned large language models can identify argumentative units and reconstruct implicit claims across four languages and press systems and, (2) to determine whether reconstructed claims can be represented as actantial claim relations consistently enough for cross-corpus comparison.
+
+\section{The Case of the Messina Earthquake}
+\label{sec:case study}
+
+
+The earthquake that struck the Strait of Messina on 28 December 1908 was among the deadliest natural disasters in European history, killing between 75,000 and 200,000 people \cite{dickie_timing_2006}. Messina and Reggio Calabria, on opposite shores in southern Italy, were almost entirely destroyed; a tsunami and weeks of aftershocks compounded the damage \cite{dickie_catastrofe_2008}. Roughly 100,000 survivors were left without shelter, food, or water in midwinter, reachable only by sea. The scale of destruction overwhelmed local and regional authorities within hours, and the collapse of roads, telegraph lines, and port infrastructure meant that, for the first critical days, the outside world had only fragmentary and often contradictory information about what had happened \cite{dickie_catastrofe_2008}.
+
+ 
+The disaster further struck an already unresolved tension in the Liberal Italian state: the \textit{Questione Meridionale}, the long-running debate over whether Rome's relationship to the South was developmental or extractive \cite{moe_view_2002,farinella_introduction_2019}. This had a concrete anchor two years prior the Messina earthquake: the 1906 Law for the Calabrias, passed after an earthquake in this region in 1905, had promised public works that the Italian press reported had produced no tangible results. Early coverage of the 1908 disaster included protests over this earlier, unfulfilled promise, before the scale of the new catastrophe was even known \cite{moe_view_2002}.
+ 
+
+\section{Method}
+\label{sec:methodology}
+
+The transnational discourse on the 1908 Messina earthquake spans tens of thousands of newspaper articles across Europe only in the first six months. The argument mining pipeline is used as exploratory computation in combination with close reading to make visible how the reality of post-disaster recovery was produced, circulated, and contested across national borders.
+
+The analysis focuses on argumentative units within the transcribed newspaper articles: passages in which a causal claim is made, responsibility attributed, or an evaluative judgment expressed. These are the passages that carry the analytical weight of the study, since they are where constructions of the disaster's meaning were most directly articulated. To do this at scale, the study employs the already mentioned five-stage computationally assisted pipeline in order to extract the underlying logical structure in a form that can be compared across the corpora.
+
+To meet institutional data protection requirements, we deployed all open-source models within virtual computing environments provided by the Universities of Mainz and Luxembourg, in conjunction with their respective high-performance computing (HPC) centers. Model training was conducted using Hugging Face's European compute infrastructure, ensuring that all data processing remained within jurisdictions covered by the General Data Protection Regulation (GDPR).
+
+For complete transparency, the code used for fine-tuning, post-training, and analysis is available in the accompanying GitHub repository.\footnote{\url{https://github.com/soberbichler/Argument_Mining_Qualitative_Data_Research}} The repository also contains all annotation guidelines, including the prompts and ontologies used, the ground-truth datasets, and the analysis results -- specifically, the extracted argumentative units and claim-relation triples. Full newspaper articles are not shared openly, in order to respect the licensing terms of the national libraries providing the source material. The trained models, together with their model cards (full documentation), are available on Hugging Face.\footnote{\url{https://huggingface.co/oberbics}}
+
+\subsection{Article Extraction}
+
+Article extraction using semantic understanding of LLMs is the task of extracting topic-relevant articles (semantic units) from the continuous unstructured transcript of a digitized newspaper page, a task that was first introduced by Oberbichler et al. \cite{oberbichler_mauermann_tran_gonzalezgallardo_2025}. Prior approaches relied on layout information, using visual cues such as column boundaries, headline formatting, and spatial positioning to delimit article boundaries (article separation) \cite{huang_lv_cui_lu_wei_2022,weidemann_michael_laasch_2019}, or a combination of layout and semantic understanding \cite{gu_meng_wang_lan_wang_gu_zhang_2022,sun_tran_gonzalezgallardo_coustaty_doucet_2024,girdhar_coustaty_doucet_2023}. However, those approaches require extensive training on full page layouts and offer little flexibility to adapt to a researcher's own definition of what constitutes an article, making them poorly suited to scholarly use cases where relevance criteria vary by research question.
+
+Extraction follows annotation guidelines\footnote{\url{https://github.com/soberbichler/Argument_Mining_Qualitative_Data_Research/blob/main/Annotation_Guidelines_Oberbichler_April_2026.pdf}} developed specifically for this task, which define an article as a semantic unit capturing a coherent, self-contained discourse on a specific topic or event, and set out binding rules for completeness, relevance, and fidelity to the original text. The used prompt is part of the guidelines. 
+
+Because there were no prior evaluation frameworks or datasets for the extraction of articles, we introduced a systematic, explainability-driven method (a fuzzy string-matching success score combined with human-verification flagging) and an annotated multilingual dataset of 875 newspaper pages.\footnote{\url{https://github.com/soberbichler/Argument_Mining_Qualitative_Data_Research}} Testing six models -- three closed-source models (Claude 3.5, DeepSeek V3 and GPT-4o) and three mid-size open-access models (Qwen 2.5 72B, Llama 3 70B and Nemotron 3.1 70B) -- the mean accuracy reached 86\%, once the transcripts were corrected for OCR by humans. Figure~\ref{fig:eval} shows the evaluation results of the OCR corrected control dataset:   
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1\linewidth]{images/img2.png}
+  \caption{Percentage of found relevant vs irrelevant articles on control post-OCR corrected sample aggregated across all languages.} 
+  \label{fig:eval}
+\end{figure}
+
+
+Beyond precision, this evaluation also surfaced systematic biases between models that persisted independently of OCR quality and derived from alignment procedures rather than training data limitations. Models, for example, diverged sharply in how reliably their self-reported confidence tracked actual output quality: open-weight models such as Llama 3 70B flagged genuine uncertainty for human review far more readily than the more confident proprietary models, which more often withheld flagging even in ambiguous cases. This asymmetry directly informed the design choice below: since confidence-based flagging is only useful if it reliably surfaces the cases that need review, the open-weight model's more conservative, verification-prone behavior made it the better fit for a pipeline that depends on human-in-the-loop correction.
+
+Since article extraction does not require learning a fixed classification pattern but rather flexible, context-sensitive judgment, we adopted prompt-based rather than fine-tuned extraction, using the Llama 3.3 70B model. This model was released after our initial testing and found to be best suited after evaluation with the same framework. Before extracting the articles, we used the same model for post-OCR correction,  which reduced the mean Character Error Rate from 13.88 to 5.4 \%, roughly 61 \% fewer errors). A human-in-the-loop process then corrected extractions the model had flagged for verification. Using this extraction method, and in collaboration with national libraries and newspaper archives in Germany, France, Austria, and Italy, we processed more than 30,000 newspaper pages and extracted 9,865 topic-relevant articles from 13 newspapers.
+\begin{table}[H]
+	\centering
+	\footnotesize
+	\begin{tabular}{lp{0.35\linewidth}lr}
+		\toprule
+		Country & Newspapers & Data Provider & Articles \\
+		\midrule
+		Italy & \textit{Avanti!}, \textit{La Stampa} & \textit{Avanti!} \& \textit{La Stampa} digital archives & 4{,}105 \\
+		Germany & \textit{Schw\"abischer Merkur}, \textit{K\"olnische Zeitung}, \textit{Hamburger Fremdenblatt}, \textit{Dresdner Nachrichten} & Deutsches Zeitungsportal & 2{,}218 \\
+		France & \textit{L'Humanit\'e}, \textit{Le Petit Parisien}, \textit{L'Univers} & Gallica & 2{,}168 \\
+		Austria-Hungary & \textit{Arbeiter Zeitung}, \textit{Neue Freie Presse}, \textit{Illustrierte Kronen Zeitung}, \textit{Innsbrucker Nachrichten} & ANNO & 1{,}374 \\
+		\midrule
+		Total & & & 9{,}865 \\
+		\bottomrule
+	\end{tabular}
+	\caption{Corpus composition by country, newspaper, data provider, and number of extracted articles.}
+	\label{tab:corpus}
+\end{table}
+
+We selected newspapers based on the quality of digitization and OCR and on availability: in Italy, for instance, most digitized historical newspapers proved too poorly preserved to be usable. The OCR quality for all selected newspapers had to be good enough to allow post-OCR correction. The four national press systems were selected because they represent the key diplomatic positions within which the disaster acquired international meaning: Italy as the affected state, Germany and Austria-Hungary as its Triple Alliance partners, and France as its principal diplomatic rival outside the alliance. Together, they make it possible to trace how the same events were constructed differently according to different political stakes.
+
+\subsection{Argumentative Units Extraction and Claim Reconstruction}
+
+In a next step, we extracted argumentative units, again following annotation guidelines\footnote{\url{https://github.com/soberbichler/Argument_Mining_Qualitative_Data_Research/blob/main/Annotation_Guidelines_Oberbichler_April_2026.pdf}} developed specifically for this task. An argumentative unit is defined as a textual segment containing at least one premise and at least one conclusion, where the conclusion may be explicit or logically implied. This enables analysis not only of explicit statements but also of the assumptions that structure them. For this process, we trained a purpose-built argument mining model, a fine-tuned and post-trained version of Meta's Llama 3.1 8B instruct, which we trained on a multilingual dataset of 460 manually annotated historical newspaper texts on the Messina earthquake created specifically for this purpose. The model with the model card was released on Hugging Face.\footnote{\url{https://huggingface.co/oberbics/llama-3.1-8B-newspaper_argument_mining}}
+
+We trained the model in two stages. First, we applied supervised fine-tuning with LoRA/PEFT adapters, updating only a small fraction of the model's parameters, on our manually annotated multilingual dataset. Second, we applied Group Relative Policy Optimization (GRPO), a reinforcement learning method that compares several outputs for the same input and therefore does not need a separate critic model. Starting from the fine-tuned model, we used the TRL implementation. For each article, the model generated two candidate outputs, each scored against the expert annotation of that article. The reward matches the units in the output to the annotated units, weighting the similarity of the extracted passage, claim, explanation, and verification flag (40/30/15/15\%), penalizes missed units, additional units, duplicates, and false positives, and GRPO shifts the model towards the higher-scoring output. We trained the model to output structured argumentative units in a fixed format, extracting the original argument text verbatim alongside its underlying claim, an explanation of why the passage was judged argumentative, and a confidence score.
+
+
+
+\begin{table}[H]
+	\centering
+	\small
+	\begin{tabular}{p{0.20\linewidth}p{0.30\linewidth}p{0.38\linewidth}}
+		\toprule
+		Base model & Fine-tuned model & Post-trained model \\
+		\midrule
+		\parbox[t]{\linewidth}{\raggedright
+		\textbf{Argumentative Unit:}\textit{Charity paralyzes willpower, creates only poverty and misery.}
+		\smallskip
+		\textbf{Claim:} Charity weakens people's resolve and leads to poverty and suffering.
+		} &
+		\parbox[t]{\linewidth}{\raggedright
+		\textbf{Argumentative Unit:}\textit{Unfortunately, generosity is of no use when it only expresses itself in alms. Charity paralyzes willpower, creates only poverty and misery. What is needed down there is a good education that awakens the dormant minds and finally makes them realize that they must finally build differently than before in seismically unsafe areas.}
+		\smallskip
+		\textbf{Claim:} Education on earthquake-resistant construction is necessary to prevent future disasters.
+		} &
+		\parbox[t]{\linewidth}{\raggedright
+		\textbf{Argumentative Unit:}\textit{Unfortunately, generosity is of no use when it only expresses itself in alms. Charity paralyzes willpower, creates only poverty and misery. What is needed down there is a good education that awakens the dormant minds and finally makes them realize that they must finally build differently than before in seismically unsafe areas. Earthquakes would long ago have been a harmless natural event for Calabria and Sicily if the advice and warnings of geologists and construction engineers had not been ignored out of laziness. May the government finally do its duty and put an end to this indifference and apathy.}
+		\smallskip
+		\textbf{Claim:} The Italian government must take responsibility for earthquake prevention through education and implementing experts' recommendations rather than merely providing charity.
+		} \\
+		\bottomrule
+	\end{tabular}
+	\caption{Comparison of extraction quality across model stages -- base, fine-tuned, and post-trained -- for the same underlying passage.}
+	\label{tab:model-comparison}
+\end{table}
+
+Table~\ref{tab:model-comparison} illustrates through one example the limitations of the untrained base model and what each subsequent training stage corrected. Even when prompted with the guidelines' definition of an argumentative unit and instructed to extract verbatim, the base Llama 3.1 8B Instruct model did not apply these rules consequently. Instead, the model extracted mostly single premises or conclusions (just as in the example), or summarized an argument. Its reconstructed claims further tended to be summaries instead of an argument's actual conclusion. Supervised fine-tuning on our expert-annotated dataset improved the unit extraction, and the model learned how to generate a claim. Post-training with Group Relative Policy Optimization (GRPO), a reinforcement‑learning algorithm, extended the quality further impressively. Through feedback the model learned to even closer follow the patterns and the annotation style became very close to those of the expert annotator.
+
+This process yielded 4{,}238 argumentative units in the Italian corpus, 596 in the German corpus, 291 in the French corpus, and 639 in the Austrian corpus. Articles that the model flagged for human verification were manually verified (around 30 \%). 
+
+We validated the method using evaluation approaches appropriate for interpretive humanities research. Argumentation analysis requires expert-level judgment developed through substantial training and does not generally yield a single, objectively discoverable correct answer. Consequently, both inter-annotator agreement and conventional quantitative benchmarking are difficult to apply as definitive measures of performance. We also made the decision to not do Inter-coder reliability testing, which, as a concept, originates in a positivist assumption that there exists a single, objective interpretation of the data which independent coders should converge on; most qualitative epistemologies reject this premise, since meaning is constructed through interpretation rather than discovered as a pre-existing fact, and recent methodological work argues accordingly that inter-coder reliability is not universally necessary or appropriate for interpretive qualitative research \parencite{oconnor_joffe_2020}.
+
+Computational hermeneutics instead emphasizes evaluation strategies that accommodate multiple legitimate interpretations and rely on expert human judgment where convergent benchmarking is insufficient \cite{kommers_etal_2026}. Following this principle, two independent researchers evaluated the extracted argumentative units and reconstructed claims manually for their alignment with the source text. The 79 evaluated cases were drawn randomly by language and newspaper from the argumentative units. Human validation distinguished between the correctness of argument identification and the semantic validity of the reconstructed claim, with 67 of 79 cases (84.8 \%) judged valid for argument extraction and 65 of 79 cases (82.3 \%) for claim reconstruction. Strict end-to-end alignment, in which both stages were judged correct, was achieved in 59 of 79 cases (74.7 \%). The evaluation therefore indicates valid performance in both identifying argumentative passages and reconstructing semantically valid claims, while the remaining errors primarily involve unsupported additions, semantic overstatement, incorrect attribution, or reversals of the source meaning.
+
+
+\subsection{Argument-to-Triple Translation}
+
+The third stage translates each reconstructed argumentative unit and their reconstructed claims into a subject-predicate-object triple. Building on Pournaki and Willaert's\cite{pournaki_willaert_2025} actantial level of representation, the triplet translation executes on a semantical and not word level: subjects, their relations, and the objects of those relations are abstracted from their surface linguistic form into a structured semantic network. 
+
+This approach makes inferential claims, often left implicit in politically mediated discourse, systematically comparable across the corpora (as illustrated in Figure~\ref{fig:triplet}), and introduces a method for analysing argumentative equivalence across heterogeneous texts at a scale not previously achieved in computational narrative analysis or historical misinformation research. Concretely, this method groups very different arguments that nonetheless share the same underlying reasoning.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1\linewidth]{images/img3.png}
+  \caption{Argument-to-triple translation: two differently worded argumentative units, their reconstructed claims, and the shared subject--predicate--object
+relation they map to.} 
+  \label{fig:triplet}
+\end{figure}
+
+
+We fine-tuned Meta's Llama 3.1 8B base model on an created expert annotated dataset of around 1{,}000 triplets. A triple ontology (see examples in Table~\ref{tab:ontology-sample}, full ontology in guidelines) was initially developed during the creation of the expert data set and subsequently expanded during model-based extraction. The model was guided to map the reconstructed claims onto existing triples whenever possible and to generate new triples only when the ontology did not adequately capture the claim. New triplets were integrated into the ontology when found valid. 
+
+
+\begin{table}[H]
+	 \centering
+	\small
+	\begin{tabular}{p{0.30\linewidth}p{0.35\linewidth}p{0.30\linewidth}}
+		\toprule
+		Subject & Predicate & Object \\
+		\midrule
+		aid & insufficient for & damage \\
+		damage & necessitates & aid \\
+		damage & delays & recovery \\
+		damage & harms economy of & germany \\
+		italian government & controls & narrative \\
+		italian government & should implement & scientific measures \\
+		italian government & maintains & order \\
+		military & abuses & aid \\
+		military & maintains & order \\
+		royalty & demands action from & italian government \\
+		scientific & predicts & future \\
+		scientific & explains & damage \\
+		society & is obligated to & aid \\
+		\bottomrule
+	\end{tabular}
+	\caption{Sample entries from the actantial triple ontology, spanning the major thematic categories (aid, damage, government, military, scientific, society).}
+	\label{tab:ontology-sample}
+\end{table}
+
+
+We assessed the validity of the triple-extraction step on 105 model-generated triples not flagged for human verification, drawn mainly from one newspaper per language — L’Humanité (French, 46), the Neue Freie Presse (German, 34) and La Stampa (Italian, 24), and compared them against expert-annotated ground-truth triples.\footnote{\url{https://github.com/soberbichler/Argument_Mining_Qualitative_Data_Research}} Those that were flagged were subject of manual correction and validation. Triples matched the annotation exactly, character for character, in 54.3 \% of cases (57/105). Manually verifying each non-matching triple against its source passage, however, showed that a further 20.0 \% (21/105) of triples were semantically valid alternatives to the annotation, bringing the overall match rate to 74.3 \% (78/105).
+A representative case of this kind occurred for a passage in which relief efforts were reported as unable to keep pace with the scale of destruction. The ground truth annotated this relation as \textit{aid --> insufficient for --> damage}, while the model produced \textit{damage --> limits capacity of --> aid}. The two triples describe the same relation from opposite directions and were therefore both judged valid, because the argument itself was ambiguous and allowed for both reading. 
+
+
+\subsection{Knowledge Graph Construction}
+
+We modeled the annotated corpus as a property graph whose atomic unit is the article or, in case of very long articles, a paragraph of an article. This is the level at which the annotation was carried out, since each argumentative unit and each extracted relation belongs to one segment, and it keeps the link between a piece of evidence and the claim drawn from it exact. Argumentative units and extracted relations are held as separate nodes and joined where they come from the same annotation unit, while the components of each relation are stored as normalized concepts with the predicate realized as a traversable edge between them. Table~\ref{tab:kg-mapping} sets out how each field of the source annotation is translated. 
+As a result, the graph keeps two kinds of information linked together. First, it records where each claim actually came from: which passage, which article, which publication, which date. Second, it records the general pattern the claim expresses — the normalized subject, predicate, and object — independent of the exact wording used. This second part is what allows two passages that use completely different wording, in different languages, to still connect to the same node if they are making the same underlying claim, while still allowing that node to be traced back to every specific passage that produced it.
+
+\begin{table}[H]
+\centering
+\caption{Mapping from source annotation fields to graph elements.}
+\label{tab:kg-mapping}
+\small
+\begin{tabular}{@{}p{0.23\textwidth}p{0.19\textwidth}p{0.48\textwidth}@{}}
+\toprule
+\textbf{Source field} & \textbf{Graph element} & \textbf{Treatment} \\
+\midrule
+Article text & Passage attribute & Records article membership without adding an article node. \\
+Publication metadata & Passage attributes & Issue, date and page retained so that derived observations remain citable. \\
+Publication title & Newspaper node & Links each passage to its publication and national context. \\
+Claim & Claim node & One per annotation unit, with the three components stored separately. \\
+Subject, object & triplet nodes & Stored once and shared, so the same term used in different claims resolves to a single node. \\
+Predicate & triplet relation & Traversable edge between concepts. Original wording retained. \\
+Argumentative unit & Argument node & Linked to its passage and to the claim from the same unit. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{images/img4.png}
+  \caption{Extract from the knowledge graph: normalised concepts as nodes, predicates as directed edges, and claim nodes linked to their source argumentative units and passages.}
+  \label{fig:kg-extract}
+\end{figure}
+
+The knowledge graph builds an important layer for close reading. Model extractions guide the selection of passages for close reading, and claim patterns are accepted as analytically significant only after close reading had confirmed their interpretive plausibility within the broader textual and historical context. This approach is consistent with Pournaki and Willaert's iterative methodology, in which computational outputs are treated as starting points for interpretation rather than endpoints in themselves. It also reflects a deliberate methodological position: for historical analysis, interpretive validation through expert close reading constitutes an epistemically appropriate standard, consistent with McCarty's \cite{mccarty_humanities_2003} argument that computational tools in the humanities function as heuristic instruments whose value lies not in statistical precision but in enabling scholars to intervene more effectively in the interpretation of complex historical artifacts.
+
+
+
+\subsection{Graph-RAG Retrieval}
+
+We used graph-RAG retrieval in combination with the graph itself for systematic close reading. A question about a pattern in the graph (e.g., which arguments the government used to justify its efficiency, or what evidence underlies claims of press censorship) can be answered by retrieving every relevant passage across all four languages and press systems, with each claim traceable back to the specific issue, date, and passage it came from. 
+
+Retrieval encodes the question with the same encoder used to build the graph, so the questions and data share one representation space across languages. Two Indexes are searched, one over article text and one over argumentative units, since a unit is short and pointed and may match a question where the surrounding passage does not. Such matches are mapped back to their article, which keeps the stronger of its two scores. Rather than returning a fixed number of results, everything above a relevance threshold is retained, so the amount of evidence follows from the question. Surviving articles are grouped by the issue, so that extracts from the same newspaper count as one source rather than as several. Each source reaches the language model with the claims and arguments attached to its passages, and the model answers only from that material, tagging every statement with its source. Sources retrieved but not cited are reported in conjunction with the answer.
+
+The retrieval and generation stack was built using sentence-transformers and transformers. articles, arguments, and questions were encoded with multilingual-e5-small (118M parameters, 384 dimensions), and answers are being generated with meta-llama/Llama-3.3-70B-Instruct, accessed through the Hugging Face router with Scaleway as the compute provider.
+
+\begin{figure}[H]
+\centering
+\small
+\fbox{%
+\begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+
+\textbf{Question.} Which of the Italian government’s claims of efficiency circulated in the French corpus?
+
+\smallskip
+\textbf{Scope.} French corpus analysis
+
+\smallskip
+\textbf{Answer} \textit{(abridged; generated by the language model from the
+supplied sources only)}
+
+The government argued that it had taken immediate action, with the Minister of
+Public Works travelling to Calabria and Sicily and the Minister of the Navy
+ordering ships to Messina [S1]. It pointed to financial support, including
+200,000 francs from the King's private funds [S31], to the mobilisation of
+troops and ships [S6], and to steps taken to maintain order [S2]. These claims
+were not universally accepted, and some critics argued that the response was
+inadequate and slow [S5], [S25].
+
+\smallskip
+\textbf{Sample source.} [S31] \emph{L'Humanit\'e}, 10 January 1909, 12 passages
+from this issue. Claims include \emph{italian government enables recovery},
+\emph{italian government insufficient for recovery}, \emph{military delays aid}
+and \emph{royalty supports aid}.
+
+
+\end{minipage}}
+\caption{French corpus analysis: arguments for governmental efficiency.}
+\label{fig:rag-example}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\small
+\fbox{%
+\begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+
+\textbf{Question.} What evidence do French newspapers give for claims that the Italian
+government suppressed information about the disaster?
+
+\smallskip
+\textbf{Answer}
+
+Newspapers report censorship of telegraphed news and restricted access to the
+affected areas. \emph{Le Petit Parisien} writes that ``Le gouvernement exerce
+depuis deux jours une censure t\'el\'egraphique impitoyable sur les nouvelles de
+Sicile et de Calabre'' [S23], and \emph{L'Humanit\'e} that ``Il exerce une
+censure impitoyable sur les nouvelles t\'el\'egraphi\'ees de Sicile et de
+Calabre'' [S30].
+
+\smallskip
+\textbf{Sources cited.} Two of the 101 issues supplied, from different
+publications, both carrying the claim \emph{italian government suppresses media}:
+
+\nobreak
+[S23]\quad \emph{Le Petit Parisien}, 7 January 1909, 6 passages \\
+{}[S30]\quad \emph{L'Humanit\'e}, 9 January 1909, 4 passages
+
+\end{minipage}}
+\caption{French corpus analysis: evidence for claims of press censorship.}
+\label{fig:rag-suppression}
+\end{figure}
+
+Both knowledge graph and Graph-RAg build a loop in the pipeline. As already mentioned, the knowledge graph provides the distant view. Candidate patterns identified are treated as hypotheses about the discourse, not as findings in themselves. Each hypothesis is then tested through close reading sources and with the Graph-RaG retrieval component as support. This surfaces the specific passages and argumentative units underlying a given claim relation, allowing to read the source text a claim was extracted from, together with its surrounding co-text, before accepting the pattern as analytically significant. A claim pattern is only reported in the analysis once this close reading confirms that it is interpretively plausible within the broader textual and historical context, rather than an artefact of model normalisation (for instance, collapsing two claims with different argumentative force onto the same predicate) or of corpus imbalance (a pattern that appears prominent in the graph purely because one newspaper is over-represented in a given period).
+
+
+
+
+\section{Analysis Results -- The Construction of Post-Crisis Reality}
+
+This section summarizes the main historical findings; the full analysis is published separately \cite{ORBi-45c3b8aa-d410-46d2-8523-b99b03f0e2ba}. It follows the interpretive procedure described above: The patterns identified in the aggregated knowledge graph were treated as hypotheses of discourse, each tested by retrieving and reading the specific passages and argumentative units underlying it through the Graph-RAG component, before being reported here as an analytical finding. Looking at the claim network of the Italian corpus (Figure~\ref{fig:graph}), it depicts a set of interconnected actors and concepts structured around four central hubs: the Italian government, military, damage, and aid. The government is linked to a dense set of predicates, simultaneously enabling and delaying recovery, responding effectively while lacking a plan, and both countering and contributing to misinformation. Aid forms the second hub, associated with positive functions such as reaching and saving victims, but also with failures of reach and insufficiency. Damage, disorganization, and disorder form a causal chain linking the physical event to its broader consequences. Journalists and misinformation constitute a distinct sub-cluster connected to the government through both correction and spread, indicating that the contest over information is a structural feature of the discourse.
+
+
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1\linewidth]{images/img7.png}
+  \caption{Knowledge graph showing the relational claim network around the nodes »Italian Government«, »Aid«, »Damage«, and »Military« of the two analysed Italian newspapers La Stampa and \textit{Avanti!}.}
+  \label{fig:graph}
+\end{figure}
+
+
+Further, the pipeline reveals that these competing claims did not travel evenly across borders but were reshaped according to each receiving nation's geopolitical interests (see Figure~\ref{fig:bar}). Austria and Germany, as Italy's Triple Alliance partners, disproportionately amplified the state-efficiency narrative, using it to affirm alliance reliability at a moment of diplomatic strain; France, as Italy's rival, showed the lowest uptake of that narrative and the greatest receptivity to claims of military failure and harm to victims. This pattern is consistent with reading the disaster as a moment in which each nation's press evaluated Italy's conduct less against a shared, neutral standard of competence than against what that judgment implied for its own diplomatic relationship to Italy. Attempts to expose the government's narrative management -- whether by domestic opposition journalists or foreign presses -- did not resolve the underlying disagreement but intensified it, since such exposure was itself recast by the government as further proof of ``fake news," shifting the contest from a dispute over facts to a struggle over who held the authority to define reality.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1\linewidth]{images/img8.png}
+  \caption{Percentage distribution of claim relations across national corpora, Italian (n = 4,238), German (n = 596), French (n = 291), and Austrian (n = 639), calculated as a share of each corpus's total argumentative units.}
+  \label{fig:bar}
+\end{figure}
+
+Close reading reveals that the Italian government, operating within a complicated pre-war European diplomatic setting, actively constructed a narrative of state efficiency in the aftermath of the 1908 Messina earthquake through four interlocking strategies: offering alternative causal explanations for the death toll (attributing it to looters rather than institutional failure), suppressing structural accountability claims via wire-service censorship, promoting official language of competent crisis management, and delegitimizing critical journalism as ``fake news."
+
+This construction of reality was not arbitrary; it responded to three compounding vulnerabilities the disaster had exposed simultaneously. The first was domestic: the long-standing fragility of the Italian state's relationship to its southern provinces, a grievance predating the earthquake and reactivated rather than created by it, which any visible failure to protect and provision the South risked inflaming further. The second was military: the earthquake placed the Italian army and navy's basic capacity to respond to a large-scale crisis on public display for the first time in years, at a moment when that capacity had not otherwise been tested. The third was diplomatic: Italy's standing as a European great power, precarious within the Triple Alliance and contested by rivals such as France, depended in part on the appearance of domestic competence -- a perception any account of state failure threatened to undermine abroad as much as at home. Efficient, well-managed crisis response was therefore not only a humanitarian imperative but a claim with direct bearing on all three fronts at once, which is what made controlling that narrative politically consequential rather than merely reputational
+
+
+Finally, situating these findings within the longer historiography of the Messina earthquake shows that this discursive contest was not a self-contained episode but the opening moment of a recurring political resource. The same efficiency narrative constructed in the disaster's immediate aftermath was later re-appropriated by the Fascist government at the 1927 International Relief Union conference, invoked as evidence of Italy's enduring capacity for disaster management even as the material consequences of the 1908 earthquake -- displaced populations, unrebuilt towns, contested reconstruction funding -- persisted for decades \cite{schemper_writing_2019}. Read from this later vantage point, the earthquake's meaning was never settled once in the winter of 1908 and 1909; it remained available for renewed political use for as long as the vulnerabilities it first exposed remained politically relevant.
+
+\section{Conclusion and Future Research}
+
+This study set out to test whether implicit, politically inflected reasoning in historical newspapers can be compared systematically across national press systems while remaining accountable to expert historical interpretation. Its findings are both methodological and historical.
+
+Methodologically, the study finds that small open-weight language models adapted to the task can reliably support interpretive argument analysis. After fine-tuning and GRPO post-training on expert annotations, an 8B-parameter model identified argumentative passages correctly in 84.8~\% of evaluated cases and reconstructed valid implicit claims in 82.3~\%. Translation of the claims into subject--predicate--object triples was valid in 74.3~\% of cases. The knowledge graph and the Graph-RAG component proved most useful in a loop with close reading. Graph patterns serve as hypotheses, every claim stays traceable to its source passage, and a pattern counts as a finding only after close reading confirms it.
+
+Historically, the study shows that the press debate after the Messina earthquake was less about whether relief worked than about whether the Italian state could appear competent to its southern provinces and to the other European powers. Each national press judged Italy's response according to its own diplomatic relationship with Italy. Critics who exposed the government's narrative did not end the dispute; their reports were recast as ``fake news,'' and the debate moved from the facts to the question of who had the authority to define them. The 1908 earthquake is therefore an early example of the epistemic conflict described in the introduction.
+
+More broadly, the study shows that computational scale and historical interpretation need not be traded against each other. Because the pipeline is openly documented, it can be extended to other press systems, periods and disasters. Future research will apply the method to several further case studies in order to address broader questions about how societies dealt with natural disasters in changing political and economic environments.
+
+
+\section{Limitations}
+
+It is important to be clear about what this methodology cannot do. The use of large language models introduces an additional layer of abstraction between source and analysis, and the reconstruction of implicit arguments as well as the triplet extraction necessarily involve interpretive judgment (which is the case for human annotators, too). That interpretive judgment is never neutral: the implicit claims the model learned to reconstruct are operationalisations of a particular historically and theoretically positioned reading practice of the first author, who is an historian with expertise in argumentation, discourse, and narrative analysis. To maximize control and credibility, the models were trained to follow the author's annotation conventions, learning to identify argumentative units and reconstruct implicit claims from expert annotated dataset that had been created specifically for this task. 
+
+% Print the bibliography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+\printbibliography
+
+% You can include an appendix using the following command
+% \appendix
+% \section{First Appendix Section} \label{appdx:first}
+
+\end{document}
+

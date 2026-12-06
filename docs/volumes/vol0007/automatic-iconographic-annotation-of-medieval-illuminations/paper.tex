@@ -1,0 +1,923 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usepackage{float}
+\usetikzlibrary{arrows.meta}
+\usepackage{hyperref}
+\usepackage{enumitem}
+% ADD your own packages using \usepackage{}
+\usepackage{placeins}
+\usepackage{array}
+\usepackage{xurl}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{vcblue}{HTML}{2A78D6}
+\definecolor{moegrey}{HTML}{8A8A8A}
+
+% TITLE OF THE SUBMISSION
+\title{Automatic Iconographic Annotation of Medieval Illuminations: 
+Comparing Generative Vision-Language Models and Supervised Discriminative Classifiers}
+
+\author[1,2]{Vincent Jolivet}[
+  orcid=0000-0003-0600-0362
+]
+
+\author[1]{Lucas Terriel}[
+  orcid=0000-0002-9189-258X
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[1,2]{Chahan Vidal-Gorène}[
+  orcid=0000-0003-1567-6508
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors.
+\affiliation{1}{École nationale des chartes-PSL, Paris, France}
+\affiliation{2}{Centre Jean Mabillon, Paris, France}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{Iconographic Annotation, Vision--Language Models, Hierarchical Classification, Medieval Manuscripts, Taxonomy-aware Evaluation, Cultural Heritage}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1390}
+\pageend{1415}
+\paperorder{68}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/XsfiQFEz3k3h}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The large-scale digitisation of medieval manuscripts creates a growing need for automated iconographic indexing. We evaluate two complementary paradigms for this task on 9,735 full-folio images annotated with 2,333 TIMEL concepts: generative Vision-Language Models (VLM) and supervised discriminative classifiers (SDC). The VLM experiments evaluate fine-tuning, structured JSON decoding, taxonomy-based candidate generation and deterministic reranking; the discriminative experiments evaluate flat, hierarchy-aware and patch-attention heads over a DINOv3 encoder, frozen or adapted with LoRA.
+The best classifier, ML-Decoder over the LoRA-adapted encoder, reaches a precision@1 of 0.804 and an MRR of 0.867, with loss calibration (Asymmetric Loss) as the primary performance lever. SDCs provide superior precision and reliability within a closed vocabulary, while VLMs offer strong semantic generalisation without training data, particularly through structured JSON targets and verify-calibrate reranking, which reaches the highest hierarchical F1 (0.559) mainly by calibrating how many labels to keep. Model behaviour depends on concept abstraction: SDCs excel at perceptually grounded descriptive concepts, whereas for interpretative scenes VLMs may offer hypotheses that an expert can check, although our scores show no clear advantage there; enforcing explicit hierarchy within model architectures limits coverage compared with spatial feature aggregation. SDCs and VLMs thus emerge as complementary components for hybrid indexing systems combining structured retrieval with exploratory annotation assistance. As a methodological contribution, we define a taxonomy-aware evaluation protocol whose soft F1, derived from lowest-common-ancestor similarity, credits semantically close predictions, and we draw practical recommendations for building and evaluating annotated reference sets.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+\paragraph{Background and motivation.} The large-scale digitisation and open dissemination of cultural heritage collections are transforming the study of medieval images. Digital libraries such as Gallica, e-codices, the Vatican Library and the Biblissima portal now provide access to hundreds of thousands of digitised manuscripts, and the challenge has shifted to discovering, describing and analysing their images within increasingly large collections. Scholars can investigate iconographic phenomena across manuscripts preserved by numerous institutions, but these opportunities remain constrained by the quality and consistency of the associated metadata: most medieval images are either sparsely annotated or described with heterogeneous indexing practices. The Object Detection for Illuminations (O.D.I.L.) project, supported by Biblissima+, addresses this problem by developing an automated pipeline that assists the iconographic annotation of large collections of medieval illuminations with recent advances in computer vision.
+
+\paragraph{Challenge.} Automatic iconographic annotation is particularly challenging from a machine learning perspective. The TIMEL thesaurus~\cite{timel} adopted in this work contains more than 4,000 hierarchically organised concepts covering material objects, architectural elements, animals, historical and biblical figures, narrative scenes and thematic categories. The task therefore corresponds to an extreme multi-label classification problem with thousands of highly imbalanced labels, many of which are represented by only a handful of training examples.\footnote{Object detection (e.g., YOLO) is the usual means of locating illuminations and illustrations on manuscript pages~\cite{aouinti2022,evron2026}. It requires box annotations, suits only objects with a clear extent, and its boxes become ambiguous in composite scenes, where characters or animals inside an illustration may or may not be annotated~\cite{evron2026}; subjects and themes have no extent at all, and TIMEL annotations are assigned at image level.}
+
+\paragraph{Scope and research questions.} Recent work has formulated automatic annotation either as \textit{cross-modal retrieval}, aligning images with textual descriptions of thesaurus concepts in a shared embedding space, or as \textit{hierarchical multi-label classification}, explicitly exploiting the structure of the taxonomy. Meanwhile, the rapid progress of large Vision--Language Models (VLMs) raises the question of whether dedicated architectures remain necessary for this task. This paper investigates the respective strengths and limitations of these paradigms on medieval illuminations annotated with TIMEL, comparing generative VLMs, which write their annotations as text, with supervised discriminative classifiers (SDCs), which score a fixed set of concepts. Beyond overall predictive performance, it addresses three research questions:
+\begin{itemize}
+    \item RQ1. How do Vision-Language Models and supervised discriminative classifiers (SDC) differ in their ability to support automated iconographic annotation of medieval illuminations?
+    \item RQ2. Does explicit hierarchical decoding improve large-scale iconographic retrieval compared with flat multi-label classification?
+    \item RQ3. How does the descriptive or interpretative nature of iconographic concepts affect model performance?
+\end{itemize}
+The last question constitutes one of the central hypotheses of this work: we hypothesise that different model families excel at different levels of semantic abstraction, perceptual recognition for descriptive concepts and contextual reasoning for interpretative ones.
+
+\paragraph{Contributions.} The paper makes three contributions: (i) a comparison of fine-tuned and zero-shot VLM pipelines with discriminative heads over a frozen or LoRA-adapted visual encoder, on 9,735 annotated folios; (ii) a taxonomy-aware evaluation protocol, released with the code, in which a soft $F_1$ credits semantically close predictions through their lowest common ancestor, complemented by hierarchical $F_1$, an information-content weighting for rare concepts and an invalid-output rate for generative models; (iii) practical recommendations for using these systems and for building and evaluating an annotated reference set. Figure~\ref{fig:teaser} summarises the task, and Appendix~\ref{app:glossary} lists the acronyms used throughout.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{images/teaser.pdf}
+\caption{Overview of the task. Each folio is indexed with about twelve of the 2,333 TIMEL concepts present in the corpus, from descriptive (objects, animals) to interpretative ones (figures, narrative subjects, themes) (1--2). Difficulty: a long-tailed, hierarchical vocabulary, and concepts that require reading the whole scene.}
+\label{fig:teaser}
+\end{figure*}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{From cross-modal retrieval to hierarchical classification.} Research on the automatic assignment of iconographic concepts has primarily focused on the Iconclass thesaurus, which remains the reference standard for indexing artworks in many cultural heritage institutions. Banar et al.~\cite{banar2021} first formulated Iconclass annotation as a \textit{cross-modal retrieval} task: in the SAEM architecture, visual features extracted by Faster R-CNN and textual features produced by BERT are projected into a shared embedding space, and assigning a code amounts to retrieving the concept definition closest to the embedding of an artwork. Textual metadata proved more discriminative than visual features, and the authors identified frozen representations, the absence of task-specific fine-tuning, a small training corpus and the neglect of the Iconclass hierarchy as the main limitations. Their follow-up study~\cite{banar2023} addressed the first of these by jointly fine-tuning both encoders of the MCLIP vision--language model, with substantial gains over SAEM and over general-purpose models; the very large number of concepts, the scarcity of examples per class and the transfer to unseen collections remained open. Springstein et al.~\cite{springstein2024} took up the hierarchy and moved to \textit{hierarchical multi-label classification}: a CLIP model is pre-trained contrastively on synthetic image--text pairs generated from Iconclass keywords, then specialised with several heads, including a hierarchical Transformer decoder whose cross-attention models parent--child relations. Explicit taxonomy modelling improved classification, particularly for infrequent concepts, and domain-specific adaptation proved important.
+
+\paragraph{Generative foundation models.} A third direction uses generative models without task-specific retraining. Thomas and Hintersteiner~\cite{thomas2026} combine image retrieval with a generative VLM in a Retrieval-Augmented Generation (RAG) pipeline to assign Iconclass concepts to the illuminations of the \textit{Wenceslas Bible}. Iconographic knowledge transfers across visual traditions, although performance remains sensitive to stylistic differences and still requires expert validation. At the scale of the Vatican Library, Evron et al.~\cite{evron2026} chain a page classifier, a YOLO detector that crops illustrations and free-text captions generated by a VLM (LLaVA), which support keyword search without a controlled vocabulary.\footnote{During a 2026 hackathon of the digital humanities master of the École nationale des chartes, Ye Liu and Nana Maglakelidze tried to ground the image-level keywords of the BnF Mandragore database in image regions with Grounding DINO, SAM and CLIP (\url{https://github.com/yeliu-dh/mandragore_VLG}). Tested on 63 images of a single bestiary and restricted to animals and birds, the pipeline erred on about one image in five and struggled with persons and imaginary animals. With such an open vocabulary, detection proper is hard, and supervised detectors such as YOLO cannot cover the diversity of concepts, hence our choice of description at image level.}
+
+\paragraph{Evaluating predictions against a taxonomy.} Scoring a prediction that misses the exact concept but lands in the right region of a hierarchy has a long history outside art history. Set-based hierarchical precision and recall extend predicted and gold labels with all their ancestors~\cite{kiritchenko2006,verspoor2006}. In WordNet, path-based similarities derive the proximity of two concepts from the depth of their lowest common ancestor (LCA)~\cite{wupalmer1994} or from its information content~\cite{resnik1995}, and computer vision has graded the severity of classification mistakes by LCA heights in the WordNet hierarchy of ImageNet~\cite{bertinetto2020}. The soft $F_1$ used here belongs to this LCA family and adapts it to multi-label iconographic indexing (Section~\ref{sec:eval}).
+
+\paragraph{Positioning.} Whether they rely on specialised architectures or on RAG pipelines, these studies remain restricted to the Iconclass taxonomy. It therefore remains unclear whether foundation models can compete with specialised architectures on a different hierarchical thesaurus such as TIMEL, designed specifically for medieval illuminations, and how their errors should be scored.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Dataset}
+\label{sec:dataset}
+
+\paragraph{The Image database.} Our experiments draw on a subset of the Image database~\cite{ahlomaimages}, developed and curated over several decades by the AHLoMA research group (EHESS). This corpus gathers medieval images originating from numerous Western manuscripts and constitutes one of the major reference datasets for the study of medieval iconography. It offers several properties that are particularly valuable for supervised learning: annotations are produced and validated by domain experts, they are consistent across the entire collection, and they aim to provide an exhaustive description of the iconographic content present in each image.
+
+\paragraph{TIMEL thesaurus.} The annotation process relies on the TIMEL thesaurus, first published in 1993 and now available online~\cite{timel}. Unlike Iconclass, which was designed to encompass the entire history of Western art, TIMEL was specifically developed for the iconographic indexing of medieval images. Its vocabulary follows a documentary perspective that favours annotation consistency over excessively fine semantic distinctions. As a result, TIMEL provides a more compact yet highly specialised ontology that is particularly well suited to the study of illuminated manuscripts.
+
+\paragraph{Descriptive vs interpretative concepts.} These concepts can be divided into two broad categories. The first corresponds to \textit{descriptive} concepts, which directly characterise the visible content of an image, such as natural elements, animals, objects, or architectural structures. The second comprises \textit{interpretative} concepts, including identified historical or biblical figures, narrative scenes, subjects, and broader iconographic themes. Recognising an object is primarily a perceptual task, whereas identifying a biblical episode or a historical character requires contextual reasoning based on the composition of the scene.
+
+\paragraph{Dataset.} For this exploratory study, all experiments use a subset of the database consisting of 9,735 full-folio images associated with 116,058 annotations spanning 2,333 TIMEL leaf concepts (and 51 intermediate concepts also used as annotations). Each image is annotated with approximately twelve concepts on average. Most folios date from the second half of the 12th to the 15th century, with a peak in the first half of the 14th (Figure~\ref{fig:corpus}a). As commonly observed in cultural heritage datasets, the label distribution exhibits a pronounced long-tail pattern: nearly half of the concepts appear in fewer than ten images, whereas a small number of highly generic concepts account for a substantial fraction of the annotations, a pattern that Figure~\ref{fig:corpus}b shows on the whole database. This severe class imbalance represents one of the central challenges of the task. The dataset also exhibits considerable visual heterogeneity. Images differ in their state of preservation, digitisation quality, cropping strategy, and layout, with some folios containing multiple independent scenes. Such variability provides a realistic benchmark for evaluating the robustness and generalisation capabilities of modern computer vision models.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/fig_temporal_coverage.png}\\[-1pt]
+    {\footnotesize (a)}\\[6pt]
+    \includegraphics[width=0.75\linewidth]{images/fig_longtail_annotations.png}\\[-1pt]
+    {\footnotesize (b)}
+    \caption{The corpus. (a)~Temporal distribution of the 9,735 folios used in the experiments, by half-century. (b)~Long-tail distribution of TIMEL concept frequencies in the whole Image database (log-log scale), of which the experiments use a subset (9,735 folios, 2,333 concepts). Concepts are ranked by
+    frequency; the near-linear slope confirms a Zipfian law, with frequency dropping below 100
+    occurrences by rank~100 and most of the 9,024 concepts appearing only once. The dashed curve
+    (right orange axis) shows cumulative annotation coverage: the top 112 concepts account for 50\,\% and
+    the top 519 for 80\,\% of all annotations.}
+    \label{fig:corpus}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Methods}
+\label{sec:methods}
+
+Section~\ref{sec:eval} defines the evaluation protocol; Sections~\ref{sec:vlm} and~\ref{sec:sdc} describe both families along the same lines, from the model and its training to the variants and the hypotheses they test. Models are listed in Appendix~\ref{app:impl} and complete settings are provided with the code.
+
+\subsection{Evaluation protocol}
+\label{sec:eval}
+
+We evaluate every model as a multi-label predictor: for each image the prediction $P$ and the ground truth $G$ are \emph{sets} of canonical TIMEL leaves. Since conventional metrics treat all errors equally, ignoring the semantic proximity that matters in computer-assisted annotation, we complement exact-match scoring with hierarchy-aware measures. We write $\mathrm{depth}(c)$ for the depth of a node (root $=0$), $\mathrm{anc}(c)$ for its ancestors including $c$ and the root, and $\mathrm{LCA}(a,b)$ for the lowest common ancestor; the five TIMEL roots are disjoint, so two nodes in different roots share no ancestor.
+
+\paragraph{Flat and ranked metrics.} Treating $P$ and $G$ as sets, we report micro- and macro-averaged precision, recall and $F_1$, plus the exact-match rate $\mathbf{1}[P=G]$. Micro scores aggregate $\mathrm{TP}=\sum_e|P_e\cap G_e|$, $\mathrm{FP}=\sum_e|P_e\setminus G_e|$ and $\mathrm{FN}=\sum_e|G_e\setminus P_e|$ over all examples $e$; macro scores average the per-class $F_1$ over the classes present in the gold. Under an assistive-annotation reading, where the model returns a \emph{ranked} list of suggestions (for our VLM the JSON emission order, for supervised baselines the class-probability order), we additionally report $\mathrm{precision}@1$, $\mathrm{recall}@K$ and $F_1@K$ for $K\in\{5,10,20\}$, and the mean reciprocal rank $\mathrm{MRR}=\frac{1}{|\mathcal{E}|}\sum_{e}1/\mathrm{rank}_e$ where $\mathrm{rank}_e$ is the position of the first correct leaf. Here $\mathrm{precision}@K=|\{\text{top-}K\}\cap G|/K$ and $\mathrm{recall}@K=|\{\text{top-}K\}\cap G|/|G|$, and $F_1@K$ is their harmonic mean. $F_1@K$ is the headline ranked score; $\mathrm{precision}@1$ (a strict ``is the top suggestion correct'') and $\mathrm{recall}@K$ (coverage of a $K$-item shortlist) are reported for completeness, while $\mathrm{MRR}$ grades how early the first correct leaf appears.
+
+\paragraph{Hierarchical metrics.} To credit predictions that land in the right region of the taxonomy, we use two complementary families. The \emph{hierarchical} micro $F_1$ (Kiritchenko--Verspoor~\cite{kiritchenko2006,verspoor2006}) compares ancestor sets $A(P)=\bigcup_{p\in P}\mathrm{anc}(p)$ and $A(G)=\bigcup_{g\in G}\mathrm{anc}(g)$, aggregating $\mathrm{TP}=\sum_e|A_e(P)\cap A_e(G)|$ (and $\mathrm{FP}$, $\mathrm{FN}$ likewise) across examples. The \emph{soft} $F_1$ instead scores each pair through
+\[
+\mathrm{sim}_{\mathrm{soft}}(a,b)=\frac{\mathrm{depth}(\mathrm{LCA}(a,b))}{\max(\mathrm{depth}(a),\mathrm{depth}(b))},
+\]
+aggregated as $P_{\mathrm{soft}}=\frac{1}{|P|}\sum_{p\in P}\max_{g\in G}\mathrm{sim}_{\mathrm{soft}}(p,g)$ with a symmetric recall $R_{\mathrm{soft}}$ (roles of $P$ and $G$ swapped), both macro-averaged over examples (the soft $F_1$ of each example, harmonic mean of $P_{\mathrm{soft}}$ and $R_{\mathrm{soft}}$, is averaged in the same way). Within the LCA family~\cite{wupalmer1994,resnik1995}, this similarity normalises by the deeper of the two concepts, so that two sibling leaves at depth $d$ receive $(d-1)/d$. The two families differ in how they treat a shared root: a prediction and a gold sharing \emph{only} the root contribute a positive true positive to the hierarchical score (the root lies in both ancestor sets) but score $0$ under $\mathrm{sim}_{\mathrm{soft}}$. As the distribution of TIMEL labels across the corpus is heavily long-tailed, we also report an IC-weighted soft $F_1$ that weights each leaf by its information content $\mathrm{IC}(c)=-\log\!\big((\mathrm{count}(c)+\alpha)/(N+\alpha|V|)\big)$ (additive smoothing $\alpha=1$, $|V|=2\,333$), so that errors on rare concepts count for more.
+
+\paragraph{Output validity (VLM-specific).} A generative model can emit strings outside the controlled vocabulary, so we report the \emph{invalid rate} (hallucination) $\mathrm{invalid}=n_{\mathrm{invalid}}/(n_{\mathrm{valid}}+n_{\mathrm{invalid}})$ over all emitted labels. Invalid labels are discarded before the other scores are computed, so that this rate alone reflects them. A supervised classifier restricted to the label set scores $0$ by construction, whereas a VLM can be non-zero. Appendix~\ref{app:metric} defines the soft $F_1$ formally, compares it with the hierarchical $F_1$, works all of these metrics through on a TIMEL instance and describes their released implementation.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Generative Vision--Language Models}
+\label{sec:vlm}
+
+\paragraph{Model and training.} Every model is fine-tuned on the same split from one backbone, \texttt{Qwen3-VL-4B-Instruct}~\cite{qwen3vl2025}, so that strategies differ only in how the label set is represented in the output, how decoding is constrained, and how the training set is augmented; the visual encoder is the same throughout. Supervision is next-token cross-entropy on the assistant span only (supervised fine-tuning, SFT). Fine-tuning is restricted to this 4B-parameter model, which keeps training and inference on a single GPU; larger models enter the comparison as zero-shot references. The strategies fall into four output-encoding families, a training-side augmentation stage, and an inference-side post-processing stage (Figure~\ref{fig:vlm}).
+
+\begin{figure*}[t]
+\centering
+\newcommand{\vlmtag}[1]{{\fboxsep=1.2pt\colorbox{moegrey!25}{\tiny\color{black!70}#1}}}
+\newcommand{\vlmcode}[1]{{\fboxsep=1.5pt\colorbox{white}{\ttfamily\tiny #1}}}
+\newcommand{\vlmhdr}[2]{{\color{vcblue!70!black}\textbf{#1}}\hfill{\tiny\color{black!50}#2}\\[5pt]}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  sp/.style ={fill=black!6, rounded corners=1.5pt, align=center, inner sep=5pt, minimum height=12mm},
+  num/.style={circle, fill=vcblue, text=white, font=\scriptsize\bfseries, inner sep=1.2pt, minimum size=4.4mm},
+  pan/.style={fill=vcblue!6, rounded corners=2pt, align=left, inner sep=7pt, anchor=north west},
+  arr/.style={-{Stealth[length=4pt]}, black!55, line width=0.6pt},
+  lnk/.style={vcblue!40, line width=0.6pt},
+]
+% --- the three varying stages
+\node[pan, text width=33mm] (p1) at (0,-1.25) {\vlmhdr{Augmentation}{train only}
+  \textbf{dynamic}\\ global / long-tail\\[4pt]
+  \textbf{static}\\ mosaic, pairmix,\\ oversampling};
+\node[pan, text width=46mm] (p2) at (4.49,-1.25) {\vlmhdr{Output encoding}{SFT target}
+  \textbf{A}\enspace flat labels\hfill{\color{black!55}V1--V3, V5}\\[1pt]\hspace*{3.75mm}\vlmcode{Joseph, croix}\\[5pt]
+  \textbf{B}\enspace opaque IDs\hfill{\color{black!55}V4}\\[1pt]\hspace*{3.75mm}\vlmcode{tm-9x.., tm-2k..}\\[5pt]
+  \textbf{C}\enspace hierarchy paths \vlmtag{trie}\hfill{\color{black!55}V6--V7}\\[1pt]\hspace*{3.75mm}\vlmcode{personnage/.../Joseph}\\[5pt]
+  {\color{vcblue!80!black}\textbf{D}\enspace\textbf{categorised JSON}} \vlmtag{roots}\hfill{\color{vcblue!80!black}\textbf{V9}}\\[1pt]\hspace*{3.75mm}\vlmcode{\{"personnage":["Joseph"]\}}};
+\node[pan, text width=37mm] (p3) at (10.28,-1.25) {\vlmhdr{Post-processing}{optional}
+  root--leaf consistency \vlmtag{roots}\\[3pt]
+  semantic remap (mpnet)\\[3pt]
+  self-embedding remap (V9)\\[3pt]
+  LLM-judge (Gemma-4-12B)};
+% --- fixed pipeline
+\node[num] (n1) at (1.90,0) {1};
+\node[num] (n2) at (7.04,0) {2};
+\node[num] (n3) at (12.38,0) {3};
+\node[sp, text width=20mm, anchor=east] (data) at (0.98,0) {\textbf{Training data}\\8\,676 images};
+\node[sp, text width=33mm] (bb) at (4.47,0) {\textbf{Qwen3-VL-4B}\\full SFT\\[2pt]{\tiny\color{black!50}QLoRA run: Qwen2.5-VL-7B}};
+\node[sp, text width=27mm] (parse) at (9.71,0) {\textbf{Parse}\\$\rightarrow$ canonical leaf set\\[2pt]{\tiny\color{black!50}JSON / balanced-brace\\invalid labels discarded}};
+\node[sp, text width=24mm, anchor=west] (ev) at (13.30,0) {\textbf{Evaluation}\\flat, hier., soft $F_1$\\[2pt]\vlmtag{ancestor sets}};
+\draw[arr] (data) -- (n1);  \draw[arr] (n1) -- (bb);
+\draw[arr] (bb) -- (n2);    \draw[arr] (n2) -- (parse);
+\draw[arr] (parse) -- (n3); \draw[arr] (n3) -- (ev);
+\draw[lnk] (n1) -- (n1 |- p1.north);
+\draw[lnk] (n2) -- (n2 |- p2.north);
+\draw[lnk] (n3) -- (n3 |- p3.north);
+\end{tikzpicture}%
+}
+\caption{VLM pipeline for TIMEL classification. All strategies share one backbone
+(\texttt{Qwen3-VL-4B-Instruct}, full SFT; an exploratory QLoRA \texttt{Qwen2.5-VL-7B} run) and diverge only at three stages. \emph{Training-side augmentation} (dynamic
+Albumentations and static mosaic/pairmix/oversampling, both long-tail-oriented) feeds the SFT.
+Four \emph{output-encoding families} differ in target representation and decoding constraint:
+(A) flat French labels, optionally trie-constrained (V5); (B) opaque \texttt{tm-xxxx} identifiers
+(V4, abandoned); (C) explicit root-to-leaf paths with trie, minimum-label and beam constraints
+(V6/V6.1 and the staged CoT variant V7); (D) the retained categorised-JSON target (V9), a bare
+TRL \texttt{SFTTrainer} decoded greedily. Predictions are parsed to a flat leaf set, optionally
+refined by \emph{post-processing} (consistency, semantic/self-embedding remap, multimodal
+LLM-judge), then scored. The TIMEL taxonomy supplies trie prefixes (A-V5, C), JSON category keys
+and the consistency filter (D), and the ancestor sets used by the hierarchical metrics.}
+\label{fig:vlm}
+\end{figure*}
+
+\paragraph{Output-encoding variants.} Each family tests one way of representing the label set. (A)~\emph{Natural-language flat labels} target the comma-separated list of canonical French labels. V1 is plain SFT with greedy decoding; V2 corrects a defect in the masking of the assistant span and sweeps system prompts and generation parameters; V3 prepends a structured prefix to the flat list. V5 keeps this target and constrains \emph{inference} with a trie (a prefix tree of the $2\,333$ leaf strings) that masks every token not continuing a valid label. The trie removes paraphrase but the model still collapses onto frequent classes and rarely emits the long tail. (B)~\emph{Opaque identifiers} (V4) replace the labels with the vocabulary's \texttt{tm-xxxx} identifiers, testing whether removing natural language suppresses paraphrase. It is abandoned: the model learns the identifier \emph{form} but never binds an identifier to an image, which isolates grounding as the primary obstacle. (C)~\emph{Explicit hierarchy} serialises each leaf as its full root-to-leaf path, so that shared intermediate nodes supervise rare leaves compositionally. V6 rebuilds the trie over the $2\,333$ complete paths; because the model tends to stop early, V6.1 adds class-balanced resampling, depth-sorted targets, a minimum number of emitted labels and beam search. V7 restructures the target into a staged chain of thought~\cite{wei2022}, \texttt{[BRANCHES]}, \texttt{[REFINE]} and \texttt{[LEAVES]}, with constraints active only after the \texttt{[LEAVES]} marker; the custom-tag format proved less reliable than JSON for a modern VLM. (D)~\emph{Categorised JSON (retained).} V9 keeps the sole surviving differentiator---injecting the taxonomy into the output format---and drops all decoding machinery. The target is a JSON object grouping labels under the TIMEL roots actually present, \texttt{\{"categories":\{"personnage":[\dots],\dots\}\}}, which forces a commitment to branches before leaves (the V7 intuition, in a format VLMs see abundantly during pre-training). Training is a bare TRL \texttt{SFTTrainer} with greedy inference, without custom collator, logits processor, trie, minimum-label forcing or class balancing; robustness is moved from decoding to data handling. The retained prompt is reproduced verbatim in Figure~\ref{fig:prompt}. Formally, the fine-tuned model $p_\theta$ emits this JSON string autoregressively and the prediction is $\hat{Y}_{\mathrm{V9}}=\mathrm{leaves}\big(\mathrm{parse}(\arg\max_{y}\,p_\theta(y\mid x,\pi))\big)$ under greedy decoding, where $x$ is the image and $\pi$ the fixed prompt.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}{0.92\textwidth}
+\rule{\textwidth}{0.4pt}\par\vspace{2pt}
+\footnotesize\textsc{System prompt}\par\vspace{-4pt}
+{\footnotesize
+\begin{verbatim}
+Tu es un classifieur visuel iconographique TIMEL. Pour chaque image d'enluminure
+médiévale, réponds STRICTEMENT au format JSON suivant :
+
+{"categories": {"<racine TIMEL>": ["<label>", "<label>", ...], ...}}
+
+Les racines TIMEL sont exactement : "nature lieu", "objet architecture",
+"personnage", "sujet", "thème". Tu n'utilises que les racines qui sont
+effectivement représentées dans l'image. Chaque label doit être un libellé
+canonique du référentiel TIMEL (orthographe exacte en français), pas une
+paraphrase. Pas de doublon. Termine après la fermeture du JSON.
+\end{verbatim}}
+\vspace{-4pt}\footnotesize\textsc{User turn} (with one image token)\par\vspace{-4pt}
+{\footnotesize
+\begin{verbatim}
+Générer les mots-clés timel pour cette image.
+\end{verbatim}}
+\vspace{-6pt}\rule{\textwidth}{0.4pt}
+\end{minipage}
+\caption{Retained V9 prompt. The system message
+fixes the categorised-JSON schema and the five TIMEL roots, forbids paraphrases and duplicates, and
+requires canonical French labels; the user turn is a single fixed instruction paired with one image
+token per example.}
+\label{fig:prompt}
+\end{figure*}
+
+\paragraph{Augmentation and post-processing.} Because macro-averaged and IC-weighted scores are dominated by rare leaves, two augmentation regimes target the long tail~\cite{buslaev2020}: \emph{dynamic} photometric and geometric perturbations, applied to every example or only to examples carrying a rare label ($\mathrm{IC}>4.5$), and \emph{static} mosaics, pairs and oversampled variants of whole illuminations added to the training set. Optional, chainable steps then refine the JSON prediction without touching the model: a root--leaf consistency filter, two semantic remaps of out-of-vocabulary terms to their nearest canonical label~\cite{reimers2020}, and a multimodal LLM-as-judge~\cite{zheng2023} (Gemma-4-12B~\cite{gemma4_2026}) that may add, remove or correct labels within a top-$100$ candidate list.
+
+\paragraph{Training-free pipelines.} In parallel to fine-tuning, we test whether a strong general VLM reaches competitive predictions \emph{without any training}, using only prompting and deterministic post-calibration; the backbone here is \texttt{Gemini-3-Flash}~\cite{gemini3flash2025}, queried through an API, and \texttt{Qwen2.5-VL-72B}~\cite{qwen25vl2025} serves as a second zero-shot reference. The \emph{zero-shot} baseline issues a single call, mapping the image $x$ and a prompt listing the controlled vocabulary to a parsed leaf set $\hat{Y}_0=\mathrm{leaves}(g(x))$. Injecting the full controlled vocabulary into the prompt follows prior work on LLM annotators with non-standard tagsets, where it acts as an explicit in-context constraint against out-of-schema labels~\cite{vidal-gorene-etal-2026-resourced}. The \emph{mixture-of-experts} (MoE) configuration decomposes the taxonomy by root: for each of the five roots $r$, an expert $E$ reads the image and only the indented subtree $T_r$ ($330$ to $650$ labels instead of $2\,333$) and returns a deliberately generous candidate set $E(x,T_r)$. The union passes through a fuzzy out-of-vocabulary recovery $\phi$ (nearest canonical label) and then to a taxonomic judge $J$, which sees each candidate with its path and siblings and may keep it, drop it, or replace it by a sibling:
+\[
+C=\phi\!\Big(\textstyle\bigcup_{r\in R}E(x,T_r)\Big),\qquad
+\hat{Y}_{\mathrm{MoE}}=J\big(x,\{(c,\mathrm{path}(c),\mathrm{sib}(c)):c\in C\}\big).
+\]
+Each stage targets one metric: the root experts raise recall, $\phi$ suppresses hallucination, and the judge restores precision and granularity.
+
+\paragraph{Verify-calibrate reranking.} A final stage reranks the \emph{pooled} candidates of the MoE experts and judge (the MoE output over-predicts, mean cardinality $28$ against a gold mean of ${\approx}11.5$), cutting false positives through scoring and deterministic calibration without any new generation. Writing $C$ for this pooled candidate set, a scorer grades every candidate from the image on two integer axes, visual evidence $v(c)\in\{0,\dots,10\}$ and annotation propensity $u(c)\in\{0,\dots,10\}$ (whether a TIMEL annotator would index it, since body parts, ordinary garments and ubiquitous decoration are visible yet conventionally not indexed), giving a scalar
+\[
+s(c)=\frac{v(c)\,u(c)}{100}\in[0,1].
+\]
+Two calibration steps use train statistics only. A \emph{propensity cap} bounds, over the $N$ test images, the occurrences of a label $\ell$ by $\mathrm{cap}(\ell)=\max\!\big(2,\lceil 2\,p(\ell)\,N\rceil\big)$, with $p(\ell)$ its train document-frequency, dropping the lowest-scored excess (the floor of $2$ protects rare labels). A \emph{cardinality-calibrated threshold} $\tau$ then keeps the $\lceil \bar{c}\,N\rceil$ highest-scored image--label pairs, with $\bar{c}=11.9$ the mean train cardinality and no access to test gold; each image emits its surviving labels in decreasing $s$, so the emission order is a genuine confidence ranking. This transposes to a generative VLM the ingredients that make the discriminative classifiers strong, a ranked output, a calibrated cut and frequency priors, without any  training.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Supervised discriminative classifiers}
+\label{sec:sdc}
+
+\paragraph{Model and training.} All configurations share the same visual backbone, \textbf{DINOv3 ViT-L/16}~\cite{dinov3}, frozen except in the LoRA variants (H2), a self-supervised Vision Transformer with 300M parameters distilled from a 7B teacher pre-trained on LVD-1689M (1.689~billion curated web images). Three properties motivate this choice. Self-supervised training produces representations free from ImageNet label biases and from the language-alignment constraints of CLIP-style models, a desirable property for medieval illuminations whose visual categories overlap poorly with natural image benchmarks. Pretrained encoders can, however, be drawn to framing and background in historical images~\cite{toumarkine2025}. Unlike CLIP-based encoders used in prior iconographic work~\cite{springstein2024}, DINOv3 preserves dense spatial structure: at 224\,px its grid of 196 patch tokens retains locality, which is critical for recognising concepts that occupy only a small region of a folio (attributes, tools, background figures). The backbone also outputs a CLS token $\mathbf{z}_\mathrm{CLS}$ (a dedicated token that aggregates the whole image after all self-attention layers) and four register tokens. In all runs, the heads receive the $N=200$ register and patch tokens ($N=201$ when the CLS token is added, H3-bis), each projected from 1024 to 512 dimensions: $\mathbf{H}\in\mathbb{R}^{B\times N\times512}$. Removing the register tokens and re-training ML-Decoder had no measurable effect ($\Delta F_1$@20${}={+}0.005$, 95\,\% paired bootstrap interval $[-0.007,+0.017]$).
+
+\paragraph{Classification heads.} The \emph{flat linear classifier} averages the $N$ tokens into a single vector $\bar{\mathbf{h}}\in\mathbb{R}^{512}$ and maps it onto $C$ independent binary logits $\hat{\mathbf{y}}=\sigma(W\bar{\mathbf{h}}+\mathbf{b})$, $W\in\mathbb{R}^{C\times512}$, testing the linear separability of TIMEL concepts in the averaged token space; it serves as the data-level and loss baseline. The \emph{hierarchical cross-attention transformer} (CAT)~\cite{springstein2024} traverses the TIMEL taxonomy one level at a time: at each depth~$\ell$, a cross-attention sublayer takes the current decoder state as query and the $N$ tokens as key-value context, and produces a distribution over the children of the currently active node, $\mathbf{z}^{(\ell)}=\operatorname{CrossAttn}(\mathbf{q}^{(\ell)},\mathbf{H},\mathbf{H})$, $p(c_\ell\mid c_{<\ell},x)=\operatorname{softmax}(W^{(\ell)}\mathbf{z}^{(\ell)})$. Training minimises a hierarchical cross-entropy accumulated over all active tree levels (Appendix~\ref{app:losses}), and at inference a best-first search expands the most probable partial paths (at most 400 expansions) and ranks the reached concepts by path probability. Every predicted leaf is taxonomically consistent with its ancestors by construction, but an incorrect decision at an upper level eliminates all correct descendants in that subtree, a coverage risk that grows when gold labels span several disjoint branches. \emph{ML-Decoder}~\cite{ridnik2023} replaces uniform averaging with $G=100$ fixed group queries attending over the tokens projected to 768 dimensions ($\mathbf{H}'$), $\mathbf{U}=\operatorname{MultiHeadAttn}(\mathbf{Q},\mathbf{H}',\mathbf{H}')$, $\mathbf{Q}\in\mathbb{R}^{100\times768}$; each query output is mapped to a subset of the $C$ classes via a GroupFC layer, pooling spatially localised evidence. Unlike CAT, ML-Decoder encodes no assumption about the taxonomy: the 100~queries do not correspond to TIMEL branches, and all classes are scored independently.
+
+\begin{table}[t]
+\centering
+\caption{VLM results across the fine-tuning strategies (families~A/C/D), the zero-shot baselines and
+the training-free pipeline. Ranked metrics ($\mathrm{prec@1}$, MRR, $F_1@K$) use the emission order
+(score order for verify-calibrate); soft-$F_1$ and hier-$F_1$ follow the evaluation framework.
+\emph{card} is the mean predicted cardinality (gold mean ${\approx}11$) and \emph{inv.} the
+invalid-output rate. Bold row = best retained configuration per group.}
+\label{tab:vlm-results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+System
+  & prec@1$\uparrow$ & MRR$\uparrow$
+  & $F_1$@10$\uparrow$ & $F_1$@20$\uparrow$
+  & soft-$F_1$$\uparrow$ & hier-$F_1$$\uparrow$
+  & card & inv.\%$\downarrow$ \\
+\midrule
+\multicolumn{9}{l}{\textit{(1)~Fine-tuned SFT (Qwen3-VL-4B), versions by output-encoding family}} \\
+V1 flat labels (A)                  & 0.224 & 0.429 & 0.230 & 0.175 & 0.366 & 0.437 & 7.4  & 0.0 \\
+V2 flat, span/prompt fix (A)        & 0.298 & 0.472 & 0.236 & 0.183 & 0.398 & 0.451 & 8.2  & 3.4 \\
+V3 flat, structured prefix (A)      & 0.337 & 0.518 & 0.241 & 0.194 & 0.421 & 0.463 & 8.9  & 2.1 \\
+V4 opaque IDs (B)                   & 0.209 & 0.408 & 0.184 & 0.134 & 0.348 & 0.407 & 6.6  & 7.6 \\
+V5 flat, trie decoding (A)          & 0.361 & 0.539 & 0.238 & 0.186 & 0.409 & 0.452 & 7.1  & 0.0 \\
+V6 hierarchy paths (C)              & 0.650 & 0.700 & 0.118 & 0.075 & 0.310 & 0.262 & 2.3  & 29.2 \\
+V6.1 paths + min-labels + beam (C)  & 0.500 & 0.613 & 0.121 & 0.081 & 0.264 & 0.345 & 6.7  & 5.0 \\
+V7 CoT staged paths (C)            & 0.412 & 0.566 & 0.206 & 0.164 & 0.431 & 0.451 & 8.6  & 6.1 \\
+\textbf{V9 categorised JSON (D)}    & \textbf{0.420} & \textbf{0.575} & \textbf{0.247} & \textbf{0.209} & \textbf{0.460} & \textbf{0.486} & 10.4 & 4.5 \\
+\midrule
+\multicolumn{9}{l}{\textit{(2)~Zero-shot (reference, no training)}} \\
+Gemini-3-Flash              & 0.211 & 0.404 & 0.258 & 0.330 & 0.507 & 0.514 & 22.4 & 4.3 \\
+Qwen2.5-VL-72B              & 0.316 & 0.482 & 0.190 & 0.138 & 0.334 & 0.300 & 23.0 & 18.3 \\
+\midrule
+\multicolumn{9}{l}{\textit{(3)~Mixture-of-experts and reranking}} \\
+MoE (5 experts + judge)         & 0.421 & 0.540 & 0.255 & 0.319 & 0.482 & 0.504 & 28.0 & 0.0 \\
+VC top-11 (ablation)            & 0.526 & 0.675 & 0.364 & 0.255 & 0.481 & 0.487 & 11.0 & 0.0 \\
+VC no-prior (ablation)          & 0.526 & 0.661 & 0.336 & 0.283 & 0.547 & 0.547 & 11.9 & 0.0 \\
+\textbf{VC rerank (MoE)} & \textbf{0.526} & \textbf{0.661} & \textbf{0.337} & \textbf{0.287} & \textbf{0.561} & \textbf{0.559} & 11.9 & 0.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Hypotheses.} Four hypotheses structure the controlled ablations. \emph{H1 (loss function).} With $C=2{,}384$ classes (the 2,333 leaves and 51 intermediate concepts also used as annotations) and about twelve positive labels per image on average, over 99\,\% of gradient mass under standard binary cross-entropy (BCE) comes from easy negatives. Asymmetric Loss (ASL)~\cite{ridnik2021} decouples positive and negative focusing factors ($\gamma^+{=}0$, $\gamma^-{=}4$) and applies a probability margin $m{=}0.05$, strongly downweighting easy negatives without attenuating positive gradients (Appendix~\ref{app:losses}). We hypothesise that this loss substitution alone substantially improves retrieval. \emph{H2 (backbone adaptation).} Low-rank adaptation (LoRA)~\cite{hu2022} freezes the pretrained weights and trains small low-rank matrices added to selected projections. We hypothesise that adapting the attention projections (\texttt{q\_proj}, \texttt{v\_proj}, rank $16$) further improves retrieval, acknowledging the risk of over-adaptation on a corpus of limited size; H2-bis targets all six linear projections at rank $8$ to test whether the scope of adaptation explains the outcome. Both are evaluated on the flat head, and H2 also on the CAT and ML-Decoder heads. \emph{H3 (spatial pooling).} We hypothesise that attending over the tokens yields richer multi-label predictions than averaging them into a single vector, particularly for spatially localised concepts; H3-bis adds the CLS token to the token sequence ($N=201$ instead of $200$) to test whether scene-level context complements local evidence. \emph{H4 (descriptive specialisation).} Building on the distinction of Section~\ref{sec:dataset}, we re-train the best frozen-encoder architecture (ML-Decoder + CLS + aug.) on the \emph{nature lieu} and \emph{objet architecture} branches only (9,460 records with descriptive annotations, 769 active leaf classes) and compare it with the same architecture trained on the full vocabulary and evaluated on the descriptive subset; the comparison is repeated with LoRA adapters (rank $16$). We hypothesise that descriptive-only training improves retrieval by removing competition from interpretative labels (RQ3).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Results}
+\label{sec:results}
+
+\paragraph{Reading the results.} Ranked metrics use the emission order of the generative models, the score order $s(c)$ for verify-calibrate and the logit order for the classifiers (top-$K$, no decision threshold). Each configuration was trained and scored once, on small test sets: one image moves the $\mathrm{prec@1}$ of a classifier by $1/46\approx0.022$, and the 95\,\% intervals of Appendix~\ref{app:uncertainty} span about $\pm0.1$ to $\pm0.2$ on $\mathrm{prec@1}$ and $\pm0.03$ to $\pm0.06$ on hierarchical $F_1$. Differences of a few hundredths are therefore read as indicative.
+
+\subsection{Vision--Language Models}
+
+Within the fine-tuning family, the progression across output-encoding strategies is what matters (Table~\ref{tab:vlm-results}). The natural-language flat target improves steadily from V1 to V3 as the assistant-span defect is fixed and the prompt is tuned; the opaque-identifier target (V4) brings no advantage over labels, and trie decoding (V5) trades a little coverage for zero hallucination. The path-based runs (V6, V6.1) then regress \emph{below} the flat baseline on coverage: forcing explicit root-to-leaf paths makes the model stop early and under-predict (V6 emits only $2.3$ labels), which inflates prec@1 to $0.650$ while collapsing $F_1$@10 to $0.118$ and driving hallucination to $29\%$; the staged CoT variant (V7) recovers most of this. The categorised-JSON target (V9) obtains the best values of its family on every coverage and hierarchy metric (hier-$F_1$ $0.486$, soft-$F_1$ $0.460$, $F_1$@10 $0.247$), indicating that the gain comes from the output format itself; constrained decoding brings no comparable gain. Its margins over V3 and V7 remain of the order of the interval widths.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\begin{axis}[
+  width=0.84\linewidth, height=6.4cm,
+  xmin=0.2, xmax=0.7, ymin=0.4, ymax=8.6, y dir=reverse,
+  ytick={1,...,8},
+  yticklabels={precision (micro), recall (micro), recall@20, $F_1$ (micro),
+               $F_1$ descriptive, $F_1$ interpretative, soft-$F_1$, hier-$F_1$},
+  xlabel={score}, tick label style={font=\scriptsize},
+  axis lines*=left, ymajorgrids, grid style={black!10},
+  legend style={draw=none, font=\scriptsize, at={(0.5,1.02)}, anchor=south, legend columns=1},
+  legend cell align=left]
+\addplot[forget plot, black!35, thick] coordinates {(0.271,1) (0.434,1)};
+\addplot[forget plot, black!35, thick] coordinates {(0.661,2) (0.450,2)};
+\addplot[forget plot, black!35, thick] coordinates {(0.530,3) (0.433,3)};
+\addplot[forget plot, black!35, thick] coordinates {(0.384,4) (0.441,4)};
+\addplot[forget plot, black!35, thick] coordinates {(0.378,5) (0.500,5)};
+\addplot[forget plot, black!35, thick] coordinates {(0.390,6) (0.397,6)};
+\addplot[forget plot, black!35, thick] coordinates {(0.482,7) (0.561,7)};
+\addplot[forget plot, black!35, thick] coordinates {(0.504,8) (0.559,8)};
+\addplot[only marks, mark=o, mark size=2.2pt, thick, moegrey] coordinates {
+  (0.271,1) (0.661,2) (0.530,3) (0.384,4) (0.378,5) (0.390,6) (0.482,7) (0.504,8)};
+\addlegendentry{MoE (28.0 labels per image)}
+\addplot[only marks, mark=*, mark size=2.2pt, vcblue] coordinates {
+  (0.434,1) (0.450,2) (0.433,3) (0.441,4) (0.500,5) (0.397,6) (0.561,7) (0.559,8)};
+\addlegendentry{VC rerank (11.9 labels per image)}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\begin{axis}[
+  width=0.92\linewidth, height=6.4cm,
+  xmin=-0.3, xmax=0.5, ymin=0.4, ymax=6.6, y dir=reverse,
+  ytick={1,...,6},
+  yticklabels={prec@1, MRR, $F_1$@10, $F_1$@20, soft-$F_1$, hier-$F_1$},
+  xlabel={difference VC rerank $-$ MoE (95\,\% interval)},
+  tick label style={font=\scriptsize},
+  axis lines*=left, ymajorgrids, grid style={black!10}]
+\draw[black!50, dashed] (axis cs:0,0.4) -- (axis cs:0,6.6);
+\addplot[only marks, mark=*, mark size=2pt, black!80,
+  error bars/.cd, x dir=both, x explicit] coordinates {
+  (0.105,1) += (0.369,0) -= (0.368,0)
+  (0.122,2) += (0.274,0) -= (0.281,0)
+  (0.082,3) += (0.089,0) -= (0.083,0)
+  (-0.032,4) += (0.059,0) -= (0.061,0)
+  (0.080,5) += (0.076,0) -= (0.078,0)
+  (0.055,6) += (0.070,0) -= (0.056,0)};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Effect of verify-calibrate reranking relative to the MoE pipeline, on the same test images. Left: scores before and after reranking; the calibrated cut lowers the mean cardinality from 28.0 to 11.9 labels per image, trading recall for precision, with the largest gain on descriptive labels. Right: paired differences with 95\,\% bootstrap intervals.}
+\label{fig:rerank}
+\end{figure*}
+
+\begin{figure*}[ht!]
+\centering
+{\setlength{\fboxsep}{1.5pt}%
+\newcommand{\gchip}[1]{\colorbox[HTML]{d6e6fb}{\textcolor[HTML]{1b4a99}{\strut #1}}}%
+\newcommand{\tpchip}[1]{\colorbox[HTML]{d6f5e0}{\textcolor[HTML]{0c5e2c}{\strut #1}}}%
+\newcommand{\fnchip}[1]{\colorbox[HTML]{fde5e3}{\textcolor[HTML]{952420}{\strut #1}}}%
+\newcommand{\dchip}[1]{\colorbox[HTML]{ececec}{\textcolor[HTML]{555555}{\strut #1}}}%
+\begin{minipage}[t]{0.31\textwidth}
+\vspace{0pt}
+\centering
+\includegraphics[width=\linewidth]{images/fig_003333.png}\\[3pt]
+{\footnotesize Folio \texttt{003333}: a nude patient examined by robed physicians (a medical scene).}\par\vspace{3pt}
+{\scriptsize\raggedright \textbf{Gold (7):}\\ \gchip{scène de médecine}\, \gchip{médecine}\, \gchip{médecin}\, \gchip{malade}\, \gchip{anatomie}\, \gchip{nudité}\, \gchip{scène d'astronomie}\par}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.65\textwidth}
+\vspace{0pt}
+{\footnotesize\textbf{Verify--calibrate reranking.} The pooled candidates of the
+MoE experts and judge ($49$ labels) are scored $s=v\cdot u/100$ from the image,
+capped by the frequency prior ($15$ removed), and cut by the calibrated cardinality threshold,
+leaving $4$ labels. Here precision is $4/4$, recall $4/7$, with no invalid term.}\par\vspace{4pt}
+\scriptsize
+\begin{tabular}{clccp{0.42\linewidth}}
+\toprule
+rank & label & $v$ & $u$ & evidence (verifier) \\
+\midrule
+\multicolumn{5}{l}{\textbf{Retained} (ranked by $s$; all true positives)}\\
+1 & \tpchip{scène de médecine} & 10 & 10 & auscultation of a patient by practitioners \\
+2 & \tpchip{médecine} & 9 & 10 & central theme of medical knowledge \\
+3 & \tpchip{médecin} & 9 & 10 & robed figure performing the examination \\
+4 & \tpchip{malade} & 9 & 10 & passive, undressed subject being examined \\
+\midrule
+\multicolumn{5}{l}{\textbf{Gold missed}}\\
+-- & \fnchip{nudité} & 8 & 8 & bare torso and legs, just below the threshold \\
+-- & \fnchip{anatomie} & 7 & 8 & body inspected by clerics, below the threshold \\
+-- & \fnchip{scène d'astronomie} & -- & -- & not proposed by the MoE (recall ceiling) \\
+\bottomrule
+\end{tabular}\par\vspace{4pt}
+{\scriptsize\raggedright
+\textbf{Dropped, high-score over-readings:}\, \dchip{clerc}\, \dchip{enseignement}\, \dchip{scène d'enseignement}\, \dchip{toucher}\, \dchip{moine}\, \dchip{peau}\, \dchip{maladie}\par\vspace{2pt}
+\textbf{Capped by frequency prior (visible but not indexed):}\, \dchip{désignation}\, \dchip{discussion}\, \dchip{témoin}\, \dchip{livre}\, \dchip{écrit}\, \dchip{parole}\, \dchip{plante}\, \dchip{fleur}\, \dchip{cheveux}\, \dchip{oreille}\, \dchip{saisie}\, \dchip{présentation}\, \dchip{spectateur}\, \dchip{disciple}\, \dchip{intérieur}\ (+ low-score body-part/generic labels \emph{main, tête, bras, jambe, pied, œil, vêtement, tissu, parchemin, pavement, feuille}).\par}
+\end{minipage}%
+}
+\caption{Qualitative example of verify--calibrate reranking on folio \texttt{003333}. The zero-shot
+MoE experts and judge propose $49$ candidate labels; the verifier scores each
+from the image on visual evidence $v$ and annotation propensity $u$ ($s=v\cdot u/100$), the propensity
+cap removes over-frequent ``visible but not indexed'' labels (body parts, decoration, generic
+actions), and the calibrated threshold keeps only the highest-scored labels. The output is a compact,
+fully correct set (precision $4/4$); the gold labels \emph{nudité} and \emph{anatomie} are scored but
+fall just below the threshold, while \emph{scène d'astronomie} is never proposed (a recall ceiling
+inherited from the candidate stage). Colours: \colorbox[HTML]{d6e6fb}{\textcolor[HTML]{1b4a99}{gold}},
+\colorbox[HTML]{d6f5e0}{\textcolor[HTML]{0c5e2c}{retained (TP)}},
+\colorbox[HTML]{fde5e3}{\textcolor[HTML]{952420}{missed (FN)}},
+\colorbox[HTML]{ececec}{\textcolor[HTML]{555555}{dropped}}.}
+\label{fig:example-003333}
+\end{figure*}
+
+The zero-shot models fix the reference point. Fine-tuning helps where expected: the retained V9 (Qwen3-VL-4B) places a correct concept at rank~1 on $42\%$ of images (MRR $0.575$), above both zero-shot baselines ($0.211$/$0.404$ and $0.316$/$0.482$ for prec@1/MRR), while emitting a compact set (card $10.4$) with few invalid terms ($4.5\%$). The larger \texttt{Qwen2.5-VL-72B} is the weakest system and hallucinates most ($18.3\%$), so raw scale without adaptation does not suffice. The generous zero-shot \texttt{Gemini-3-Flash} (card $22.4$) instead trades precision for coverage and already attains high hierarchical scores (hier-$F_1$ $0.514$), showing that a strong general VLM captures much of the taxonomy unsupervised.
+
+Adding structure closes the gap further. The mixture-of-experts raises recall (recall@$20$ $0.53$) at the cost of precision (card $28$); reranking the pooled MoE candidates (verify-calibrate) then recovers precision and is the best VLM configuration overall, leading on prec@1 ($0.526$), MRR ($0.661$), $F_1$@10 ($0.337$), soft-$F_1$ ($0.561$) and hier-$F_1$ ($0.559$) at a gold-matched cardinality ($11.9$) with zero invalid output. Figure~\ref{fig:rerank} details this effect: the calibrated cut trades recall for precision, and on the same images the soft-$F_1$ gain over the MoE ($+0.080$) is the only one whose 95\,\% interval excludes zero. The propensity cap adds a small but consistent gain over the threshold alone, whereas a fixed top-$11$ is clearly worse, the gold cardinality ranging from $1$ to $38$. In line with RQ3, this gain concentrates on descriptive concepts (branch $F_1$ rising from $0.378$ to $0.500$) and stays marginal on interpretative ones ($0.390$ to $0.397$; Figure~\ref{fig:rerank}), whose residual false positives are plausible scene readings that attribute-level scoring does not remove. Figure~\ref{fig:example-003333} traces the reranking on a representative folio.
+
+\subsection{Supervised discriminative classifiers}
+
+\begin{table}[t]
+\centering
+\caption{Full results for discriminative classifiers experiments on 46~fixed test images, excluded from training. Predictions
+are ranked by logit score (path probability for CAT); the top $N{=}20$ entries are retained without a sigmoid threshold.
+Soft-$F_1$ as defined in Appendix~\ref{app:metric-def}. LoRA adapters are trained with a learning rate of $10^{-4}$,
+except in the Flat-BCE, LoRA-all and ML-Decoder (without CLS) rows ($10^{-5}$).
+Bold row = best retained configuration per architecture group; bold value = best per column. Loss formulas:
+Appendix~\ref{app:losses}.}
+\label{tab:disc-results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcccccc}
+\toprule
+Configuration & Loss & Backbone
+  & prec@1$\uparrow$ & MRR$\uparrow$
+  & $F_1$@10$\uparrow$ & $F_1$@20$\uparrow$
+  & soft-$F_1$$\uparrow$ & hier-$F_1$$\uparrow$ \\
+\midrule
+\multicolumn{9}{l}{\textit{(1)~Flat linear classifier}} \\
+Flat-BCE (no aug.)                              & BCE      & frozen         & 0.435 & 0.588 & 0.238 & 0.235 & 0.344 & 0.384 \\
+Flat-BCE + aug.                                 & BCE      & frozen         & 0.435 & 0.589 & 0.246 & 0.239 & 0.345 & 0.387 \\
+Flat-BCE + aug.\ + LoRA ($r{=}16$) [H2]         & BCE      & LoRA $r{=}16$  & 0.457 & 0.641 & 0.280 & 0.263 & 0.385 & 0.414 \\
+Flat-ASL + aug.\ [H1]                           & ASL      & frozen         & 0.565 & 0.697 & 0.304 & 0.302 & 0.430 & 0.444 \\
+\textbf{Flat-ASL + aug.\ + LoRA ($r{=}16$) [H2]} & ASL     & LoRA $r{=}16$  & 0.739 & 0.830 & 0.359 & 0.353 & 0.484 & 0.498 \\
+Flat-ASL + aug.\ + LoRA-all ($r{=}8$) [H2-bis]  & ASL      & LoRA-all $r{=}8$ & 0.652 & 0.777 & 0.365 & 0.341 & 0.477 & 0.481 \\
+\midrule
+\multicolumn{9}{l}{\textit{(2)~CAT: cross-attention hierarchical decoder}} \\
+CAT + aug.                                       & hier-CE  & frozen         & 0.565 & 0.678 & 0.231 & 0.212 & 0.354 & 0.347 \\
+CAT + aug.\ + LoRA ($r{=}16$) [H2]               & hier-CE  & LoRA $r{=}16$  & 0.543 & 0.657 & 0.230 & 0.209 & 0.354 & 0.341 \\
+\midrule
+\multicolumn{9}{l}{\textit{(3)~ML-Decoder: learned spatial pooling}} \\
+ML-Decoder + aug.\ (BCE)                         & BCE      & frozen         & 0.696 & 0.764 & 0.364 & 0.349 & 0.482 & 0.493 \\
+ML-Decoder + aug.\ [H3]                          & ASL      & frozen         & 0.696 & 0.801 & 0.376 & 0.338 & 0.475 & 0.485 \\
+ML-Decoder + aug.\ + LoRA ($r{=}16$) [H2]        & ASL      & LoRA $r{=}16$  & 0.696 & 0.797 & 0.360 & 0.331 & 0.477 & 0.485 \\
+ML-Decoder + CLS + aug.\ [H3-bis]                & ASL      & frozen         & 0.696 & 0.806 & \textbf{0.380} & 0.348 & 0.487 & 0.496 \\
+\textbf{ML-Decoder + CLS + aug.\ + LoRA ($r{=}16$) [H2]} & ASL & LoRA $r{=}16$ & \textbf{0.804} & \textbf{0.867} & 0.377 & \textbf{0.360} & \textbf{0.502} & \textbf{0.508} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\emph{H1 is confirmed for the flat-linear head and nuanced for ML-Decoder.} On the mean-pooled linear architecture, switching from BCE to ASL yields $\Delta\,\text{prec@1}{=}{+}0.130$, $\Delta\,\text{MRR}{=}{+}0.108$, and $\Delta\,F_1\text{@10}{=}{+}0.058$ (26 against 20 correct top-ranked concepts out of 46). For the ML-Decoder head, the loss effect is substantially weaker and metric-dependent: BCE and ASL achieve identical prec@1 ($0.696$), ASL leads on MRR ($0.801$ vs.\ $0.764$, $\Delta{=}{+}0.037$) and $F_1$@10 ($0.376$ vs.\ $0.364$, $\Delta{=}{+}0.012$), and BCE slightly outperforms ASL on coverage and hierarchical metrics ($F_1$@20: $0.349$ vs.\ $0.338$; soft-$F_1$: $0.482$ vs.\ $0.475$; hier-$F_1$: $0.493$ vs.\ $0.485$), differences within the resolution of the test set. A plausible explanation is that the ML-Decoder's 100~group queries already provide an implicit specialisation mechanism that redistributes capacity across the class space, reducing the class-imbalance sensitivity that makes ASL beneficial for the flat head. Loss calibration is thus a prerequisite for the flat classification head.
+
+\emph{H2 is confirmed for the flat head and, to a lesser extent, for ML-Decoder.} With LoRA adapters ($r{=}16$), Flat-ASL improves on every metric over its frozen counterpart ($\Delta\,\text{prec@1}{=}{+}0.174$, $\Delta\,\text{MRR}{=}{+}0.133$, $\Delta\,F_1\text{@10}{=}{+}0.055$, $\Delta\,\text{soft-}F_1{=}{+}0.054$, $\Delta\,\text{hier-}F_1{=}{+}0.054$), and ML-Decoder + CLS + LoRA obtains the best scores of Table~\ref{tab:disc-results} except $F_1$@10 (prec@1 $0.804$, 37 of 46 images; MRR $0.867$). Adapting all six projections at rank $8$ (H2-bis) improves less than rank $16$, and CAT + LoRA stays slightly below its frozen counterpart. On the 968 validation images, LoRA improves Flat-ASL ($\Delta\,\text{prec@1}{=}{+}0.118$, 95\,\% paired bootstrap interval $[{+}0.091,{+}0.144]$) and, more modestly, ML-Decoder + CLS (${+}0.026$ $[{+}0.004,{+}0.048]$), and Flat-ASL + LoRA matches frozen ML-Decoder ($\Delta\,\text{prec@1}{=}{-}0.007$ $[{-}0.029,{+}0.015]$). A plausible explanation is that adapting the encoder lets the token average carry the localised evidence that attention-based heads already extract from the frozen tokens, which leaves less to gain for ML-Decoder.
+
+\begin{table}[t]
+\centering
+\caption{H4 branch-level evaluation. The first two rows use ML-Decoder + CLS + aug.\ (best frozen-encoder configuration of
+Table~\ref{tab:disc-results}); the H4 model is re-trained exclusively on the \emph{descriptive}
+vocabulary (\emph{nature lieu}, \emph{objet architecture}). The last two rows repeat this comparison with
+LoRA adapters: the LoRA-adapted model of Table~\ref{tab:disc-results}, then the same configuration re-trained on the
+descriptive vocabulary. Metrics are filtered to descriptive
+labels in all rows (top $N{=}20$, no sigmoid threshold). Soft-$F_1$ as in Table~\ref{tab:disc-results}. Bold = best value per column.}
+\label{tab:branch-ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+Architecture & Training vocabulary & prec@1$\uparrow$ & MRR$\uparrow$ & $F_1$@10$\uparrow$ & soft-$F_1$$\uparrow$ & hier-$F_1$$\uparrow$ \\
+\midrule
+ML-Decoder + CLS + aug.\ [H3-bis]             & full vocabulary  & 0.609 & 0.719 & 0.342 & 0.490 & 0.513 \\
+ML-Decoder + CLS + aug.\ (H4 re-trained) [H4] & descriptive only & \textbf{0.674} & 0.752 & 0.331 & 0.435 & 0.402 \\
+ML-Decoder + CLS + aug.\ + LoRA ($r{=}16$) [H2] & full vocabulary & \textbf{0.674} & \textbf{0.766} & \textbf{0.351} & \textbf{0.525} & \textbf{0.532} \\
+ML-Decoder + CLS + aug.\ + LoRA ($r{=}16$) (H4 re-trained) & descriptive only & \textbf{0.674} & 0.747 & 0.318 & 0.427 & 0.392 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\emph{H3 is confirmed over the frozen encoder.} ML-Decoder + aug.\ outperforms the best frozen averaging alternative (Flat-ASL + aug.) by $\Delta\,\text{prec@1}{=}{+}0.131$, $\Delta\,\text{MRR}{=}{+}0.104$, $\Delta F_1\text{@10}{=}{+}0.072$, $\Delta\,\text{soft-}F_1{=}{+}0.045$, and $\Delta\,\text{hier-}F_1{=}{+}0.041$, confirming that attending over the tokens retains discriminative spatial information that uniform averaging loses. The prec@1 gap (32 against 26 images) is the largest among the frozen heads, although the two Wilson intervals still overlap (Table~\ref{tab:ci}); with an adapted encoder, the averaging head closes this gap (H2).
+
+\emph{H3-bis is not conclusive.} Adding the CLS token to the token sequence yields small but directionally consistent improvements across all metrics ($\Delta\,\text{MRR}{=}{+}0.005$, $\Delta\,F_1\text{@10}{=}{+}0.004$, $\Delta\,\text{soft-}F_1{=}{+}0.012$, $\Delta\,\text{hier-}F_1{=}{+}0.011$). However, on a 46-image evaluation subset, a single correct or incorrect prediction shifts $F_1$@10 by approximately ${\pm}0.02$; the observed gains are therefore too small relative to the granularity of the evaluation to be reliably distinguished from random variation.
+
+\emph{H4 is not confirmed.} Over the frozen encoder, re-training on the descriptive vocabulary (Table~\ref{tab:branch-ablation}) raises ranking-oriented metrics ($\Delta\text{prec@1}{=}{+}0.065$, $\Delta\text{MRR}{=}{+}0.033$), but this gain amounts to three images on prec@1 and its paired 95\,\% bootstrap interval includes zero. Coverage-oriented and hierarchical metrics move in the opposite direction ($\Delta F_1\text{@10}{=}{-}0.011$, $\Delta\text{soft-}F_1{=}{-}0.055$, $\Delta\text{hier-}F_1{=}{-}0.111$). With LoRA adapters, the ranking gain disappears: both models reach a prec@1 of $0.674$, and the descriptive-only model is lower on the other metrics ($\Delta\text{MRR}{=}{-}0.019$, $\Delta\text{soft-}F_1{=}{-}0.098$, $\Delta\text{hier-}F_1{=}{-}0.140$). The validation images show the same pattern. The two vocabularies were split independently, and 102 validation images are shared by both splits; on these images, descriptive-only training changes prec@1 by $+0.020$ over the frozen encoder and by $0.000$ with LoRA, with intervals including zero, whereas the losses in soft-$F_1$ ($-0.067$ and $-0.082$) and hier-$F_1$ ($-0.095$ and $-0.117$) exclude zero. LoRA adaptation itself improves the descriptive concepts only when the full vocabulary is learnt: on the validation images of each split, it raises the MRR, soft-$F_1$ and hier-$F_1$ of the full-vocabulary model ($+0.021$, $+0.021$, $+0.017$, intervals excluding zero) and leaves the descriptive-only model almost unchanged (differences of $0.011$ or less). A plausible explanation is that interpretative labels act as implicit context during full-vocabulary training: descriptive and interpretative concepts co-occur frequently within the same image (a scene annotated with \emph{annonciation à la Vierge} necessarily also carries \emph{ange} and architectural labels), so the full-vocabulary model acquires richer co-occurrence signals that improve hierarchical recall of descriptive concepts. With only 769 active classes, ML-Decoder may also be over-parameterised for the reduced task. The LoRA-adapted full-vocabulary model obtains the best values of Table~\ref{tab:branch-ablation}.
+
+\paragraph{Synthesis.} Loss calibration and spatial feature aggregation emerge as the main determinants of retrieval quality: ASL substantially improves the flat-linear classifier by mitigating easy-negative domination; over the frozen encoder, ML-Decoder achieves the strongest performance by attending directly to the DINOv3 tokens; and LoRA adaptation brings the flat head to the same level and adds a smaller gain to ML-Decoder, the best configuration (prec@1 $0.804$, MRR $0.867$), without helping CAT. CAT's branch-wise decoding limits coverage across disjoint regions of the taxonomy. Descriptive-only training does not yield consistent improvements. The main bottleneck thus appears to lie in how spatial evidence reaches the classifier, through attention over frozen tokens or through an adapted encoder.
+
+\subsection{Cross-paradigm comparison}
+\label{sec:cross}
+
+Relative to the discriminative classifiers, the best VLM (verify-calibrate) exceeds the strongest head (ML-Decoder\,+\,CLS\,+\,LoRA) on hierarchical $F_1$ ($0.559$ versus $0.508$) and on soft-$F_1$ ($0.561$ versus $0.502$) but remains below it on the ranked scores (prec@1 $0.526$ versus $0.804$, MRR $0.661$ versus $0.867$, $F_1$@10 $0.337$ versus $0.377$), on their respective test subsets; given the limitations listed in Section~\ref{sec:conclusion}, these gaps are indicative. The divergence follows from what each group of scores measures. Ranked scores compare lists of equal length, and at $K=10$ the classifier leads. Set-based scores judge everything a system emits and therefore depend on where it stops: the classifiers are scored on their top~$20$ suggestions without a decision threshold, against about twelve gold concepts per folio, whereas verify-calibrate keeps $11.9$ labels per image, a number calibrated on the training set. Within the VLM pipeline, this selection raises soft-$F_1$ from $0.482$ (MoE, $28$ labels) to $0.561$, whereas keeping a fixed $11$ top-scored labels per image stays at $0.481$ (Table~\ref{tab:vlm-results}). The lead of the VLM on hierarchical scores thus reflects a calibrated choice of which and how many labels to keep rather than a closer reading of the taxonomy; the fine-tuned V9, which stops on its own but without verification, stays below the classifier on every score.
+
+At the operational level, ML-Decoder + CLS + aug.\ places a correct TIMEL concept at rank~1 in roughly 70\% of cases (prec@1${}=0.696$) and recovers labels from the interpretative branches (\emph{personnage}, \emph{sujet}, \emph{thème}) that correspond to gold annotations. A recurring limitation is the over-prediction of corpus co-occurrents. In battle or duel scenes, for example, the model frequently assigns high scores to several weapon-related concepts from the same taxonomic branch, such as \emph{épée}, \emph{bouclier}, \emph{arc} and \emph{haubert}, even when only one or two are visually present or annotated. The model thus relies partly on corpus-level co-occurrence priors in addition to concept-specific visual evidence, and the uniformly high scores of these associated labels suggest insufficient probability calibration, which inflates the predicted set and reduces precision at larger $K$. Preliminary inspection suggests that a sigmoid threshold in the $[0.65,0.70]$ range could suppress part of this co-occurrence-driven noise while retaining the correct labels; systematic confidence calibration is left for future work.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Practical recommendations for iconographic indexing}
+\label{sec:reco}
+
+\paragraph{Which score for which use.} Each family of metrics answers a different documentary question. $\mathrm{prec@1}$ and MRR tell an indexer whether the top of the list can be trusted; $F_1@K$ how useful a shortlist of $K$ suggestions is; soft and hierarchical $F_1$ how close the whole proposed set is to the expert's, giving partial credit to a neighbouring concept (\emph{anguille} for \emph{saumon}) instead of none; the invalid rate how often a generative model leaves the vocabulary. The ranked scores favour the classifiers and the set-based scores the verify-calibrate pipeline, largely because of how many labels each emits (Section~\ref{sec:cross}).
+
+\paragraph{Choosing an approach.} The two paradigms fit two moments of the indexing work. A supervised classifier over a self-supervised encoder (here DINOv3 adapted with LoRA, with an ML-Decoder or linear head trained with an asymmetric loss) suits a first, large-scale pass within an established vocabulary: its first suggestion is correct on about four folios out of five, it trains on a single 8~GiB GPU and scores each folio in one forward pass. Its list should be read from the top and cut short: without a decision threshold it goes on proposing concepts that the corpus associates with the scene (several weapons in a battle) rather than concepts visible in it, and fixing this threshold requires a larger validation set than ours. A VLM pipeline suits a slower, second reading of selected folios: it needs no training data and therefore also applies to collections or thesauri without annotations; it stops on its own at a plausible number of concepts, grouped by TIMEL branch; and its verification stage records, for each retained concept, the visual evidence it rests on (Figure~\ref{fig:example-003333}), which an expert can check. Its scene readings can suggest interpretative hypotheses, although our scores show no clear advantage on interpretative concepts, and its first suggestion is correct on only one folio in two, at a higher cost per image. A workflow can combine both, the classifier proposing a short TIMEL list for every folio and the VLM being reserved, for instance, for folios where that list is uncertain or where an interpretation is sought. In every case the output is a set of suggestions for an expert to validate.
+
+\paragraph{Building a reference set.} The annotated reference set conditions every result. Annotations should be exhaustive and follow explicit conventions, including what is deliberately not indexed (body parts, ordinary garments, ubiquitous decoration), since models otherwise learn, or are penalised for, visible but unindexed elements; keeping descriptive and interpretative labels distinguishable allows the two layers to be evaluated separately. The test set should be fixed before any experiment, disjoint from training and validation data, and large enough for the intended precision: a proportion such as $\mathrm{prec@1}$ measured on 46 images carries a 95\,\% margin of about $\pm0.13$, and about 400 images are needed for $\pm0.05$. Configurations should be selected on a validation split and results reported with intervals.
+
+\paragraph{Evaluating and reproducing.} Systems should be compared with ranked scores at equal $K$, or with set-based scores at comparable output size, and the mean number of labels emitted should be reported alongside; the IC-weighted soft $F_1$ shows how rare concepts fare, and the invalid-output rate is indispensable for generative models. Appendix~\ref{app:impl} lists the models and versions used here, the code provides the complete settings, and Appendix~\ref{app:metric} details the metrics, with a worked example and their implementation.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\paragraph{RQ1: how do VLMs and SDCs differ in supporting iconographic annotation?} The two paradigms exploit different kinds of knowledge and suit different documentary tasks. VLMs benefit from large-scale pre-training, which provides semantic priors extending beyond the visual regularities of the supervised corpus, as the Gemini-3-Flash zero-shot baseline shows. Their main difficulty lies in aligning the concepts they propose with a controlled vocabulary, and the improvement brought by the categorised JSON representation (V9) indicates that an appropriate output structure reduces this gap. SDCs learn a direct mapping between visual representations and TIMEL labels; trained on the annotated corpus, they reproduce its indexing conventions and are particularly effective for retrieval within a closed concept space, although this specialisation exposes them to corpus-specific regularities such as frequent co-occurrences, which may lead to predictions resting partly on annotation patterns.
+
+\paragraph{RQ2: does explicit hierarchical decoding improve retrieval?} Explicitly incorporating the TIMEL hierarchy provides a useful documentary constraint but does not necessarily yield the best multi-label prediction strategy. CAT guarantees taxonomic consistency, yet an error at an upper level may redirect the search toward an incorrect branch and prevent the retrieval of concepts located in other subtrees; on the VLM side, structured outputs (V9) improve performance more effectively than complex hierarchical decoding. The thesaurus hierarchy thus proves most valuable as structured knowledge exploited in the output format, the loss or the evaluation, and traversing it as a decision space was less effective. To support this evaluation, we contribute a taxonomy-aware protocol whose soft $F_1$ provides a finer assessment of hierarchical errors based on lowest common ancestors.
+
+\paragraph{RQ3: how does the nature of concepts affect performance?} Model behaviour strongly depends on the nature of the concepts predicted. Descriptive concepts particularly benefit from discriminative approaches, but not from specialisation: retraining the best classifiers on the descriptive vocabulary alone does not reliably improve the ranking of visually grounded concepts and consistently reduces hierarchical coverage, which suggests that joint learning with interpretative concepts provides useful documentary context through cross-branch correlations. Interpretative concepts represent a domain where VLMs may provide complementary semantic hypotheses through their broader pre-training, although our scores do not yet show an advantage there and aligning these hypotheses with controlled documentary categories remains challenging. Supervised classifiers thus provide greater consistency with established indexing practices, whereas VLMs facilitate semantic exploration and hypothesis generation.
+
+\paragraph{Limitations.} The results should be interpreted in light of several limitations. The annotated corpus remains relatively small, and every configuration was trained and scored once, so that the reported values are point estimates whose 95\,\% intervals (Appendix~\ref{app:uncertainty}) are wide and do not include run-to-run variation, which reached $0.09$ on prec@1 between two nearly identical ML-Decoder runs. The systems were not all scored on the same images: the discriminative classifiers on 46 held-out images, the VLM pipelines on subsets of 19 to 456 images, some of which overlap with the fine-tuning data, and one annotation-convention example given to the MoE judge comes from a test image. The two paradigms were also trained on different partitions of the corpus (8,676 and 8,526 images), and the retained configurations were selected on these test images. Cross-paradigm differences should therefore be read as indicative. The long-tail distribution of concepts, the possible incompleteness of the annotations and the absence of probabilistic calibration call for further caution. The comparison is also asymmetric, as VLMs rely on multi-stage generation and calibration procedures whereas the classifiers perform direct discriminative prediction, and fine-tuning was limited to a 4B-parameter model, larger VLMs being evaluated zero-shot only. These conclusions require validation on a larger and more diverse corpus, including future efforts to expand and refine the available annotations.
+
+\paragraph{Outlook.} Two developments would bring these systems closer to indexing practice: a decision threshold for the classifiers, calibrated on a validation set large enough to fix it, and a lighter verification stage for the VLMs, whose multi-call pipelines remain costlier than a classifier. Beyond them, hybrid multimodal architectures could combine large-scale pre-trained visual representations, supervised specialisation on TIMEL and explicit exploitation of thesaurus knowledge, and integrate folio-level information such as text transcriptions, descriptive metadata and external knowledge from digital libraries, in support of expert practices.
+
+\section*{Data and code availability}
+
+All codes and useful resources are listed on Github: \url{https://github.com/odil-ai/odil-chr-2027}.
+The TIMEL thesaurus is openly accessible online~\cite{timel}.
+
+Upstream of indexing, the BSICLE models of O.D.I.L. retrieve illuminated folios in IIIF collections (\url{https://huggingface.co/spaces/ENC-PSL/Medieval-Illumination-Detector}).
+
+API models were queried through OpenRouter in July 2026 at temperature $0$; Appendix~\ref{app:impl} lists all model identifiers and versions.
+
+\section*{Usage of AI}
+
+The authors used generative AI as a writing support tool for the iterative refinement of the manuscript, including improvements in wording, organization, and translation. The scientific content, analyses, and conclusions remain the sole responsibility of the authors.
+
+\section*{Acknowledgments}
+
+This work was supported by \href{https://projet.biblissima.fr/fr/appels-projets/projets-retenus/odil-objet-detection-illuminations}{Biblissima+ (2025)} as part of the O.D.I.L. project. We thank our colleagues of the AHLoMA (EHESS) research team for the access to the dataset (images and annotations), our colleagues of the Digital Humanities team of the École nationale des chartes-PSL for their feedback on earlier versions of this paper, and the students of the Digital Humanities master's programme, in particular Quanwen Long and Tianjie Yin, for the experiments and proofs of concept they carried out during the \href{https://hn.chartes.psl.eu/developpements/}{programme's hackathons}.
+
+\printbibliography
+
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% ANNEXES
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\FloatBarrier
+\appendix
+\section{Supplementary material}
+\label{app:supp}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Glossary
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Glossary}
+\label{app:glossary}
+
+\begin{table}[!htbp]
+\centering
+\caption{Acronyms used in the paper.}
+\label{tab:glossary}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\linewidth}>{\raggedright\arraybackslash}p{0.81\linewidth}@{}}
+\toprule
+Acronym & Meaning \\
+\midrule
+ASL & Asymmetric Loss: multi-label loss that down-weights easy negatives more strongly than positives (Appendix~\ref{app:losses}). \\
+BCE & Binary cross-entropy, the standard loss for independent binary outputs. \\
+CAT & Hierarchical cross-attention transformer decoder traversing the taxonomy level by level. \\
+CoT & Chain of thought: generation of intermediate steps before the answer; V7 uses a staged variant (branches, refinement, leaves). \\
+IC & Information content: negative log of a concept's smoothed frequency, high for rare concepts. \\
+LCA & Lowest common ancestor of two concepts in the taxonomy. \\
+LoRA, QLoRA & Low-rank adaptation: parameter-efficient fine-tuning that trains small low-rank matrices added to frozen weights; QLoRA applies it to a 4-bit quantised model. \\
+MoE & Mixture of experts; here one prompted expert per TIMEL root followed by a judge. \\
+MRR & Mean reciprocal rank of the first correct suggestion. \\
+RAG & Retrieval-augmented generation. \\
+SDC & Supervised discriminative classifier, scoring every concept of a fixed vocabulary. \\
+SFT & Supervised fine-tuning of a generative model on target outputs. \\
+VC & Verify-calibrate: reranking stage that scores candidate labels, then caps and thresholds them. \\
+VLM & Vision--language model, generating text conditioned on an image. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Models
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Models}
+\label{app:impl}
+
+\begin{table}[!htbp]
+\centering
+\caption{Models used in the experiments. API models were queried through OpenRouter at temperature $0$; Hugging Face checkpoints were used without a pinned revision. Full training settings are provided with the code.}
+\label{tab:models}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}@{}}
+\toprule
+Model (identifier) & Role & Release & Access, period of use \\
+\midrule
+Qwen3-VL-4B-Instruct (\texttt{Qwen/}\allowbreak\texttt{Qwen3-VL-4B-Instruct})~\cite{qwen3vl2025} & fine-tuned VLM (V1--V9) & Oct.~2025 & local, full SFT; March--June 2026 \\
+Gemini 3 Flash, preview (\texttt{google/}\allowbreak\texttt{gemini-3-flash-preview})~\cite{gemini3flash2025} & zero-shot, MoE experts and judge, VC scorer & Dec.~2025 & API (OpenRouter); July 2026 \\
+Qwen2.5-VL-72B-Instruct (\texttt{qwen/}\allowbreak\texttt{qwen-2.5-vl-72b-instruct})~\cite{qwen25vl2025} & zero-shot reference & Jan.~2025 & API (OpenRouter); July 2026 \\
+Qwen2.5-VL-7B-Instruct (\texttt{Qwen/}\allowbreak\texttt{Qwen2.5-VL-7B-Instruct})~\cite{qwen25vl2025} & QLoRA exploration (Unsloth) & Jan.~2025 & local, 4-bit QLoRA; 2025 \\
+Gemma 4 12B-it (\texttt{unsloth/}\allowbreak\texttt{gemma-4-12b-it}, weights of \texttt{google/}\allowbreak\texttt{gemma-4-12B-it})~\cite{gemma4_2026} & LLM-as-judge (post-processing) & June 2026 & local, bf16 or 4-bit; June 2026 \\
+DINOv3 ViT-L/16 (\texttt{facebook/}\allowbreak\texttt{dinov3-vitl16-}\allowbreak\texttt{pretrain-lvd1689m})~\cite{dinov3} & encoder of all classifiers (frozen or LoRA-adapted) & Aug.~2025 & local \\
+Multilingual sentence encoder (\texttt{sentence-transformers/}\allowbreak\texttt{paraphrase-multilingual-}\allowbreak\texttt{mpnet-base-v2})~\cite{reimers2020} & semantic remap (post-processing) & June 2021 & local; June 2026 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Uncertainty
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Uncertainty estimates}
+\label{app:uncertainty}
+
+Table~\ref{tab:ci} gives 95\,\% intervals for three headline scores of the systems discussed in the text. For the VLM pipelines, they come from a bootstrap over the test images ($10\,000$ resamples) of the archived predictions, which reproduce Table~\ref{tab:vlm-results}; for the classifiers, from the same bootstrap over the 46 test images, with a Wilson interval for prec@1. Configurations whose intervals largely overlap cannot be ranked on these test sets. The intervals reflect the sampling of test images only, each configuration having been trained once.
+
+\begin{table}[H]
+\centering
+\caption{Scores of the systems discussed in the text, with 95\,\% intervals in parentheses; $n$ is the number of test images. Intervals for all configurations are provided with the code.}
+\label{tab:ci}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+System & $n$ & prec@1 & soft-$F_1$ & hier-$F_1$ \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Vision--language models (Table~\ref{tab:vlm-results}), bootstrap intervals}} \\
+V9 categorised JSON (D) & 100 & 0.420 (0.32--0.52) & 0.460 (0.42--0.50) & 0.486 (0.45--0.52) \\
+Gemini-3-Flash & 19 & 0.211 (0.05--0.42) & 0.507 (0.44--0.57) & 0.514 (0.47--0.56) \\
+MoE (5 experts + judge) & 19 & 0.421 (0.21--0.63) & 0.482 (0.40--0.55) & 0.504 (0.46--0.55) \\
+VC rerank (MoE) & 19 & 0.526 (0.32--0.74) & 0.561 (0.48--0.64) & 0.559 (0.51--0.62) \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Discriminative classifiers (Tables~\ref{tab:disc-results} and~\ref{tab:branch-ablation}), Wilson (prec@1) and bootstrap intervals}} \\
+Flat-ASL + aug.\ [H1] & 46 & 0.565 (0.42--0.70) & 0.430 (0.39--0.48) & 0.444 (0.41--0.48) \\
+Flat-ASL + aug.\ + LoRA ($r{=}16$) [H2] & 46 & 0.739 (0.60--0.84) & 0.484 (0.43--0.53) & 0.498 (0.45--0.54) \\
+CAT + aug. & 46 & 0.565 (0.42--0.70) & 0.354 (0.31--0.40) & 0.347 (0.32--0.37) \\
+ML-Decoder + aug.\ [H3] & 46 & 0.696 (0.55--0.81) & 0.475 (0.43--0.53) & 0.485 (0.44--0.53) \\
+ML-Decoder + CLS + aug.\ [H3-bis] & 46 & 0.696 (0.55--0.81) & 0.487 (0.44--0.53) & 0.496 (0.45--0.54) \\
+ML-Decoder + CLS + aug.\ + LoRA ($r{=}16$) [H2] & 46 & 0.804 (0.67--0.89) & 0.502 (0.45--0.55) & 0.508 (0.46--0.56) \\
+H4: descriptive only & 46 & 0.674 (0.53--0.79) & 0.435 (0.38--0.49) & 0.402 (0.36--0.45) \\
+H4: descriptive only + LoRA ($r{=}16$) & 46 & 0.674 (0.53--0.79) & 0.427 (0.37--0.49) & 0.392 (0.34--0.44) \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Evaluation metric and training losses
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Taxonomy-aware evaluation metric and training losses}
+\label{app:metric}
+
+The soft $F_1$ and its IC-weighted variant are a deliverable of this work: they apply to any thesaurus that can be written as root-to-leaf paths, and their implementation is released with the code.
+
+\subsection{Definition}
+\label{app:metric-def}
+
+For two leaves $a$ and $b$ of the taxonomy, with $\mathrm{depth}=0$ at each of the five roots,
+\[
+\mathrm{sim}_{\mathrm{soft}}(a,b)=\frac{\mathrm{depth}(\mathrm{LCA}(a,b))}{\max(\mathrm{depth}(a),\mathrm{depth}(b))},
+\]
+set to $0$ when $a$ and $b$ lie under different roots. For an example $e$ with predicted leaves $P_e$ and gold leaves $G_e$,
+\[
+P_{\mathrm{soft}}(e)=\frac{1}{|P_e|}\sum_{p\in P_e}\max_{g\in G_e}\mathrm{sim}_{\mathrm{soft}}(p,g),\qquad
+R_{\mathrm{soft}}(e)=\frac{1}{|G_e|}\sum_{g\in G_e}\max_{p\in P_e}\mathrm{sim}_{\mathrm{soft}}(g,p),
+\]
+$F_{1,\mathrm{soft}}(e)$ is their harmonic mean ($0$ for an empty prediction), and the reported soft $F_1$ is the mean of $F_{1,\mathrm{soft}}(e)$ over examples. The IC-weighted variant weights each label by its information content $\mathrm{IC}(c)$ (Section~\ref{sec:eval}),
+\[
+P^{\mathrm{IC}}_{\mathrm{soft}}(e)=\frac{\sum_{p\in P_e}\mathrm{IC}(p)\,\max_{g\in G_e}\mathrm{sim}_{\mathrm{soft}}(p,g)}{\sum_{p\in P_e}\mathrm{IC}(p)},
+\]
+with $R^{\mathrm{IC}}_{\mathrm{soft}}(e)$ defined symmetrically and the same aggregation.
+
+\subsection{Properties and comparison with the hierarchical $F_1$}
+\label{app:metric-prop}
+
+$\mathrm{sim}_{\mathrm{soft}}$ lies in $[0,1]$, equals $1$ for identical leaves, gives $(d-1)/d$ to two sibling leaves at depth $d$ and $0$ to two leaves sharing only their root; it is not a distance, as the triangle inequality does not hold. Wu--Palmer similarity~\cite{wupalmer1994} divides twice the depth of the LCA by the sum of the two depths. Dividing by the depth of the deeper concept makes the credit fall with the specificity that a prediction misses: a generic concept close to the root earns little for a deep, specific gold concept. Table~\ref{tab:hf-soft} contrasts the soft and hierarchical $F_1$. For a single gold leaf at depth~$3$, predicting one of its siblings gives a hierarchical $F_1$ of $0.75$ and a soft $F_1$ of $0.67$; predicting three siblings lowers the hierarchical score to $0.60$ but leaves the soft score unchanged, since the soft score is insensitive to over-prediction within a branch; and a leaf sharing only the root with the gold still earns $0.25$ under the hierarchical score but $0$ under the soft one. Reporting both makes these behaviours visible. On the VLM systems of Table~\ref{tab:vlm-results}, the IC weighting lowers every soft $F_1$ by $0.03$ to $0.05$ (verify-calibrate from $0.561$ to $0.519$, V9 from $0.460$ to $0.422$), as rare concepts are predicted less accurately, without changing the order of the systems except between the MoE and the fixed top-$11$ cut.
+
+\begin{table}[!htbp]
+\centering
+\caption{Structural comparison of the hierarchical and soft $F_1$.}
+\label{tab:hf-soft}
+\footnotesize
+\begin{tabular}{@{}p{0.30\linewidth}p{0.31\linewidth}p{0.31\linewidth}@{}}
+\toprule
+Aspect & Hierarchical $F_1$ & Soft $F_1$ \\
+\midrule
+Comparison space & ancestor sets $A(P)$, $A(G)$ & pairs $(p,g)\in P\times G$ \\
+Elementary similarity & binary ($v\in A(P)\cap A(G)$ or not) & continuous in $[0,1]$ \\
+Node itself & included, $v\in\mathrm{anc}(v)$ & compared with the other node through the LCA \\
+Normalisation & size of the ancestor sets & maximum depth of the pair \\
+Over-prediction within a branch & lowers precision (adds false positives) & no direct effect \\
+Usual aggregation & micro over examples & macro over examples \\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsection{Worked example on a TIMEL instance}
+\label{app:metrics-example}
+
+Consider an illumination whose gold annotation is
+$G=\{\textnormal{saumon},\ \textnormal{h\'erisson},\ \textnormal{ch\^ateau}\}$ (a fish, a land
+animal, a building). A model returns the ranked list
+\[
+P=[\ \textnormal{anguille},\ \textnormal{h\'erisson},\ \textnormal{aigle},\ \textnormal{ch\^ateau},\ \textnormal{``monstre marin''}\ ],
+\]
+in emission order, the last item being outside the TIMEL vocabulary. Figure~\ref{fig:app-tree} shows
+the relevant taxonomy excerpt with the depths used below.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,>=Stealth,
+  nd/.style ={draw,rounded corners,inner sep=2pt,align=center},
+  gold/.style={nd,line width=1.1pt},
+  pred/.style={nd,dashed},
+  e/.style  ={-latex},
+]
+\node[nd]  (nl)  at (0,0)      {nature lieu};
+\node[nd]  (oa)  at (10,0)     {objet architecture};
+\node[nd]  (an)  at (0,-1.2)   {animaux};
+\node[nd]  (aq)  at (-2.7,-2.4){animaux\\aquatiques};
+\node[nd]  (te)  at (0.2,-2.4) {animaux\\terrestres};
+\node[nd]  (oi)  at (2.9,-2.4) {oiseaux et\\volatiles};
+\node[pred](ang) at (-3.7,-3.8){anguille};
+\node[gold](sau) at (-1.9,-3.8){saumon};
+\node[gold](her) at (0.2,-3.8) {h\'erisson};
+\node[pred](aig) at (2.9,-3.8) {aigle};
+\node[nd]  (sc)  at (10,-1.2)  {(sous-cat.)};
+\node[gold](cha) at (10,-2.4)  {ch\^ateau};
+\draw[e] (nl)--(an); \draw[e] (an)--(aq); \draw[e] (an)--(te); \draw[e] (an)--(oi);
+\draw[e] (aq)--(ang); \draw[e] (aq)--(sau); \draw[e] (te)--(her); \draw[e] (oi)--(aig);
+\draw[e] (oa)--(sc); \draw[e] (sc)--(cha);
+\foreach \y/\d in {0/0,-1.2/1,-2.4/2,-3.8/3} \node[font=\tiny,gray] at (13,\y) {depth \d};
+\end{tikzpicture}%
+}
+\caption{TIMEL excerpt for the worked example. Thick border = gold; dashed = predicted but not gold;
+\emph{h\'erisson} and \emph{ch\^ateau} are both gold and predicted. The five TIMEL roots are
+disjoint, so \emph{ch\^ateau} shares no ancestor with the animals.}
+\label{fig:app-tree}
+\end{figure}
+
+\paragraph{Output validity.} Of the five emitted labels, one (\emph{monstre marin}) matches no
+canonical TIMEL leaf, so $\mathrm{invalid}=1/5=0.20$. The four valid predictions form the set
+$P_v=\{\textnormal{anguille},\textnormal{h\'erisson},\textnormal{aigle},\textnormal{ch\^ateau}\}$.
+
+\paragraph{Ranked (assistive) metrics.} Scanning the emitted list top-down (a correct leaf is one in
+$G$):
+\begin{center}\small
+\begin{tabular}{clccccc}
+\toprule
+$k$ & item at rank $k$ & valid & in $G$ & $\mathrm{recall}@k$ & $\mathrm{precision}@k$ & $F_1@k$ \\
+\midrule
+1 & anguille       & yes & no  & 0.00 & 0.00 & 0.00 \\
+2 & h\'erisson     & yes & yes & 0.33 & 0.50 & 0.40 \\
+3 & aigle          & yes & no  & 0.33 & 0.33 & 0.33 \\
+4 & ch\^ateau      & yes & yes & 0.67 & 0.50 & 0.57 \\
+5 & monstre marin  & no  & no  & 0.67 & 0.40 & 0.50 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Hence $\mathrm{precision}@1=0$ (the top suggestion, \emph{anguille}, is not gold), the first correct
+leaf is at rank $2$ so $\mathrm{MRR}=1/2=0.5$, and at the list length $F_1@5=0.50$
+($\mathrm{recall}@5=0.67$, $\mathrm{precision}@5=0.40$). On real data we use $K\in\{5,10,20\}$; here
+the list is short, so we show $k=1\ldots5$.
+
+\paragraph{Flat set metrics.} With $P_v$ and $G$ as sets,
+$\mathrm{TP}=|P_v\cap G|=2$ (\emph{h\'erisson}, \emph{ch\^ateau}),
+$\mathrm{FP}=|P_v\setminus G|=2$ (\emph{anguille}, \emph{aigle}),
+$\mathrm{FN}=|G\setminus P_v|=1$ (\emph{saumon}); so $P=0.50$, $R=0.67$, $F_1=0.57$, and the
+exact-match rate is $0$.
+
+\paragraph{Soft metrics.} Using
+$\mathrm{sim}_{\mathrm{soft}}(a,b)=\mathrm{depth}(\mathrm{LCA})/\max(\mathrm{depth}(a),\mathrm{depth}(b))$
+(animals at depth $3$, \emph{ch\^ateau} at depth $2$):
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+$\mathrm{sim}_{\mathrm{soft}}$ & saumon & h\'erisson & ch\^ateau & $\max_g$ \\
+\midrule
+anguille   & 0.67 & 0.33 & 0.00 & 0.67 \\
+h\'erisson & 0.33 & 1.00 & 0.00 & 1.00 \\
+aigle      & 0.33 & 0.33 & 0.00 & 0.33 \\
+ch\^ateau  & 0.00 & 0.00 & 1.00 & 1.00 \\
+\midrule
+$\max_p$   & 0.67 & 1.00 & 1.00 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+$P_{\mathrm{soft}}=\tfrac{1}{4}(0.67{+}1.00{+}0.33{+}1.00)=0.75$,
+$R_{\mathrm{soft}}=\tfrac{1}{3}(0.67{+}1.00{+}1.00)=0.89$, so $F_{1,\mathrm{soft}}=0.81$. The soft
+score rewards \emph{anguille} (a sibling of the gold \emph{saumon}, $0.67$) and \emph{aigle} (same
+\emph{animaux} super-branch, $0.33$), credit that the flat $F_1$ ignores.
+
+\paragraph{Hierarchical metrics.} Ancestor sets (root included):
+$A(P_v)$ has $11$ nodes (the two animal roots-to-leaves plus \emph{objet architecture}$\to$sous-cat.
+$\to$\emph{ch\^ateau}), $A(G)$ has $9$. Their intersection is
+$\{$nature lieu, animaux, aquatiques, terrestres, h\'erisson, objet architecture, sous-cat.,
+ch\^ateau$\}$, i.e.\ $\mathrm{TP}=8$; $\mathrm{FP}=3$ (anguille, oiseaux, aigle) and $\mathrm{FN}=1$
+(saumon). Thus $H\text{-}P=8/11=0.73$, $H\text{-}R=8/9=0.89$, $H\text{-}F_1=0.80$. Note that
+\emph{aigle} barely penalises the score: its ancestors \emph{nature lieu} and \emph{animaux} are
+already shared with the gold, so only \emph{oiseaux} and \emph{aigle} count as false positives.
+
+\paragraph{Reading.} On this instance the strict views are harsh (exact-match $0$,
+$\mathrm{precision}@1=0$), the ranked view is moderate ($\mathrm{MRR}=0.5$, $F_1@5=0.50$, flat
+$F_1=0.57$), and the hierarchy-aware views are high ($H\text{-}F_1=0.80$, $F_{1,\mathrm{soft}}=0.81$)
+because the wrong leaves still sit in the correct branches; the IC-weighted soft $F_1$ would push
+these up or down depending on how rare \emph{anguille}, \emph{h\'erisson} and \emph{ch\^ateau} are.
+The invalid rate ($0.20$) separately flags the one hallucinated term.
+
+\subsection{Implementation}
+\label{app:metric-impl}
+
+The metrics are implemented in pure Python, without external dependencies, in \texttt{metrics\_soft.py} and \texttt{eval\_timel\_predictions.py} (\url{https://github.com/orgs/odil-ai/}). They take the taxonomy as root-to-leaf paths of identifiers and, for each example, the predicted and gold label sets, and return flat micro and macro scores, the exact-match rate, the hierarchical $F_1$, the soft and IC-weighted soft $F_1$ and the invalid-output rate. The scores of the supervised discriminative classifiers are computed with the same definitions in \texttt{sdc/metrics.py} (\url{https://github.com/odil-ai/sdc-method-odil/blob/main/sdc/metrics.py}).
+
+\subsection{Training loss functions}
+\label{app:losses}
+
+\paragraph{Binary cross-entropy (BCE).}
+For $C$~classes, binary gold vector $\mathbf{y}\in\{0,1\}^C$, and sigmoid predictions
+$\hat{\mathbf{p}}\in(0,1)^C$:
+\[
+\mathcal{L}_{\mathrm{BCE}}
+  = -\frac{1}{C}\sum_{c=1}^{C}
+    \Bigl[y_c\log\hat{p}_c + (1-y_c)\log(1-\hat{p}_c)\Bigr].
+\]
+With $C{=}2{,}384$ and about twelve positive labels per image on average, over 99\,\% of the gradient
+signal originates from easy negatives ($y_c{=}0$, $\hat{p}_c{\approx}0$), which undermines
+discrimination at the positive end of the score distribution.
+
+\paragraph{Asymmetric Loss (ASL)~\cite{ridnik2021}.}
+ASL decouples positive and negative contributions via independent focusing exponents and a
+probability margin:
+\[
+\mathcal{L}_{\mathrm{ASL}}
+  = -\sum_{c=1}^{C}
+    \Bigl[
+      y_c(1-\hat{p}_c)^{\gamma^+}\log\hat{p}_c
+      +(1-y_c)\,\hat{p}_{c,m}^{\gamma^-}\log(1-\hat{p}_{c,m})
+    \Bigr],
+\]
+where $\hat{p}_{c,m}=\max(\hat{p}_c - m,\,0)$.
+Setting $\gamma^+{=}0$ leaves positive gradients unattenuated; $\gamma^-{=}4$ strongly
+downweights easy negatives; $m{=}0.05$ hard-zeros negligible negative probabilities before
+the focal term is applied. These values are used in all ASL runs.
+
+\paragraph{Hierarchical cross-entropy (hier-CE).}
+The CAT decoder accumulates a cross-entropy at each active level $\ell$ of the taxonomy
+traversal:
+\[
+\mathcal{L}_{\mathrm{hier\text{-}CE}}
+  = -\sum_{\ell}\sum_{c\in\mathcal{C}(\ell)}
+    y_c^{(\ell)}\log p(c_\ell\mid c_{<\ell},x),
+\]
+where $\mathcal{C}(\ell)$ is the set of valid children at level~$\ell$, $y_c^{(\ell)}$ is the
+binary gold indicator for concept~$c$, and $p(c_\ell\mid c_{<\ell},x)$ is the conditional
+softmax probability given the partial path decoded so far. Supervision at intermediate nodes
+provides gradient signal to all ancestors of a leaf, benefiting rare leaves sharing parents with
+more frequent siblings.
+
+\end{document}

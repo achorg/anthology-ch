@@ -1,0 +1,729 @@
+% REV| ==========================================================================
+% REV| Commentaires de révision (reviews soumission 227). Toutes les lignes
+% REV| ajoutées commencent par '% REV|' : grep 'REV|' pour les retrouver.
+% REV| Les codes (R1-A, R1-Q3, R2-C...) renvoient au document de réponse aux reviews.
+% REV| R1 = Reviewer 1 (clarté 2/5), R2 = Reviewer 2. HORS = point relevé hors reviews.
+% REV| ==========================================================================
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{subcaption}
+
+\usepackage{algorithm} 
+\usepackage{algpseudocode}
+
+% TITLE OF THE SUBMISSION
+\title{Robust Rhymes or Stable Stresses? Testing Stability and Discriminativeness of Stylometric Features}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+
+% Théo Moins, Damien Conceicao, Mathias Garnier, Valentina Modolo, Cecile Vermaas and Jean-Baptiste Camps
+
+\author[1]{Th\'eo Moins}[
+  orcid=0009-0002-7191-5761
+]
+
+\author[1]{Damien Conceicao}[
+  orcid=0009-0002-4871-1517
+]
+
+\author[1]{Mathias Garnier}[
+  orcid=0009-0004-6176-7018
+]
+
+\author[1]{Valentina Modolo}[
+  orcid=0009-0009-1608-664X
+]
+
+\author[1]{Cecile Vermaas}[
+  orcid=0009-0002-1925-8979
+]
+
+\author[1]{Jean-Baptiste Camps}[
+  orcid=0000-0003-0385-7037
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{École nationale des chartes, Université PSL, Paris, France}
+
+% KEYWORDS
+\keywords[eng]{stylometry, authorship attribution, Old French verse}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{369}
+\pageend{382}
+\paperorder{17}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/s5Ri1zwlJCG0}
+\customhead{}
+
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\maketitle
+
+
+\begin{abstract}
+Stylometric attribution in medieval texts must contend with an instability of features under scribal transmission.
+Therefore, large variation across every feature family is compounded by genuine uncertainty about which level a given signal actually reflects: authorial (idiolect), textual (specific to a given work) or scribal (specific to a witness). 
+A stylometric feature (lemmas, function words, rhyme words or prosodic stress patterns) is only a good candidate for attribution if it maximises dispersion between authors while remaining stable within a given author.
+We test this directly rather than inferring it from classifier accuracy: using a corpus of Old French octosyllabic verse by three securely attributed authors (33 fragments sampled from 11 manuscript witnesses of 6 works) we fit a four-level nested Permutational multivariate analysis of variance (PERMANOVA,~\cite{anderson2001new}) that estimates feature dispersion at each level (authors, texts within authors, witnesses within texts, residuals within witnesses).
+We compare the results on the different feature families across a range of $n$-gram sizes and culling thresholds. 
+We show that no family is at once maximally stable and maximally discriminative, but rhymes and stress patterns are the best candidates. 
+In particular, rhymes emerge as the most reliable witness to authorship: the rhyme position is constrained by the verse itself, leaving scribes little room to rewrite it.
+Stress patterns match those authorial values only when they keep the word-boundary separator, and are then perturbed by copying themselves. 
+\end{abstract}
+
+\section{Introduction}
+
+Authorship attribution has long been one of the central problems of medieval
+philology~\cite{burgio2022filologia}. 
+While many works can be confidently assigned to their authors, a large part of the medieval literary production is anonymous, pseudonymous, or of disputed authorship. Old French literature
+provides well-known examples, including the completion of Chrétien de Troyes'
+\textit{Lancelot}, traditionally attributed to Godefroi de Leigni~\cite{adams1974godefroi}, the \textit{Perceval} continuations~\cite{bruckner2006authorial}, and the many anonymous works that characterise
+genres such as the \textit{chansons de geste}~\cite{bedier1929legendes} and
+hagiographic literature~\cite{philippart1977legendiers}. These problems have
+made medieval texts a natural field of application for computational
+stylometry, whose central assumption is that authors leave measurable stylistic traces that quantitative analysis can capture~\cite{evert2017understanding}.
+
+Medieval \textit{corpora}, however, present conditions that make this
+application unusually hard. Texts survive through manuscript copies rather than authorial originals, and are therefore affected by unfixed spelling, diachronic change, and transmission variability, all of which may substantially alter the very features on which stylometry relies. Isolating an authorial signal robust to this noise is one of the central challenges of the field.
+
+In modern corpora, stylometry achieves high accuracy with lexical features,
+particularly high-frequency function words, long regarded as the most reliable indicators of authorial style~\cite{kestemont2014function}. Its application to medieval vernacular texts has remained comparatively limited~\cite{kestemont2015collaborative,reilly2013virtuous,camps2024authorship,%
+canettieri2013impronte,beullens2024elementary,clerice2025wauchier}. Alongside function words, typically lemmatised to normalise spelling variation~\cite{camps2021noisy}, rhyme words have attracted attention as features expected to resist scribal variation~\cite{kestemont2012robust}. 
+More recently,~\cite{camps2025style} introduced metrical annotation into the stylometric analysis of Chrétien's corpus and showed that prosodic features improve attribution, performing best in combination with lemmatised function words.
+The encoding of prosody itself has been pushed furthest outside attribution
+studies:~\cite{metronome} represent verse across languages as strings over a
+four-symbol alphabet --- strong, weak, word boundary, line end --- and their
+account of when the word-boundary symbol is signal and when it is noise bears
+directly on the stress-based representations compared here. 
+At the same time, analyses of the \textit{Perceval} continuations show that
+different stylistic representations can yield different attribution results\,---\,which is precisely what motivates a methodological investigation of feature
+robustness rather than another attribution study.
+
+\paragraph{Contributions.} We compare four stylistic representations ---
+lexical, function-word, rhyme-based and stress-based --- in a corpus of Old
+French verse, within a common statistical framework that disentangles the
+effects of authorship, work, and manuscript transmission. We ask:
+
+\begin{enumerate}
+\item Which stylistic representations provide the most robust authorial signal in medieval French verse?
+\item To what extent does each representation capture variation attributable to authorship, to works, and to manuscript transmission?
+\end{enumerate}
+
+Code and data to reproduce all experiments are available online.\footnote{\url{https://doi.org/10.5281/zenodo.24371611}}
+
+% Our answer rests on a nested Permutational multivariate analysis of variance (PERMANOVA,~\cite{anderson2001new}), on a permutation standardisation that makes feature spaces of radically different dimensionality comparable.
+
+\section{Material}
+\label{sec:material}
+
+\subsection{Corpus design} \label{subsec:corpus}
+
+\begin{table*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llclcl}
+\toprule
+Author & Work & Wit. & Shelfmark & Frag. & Lines sampled \\
+\midrule
+Chrétien de Troyes & \textit{Cligès} & A & Paris, BnF, fr. 1374 & 3 & ~1--100; ~3219--3318; ~6509--6608 \\
+ & \textit{Cligès} & B & Paris, BnF, fr. 1450 & 3 & ~51--150; ~3249--3348; ~6467--6566 \\
+ & \textit{Erec et Enide} & A & Paris, BnF, fr. 1376 & 3 & ~1--100; ~3531--3630; ~6726--6825 \\
+ & \textit{Erec et Enide} & B & Paris, BnF, fr. 24403 & 3 & ~51--150; ~3252--3351; ~6718--6817 \\
+% REV| [HORS] Tableau 1, Rou : cotes manquantes ('-') et plages de vers laissées en
+% REV| gabarit ('middle, 100 ; end, 100') pour les deux témoins. À compléter.
+Wace & \textit{Rou} & A & - & 3 & ~1--100; middle, 100 ; end, 100  \\
+ & \textit{Rou} & B & - & 3 & ~51--150; middle, 100 ; end, 100  \\
+ & \textit{Brut} & A & London, BL, Add. 45103 & 3 & ~386--485; ~1769--1868; ~8038--8137 \\
+ & \textit{Brut} & B & Vatican, BAV, Ottob. lat. 1869 & 3 & ~436--535; ~1819--1918; ~8078--8177 \\
+Gerbert de Montreuil & \textit{Violette} & A & Paris, BnF, fr. 1553 & 3 & ~1--100; ~2950--3049; ~5950--6049 \\
+ & \textit{Violette} & B & Paris, BnF, fr. 1374 & 3 & ~52--151; ~3000--3099; ~6000--6099 \\
+ & \textit{Quatrième Continuation} & A & Paris, BnF, fr. 12576 & 3 & ~1--100; ~3000--3099; ~6000--6099 \\
+\midrule
+\multicolumn{4}{l}{\textbf{Total}} & \textbf{33} & 33 $\times$ 100 lines \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Corpus composition. Every fragment is exactly 100 lines long. Witness~B
+samples the same passage as witness~A, offset so that the two share part of each
+fragment.}
+%TODO: should we rename witnesses to give the original sigla ?
+\label{tab:corpus}
+\end{table*}
+
+% REV| écrire 'Wace'. Écrire 'Roman de Rou' à la première mention.
+% REV| [R1-Q3.1] Reconnaître ici que le genre est confondu avec l'auteur pour Wace
+% REV| (Brut et Rou = chroniques ; Chrétien et Gerbert = romans). Le plan emboîté
+% REV| contrôle la variation entre oeuvres d'un même auteur, pas une différence de
+% REV| genre constante pour un auteur.
+% REV| [R1-Q3.2] Signaler aussi le décalage chronologique (Gerbert ~ deux générations
+% REV| après Chrétien et Wace).
+The corpus consists of texts by Chrétien de Troyes (ca.\ 1130--1190),  Wace (ca.\ 1100--1175) and Gerbert de Montreuil (born ca.\ 1200). 
+Authorship is uncontested for all of these texts, which makes them the right material for measuring the behaviour of features rather than for attributing authorship.
+% REV| [R1-Q2.1] Justifier le choix de deux témoins par oeuvre : coût de transcription
+% REV| depuis le manuscrit, équilibre du plan (même nombre d'unités à chaque niveau),
+% REV| disponibilité (cf. Quatrième Continuation). Préciser que deux témoins est le
+% REV| minimum pour estimer une variance intra-oeuvre et que le but est de comparer
+% REV| les familles sur les mêmes témoins, pas de mesurer l'ampleur absolue de la
+% REV| variation scribale.
+For each author two works are selected and, for each work, two manuscript witnesses; from each witness we sample three fragments (beginning, middle, end) of 100 lines:\footnote{Uniform length is a statistical requirement PERMANOVA compares dispersions, which shrink mechanically with sample size. 
+For the same reason, fragment count is held at three per witness, an over-represented author otherwise pulling the global centroid towards itself.}. 
+The design is balanced by construction with one irreducible exception: the \textit{Quatrième Continuation} survives in a single usable witness (Paris, BnF fr.~12576), the second manuscript (BnF nouv.\ acq.\ fr.~6614) preserving only one folio. The corpus therefore comprises 33 fragments instead of 36 --- 12 for Chrétien de Troyes, 12 for Wace, 9 for Gerbert de Montreuil. Table~\ref{tab:corpus} gives the full composition.
+
+The choice of only two witnesses per text is driven both by pragmatic considerations (i.e. transcription and verification time, availability of digital surrogates) and the fact that we do not seek to measure scribal variation in general terms, but only robustness to a change of manuscript, and to do so in equal terms for all authors and texts.
+
+Passages were transcribed from manuscript digitisations, mostly
+from Gallica; two of the three \textit{Brut} passages draw on an existing
+transcription of London, BL, Add.~45103 (N.~Vine Durling). 
+%JBC: I'm removing this. Since we are not using this data, no need to mention it, I think
+%Two kinds of available material were left out: the printed edition of the \textit{Brut} (Le Roux de Lincy), to avoid injecting an edition/manuscript confound into the factor under study, and a further 900-line block transcribed per witness for both Gerbert works, which belongs to a different sampling scheme and would have made Gerbert 61\% of the corpus. 
+The three representations of a fragment 
+--- raw text, lemmatisation, weak/strong stress pattern --- are aligned line
+by line, an alignment re-checked automatically on load.
+
+One further feature of the corpus deserves to be mentioned, since it bears on the author level. Paris, BnF fr.~1374 is a composite codex transmitting both \textit{Cligès} and the \textit{Roman de la Violette}, and it therefore supplies one witness to Chrétien and one to Gerbert. The nesting itself is unaffected --- the two witnesses are distinct transcriptions of distinct works --- but this can create an additional difficulty in distinguishing between Chrétien and Gerbert (esp. \textit{Cligès} and \textit{Violette}) by creating scribal attractions. 
+%if the two texts were copied in the same workshop, or by the same hand, 
+%part of what separates Chrétien from Gerbert in our measurements could be a shared copying habit rather than a difference between the two authors. 
+%Nothing in our design can disentangle the two, and the author-level results of Section~\ref{sec:results} should be read with that in mind.
+
+
+To expose scribal intervention% \textcolor{red}{(Reviewer 1 ask for more explanation for this)}
+, witness~B samples the same passage as
+witness~A at an offset, so that part of each fragment is shared; offsets were verified by collating each line of B against its closest counterpart in A.
+Ten of the fifteen blocks realise the intended offset exactly, four overlap
+by 58--92 lines, and three share no text at all --- the middle passage of
+\textit{Erec et Enide} and the middle and closing passages of the
+\textit{Rou}. This matters only for the witness test
+(Section~\ref{sec:permutation}), which permutes A/B labels within each block to
+hold the passage constant and let only the scribal assignment vary.
+The idea behind this partial overlap is to check whether the scribal influence in witnesses A and B is just as strong for the parts that are exactly the same, as well as parts of the text that are different. If the witnesses only differ significantly in the passages that are different, that shows that scribal influence is not a detriment to authorship attribution.
+
+\subsection{AnoChre}
+
+% TODO: section to be written (description of the AnoChre model and of the
+% quality of the automatic stress annotation).
+%\textcolor{red}{Remark of reviewer 1 : How do you segment lines for `ws  dot` feature, is the segmentation consistent? Generally word boundaries as a prosodic feature is a bit weird, because what we really care is not an orthographic word boundary, but a phrasal boundary, syntactic pause and caesura that very effectively betray authorial hand. See old-fashioned and slightly kooky (but revealing) approach to this in: Tarlinskaja 1991. Shakespeare and the Versification of English Drama, 1561–1642}
+Passages are stored as plain text with abbreviations expanded, one octosyllabic verse per line.
+Stress patterns are produced, verse by verse, by the AnoChre model~\cite{camps2025style}. 
+This rule-based model first syllabifies verse using rule-based constraints: consonants are attached to the current syllable, vowels define syllable boundaries, final consonant-only syllables are reassigned, diphthongs are handled as a unit unless they end in e, and apostrophes are treated as consonants. Stress is then assigned by lemmatisation and POS-tagging , identifying function words and applying accentuation rules to mark weak and strong syllables with an accuracy of 97,87\%~\cite{camps2025style}.
+
+\section{Method}
+\label{sec:method}
+
+% \subsection{Feature families} 
+
+% REV| [R1-A.2] Ajouter en début de section 3 un court glossaire de travail, ou définir
+% REV| chaque terme à sa première occurrence : feature family, embedding/distance,
+% REV| readable configuration, displacement (= z au niveau témoin), block
+% REV| (= oeuvre x passage), exchangeable unit.
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth, trim=145 44 90 31, clip]{images/schema_separated.png}
+    \caption{}
+    \label{fig:schema-separated}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth, trim=180 120 250 30, clip]{images/schema_overlapping.png}
+    \caption{}
+    \label{fig:schema-overlapping}
+  \end{subfigure}
+
+  \caption{Schematic illustration of the nested decomposition that
+  underlies the PERMANOVA design. Diamonds, large dots and
+  small dots mark author, work and witness centroids respectively; the
+  faint dots are individual fragments. 
+  A good feature is one where diamonds are far apart \emph{relative to}
+  the spread of the large dots within each diamond and of the small dots
+  within each large dot -- author separation should dominate work- and
+  witness-level dispersion.
+  In (a), author clouds are well separated with tight, overlapping sub-clusters within each author -- the configuration a feature should approximate to be a good
+  candidate for attribution ($F_{\text{author}}$ large, $F_{\text{work}}$
+  and $F_{\text{wit}}$ small). 
+  In (b), the same nested structure produces overlapping author clouds, i.e.\ a feature with comparatively little discriminative power.}
+  \label{fig:schema-centroids}
+\end{figure}
+
+Four kinds of features are considered: \texttt{lexicon} ($n$-grams of lemmas from the full text), \texttt{function words} ($n$-grams restricted to lemmas of function words), \texttt{rhymes} ($n$-grams of line-final lemmas), and \texttt{ws} (character $n$-grams over weak/strong stress sequences, e.g.\ \texttt{wwssws}, with \texttt{|} marking line boundaries~\cite{metronome}), together with its variant \texttt{ws\_dot} (the same annotation, keeping the separator that marks word boundaries). 
+% This alphabet is that of~\cite{metronome}, where the word-boundary symbol is retained because it encodes caesura and word length.
+
+%\textcolor{red}It might help readers to know why this is a problem. Because to me, as a non-statistic expert, I don't understand why it matters that the amount of values is different. That might make the whole following section more readable as well. (I see you are explaining this a little in 3.2, but I would add some reasoning at this point as well). 
+These families inhabit spaces of radically different dimensionality: 3 symbols for \texttt{ws} at $n=1$, over 2\,000 types for \texttt{lexicon}. Raw distances between profiles are therefore governed by alphabet size, independently of any stylistic structure. 
+The rest of this section addresses this comparability problem.
+
+\subsection{Nested variance decomposition}
+
+Each fragment $i$ yields a vector of $n$-gram counts normalised into a probability profile $\mathbf{x}_i = \mathbf{c}_i / \sum_k c_{i,k}$ in the simplex $\Delta^{d-1}$, $d$ being the vocabulary size of the family at that $n$. 
+
+To compare profiles, we choose the \textbf{quadratic Burrows Delta} metric.
+This corresponds to embed as $\mathbf{v}_i = (\mathbf{x}_i - \boldsymbol{\mu})/\boldsymbol{\sigma}$ and use the $L^2$ norm rather than $L^1$ in classical Delta~\cite{argamon2008interpreting}. 
+Despite existing criticisms~\cite{evert-etal-2015-towards}, this norm choice is imposed for the decomposition below to be additive with non-negative terms, which the $L^1$ norm of classical Delta does not guarantee. 
+All results reported in Section~\ref{sec:results} use this embedding, and Appendix~\ref{appdx:metric} repeats the analysis under another embedding with $L^2$ norm.
+
+The corpus is nested on four levels (see Figure~\ref{fig:schema-centroids}): author $a$, work $t$ within $a$, witness $w$ within $t$, fragment $i$ within $w$. 
+Inserting the corresponding centroids into the squared deviation of each fragment from the global centroid gives four mutually orthogonal terms which, summed over fragments, decompose the total dispersion into four sum of squares:
+$$
+\mathrm{SS}_\text{tot}
+= \mathrm{SS}_\text{author}
++ \mathrm{SS}_{\text{work}(a)}
++ \mathrm{SS}_{\text{wit}(t)}
++ \mathrm{SS}_\text{resid}.
+$$
+Every term is the squared distance between the centroid of one level and that of the level immediately above, weighted by group size. 
+Following~\cite{anderson2001new}, each within-group sum of squares equals the mean squared pairwise distance within that group, for any grouping, so all four components follow directly from the pairwise distance matrix without ever forming a centroid --- which is what makes adding the fourth level mechanical.
+Each sum of squares yields a mean square $\mathrm{MS}_X = \mathrm{SS}_X / \mathrm{df}_X$ by division with its degrees of freedom, so that dispersions are compared while being independant to the group size ($\mathrm{df}_{\text{wit}} = W - T$ = 5, $\mathrm{df}_\text{resid} = N - W = 22$).
+
+In a nested design the correct denominator for a factor is the level immediately below it.%: using the residual throughout would confound work-level variation with scribal noise and inflate the apparent authorial signal.
+We therefore compute
+$$
+F_\text{wit} = \frac{\mathrm{MS}_{\text{wit}(t)}}{\mathrm{MS}_\text{resid}},
+\quad
+F_\text{work} = \frac{\mathrm{MS}_{\text{work}(a)}}{\mathrm{MS}_{\text{wit}(t)}},
+\quad
+F_\text{author} = \frac{\mathrm{MS}_\text{author}}{\mathrm{MS}_{\text{work}(a)}}.
+$$
+% with degrees of freedom computed from observed counts ($\mathrm{df}_{\text{wit}} = W - T$, $\mathrm{df}_\text{resid} = N - W$), which reduce to the balanced formulas and absorb the single-witness work otherwise: with $W = 11$ witnesses, $T = 6$ works, $N = 33$ fragments, $\mathrm{df}_{\text{wit}} = 5$ and $\mathrm{df}_\text{resid} = 22$.
+
+The three ratios complement each other: $F_\text{author}$ tests whether authors are separated by the feature, $F_\text{work}$ whether works are separated within an author, and $F_\text{wit}$ whether witnesses are separated within a work. 
+A good stylometric feature should behave asymmetrically across these three: we want $F_\text{author}$ large --- authors well separated --- and, symmetrically, $F_\text{work}$ and $F_\text{wit}$ small --- works of the same author, and witnesses of the same work, left largely undifferentiated.
+
+% We compute the witness level on the twelve blocks that genuinely pair, reporting the full corpus as a sensitivity check (Table~\ref{tab:witness-sensitivity}); the work and author levels, which do not rest on pairing, keep all 33 fragments.
+
+
+\subsection{Permutation standardisation and exchangeable units} \label{sec:permutation}
+
+Although $F$-ratios are dimensionless, their null distribution depends on dimensionality. 
+Typically, the small alphabet of \texttt{ws} brings profiles closer, while high-dimensional spaces like \texttt{lexicon} inflate $F$.
+Following~\cite{anderson2001new}, we therefore compute each ratio's empirical
+null by restricted permutation and standardise,
+$$
+z = \frac{F^\text{obs} - \overline{F^\pi}}{\mathrm{sd}(F^\pi)},
+\qquad
+p = \Pr\!\bigl(F^\pi \geq F^\text{obs}\bigr).
+$$
+Here $\pi$ indexes one of the $K$ relabellings of the exchangeable units at that level, and $F^\pi$ is the same ratio recomputed after relabelling; $\overline{F^\pi}$ and $\mathrm{sd}(F^\pi)$ are the mean and standard deviation of the resulting null distribution. 
+Concretely, a $z=2$ means the observed grouping is about two standard deviations more separated than random relabellings of the same data produce --- a separation chance alone reaches only rarely. 
+Because the null is computed in the same space, with the same dimensionality and sparsity as $F^\text{obs}$, any geometric inflation intrinsic to the feature affects numerator and reference equally.
+
+Each level requires its own exchangeable unit. 
+$F_\text{author}$ permutes whole works between authors; $F_\text{work}$ permutes whole \emph{witnesses} between the works of one author, permuting fragments individually being no longer admissible once the model contains a witness level.
+$F_\text{wit}$ needs a different, paired permutation. 
+The two witnesses of a work are not freely exchangeable with an arbitrary split of fragments: both transmit the same three passages (beginning, middle, end), which differ from each other stylistically far more than two witnesses of the same passage
+differ from one another. 
+We therefore permute witness labels only within each (work $\times$ passage) block, holding the passage fixed.%(sampled by Monte Carlo). 
+\footnote{The single-witness \textit{Quatrième Continuation} contributes only to the residual term and is excluded from the permutation space of the witness level.}
+The full procedure, identical at the three levels, is given as an algorithm in Appendix~\ref{appdx:permutation}.
+
+
+\subsection{Floors of the $p$-values} \label{subsec:floors}
+
+At the author and work levels, the permutations are enumerated exhaustively: 15 distinct ways of grouping the six works into
+three authors, 27 ways of grouping the witnesses into works (more details in Appendix~\ref{appdx:floors}). 
+The true grouping is one of them, so a $p$-value can never fall below $1/15 \approx 0.067$ at the author level, or below $1/27 \approx 0.037$ at the work level. 
+The conventional threshold $p < 0.05$ is therefore out of reach at the author level, whatever the strength of the signal. 
+We thus read $z$ rather than $p$, and treat $p = 1/15$ as the best value the design can yield.
+
+We also ensure, for every feature and $n$-gram size we report, that fragments still share enough vocabulary to be comparable (two fragments' profiles overlap, on average, on at least $0.5\%$ of their $n$-grams) and that the permutation null is not degenerate, i.e.\ that relabelling the data actually produces at least 10 different $F^\pi$ values.
+This restricts the readable range unevenly across families: \texttt{lexicon} is readable up to $n=3$, \texttt{function words} up to $n=4$, \texttt{rhymes} at $n=1$ and $n=2$ only, while \texttt{ws} and \texttt{ws\_dot} remain readable throughout the full range explored, $n = 1$ to $19$. 
+
+\section{Results} \label{sec:results}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=1\textwidth, trim=0 20 0 0, clip]{images/fig_z_levels}\\
+\includegraphics[width=1\textwidth, trim=0 0 0 43, clip]{images/fig_p_levels}
+\caption{Permutation $z$-scores (top) and $p$-values (bottom) of the three
+ratios, at the witness (left), work (centre) and author (right) levels. 
+Curves stop where the readability criteria of Section~\ref{subsec:floors} fail. Reading the top row: at the witness level a \emph{low} $z$ is the good result --- the representation is
+little displaced by copying; at the author level a
+\emph{high} $z$ is. Because $p$ decreases as $z$ increases, the bottom
+row reads in the opposite direction at each level: a \emph{high} $p$ is
+the good witness-level result, while a \emph{low} $p$ is the good
+work- and author-level result, in the conventional sense. 
+Dashed black lines mark the exact combinatorial floor of each level ($1/27$ for
+works, $1/15$ for authors).}
+\label{fig:z-p}
+\end{figure*}
+
+Figure~\ref{fig:z-p} shows the result of the analysis: the three
+standardised ratios and their $p$-values, for every feature family and every
+$n$-gram size that passes the readability criteria of Section~\ref{subsec:floors}. 
+% The five families are simultaneously readable only at $n = 1$ and $n = 2$; beyond it the lexical families drop out one by one and only the prosodic ones remain.
+Note that a good candidate for attribution has a high $z_\text{author}$ (authors well
+separated) and a low $z_\text{wit}$ (little displaced by copying), so the two levels read in opposite directions; the work level, where all families behave alike, does not enter this ranking.
+Because $p$ decreases as $z$ increases, $p$ reads opposite to $z$ at each
+level: a low $p$ is the good result for authors, a high $p$ for witnesses.
+
+\paragraph{Witness and work level.} 
+Function words are the representation most displaced by manuscript transmission ($z = 2.40$ at $n=1$; $z = 2.80$ at $n=2$), while rhymes and separator-free stress patterns are the least displaced ($z$ from $-0.88$ to $1.60$). 
+Function words therefore carry the strongest witness-level effect, which supports the interpretation of a more frequent and morphologically unstable items that a scribe rewrites easily.
+Beyond $n = 3$ only the prosodic families remain readable, and they are sharply separated.
+$z_\text{wit}$ for \texttt{ws} decays steadily and is between $-0.31$ and $+0.18$: long stress sequences are effectively untouched by copying. 
+% \textcolor{red}{reviewer 1 remark: due to unstability concerning word separation?}
+\texttt{ws\_dot} instead holds $z = 1.3$--$2.1$ across the entire range, so the word-boundary separator is itself scribally unstable --- the first half of a result we return to in Section~\ref{sec:discussion}.
+
+One qualification governs how strongly this level can be read. $F_\text{wit}$ is below $1$ in 43 of the 47 readable values (maximum $1.29$): the two witnesses of a work differ less from each other than the three passages of a single witness do, for every feature family. 
+The witness level is therefore a ranking of feature families relative to a passage-matched null, not a measurement of scribal displacement in absolute terms.
+
+Concerning work level, every readable configuration, in every family, sits at $z_\text{work} = 2.1$--$2.9$ with $p$ exactly at the floor $1/27$ (Figure~\ref{fig:z-p}, centre). Works by the same author are reliably separated, and no representation does this better than another.\footnote{Note that this uniformity is the clearest illustration in our data of why the standardisation of Section~\ref{sec:permutation} is needed: the raw ratios behind these identical $z$ range from $F_\text{work} = 1.14$ (\texttt{ws} at $n=19$) to $9.06$ (\texttt{ws} at $n=1$), an eightfold spread that is a property of the feature spaces and not of the texts, and that standardisation removes entirely.}
+This uniformity also means that the work level carries no comparative information here: significant everywhere and at the same value, it cannot rank one representation against another, and is retained because it is the correct denominator of $F_\text{author}$, not because it discriminates. The comparison between families rests on the witness and author levels alone.
+
+\paragraph{Author level.} 
+% \textcolor{red}{Reviewer 1 remark : the fact that rhyme both separates authors and remains stable in transmission can happen due to, mainly, topical differences (rhyme positions syntactically will always attract lexical words at the end of a clause, and e.g. proper nouns will be very prominent there). It might be worth investigating decomposition of a rhyme into more fine-grained phonetic/phonological features, not a lexical n-gram... but it's Old French, so what do I know.}
+The floor here is $1/15 \approx 0.067$, above the conventional threshold, so the question is which families reach it. 
+Three do: \texttt{rhymes} at $n=1$, \texttt{lexicon} at $n=1$ and \texttt{ws\_dot} at $n = 16$--$19$.
+\texttt{function words} peak at $z = 1.18$ for $n=1$, and fall to $0.39$ by $n=3$. 
+\texttt{ws} reaches no positive value worth the name at any size, and $F_\text{author} < 1$ for $n = 2$ to $9$.
+Therefore, families that separate authors best are not the ones that resist copying best: rhymes are the only representation that is both among the least displaced and among the three reaching the author-level floor. 
+% REV| [HORS] Mise en garde importante qui arrive tard : la remonter en 3.3 et/ou
+% REV| dans le résumé.
+Note that given the small number of combinations for our computations (15 different permutations) and the number of configurations examined, this ranking should be read as indicative rather than as a confirmatory ordering of the families.
+%And the ordering at this level is the one quantity in the study that depends on the embedding (Appendix~\ref{appdx:metric}), so we report it as descriptive.
+
+\paragraph{Robustness.} Three checks are reported in full in the appendices, and none overturn the picture above. Appendix~\ref{appdx:metric} repeats the
+whole analysis under Hellinger distance: the witness and work levels are
+unchanged, the author-level ordering is not, and \texttt{rhymes} is the only
+family to reach the $1/15$ floor under both embeddings. 
+%Appendix~\ref{appdx:paired} recomputes the witness level on the twelve blocks whose two witnesses transcribe the same passage: the extremes of the ranking hold, the middle does not. 
+Appendix~\ref{appdx:culling} sweeps culling jointly with $n$-gram size and finds no threshold that usefully extends the readable range of the lexical families, which is why all results above are reported without culling.
+
+\section{Discussion and conclusion} \label{sec:discussion}
+
+% \textcolor{red}{Almost all remarks of R2 is about result/discussion: The authors could have been much clearer in the discussion and conclusion sections on their findings regarding the different stylistic representations: lexical, function-word, rhyme-based, and stress-based. It would have also strengthened the paper to have a longer conclusion as to why it was important and notable that "rhymes and separator-free stress patterns are together the least perturbed by copying, and function words — the default of modern stylometry — are by a clear margin the most in our corpus.}
+
+Our study shows that rhymes and separator-free stress
+patterns are together are the least perturbed by copying, and function words ---\,the default of modern stylometry\,--- are by a clear margin the most in our corpus. The variability of function words reflects qualitative observations that can be made on collated versions of Old French texts: variants on grammemes are fairly common, because they usually only imply substituting a monosyllabic word with another one, and do not alter much the meaning (e.g. replacing `mais' by `car' or `que'; `la' by `sa'; `de' by `a'; etc.). Adding or removing monosyllabic function words is also a cheap solution for scribes to `repair' seemingly irregular verses, i.e. not matching the expected 8 syllables count (e.g. by adding `et' or `si' at the beginning of the verse). The robustness of rhymes is congruent with previous studies on the topic~\cite{kestemont2012robust}, and it confirms the notion that it is harder for a scribe to make a substitution at the end of the verse, because it requires a larger cognitive effort (finding a new rhyming word) or two substitutions (figuring out two new words that rhyme together). The robustness of  separator-free stress
+patterns is also not a complete surprise, especially for French and under the constraints of the syllabic count: since function words are unstressed, substitutions made on them would not change the stress patterns; simple substitutions made on content words (always stressed on the final syllable, except in the case of atone and potentially elided final -\textit{e}) while preserving the syllabic count are not expected to alter the stress pattern either, so substitutions involving both function and content words or a sequence of several words might be the main culprit, though this would require further testing.
+
+Yet, of the four families, only rhymes score on both axes at once. \texttt{rhymes} remain stable at the witness level and are the only family to reach the author-level floor $1/15$ under both embeddings, at $n=1$ under quadratic Delta and at $n=2$ under Hellinger ($z = 1.53$, see Appendix~\ref{appdx:metric}). 
+Since the bigram is the configuration that survives the change of metric, it is the one we would retain for further work. 
+This offers a direct measurement of the property that~\cite{kestemont2012robust} argued for on philological grounds: the rhyme position is constrained by the verse itself, and a scribe free to rewrite the line has comparatively little room to rewrite its end.
+ 
+Stress patterns rank second, and only when the word-boundary separator is retained. 
+\texttt{ws\_dot} reaches $z_\text{author} = 1.94$ at $n = 18$ and sits at the floor across $n = 16$--$19$, values comparable to those of \texttt{rhymes}; but it pays for them at the witness level, where it holds
+$z = 1.3$--$2.1$ over the whole range, so that what separates authors in this representation is also what copyists tend to rewrite. 
+\texttt{ws} shows the mirror pattern: untouched by copying at every size, but carrying no authorial signal at any. 
+Both effects trace back to the same separator, and removing it --- a step motivated by classifier accuracy in~\cite{camps2025style} --- buys stability at the cost of that signal. 
+The comparison with~\cite{metronome} is worth noting here: the same symbol is retained in their cross-lingual alignment because it encodes caesura, yet treated as noise for identifying which meter a line instantiates. 
+
+The impact of the separator hints at the role of word length, and its ability to capture some degree of potentially authorial preferences (in terms of function or content words), which would explain both the increased informativeness and decreased stability. 
+
+The $n$-gram sizes at which \texttt{ws\_dot} becomes informative are not arbitrary: syllables occupy only $58.9\%$ of its positions, so $n = 16$--$19$ corresponds to roughly $9$ to $11$ syllables, close to a full octosyllabic line with its boundaries, and could partially capture some stylistic habits such as enjambment. 
+Prosody, on this corpus, appears to discriminate authors at the scale of the line rather than of the foot, which is consistent with the line-level prosodic features reported by~\cite{camps2025style}, although the separator-free variant does not reproduce this effect at matched syllabic coverage.
+ 
+The design itself imposes limits that any reading of the author level should take into account. With three authors and two works each, $p_\text{author} < 0.05$ is not attainable regardless of the underlying signal, so a reported $p = 0.067$ should not be read as ``not significant'' but as the best value the design can yield. Statistical power at the author level depends on the number of \emph{works} per author rather than on the number of fragments, and this is the dimension along which such corpora should be extended in future work.
+
+%\textcolor{red}{I think this is where we need to start a seperate conclusion chapter. It could read something like this: This study tried to give a benchmark for medieval authorship attribution, based on works which authorship was undisputed. The study shows that rhymes are the most stable factor to consider, followed by word-seperated ws-sequences. It is very interesting to see the value of the word seperator in this comparison. ALso, the most reliable factor for identification, function words, does not perform well in our study. It seems that this feature is less suitable for authorship identification for medieval literature than modern literature. This might be caused partly by scribal changes.(I know this is very repatative, but it is necessary to be able to conclude with your following remarks for future research). The design of this research project itself imposes limits that any reading of the author level should take into account. With three authors and two works each, $p_\text{author} < 0.05$ is not attainable regardless of the underlying signal, so a reported $p = 0.067$ should not be read as ``not significant'' but as the best value the design can yield. Statistical power at the author level depends on the number of \emph{works} per author rather than on the number of fragments. Therefore we conclude that future research would benefit immensily greatly from extending the amount of authors included in the corpus.}
+
+\printbibliography
+
+\appendix
+
+\section{Permutation procedure in detail} \label{appdx:permutation}
+
+\subsection{Calculation and standardisation of $F$}
+ 
+The procedure is identical at the three levels;
+only the set of admissible relabellings changes (Table~\ref{tab:units}).
+The distance matrix is computed once, and only labels are permuted, so that
+the null distribution lives in the same feature space as the observed ratio.
+ 
+\paragraph{Sums of squares from the distance matrix.}
+For a grouping $G$ of the fragments (all fragments in one group, or grouped by
+author, by work, or by witness), let
+\[
+\textsc{Within}(G) = \sum_{g \in G} \frac{1}{n_g} \sum_{i<j \in g} D_{ij}^2 ,
+\]
+where $n_g$ is the size of group $g$. This is the sum of squared distances to
+the group centroids, obtained without computing any centroid~\cite{anderson2001new}. A coarser grouping leaves more dispersion inside its
+groups. The sum of squares of a level is therefore the dispersion left within
+the groups of the level above, minus that left within the groups of the level
+itself:
+\begin{align*}
+\mathrm{SS}_\text{author}   &= \textsc{Within}(\text{all}) - \textsc{Within}(\text{authors}),\\
+\mathrm{SS}_{\text{work}(a)} &= \textsc{Within}(\text{authors}) - \textsc{Within}(\text{works}),\\
+\mathrm{SS}_{\text{wit}(t)}  &= \textsc{Within}(\text{works}) - \textsc{Within}(\text{witnesses}),\\
+\mathrm{SS}_\text{resid}    &= \textsc{Within}(\text{witnesses}).
+\end{align*}
+Each is divided by its degrees of freedom, computed on observed counts:
+$$
+(A{-}1,\ T{-}A,\ W{-}T,\ N{-}W) = (2, 3, 5, 22).
+$$
+ 
+\begin{algorithm}[t]
+\caption{Standardised $F$-ratio at level $\ell \in \{\text{author}, \text{work}, \text{wit}\}$}
+\label{alg:permutation}
+\begin{algorithmic}[1]
+\Require Euclidean distance matrix $D$ between the $N=33$ fragments;
+         author, work and witness label of each fragment
+\Require admissible relabellings $\Pi_\ell$ of level $\ell$ (Table~\ref{tab:units})
+\Statex
+\Function{Ratio$_\ell$}{labels}
+  \State compute the four $\mathrm{SS}_X$ above and $\mathrm{MS}_X = \mathrm{SS}_X / \mathrm{df}_X$
+  \State \Return $\mathrm{MS}_\ell \,/\, \mathrm{MS}_{\text{level below }\ell}$
+\EndFunction
+\Statex
+\State $F^\text{obs} \gets \textsc{Ratio}_\ell(\text{observed labels})$
+\If{$\Pi_\ell$ is enumerated exhaustively (author or work level)}
+  \State $\mathcal{F} \gets \{\textsc{Ratio}_\ell(\pi(\text{labels})) : \pi \in \Pi_\ell\}$
+\Else
+  \State draw $\pi_1,\dots,\pi_K$ at random in $\Pi_\ell$
+  \State $\mathcal{F} \gets \{\textsc{Ratio}_\ell(\pi_k(\text{labels}))\}_{k=1}^K$
+\EndIf
+\State $z \gets \bigl(F^\text{obs} - \operatorname{mean}(\mathcal{F})\bigr) / \operatorname{sd}(\mathcal{F})$
+\If{exhaustive}
+  \State $p \gets \#\{F \in \mathcal{F} : F \ge F^\text{obs}\} \,/\, |\mathcal{F}|$
+\Else
+  \State $p \gets \bigl(1 + \#\{F \in \mathcal{F} : F \ge F^\text{obs}\}\bigr) \,/\, (K+1)$
+\EndIf
+\State \Return $z,\, p$
+\end{algorithmic}
+\end{algorithm}
+ 
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llp{4.6cm}p{3.2cm}}
+\toprule
+Level & Ratio & Relabelling $\pi$ (exchangeable unit) & $|\Pi_\ell|$ \\
+\midrule
+author & $\mathrm{MS}_\text{author}/\mathrm{MS}_{\text{work}(a)}$
+       & whole works reassigned to authors (2 works per author)
+       & 15, exhaustive \\
+work   & $\mathrm{MS}_{\text{work}(a)}/\mathrm{MS}_{\text{wit}(t)}$
+       & whole witnesses reassigned between the works of one author
+       & $3\times3\times3 = 27$, exhaustive \\
+wit    & $\mathrm{MS}_{\text{wit}(t)}/\mathrm{MS}_\text{resid}$
+       & A/B labels swapped within each (work $\times$ passage) block
+       & $2^{15}$ $\implies$ $2000$ Monte Carlo draws \\
+\bottomrule
+\end{tabular}
+\caption{Admissible relabellings $\Pi_\ell$ for Algorithm~\ref{alg:permutation}.
+At the author level the 90 labelled assignments collapse onto 15 partitions,
+each reached 6 times; both give the same $p$.}
+\label{tab:units}
+\end{table}
+
+
+\subsection{Floors of the $p$-values and ceiling of $z$} \label{appdx:floors}
+ 
+This appendix derives the bounds stated in Section~\ref{subsec:floors}, using
+the relabellings $\Pi_\ell$ of Appendix~\ref{appdx:permutation}
+(Table~\ref{tab:units}).
+ 
+\paragraph{Why exhaustive enumeration creates a floor.}
+When $\Pi_\ell$ is enumerated exhaustively, it contains the true grouping
+itself, which gives $F^\pi = F^\text{obs}$. The count
+$\#\{F^\pi \ge F^\text{obs}\}$ is therefore at least 1, and
+$p \ge 1/|\Pi_\ell|$. This floor is reached exactly when the true grouping
+gives the largest $F$ of all. A stronger signal cannot push $p$ lower; it can
+only keep it at the floor.
+ 
+\paragraph{Author level: $1/15$.}
+Under the null hypothesis, any assignment of the six works to the three
+authors, two works per author, is as likely as the true one. There are
+$6!/(2!\,2!\,2!) = 90$ such labelled assignments. But $F_\text{author}$
+depends only on which works are grouped together, not on the name given to
+each group: permuting the three author names leaves $F$ unchanged. The 90
+assignments therefore collapse onto $90/3! = 15$ distinct partitions of the
+six works into three pairs, each reached 6 times. Enumerating the 90 or the 15
+gives the same $p$, a multiple of $1/15$, with floor $1/15 \approx 0.067$.
+ 
+\paragraph{Work level: $1/27$.}
+Whole witnesses are reassigned between the works of one author, with the
+number of witnesses per work held fixed. For Chrétien and for Wace, four
+witnesses go into two works of two witnesses each: $4!/(2!\,2!) = 6$
+assignments, i.e.\ 3 partitions once the two work names are ignored. For
+Gerbert, three witnesses go into the \textit{Violette} (two) and the
+\textit{Quatrième Continuation} (one): $3!/(2!\,1!) = 3$ assignments, all
+distinct because the two works have different sizes. Authors are permuted
+independently, which gives $3 \times 3 \times 3 = 27$ groupings and a floor of
+$1/27 \approx 0.037$.
+ 
+\paragraph{Witness level: no practical floor.}
+Swapping the A/B labels within each of the 15 (work $\times$ passage) blocks
+gives $2^{15} = 32\,768$ relabellings, too many to enumerate. They are sampled
+by Monte Carlo, with $p = (1 + \#\{F^\pi \ge F^\text{obs}\})/(K+1)$, whose
+floor $1/(K+1)$ is $0.0005$ for $K = 2000$.
+
+\section{Sensitivity to the distance metric} \label{appdx:metric}
+
+All results in Section~\ref{sec:results} use the quadratic Burrows Delta. We repeated
+the whole analysis under Hellinger distance,
+$D(\mathbf{x}_i, \mathbf{x}_j) = \lVert\sqrt{\mathbf{x}_i} -
+\sqrt{\mathbf{x}_j}\rVert_2 / \sqrt{2}$, with identical corpus, permutation
+schemes and readability criteria. Both embeddings are Euclidean, so both give a
+valid additive decomposition; they differ in how they weight the vocabulary.
+Delta $z$-standardises each $n$-gram column across the corpus, which gives rare
+$n$-grams a large relative weight; the $\sqrt{p}$ map of Hellinger does not.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=1\textwidth, trim=0 20 0 0, clip]{images/fig_z_levels_hellinger}\\
+\includegraphics[width=1\textwidth, trim=0 0 0 43, clip]{images/fig_p_levels_hellinger}
+\caption{The same analysis under Hellinger distance: permutation $z$-scores
+(top) and $p$-values (bottom) of the three ratios, at the witness (left), work
+(centre) and author (right) levels. Same reading conventions and readability
+criteria as Figure~\ref{fig:z-p}; compare directly against it. The witness and
+work panels are visibly the same shape as under quadratic Delta; the author
+panel is not --- \texttt{rhymes} is the only family that reaches the $1/15$
+floor here, and it does so at $n=2$ rather than $n=1$.}
+\label{fig:z-p-hellinger}
+\end{figure*}
+
+Figure~\ref{fig:z-p-hellinger} reproduces the analysis of
+Figure~\ref{fig:z-p} under this embedding.
+
+\paragraph{Witness level: stable.} The ordering of Section~\ref{sec:results} is
+preserved. \texttt{function words} remain the most displaced family
+($z = 2.54$ at $n=1$, $z = 2.98$ at $n=2$, $p \leq 0.004$), and \texttt{rhymes}
+and \texttt{ws} the least, indeed more so than under Delta ($z = -0.29$ and
+$-0.10$ in their best configurations). Mean $|z_\text{Delta} - z_\text{Hellinger}|$ per
+family is $0.16$--$0.37$ at the witness level and $0.06$--$0.16$ at the work
+level. The answer to the title question does not depend on the embedding.
+
+\paragraph{Author level: partly stable.} Mean $|\Delta z_\text{author}|$
+reaches $0.79$ for \texttt{function words} and $0.64$ for \texttt{rhymes} ---
+on values whose magnitude is barely above $1$. Under Delta three families reach
+the structural floor $p = 1/15$ (\texttt{rhymes} $z = 1.69$ at $n=1$,
+\texttt{lexicon} $z = 1.65$ at $n=1$, \texttt{ws\_dot} $z = 1.94$ at $n=18$);
+under Hellinger only \texttt{rhymes} does, at $n=2$ with $z = 1.53$, with
+\texttt{ws\_dot} next at $z = 1.41$, $p = 0.133$. What survives the change of
+embedding is therefore the presence of an authorial signal in the rhyme words,
+not the ranking of the families below it.
+
+% \paragraph{How to read this.} An ordering that changes with the choice of embedding is not a property of the corpus. We therefore report the author-level ranking of Section~\ref{sec:results} as descriptive, and would advise the same caution towards any author-level ranking obtained on a design of this size without a metric-sensitivity check --- the check costs one re-run. The witness level, by contrast, has a large permutation space and a properly estimated denominator, and behaves accordingly.
+
+
+% \section{Sensitivity to the unpaired blocks} \label{appdx:paired}
+
+% \begin{table}[t]
+% \centering\small
+% \begin{tabular}{llrrrr}
+% \toprule
+% & & \multicolumn{2}{c}{all 15 blocks} & \multicolumn{2}{c}{12 paired blocks} \\
+% \cmidrule(lr){3-4}\cmidrule(lr){5-6}
+% Feature & $n$ & $z_\text{wit}$ & $p$ & $z_\text{wit}$ & $p$ \\
+% \midrule
+% \texttt{rhymes}         & 1 & 1.34 & 0.083 & 0.65 & 0.266 \\
+% \texttt{lexicon}        & 1 & 1.82 & 0.070 & 0.44 & 0.332 \\
+% \texttt{lexicon}        & 2 & 1.60 & 0.089 & 0.10 & 0.466 \\
+% \texttt{ws}             & 2 & 1.60 & 0.124 & 0.81 & 0.198 \\
+% \texttt{ws}             & 1 & 1.10 & 0.138 & 2.03 & 0.032 \\
+% \texttt{ws\_dot}        & 2 & 1.85 & 0.070 & 1.38 & 0.102 \\
+% \texttt{ws\_dot}        & 1 & 1.94 & 0.012 & 1.83 & 0.034 \\
+% \texttt{function words} & 1 & 2.40 & 0.007 & 1.92 & 0.029 \\
+% \texttt{function words} & 2 & 2.80 & 0.002 & 2.70 & 0.010 \\
+% \bottomrule
+% \end{tabular}
+% \caption{Witness level on all fifteen blocks (33 fragments) against the twelve
+% whose two witnesses transcribe the same passage (27 fragments). Zone of fair
+% comparison, $n \leq 2$; \emph{low is robust}. \texttt{rhymes} at $n = 2$ is
+% omitted: it is not readable on the restricted corpus.}
+% \label{tab:witness-sensitivity}
+% \end{table}
+
+% Three of the fifteen (work $\times$ passage) blocks pair only nominally
+% (Section~\ref{subsec:corpus}): the two witnesses transcribe different passages, so
+% exchanging their labels moves a passage difference, which is large, instead of
+% a copying difference, which is small. We therefore recomputed the witness level
+% on the twelve that pair in fact. Table~\ref{tab:witness-sensitivity} puts the
+% two side by side.
+
+% The answer to the title question survives. \texttt{function words} at $n=2$ is
+% the most displaced representation under both analyses ($z = 2.80 \to 2.70$;
+% $p = 0.002 \to 0.010$) and $n=1$ stays close behind and significant
+% ($2.40 \to 1.92$; $p = 0.007 \to 0.029$); the two configurations that carry the claim
+% move by $0.10$ and $0.48$ standard deviations, less than the spacing that
+% separates them from the rest of the table. \texttt{ws\_dot} likewise stays on
+% the displaced side.
+
+% The fine ordering of the middle does not survive: \texttt{ws} at $n=1$ rises
+% from $z = 1.10$ ($p = 0.14$) to $2.03$ ($p = 0.03$) while \texttt{lexicon}
+% collapses towards zero, and the rank correlation between the two columns is
+% only $\rho = 0.34$. We attach no interpretation to the \texttt{ws} $n=1$
+% movement in particular --- with $d = 3$ that profile is little more than a
+% weak/strong ratio, and dropping six of thirty-three fragments moves it easily
+% --- but we record it, because only the extremes of this ranking are estimable
+% on a corpus of this size.
+
+\section{The culling sweep} \label{appdx:culling}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{images/fig_culling_witness}
+\caption{Witness level over $n$-gram size $\times$ culling. The vertical axis
+is the number $k$ of witnesses in which an $n$-gram must occur to be kept,
+$k = 1$ being no culling and the setting used throughout
+Section~\ref{sec:results}; with 11 witnesses these are the only 11 thresholds the
+corpus admits. Blank squares are unreadable configurations: saturated vocabulary, degenerate
+null, or a culling level that has emptied at least one fragment and so no
+longer describes the same corpus. Green is the favourable direction (here, low
+$z$).}
+\label{fig:culling}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{images/fig_culling_author}
+\caption{Author level over the same grid, same conventions; green is again the
+favourable direction (here, high $z$). The two figures must be read together:
+the configurations in which culling raises $z_\text{author}$ for \texttt{ws} and
+\texttt{ws\_dot} are exactly those in which Figure~\ref{fig:culling} shows
+$z_\text{wit}$ falling well below zero.}
+\label{fig:culling-author}
+\end{figure*}
+
+Culling --- discarding $n$-grams that occur in fewer than $k$ of the 11
+witnesses --- is the standard remedy for sparse feature spaces, and the natural
+objection to the narrow readable ranges of Section~\ref{subsec:floors}. We swept it
+jointly with $n$-gram size, at both the witness and the author level
+(Figures~\ref{fig:culling} and~\ref{fig:culling-author}).
+
+It does not rescue the lexical families. \texttt{lexicon} gains a single
+readable configuration ($n = 4$ at $k = 2$), \texttt{function words} reach $n = 4$ for
+$k \leq 3$, and \texttt{rhymes} stay confined to $n = 1$ and, at $k \leq 2$
+only, $n = 2$. The reason is structural: at large $n$ essentially every
+$n$-gram is rare, so a threshold high enough to raise profile overlap is also
+high enough to empty whole fragments of their vocabulary. Those fragments are
+dropped rather than renormalised --- a zero profile is not a distribution ---
+and the resulting configurations describe a smaller corpus than their neighbours, so we
+mark them unreadable. Of the 1045 configurations swept, 431 are left with no vocabulary
+at all and a further 79 lose at least one fragment.
+
+Where culling does move the prosodic families, it moves them into a regime we
+do not read as signal. Culled at $k \geq 2$, \texttt{ws} acquires
+$z_\text{author}$ up to $1.5$ at $n = 17$--$19$, and \texttt{ws\_dot} reaches
+its highest value anywhere in the study ($z_\text{author} = 2.21$ at $n = 17$,
+$k = 8$) --- but every one of those configurations has $z_\text{wit}$ between $-1.0$ and
+$-2.3$, that is, an A/B split markedly \emph{less} dispersed than the
+passage-matched null allows. After culling at that level the surviving
+vocabulary is the handful of long stress sequences shared by almost every
+witness, and both indices are describing that residue rather than the texts.
+Read at $k = 1$, where no such distortion applies, \texttt{ws\_dot} already
+reaches $z_\text{author} = 1.94$; we therefore report all main results without
+culling.
+
+\end{document}

@@ -1,0 +1,513 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{float}   % put this in the preamble
+\usepackage{subcaption}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Comparative Analysis of Family Structure in  Historical Social Networks}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Peter Qi Zhan}[
+  orcid=0009-0004-8575-529X
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[1]{Jasmin Bettstein}[
+  orcid=0009-0005-7896-2175
+]
+
+\author[1,2]{Tara L. Andrews}[
+  orcid=0000-0001-6930-3470
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Research Network Data Science, University of Vienna, Vienna, Austria}
+\affiliation{2}{Institute for History, University of Vienna, Vienna, Austria}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{prosopography, network analysis, family networks, source loss, network robustness, historical networks, social networks}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1726}
+\pageend{1745}
+\paperorder{87}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/1Dfmc44vYjMK}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Digital prosopographical databases turn fragmentary historical evidence into structured representations of persons and their relationships. When these data are analyzed as networks, the resulting structure not only reflects the historical relationships that can be reconstructed, but also the way documentary evidence is distributed across sources. This paper examines the robustness of family networks under simulated source loss. We compare seven prosopographical databases spanning different periods, regions, and source traditions; for five with usable source identifiers, we repeatedly remove source units at random and measure what survives at three levels: prosopa, family relationships, and reconstructed families, meaning the connected components of each network. Our results show that, although the loss of single relationships follows directly from how often relationships are attested, the pattern of family disappearance varies significantly according to the composition of source material.
+\end{abstract}
+
+\section{Introduction} 
+
+Prosopography is defined by Lawrence Stone as “the investigation of the common background characteristics of a group of actors in history by means of a collective study of their lives.”  \cite[46]{stone1971} He separates it into two scholarly traditions, the elitist and mass schools. While it has been more common to analyse the well recorded elites of historical societies, prosopography also lends itself to the study of common people. \cite[177]{jeffreys2008oxford} One way to extend prosopographical research beyond well-documented elites is through Social Network Analysis (SNA). \cite[249]{hammond2021from} SNA has been used to deepen understanding of the lives and connections of political powerholders, but can equally be applied to examine more sparsely connected prosopa within a network. Nonetheless, prosopography and SNA both have their limitations. Historical sources are inherently incomplete and cannot offer a complete or unbiased account of the past. Further, there is the possibility that sources have been altered or otherwise deviate from reality. \cite[242]{hammond2021from}
+
+Beyond the limitations of the sources themselves, the structure of a prosopography or a historical social network can also shape the outcome of subsequent research. Matthew Hammond warns: “Because the digital prosopography is such a powerful tool, historians must be very clear about the decisions they make in designing its structure: every decision bears reductionist implications.” \cite[242]{hammond2021from} This concern extends beyond database design: if the structure of a prosopography shapes what can be known, then the loss of its underlying sources may compound that bias further.
+
+Prior work has tested the robustness of centrality measures when network analysis is applied to historical and other forms of incomplete data. \cite{devaleriola2021,borgatti2006,costenbader2003} While they mostly focus on whether centrality measures remain reliable, we turn attention to how the loss of historical sources affects network structure. In this paper we examine seven prosopographical databases spanning different periods, regions, and source types; for the five in which source provenance is recorded, we simulate random removal of sources to examine the effect on the connections between individuals.
+
+To be able to compare across such different societies and source types, we restrict our analysis to family relations as each database itself defines them. Family relations are the only relation type recorded in all seven databases. In particular, we ask what happens to reconstructed families when sources are lost: whether they survive, break apart, or disappear entirely. Finally, we address the structure of the sources used by the databases to evaluate how much this is a factor in the observed differences.
+
+Throughout this paper we are careful to treat prosopographical networks as reconstructions rather than as representations of historical societies. Following Baillie, we call the conceptual representation of a person inside a prosopographical database a \textit{prosopon}. \cite[119]{baillie2021alternative} These \textit{prosopa} (pl.) are the nodes of our network; each edge records a family relationship expressed in the data. The resulting connected components are what we call reconstructed families: groups of prosopa linked to each other through recorded family ties. The term is operational and does not imply that a component corresponds to a historically recognised or complete family.
+
+\subsection{Research Questions}
+We have formulated three research questions:
+
+\begin{itemize}
+    \item \textit{RQ1}: How are reconstructed families distributed across prosopographical databases?
+    \item \textit{RQ2}: How does simulated source loss affect the disappearance and fragmentation of reconstructed families?
+    \item \textit{RQ3}: How does source structure, in particular source clustering and relationship redundancy, relate to robustness under simulated source loss?
+\end{itemize}
+
+As a secondary analysis we retain a comparison between sparsely connected prosopa (degree 1-2) and more connected prosopa (degree 3+), in order to test whether node-level sparsity behaves in the same way as family-level fragility.
+
+Section \ref{sec: related work} situates this study within the existing literature; Section \ref{sec: data} describes the databases; Section \ref{sec: method} describes the methodology; Section \ref{sec: results} presents the results and Section \ref{sec: discussion} discusses them. Our analysis shows that the loss of individual family connections follows from how often they are attested in more than one source. Reconstructed families, however, do not simply follow from this: in some databases large families vanish as a whole, in others they survive but break into pieces. This difference tracks the source structure of each database rather than its historical period. 
+
+\section{Related Work}
+\label{sec: related work}
+Three bodies of work are directly relevant to this study: the development of structured digital prosopography, the application of SNA to fragmentary historical data, and prior robustness testing of network metrics.
+
+\subsection{Digital Prosopography and the Factoid Model}
+Digital prosopography fundamentally changed how biographical information is structured, shifting from narrative articles about individuals to relational databases. \cite[140]{hammond2021from}  With this change the factoid model, described by Bradley and Short, \cite{bradley2005texts}  became a popular way of structuring prosopographical databases. 
+A \textit{factoid} is a structured assertion that records a claim about a person and links it directly to the source that attests it. \cite[pp. 8ff]{bradley2005texts}  This is a source-driven model, in the sense that it links information about a person to a source, which makes it possible for factoids about the same person to contradict each other. This source-driven approach is one of the biggest strengths of the model, since it allows for great flexibility when working with different kinds of source materials. \cite[89]{pasin2015factoid}\cite[244]{hammond2021from} Whether the sources are  chronicles, charters, lead seals or other document types entirely, the resulting data is structured in the same way. The link to the source is also why factoid prosopographies lend themselves to our source-loss simulation. 
+
+\subsection{SNA on Fragmentary Historical Data}
+However, applying SNA to prosopographical data comes with methodological challenges, as historical sources are fragmentary and the resulting networks are necessarily incomplete. 
+Düring examined how reliably common centrality measures identify influential actors in fragmentary historical networks by comparing centrality rankings with historically identified influential actors across six case studies. \cite[pp. 85ff]{duering2016}  He found that centrality measures only moderately reflected historical influence and suggested that network measures should be interpreted alongside qualitative historical analyses rather than on their own. \cite[99]{duering2016}
+
+\subsection{Robustness of Network Metrics}
+Previous work has specifically tested whether centrality measures remain stable when network data is incomplete or contains errors. Costenbader and Valente found that missing data affects centrality differently (in-degree and eigenvector remain robust, while betweenness is less stable), by testing eleven metrics on sociometric networks with bootstrap sampling. \cite[pp. 291ff]{costenbader2003}  Following this work, Borgatti et al. explored robustness of centrality measures in the face of error by subtracting and adding nodes and edges. They found that the errors affected centrality scores similarly with edge-errors being a bit more impactful. However, it should be noted that the experiments in this study were made on random networks with random errors. \cite[pp. 134ff]{borgatti2006}
+
+De Valeriola adapts robustness testing specifically to historical social networks. He addresses the fact that, while randomly removing nodes and edges is a common procedure to test network metrics, this is not suitable for historical networks. Aside from their inherent incompleteness, these networks are built from a collection of historical sources, each of which provides a cluster of information to the network. \cite[100]{devaleriola2021}  Therefore, de Valeriola instead removes whole source-elements rather than nodes and edges, in order to simulate the loss of a source document while retaining the randomness of the source-removal process. This is important, since a deterministic choice of data loss would not produce meaningful results about the robustness of centrality metrics. \cite[101]{devaleriola2021}  He concludes that centrality is sufficiently stable to be used in the context of historical SNA, but notes that robustness varies by centrality measure and by network. \cite[120]{devaleriola2021} 
+
+These studies focus on the robustness of metrics computed on the network. They do not ask what happens to the reconstructed structures themselves---that is, under what conditions the component networks of a prosopography survive source loss intact, fragment into several pieces, or disappear altogether. In this paper we address that gap, and we ask whether the underlying source structures of the databases explain the differences we find.
+
+\section{Data}
+\label{sec: data}
+We study seven prosopographical databases that record family relationships between historical persons. They were chosen to span very different periods, regions, and source types, so that any consistent pattern is unlikely to be an artefact of a single dataset.
+
+\textit{\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{p{4cm}p{3cm}p{3cm}p{3cm}}
+        \toprule
+        \textbf{Database} & \textbf{Period} & \textbf{Region} & \textbf{Source type} \\
+        \midrule
+        Prosobab: Prosopography of Babylonia & \textasciitilde620-330 BCE & Babylonia & Cuneiform tablets \\ 
+        DPRR: Digital Prosopography of the Roman Republic & \textasciitilde509-31 BCE & Roman Republic & Narrative texts \\
+        PASE: Prosopography of Anglo-Saxon England & \textasciitilde597 -1100 CE & Anglo-Saxon England & Narrative texts, chronicles, charters etc. \\ 
+        PBW: Prosopography of the Byzantine World & 1025-1180 CE & Byzantine Empire & Lead seals, narrative texts, letters, legal documents etc. \\
+        PoMS: People of Medieval Scotland & 1093-1314 CE & Scotland & Charters \\
+        ÖBL: Österreichisches Biographisches Lexikon & \textasciitilde1815-1950 CE & Austria & Unspecified \\
+        PMB: Personen der Moderne Basis & \textasciitilde1850-1950 CE & Vienna / Austria & Unspecified \\
+        \bottomrule
+    \end{tabular}
+    \caption{Databases}
+    \label{tab:databases}
+\end{table}}
+
+Each database is accessed through its own interface and data model, so the raw exports differ substantially in structure. Section~\ref{sec: method} describes how each was processed into a common format. All data and processing code are available in the accompanying notebooks.
+
+\subsection{Prosopography of Babylonia (Prosobab)}
+Prosobab is a prosopography of Babylonia between 620 and 330 BCE. It draws from the cuneiform text corpus of this period, primarily legal documents, describing transactions between individuals. \cite{ProsobabWelcome}  The collected data is split into two types: evidentiary and conclusional data. For evidentiary data, attestations are collected directly from the cuneiform tablets. In a second step it must be decided which attestations refer to the same historical person. Since this requires interpretation, it is classified as conclusional data. \cite{ProsobabGuide}  The cuneiform tablets come from archives that have been either excavated or reconstructed. While the Prosobab database does not include digitized texts of the tablets, it structurally retains the archival connections of the texts, which is an important factor when deducing conclusional data. \cite{waerzeggers2021digital} 
+
+The surviving archives predominately originate from urban elites such as merchant families and temple institutions, while archives from other groups of society are rarer. \cite[208]{waerzeggers2014social}\cite[158]{waerzeggers2003babylonian} Although a single tablet can record several people at once, it attests on average only two family ties, so Prosobab’s source structure resembles that of PoMS, where one charter typically produces one to three edges.
+
+\subsection{Digital Prosopography of the Roman Republic (DPRR)}
+The DPRR is a searchable database of known elite citizens of the Roman Republic that contains information about their careers and office holdings as well as personal status and family relationships. \cite{DPRRabout} It covers the period from 509 to 31 BCE. DPRR is not strictly a factoid database, as it draws upon existing prosopographical work rather than directly on primary sources. All assertions that are made come from secondary sources, written from the 19th to the 21st century, with T. R. S. Broughton’s study of office holders being one of the main sources. Nevertheless, if primary sources are available, they are referenced next to the secondary sources. \cite{DPRRabout} While DPRR does not follow the factoid model, it still represents highly structured data with a relational database at its core. \cite[pp. 2ff]{bradley2020prosopography} The model is based on the four entities \textit{Person}, \textit{PostAssertion}, \textit{StatusAssertion} and \textit{RelationshipAssertion}, each linked to the others and to a \textit{SecondarySource} assertion. \cite{DprrTechnical}
+
+Since DPRR is based on earlier prosopographical scholarship, it inherits many of the selection criteria of these works. Its principal sources focus on magistrates, senators, priests and members of aristocratic families and therefore document the political elite of the Roman Republic. Although DPRR incorporates known aristocratic women omitted from some earlier prosopographies, women and non-elite individuals remain comparatively underrepresented. \cite[272]{flower2026Brills} This selectivity is the reason we group DPRR under a separate collection strategy in Section \ref{subsec:resultrq3}.
+
+\subsection{Prosopography of Anglo-Saxon England (PASE)}
+The PASE database draws on all available written sources from the late sixth to the late eleventh century in Anglo-Saxon England. \cite[1]{burghart2004Introduction}  The project was built in 3 stages: PASE 1 (sources written from 597 to 1042), PASE 2 (sources written from 1042 to 1100, including the Domesday Book) and PASE Domesday, where the data from the first two stages has been enhanced and a separate database with only the Domesday Book-data was made available. \cite{PASEresearch}
+
+The sources are very diverse, ranging from chronicles, charters and the Domesday Book to inscriptions, coins and other records. Like PBW and PoMS, PASE uses the factoid model, \cite{PASEresearch} ensuring that all assertions are linked to both persons and sources. However, due to many anonymous individuals and surnames not being widely used in this period, there is the risk of separate factoids describing the same person. The surname challenge has been addressed by supplementing the names with numbers, while the number of anonymous individuals is a more complex issue. The database aims to be as inclusive as possible, containing data about individuals whether they are explicitly named or not. Alex Burghart argues that medieval authors may have deliberately chosen to leave out names and that not having an explicit name is not a big problem if the individual is documented otherwise. \cite[2]{burghart2004Introduction}
+
+Nonetheless, the PASE data is not safe from elite or gender bias. While clergy is very well documented, there are few records of peasants or women. The Domesday Book helps in that aspect, since it also documents lesser landholders and peasants, but they are overall still underrepresented. \cite{PASEresearch}
+
+\subsection{Prosopography of the Byzantine World (PBW)} 
+PBW is a prosopographical reading of available sources for the Byzantine Empire and its spheres of influence from 1025 to 1180 CE. The database draws on source texts of a variety of genres, which have been structured into factoids. \cite{PBWprojecthistory} PBW also makes heavy use of lead seals, which are the only remaining trace of thousands of documents that have not survived, and which bear inscriptions identifying the senders. More than half of the recorded names in PBW come from such seals, which is why there is a separate seals module in the PBW sources-section. \cite{PBWfaq}\cite[17]{jeffreys2009seals}
+
+Like any prosopography, PBW cannot be representative of Byzantine society as a whole, because of the elite bias inherent to the sources. The most frequent occupations of recorded individuals belong to clergy, with monks being the largest group (1157 prosopa). Among the dignities and offices attested in the surviving sources, military and administrative titles such as Protospatharios (682 prosopa) and Patrikios (462 prosopa) are the most common, reflecting that the database heavily documents military and court elite alongside the clergy. \cite{PBWsearch} This bias is also made clear on the project site: “PBW must always be examined for what it contains. It should never be assumed that what it does not contain does not exist.” \cite{PBWfaq}
+
+\subsection{People of Medieval Scotland (PoMS)}
+PoMS is a database of all known people of Scotland between 1093 and 1314 CE. It draws on over 8600 documents, namely charters and related sources.  Information from these charters was extracted and turned into factoids of the types \textit{Transactions}, \textit{Possessions}, \textit{Titles/Occupations} and \textit{Relationships}. Narrative sources such as chronicles and saints’ Lives were deliberately excluded to keep the database structure consistent, as these sources share few common characteristics with charters. \cite[243--244]{hammond2021from}
+
+Since charters mainly record landowners, nobles, clergy and witnesses, they can only provide a partial view of medieval Scottish society. Women appear far less frequently than men and are most often documented when they belonged to elite families, while non-elite prosopa are only sporadically visible. \cite{PoMSsearch} If they are mentioned at all, they appear as witnesses. Property transfers were often contested in this period, making witnesses to a charter socially and legally important. \cite[8]{hammond2016use}  Since witnesses were routinely required, there are many individuals who appear only once and are connected to the network through a single relationship.
+
+\subsection{Österreichisches Biografisches Lexikon (ÖBL)}
+The ÖBL is a biographical lexicon of notable individuals that were born, lived or worked in the Austro-Hungarian Habsburg Monarchy or later in the first and second Austrian republic, and who died between 1815 and 1950. \cite{OeblHome}  The lexicon is originally based on documentation stored in card-index boxes and consists of articles about individual persons. It started as a print lexicon in the 1950s and was extended over the years with some of the later issues being only available online. The online version contains changes and corrections and includes individuals that lived until 2010. \cite{OeawOebl}  Narrative text needed to be structured and stored in some kind of data model for the digitization of the project. After a first digitized version in XML-Format, the APIS web application was built, drawing inspiration from ontologies like Wikidata and the Factoid model. \cite[pp. 34ff]{schlogl2020apis} However, for APIS a new, relations-based data model was developed, consisting of entities (person, place, institution, event, works), relations, vocabularies, annotations and full texts. \cite[36]{schlogl2020apis}  The prose text was annotated using NLP tools as well as being manually edited. \cite[38]{schlogl2020apis} The prosopa recorded in the lexicon are chosen based on their notable career and lives, however the editors accentuate the importance of featuring individuals who are not widely known. \cite{OeawOebl} 
+
+\subsection{Personen der Moderne Basis (PMB)}
+PMB is a webservice that collects information about people, works, institutions, places and events connected to Viennese Modernism. \cite{PMBabout} It provides information about these entities and connects them to each other. It acts as a biographical database and places special emphasis on relationships. Three important Viennese writers of the time, Hermann Bahr, Arthur Schnitzler and Karl Kraus form the basis for the database. \cite{OeawPMB} Sources are mainly pieces of writing from and about them, such as Arthur Schnitzler’s diaries. As with ÖBL, the data can be accessed through the APIS interface. Since PMB is mainly focused on cultural and intellectual circles, it is elite-focused, but in a different way than the other databases. Like ÖBL, PMB does not expose source identifiers per relation in the available export and is therefore included only in the descriptive analysis (RQ1).
+
+\section{Methodology} \label{sec: method}
+Our goal is to measure how robust prosopographical reconstructions of families are when sources are lost. The methodology has four stages:
+
+\begin{enumerate}
+    \item \textbf{Dataset construction:} extract a common person-to-person family relation table from each of the seven databases.
+    \item \textbf{Network construction and description (RQ1):} build an undirected family network per database, describe its degree distribution and the size distribution of its reconstructed families.
+    \item \textbf{Source-level removal simulation (RQ2):} repeatedly remove a share of source documents at random, rebuild the network, and measure what survives at three levels: relationships, prosopa, and reconstructed families.
+    \item \textbf{Source structure analysis (RQ3):} characterise each database by how its sources map onto relationships, and relate this to the simulation results.
+\end{enumerate}
+
+A guiding methodological principle, following \textcite[100--101]{devaleriola2021}, is that the unit of data loss in historical networks is the \textit{source document}, not the individual edge. This principle also governs how we defined source units: whenever a database's own source label does not correspond to a discrete historical document, the label was split so that it does.
+
+
+\subsection{Dataset Construction}
+Because the databases used slightly different data models, each required its own extraction procedure. We use family relations as each database defines them, which includes affinal ties, in-law ties, step-relations and adoption where these are recorded. This makes the reconstructed families comparable as reconstructions, which is the object of study here.
+
+
+\subsubsection{Prosopography of Babylonia (Prosobab)}
+Prosobab records relationships attested on individual cuneiform tablets. The relations file lists each family tie together with the ``tabletID'' of the physical tablet that attests it. A tablet is a discrete physical object, which makes it a natural unit of source loss. \cite{jauhiainen2025} Thus, unlike certain of the following cases, Prosobab needed no adjustment of the source unit. We removed rows with unknown or placeholder identifiers and duplicates. Prosobab has no ``family'' flag, so the relation labels were selected by hand: lineage, sibling and extended-kin labels were kept alongside marriage, in-law and adoption labels, while labels naming a social, legal or economic role were dropped.
+
+\subsubsection{Digital Prosopography of the Roman Republic (DPRR)}
+DPRR is published as RDF. Its ontology defines ``RelationshipAssertion'' as an assertion about a familial relationship between two people, so every member of that class is already a family relation and no further filtering was applied. Each assertion carries modern scholarly references as well as an ancient source citation in the ``hasExtraInfo'' field of the relationship reference (e.g. ``Plut. Sulla 35.4''). We use this ancient citation as the source unit. The citation usually ends in a chapter or line number, so in order to isolate the source document we truncate the citation at the first digit (``Plut. Sulla 35.4'' becomes ``Plut. Sulla'') and use the resulting string as the source unit. Rows without a source citation were dropped.
+
+\subsubsection{Prosopography of Anglo-Saxon England (PASE)}
+The data from PASE was collected selectively, using the API underlying the website, to include all relationship factoids with one of the pre-defined types \textit{consanguineal kinship}, \textit{affinal kinship} and \textit{semi-kinship}. For each factoid, the primary prosopon, the related prosopon or prosopa, the typed relationship, the source unit, and the page or line reference for the source were retained. Rows with missing values were dropped. Our examination suggested that the source units in PASE corresponded to discrete texts or documents, and so we retained them as given. 
+
+\subsubsection{Prosopography of the Byzantine World (PBW)}
+PBW is a factoid database \cite[88--89]{pasin2015factoid} expressed in MySQL, with a dump of the database publicly available through Github. The data was extracted with one row per ``kinship'' assertion, including the prosopa involved, the relationship type, and two source-identifying columns: ``Source'' (the identifier of the historical work) and ``reference'' (the location within that work). We removed assertions whose source was recorded as ``Various sources (see main entry)'', because these do not identify a discrete textual work. PBW required two adjustments to the source unit. First, several of its source labels name a modern edition rather than a historical document, ``Docheiariou'', for example, refers to the \textit{Actes du Docheiariou}, \cite{docheiariou1984} a compilation of legal documents from the monastery's archive. Treating the whole edition as one source would simulate the loss of hundreds of independent documents at once. We therefore split all such editions into blocks of roughly five pages, using the page number in the reference. Second, the label ``Psellos'' covers many separate works as well. For most texts the first word of the reference identifies the work (e.g. the source ``Psellos'' with the reference ``Eirene 159'' becomes the source ``Psellos: Eirene''). The letters are split on the letter number instead, keeping the editor's name in the key, as the same letter appears in different editions, we have no rule for matching them up, and a cursory examination suggested that only one version of any given letter was used as a factoid source. Seals are treated as unique ``documents''. All the remaining works are keyed simply on the ``Source'' column. Because the relevant factoids were labeled by the editors as ``kinship'', we retained them without filtering, even in cases (e.g. ``spiritual brother'') which would not be considered familial relationships in modern Western society.
+
+\subsubsection{People of Medieval Scotland (PoMS)}
+PoMS is published as RDF using a factoid ontology. We parsed the RDF graph and selected the relationship factoids whose relationship type carries the description ``Familial relationship'', so no manual label selection was needed. Each factoid was expanded into pairwise prosopon--prosopon edges, with the relationship type and the source attached via ``hasSource''. The source unit is the PoMS source record i.e. the individual charter or document.
+
+\subsubsection{ÖBL and PMB (APIS-based databases)}
+Both these prosopographies served through the ACDH-CH APIS API, which exposes typed person-to-person relations. We queried the ``relations/personperson'' endpoint, first retrieved all distinct relation labels and then selecting the family one by hand, since neither database flags them. The two databases use overlapping but distinct label vocabularies, so each was filtered with its own keyword set. These two databases \textit{do not expose a usable source identifier per relation}, so they are included in the descriptive analysis (RQ1) but excluded from the simulation (RQ2–RQ3). 
+
+\subsection{Network Construction and Levels of Analysis (RQ1)} 
+For each database we build an undirected, unweighted graph $G=(V,E)$ in which vertices are prosopa and an undirected edge connects two prosopa if at least one family relation is recorded between them. Self-loops and duplicate edges are removed. 
+\smallskip 
+
+We then distinguish two terms that are easy to confuse:
+
+\begin{itemize}
+    \item \textbf{Family Network}: the whole family graph of one database, for example all 3526 prosopa of PBW and the family relations between them.
+    \item \textbf{Reconstructed family}: one connected component inside that graph, that is, a group of prosopa all linked through family relations.
+\end{itemize}
+
+Each database therefore has one family network, which falls apart into many reconstructed families (cf. Figure \ref{fig:schematic}). After source loss, a reconstructed family can end up in one of three states: \textit{intact} (it survives as one connected group, possibly with fewer prosopa), \textit{fragmented} (it survives but splits into two or more disconnected pieces), or \textit{disappeared} (none of its prosopa remain).
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/img1.png}
+    \caption{Schematic ``before / after source loss'' illustration of a family network with three components.}
+    \label{fig:schematic}
+\end{figure}
+
+\subsection{Source-Level Removal Simulation (RQ2)}\label{subsec:methodrq2}
+To measure robustness to source loss, we simulate the disappearance of sources and observe the effect on the network. In a factoid-based prosopography an edge is attested by one or more sources; as a source is lost, the cluster of edges it carries is lost if the same edges are not attested elsewhere. Because we cannot know which sources were historically lost, we remove them at random and average over many runs. This is a Monte Carlo approach, \cite{metropolis1949} mirroring the way \textcite[100--101]{devaleriola2021} treats the unknown survival of medieval documents.
+
+Let $S$ be the set of source documents underlying a network $G$, where each source $s \in S$ contributes a cluster of edges $E_s$.
+The degree classes and the set of reconstructed families are fixed on the original graph, so that after removal we can always ask what became of the structures we started with. For a removal share $p \in \{0.05, 0.10, 0.20, 0.40\}$ we:
+
+\begin{enumerate}
+    \item Draw a random subset $S_{\mathrm{remove}} \subseteq S$ of size $p\lvert S \rvert$, uniformly and without replacement.
+    \item Delete all rows whose source is in $S_{\mathrm{remove}}$.
+    \item Rebuild the network from the surviving rows. An edge survives if at least one of its attesting sources survives.
+    \item Record four families of measures:
+    \begin{itemize}
+        \item \textbf{Relationship surviva}l: the share of original edges still present.
+        \item \textbf{Prosopon survival}: the share of originally sparsely connected and of originally more connected prosopa still present, and the gap between them.
+        \item \textbf{Family disappearance}: the share of small (< 5 prosopa) and of large ($\ge$ 5 prosopa) reconstructed families in which no prosopon remains.
+        \item \textbf{Family fragmentation}: among large reconstructed families, the share that survive but split into two or more components.
+    \end{itemize}
+\end{enumerate}
+
+We choose a size threshold of five to represent ``large'' families. The mode component size is two in every database. Families of two or three prosopa cannot fragment and a family of four can only split into two pairs; five is the smallest size at which fragmentation can take more than one form. The threshold is a reporting choice rather than a statistical one; families of this size make up the upper 5-9\% of components in every database. Small families are measured for disappearance only, while large families are measured for both disappearance and fragmentation.
+
+We repeat each removal share $N=1000$ times, reporting the average and the standard deviation.
+
+\subsection{Source Structure Measures (RQ3)}
+To explain why databases might differ, we characterise each by two properties of its source-to-edge mapping:
+
+\begin{itemize}
+    \item \textit{Clustering:} the average number of unique edges contributed by one source (edges per source). High values mean a single lost source potentially removes many relationships at once.
+    \item \textit{Redundancy:} the share of edges attested by exactly one source (single-source edges). High values mean most relationships have no backup attestation and vanish with their single source.
+\end{itemize}
+
+Both measures are computed on a deduplicated edge-source table, with one row per undirected edge and source. This is important because several databases store each relation twice, once in each direction.
+
+\section{Results}
+\label{sec: results}
+
+\subsection{Reconstructed Family Structure (RQ1)}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lrrrp{0.8cm}p{0.8cm}p{1.5cm}p{0.8cm}p{1.8cm}}
+        \toprule
+        \textbf{Database} & \textbf{Nodes} & \textbf{Edges} & \textbf{Density} &
+        \textbf{Med. deg.} & \textbf{Mode deg.} & \textbf{Mean deg.} & \textbf{Max deg.} & \textbf{Components} \\
+        \midrule
+        Prosobab & 1807 & 1520 & 0.000932 & 1.0 & 1 & 1.682346 & 19 & 635 \\
+        DPRR & 1156 & 1238 & 0.001854 & 1.0 & 1 & 2.141869 & 17 & 203 \\
+        PASE & 1223 & 1333 & 0.001784 & 1.0 & 1 & 2.179886 & 37 & 269 \\
+        PBW & 3526 & 3224 & 0.000519 & 1.0 & 1 & 1.828701 & 75 & 964 \\
+        PoMS & 7431 & 5522 & 0.000200 & 1.0 & 1 & 1.486206 & 55 & 2453 \\
+        ÖBL & 1558 & 1168 & 0.000963 & 1.0 & 1 & 1.499358 & 12 & 469 \\
+        PMB & 2691 & 2914 & 0.000805 & 1.0 & 1 & 2.165738 & 34 & 720 \\	 	 	 	 	
+        \bottomrule
+    \end{tabular}
+    \caption{Basic properties of the seven family networks}
+    \label{tab:networkstats}
+\end{table}
+
+Across all prosopographies the family networks are sparse and dominated by very small local structures. The median and the mode degree is 1 in every database, so the typical prosopon is related to exactly one other prosopon. The number of connected components is fairly large, ranging from 203 in DPRR to 2453 in PoMS. Differences in mean and maximum degree indicate variation in the sizes of families that can be represented: DPRR, PASE and PMB have the highest mean degrees, PoMS and ÖBL are the most sparsely connected, and PBW contains the single most connected prosopon.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lrrrrr}
+        \toprule
+        \textbf{Database} & \textbf{Components} & \textbf{Mode Size} & \textbf{Share size 2--4} & \textbf{Share size $\geq$ 5} & \textbf{Largest} \\
+        \midrule
+        PBW & 964 & 2 & 0.910788 & 0.089212 & 766 \\
+        PoMS & 2453 & 2 & 0.931105 & 0.068895 & 948 \\
+        DPRR & 203 & 2 & 0.921182 & 0.078818 & 610 \\
+        PASE & 269 & 2 & 0.947955 & 0.052045 & 540 \\
+        Prosobab & 635 & 2 & 0.921260 & 0.078740 & 73 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Distribution of reconstructed family sizes}
+    \label{tab:family-size}
+\end{table}
+
+Most reconstructed families are small. The mode size is two prosopa everywhere and more than nine out of ten components have four prosopa or fewer, so most are structurally incapable of fragmenting. At the same time every database contains one very large component, from 73 prosopa in Prosobab to 948 in PoMS. The answer to RQ1 is therefore that all our prosopographies reconstruct a large number of very small families alongside a small number of very large ones.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/img2.png}
+    \caption{Stacked distribution of component sizes per database.}
+    \label{fig:componentsizes}
+\end{figure}
+
+\subsection{Source Structure}\label{subsec:srcstruct}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Database} & \textbf{Sources} & \textbf{Unique edges} & \textbf{Edges per source} & \textbf{Single-source edges} \\
+        \midrule
+        Prosobab & 1063 & 1520 & 1.967043 & 0.828289 \\
+        DPRR & 352 & 1238 & 4.338068 & 0.774637 \\
+        PASE & 74 & 1333 & 25.067568 & 0.786947 \\
+        PBW & 349 & 3224 & 11.805158 & 0.866005 \\
+        PoMS & 4774 & 5522 & 2.626309 & 0.699203 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Source structure of the five sourced databases}
+    \label{tab:source-structure}
+\end{table}
+
+The five databases in which sources are recorded occupy very different positions in this space. PASE and PBW are strongly clustered: a small number of sources carries a large number of relationships. PoMS and Prosobab sit at the opposite end, with thousands of source units each carrying two or three relationships. Redundancy is low everywhere: between 70\% and 87\% of relationships rest on a single source, with PoMS the most cross-attested and PBW the least.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrr}
+\hline
+Database & 1 source & 2 sources & 3 sources & 4+ sources \\
+\hline
+Prosobab & 82.8 & 9.9  & 4.1 & 3.2  \\
+DPRR     & 77.5 & 21.8 & 0.6 & 0.1  \\
+PASE     & 78.7 & 12.3 & 4.7 & 4.4  \\
+PBW      & 86.6 & 8.0  & 2.3 & 3.1  \\
+PoMS     & 69.9 & 14.7 & 5.3 & 10.2 \\
+\hline
+\end{tabular}
+\caption{Share of family ties (\%) by number of attesting sources.}
+\end{table}
+
+\subsection{What Survives Source Loss (RQ2)}
+
+The simulation is reported at three levels of increasing structure: relationships, prosopa, and reconstructed families.
+
+\subsubsection{Relationships}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[t]{0.55\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/img3.png}
+        \caption{Family-tie survival as a function of the share of sources removed}
+        \label{fig:relationships-plot}
+    \end{subfigure}
+    
+    \vspace{1em}
+    
+    \begin{subfigure}[t]{0.4\linewidth}
+        \centering
+        \small
+        \begin{tabular}{lrr}
+            \toprule
+            \textbf{Database} & \textbf{Mean edge survival} & \textbf{Std. dev.} \\
+            \midrule
+            Prosobab & 65.0 & 2.6 \\
+            DPRR     & 65.4 & 3.6 \\
+            PASE     & 66.6 & 9.1 \\
+            PBW      & 64.0 & 7.4 \\
+            PoMS     & 69.3 & 1.0 \\
+            \bottomrule
+        \end{tabular}
+        \caption{Family tie survival mean and standard deviation at 40\% source lost}
+        \label{fig:relationships-table}
+    \end{subfigure}
+    \caption{Family-tie survival across five prosopographical databases}
+    \label{fig:relationships}
+\end{figure}
+
+Family ties decrease at almost exactly the same rate across databases, despite the differences in social structure, chronological coverage, source type and inclusion criteria. This is expected: an edge attested by $k$ sources survives random removal of a share $p$ of sources with probability of about $1 - p^{k}$ and weighting this by the distribution of attestations per edge (Table~5) reproduces the simulated survival within 0.5 percentage points in every database. We therefore treat edge survival as a check of the simulation rather than as a finding; the differences between databases only appear at the family level.
+At the level of prosopa, measured as described in Section \ref{subsec:methodrq2}, 62--69\% of sparsely connected prosopa (degree 1--2 in the original network) survive 40\% source removal, against 78--92\% of more connected prosopa (degree 3+). Better-connected prosopa are more likely to be attested in several sources and therefore more likely to retain at least one of them.
+
+\subsubsection{Reconstructed Families}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/img4.png}
+    \caption{Disappearance of small and large reconstructed families under source loss}
+    \label{fig:families}
+\end{figure}
+
+Small families disappear at a similar rate everywhere, between 32±1\%(PoMS) and 39±9\% (PBW) or 37±11\% (PASE) at 40\% removal, which closely tracks the rate at which relationships are lost. This follows, in that a family of two prosopa rests on a single relationship and survives only as long as the single relationship does.
+
+Large families are where the databases separate. At 40\% removal the disappearance rate ranges from 6±2\% (PoMS) to 30±11\% (PBW), a spread of roughly 22 percentage points, and the fragmentation rate runs in the opposite direction, from 4±2\% (PBW) to 26±9\% (DPRR). In PBW and PASE large families tend to be lost wholesale; in PoMS and DPRR they tend rather to survive in some form but break apart.
+
+\subsection{Source Structure and the Mode of Loss (RQ3)}\label{subsec:resultrq3}
+The relationship level showed that the five databases are comparable. The family level showed that they nevertheless behave very differently. RQ3 asks what accounts for that difference. Two properties of the source-to-edge mapping are candidates, both measured in Section \ref{subsec:srcstruct}, and both follow from how each project collected its material.
+
+Complete collection from a mixed source base (PBW, PASE) produced a source-to-edge mapping in which a few large narrative sources carried many relationships. By contrast, selective inclusion criteria in DPRR yielded many short citations, each carrying few relationships, while relative uniformity of source type in PoMS and Prosobab produced many small documents of uniform size.
+
+\begin{table}[H]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{l r r r}
+        \toprule
+        \textbf{Database} & \textbf{Sm. fam. gone} &  \textbf{Large fam. gone} & \textbf{Large fam. fragmented} \\
+        \midrule
+        Prosobab & 36±2\% & 10±4\% & 12±3\% \\
+        DPRR & 33±5\% & 8±6\% & 26±9\% \\
+        PASE & 37±11\% & 19±12\% & 7.1±0.4\% \\
+        PBW & 39±9\% & 30±11\% & 4±2\% \\
+        PoMS & 32±1\% & 6±2\% & 15±2\% \\
+        \bottomrule
+    \end{tabular}
+    \caption{Robustness outcomes at 40\% source removal}
+    \label{tab:robustness-outcomes}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/img5.png}
+    \caption{Two-panel scatter. Left: large families disappeared vs. fragmented at 40\% removal, with the diagonal marking equal rates. Right: edges per source against family disappearance/fragmentation.}
+    \label{fig:two_panel_scatter}
+\end{figure}
+
+The databases separate cleanly along the diagonal. PBW and PASE, the two projects aiming at complete collection from a mixed source base, sit below the line: their large families disappear more often than they fragment. DPRR and PoMS sit above it: their large families almost never vanish outright but fragment readily. Prosobab sits close to the diagonal.
+
+This can be attributed to the pattern of information clustering in the sources. Where one source carries many relationships, as is frequently the case in PASE and PBW, a large family is often held together by a single narrative text, and losing that text removes the family entirely. Moreover, the standard deviation in loss of families is notably higher for these two databases, reflecting the differing outcomes that hinge on exactly which sources are lost. Where sources are small and numerous, as in PoMS and Prosobab, a large family is assembled from many independent documents, so losing some of them cuts the family into pieces without erasing it. DPRR behaves like the single-source group on this measure despite its different collection strategy, which is likely attributable to the less-than-complete utilisation of primary sources in the database.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/img6.png}
+    \caption{Fragmentation of large reconstructed families (size ≥ 5) as a function of the share of sources removed}
+    \label{fig:fragmentation_large}
+\end{figure}
+
+Large reconstructed families do not appear to be equally fragile across databases. When source evidence is concentrated in a few documents, loss of those documents tends to erase families outright, whereas when evidence is spread across many smaller sources, the same loss more often breaks families into smaller components.
+
+The factoid model is not a neutral container for historical facts; it is shaped by the documentary units it draws from. In our analysis the key factor is not merely whether a family can be reconstructed, but whether it is supported by many small sources or by a handful of large narrative ones, so the same “family” can look robust or fragile depending on source distribution. This analysis illustrates the extent to which prosopographical networks reflect the architecture of the source corpus upon which they are based; the robustness of any of these networks therefore hinges on how evidence is authored, selected, and distributed across documents.
+
+\section{Discussion}
+\label{sec: discussion}
+
+Prior robustness work has asked whether SNA metrics are stable under source loss. This paper shows that source structure could also influence the mode of loss: the extent to which components surface, or connect to each other, depends heavily on the types of source used for the reconstruction.
+
+While we chose family relationships because of their overarching presence across all the databases, we must acknowledge that family cannot be uniformly defined across the different time periods and societies. Similarly, the source unit definitions are not identical across the databases and also vary considerably in number which introduces an additional constraint on direct cross-database comparability. Another limitation is that only five of the seven databases could be used in our source loss simulation, since we did not have access to usable source-level identifiers for ÖBL and PMB. For PBW, editions of archival documents were divided into blocks of about five pages; if an edition arranges documents by family, this may inflate the total loss of large families in PBW.
+
+Following de Valeriola, our simulation uses random removal to model our ignorance about which sources were lost. \cite[101]{devaleriola2021} Actual source loss is not random, but we do not know its specific pattern.
+
+The scope of our analysis is limited to family relationships, but future research could extend this approach to other types of relationships and a wider range of prosopographical databases. This could allow us to test if our observations are specific to family networks or apply more broadly to historical network reconstructions. 
+
+The prevalence of small reconstructed families we observed, may result from multiple causes that can be tied back to source structure. First is the source type. Certain types of sources, such as chronicles or histories, are written to document important events or decisions and often mention family ties incidentally rather than documenting them systematically. Second, the selection bias that happens when the author of a narrative source decides what to write down and who it is about. This is closely tied to the elite bias that Stone identified as a fundamental limitation of prosopography. \cite[58 f]{stone1971} Third, we also must consider the uncertainty of what sources have been lost over time, so the observed sparsity we see is likely an undercount. 
+
+Our source loss simulation showed that information clustering patterns in the available source material are associated with disappearance, and are influenced by documentary traditions of each society. The sources are of very different types, which impacts the shape and robustness of a reconstructed network. However, the collection strategies of database builders are equally as important: source structure is both historical and computational. Both layers are fundamental and are shaped by their own circumstances and biases. This is why we support Düring’s suggestion that SNA should ideally be accompanied with qualitative analysis. \cite[99]{duering2016}
+
+Our findings particularly serve to illustrate that what looks like a family boundary in a social network is very frequently an artefact of the survival of sources. The fragility of the integrity of large reconstructed families to even moderate source loss gives us a clear idea of the scale of what we are missing about historical people and their connections to each other.
+
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Source characteristics of the respective databases} \label{appdx:first}
+
+Different historical document traditions create different combinations of clustering and redundancy that could help explain the observed robustness. 
+
+The source structure of each database shapes its robustness to source loss at two levels. At the family level it influences whether large, reconstructed families tend to disappear or fragment. At the prosopon level it contributes to the survival gap between sparsely and more densely connected prosopa.
+
+\subsection{Prosobab}
+Prosobab is built on archives of cuneiform tablets, where each tablet records a legal transaction and multiple actors like family members, witnesses, creditors or scribes, contributing to 2.0 edges per source. The tablets survived in archives, where one archive typically belonged to a socially homogeneous group of actors such as a merchant family or temple institution. \cite[208]{waerzeggers2014social}  The cross-attested share of 17\% can be explained by this archive structure: relationships are predominantly attested within a single archive and rarely cross-attested elsewhere. As Waerzeggers notes, archive studies tend to focus within individual archive clusters, with connections between archives remaining underexplored. \cite[209]{waerzeggers2014social}  This means peripheral actors who appear in only one tablet from one archive have no redundant attestation and are therefore highly vulnerable to source loss.
+
+\subsection{DPRR}
+DPRR differs from the other four databases, in that its assertions draw on ancient source citations rather than primary documents directly. \cite{DprrTechnical} Most of the authors cited, such as Plutarch and Livy, are writing about political history and mention family connections in the course of this. The moderate clustering (4.3 edges per source) can be explained by the way these texts are written, reflecting a narrower focus on individual careers. The cross-attested share (23\%) also connects to this: the different texts are sometimes about the same political elites but a certain family connection may be mentioned by one author and not the other. This leaves many relationships without cross-attestations. Because connected elites appear across multiple authors, they are more protected from vanishing than peripheral actors.
+
+\subsection{PASE}
+The stated aim of the PASE editors was to achieve complete coverage of the available sources. The types of sources range from narrative texts (e.g. Bede and the Anglo-Saxon Chronicle) to saints' lives, documents such as charters, coins, and epigraphy. While PASE as a whole contains over 2700 distinct sources, only 74 of these report information about family relationships. As a result, and against the expectations that would be raised by the inclusion of 2700 sources in the database, the measures of robustness have a much larger margin of error for PASE families than for any of the other databases.
+
+\subsection{PBW}
+PBW draws on various types of sources, for example chronicles, narrative histories, letter corpora, and seals. PBW exhibits the second highest clustering (11.8 edges per source, after PASE), because most of the documents recording kinship ties are long narrative texts such as chronicles or histories. Byzantine chronicles often narrate political and military events, mentioning family relationships incidentally rather than documenting them systematically; some the documents in the monastic archives such as wills and \textit{typika}, on the other hand, catalogue family relationships more exhaustively. They record multiple interactions, involving many individuals. This means that many factoids come from a single source, leading to a very high clustering number. However, not only clustering is important for the loss of peripheral actors, but also its relationship to redundancy and the total number of sources. PBW also has the lowest cross-attested share (13\%), meaning most family relations are attested in only one source text. If an extensive source text is removed, whole relationship clusters disappear along with the peripheral actors mentioned only in that document.
+
+\subsection{PoMS}
+For PoMS it is almost the opposite of PBW. The sources are all charters and similar administrative documents. A charter records a legal act, like a grant or a land transfer with a witness list. \cite[211]{bradley2013structuring}  In comparison, this database has by far the most individual source documents (4774), where each only covers a very small part of the network. Many of the single edge per source actors are witnesses, for example to a land transfer. If the charter to this land transfer disappears, the witness vanishes from the network entirely. However, because each charter produces so few edges, removing it barely affects the connected actors. This is because PoMS has the most cross-attestation (highest cross-attested share at 30\%) due to prominent families carrying out more legal acts and consequently appearing repeatedly across many charters. As a result, the gap between peripheral and connected survival becomes very large and the low clustering protects connected actors very effectively.
+
+\subsection{Summary}
+The differences in clustering and redundancy reflect the way historical records are kept. Cuneiform tablets recording transactions, medieval charters or chronicles and ancient histories are obviously very different in a historical sense, but our comparison shows that alongside the historical context they originate from, their form is an important factor in network robustness. The structure of a source is not neutral, but part of the history and shapes how susceptible social connections are to source loss. 
+\vspace{5em}
+
+
+\paragraph{Statement on the Use of Generative AI} \mbox{}\\
+During this project the authors used GitHub Copilot as a code autocompletion tool for data extraction and plotting. Claude (Anthropic) was used for language editing and for restructuring passages drafted by the authors. All research questions and methodological design choices are the authors' own. 
+
+
+\end{document}

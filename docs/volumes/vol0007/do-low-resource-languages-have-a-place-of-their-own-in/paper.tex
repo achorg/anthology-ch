@@ -1,0 +1,426 @@
+
+
+% Camera-ready for Anthology of Computers and the Humanities (CHR).
+% biblatex is loaded by the class with style=numeric; natbib=true must be
+% requested before \documentclass so \citep/\citet/\citealp are defined.
+\PassOptionsToPackage{natbib=true}{biblatex}
+\documentclass[final]{anthology-ch}
+
+\providecommand{\texturdu}[1]{{\urdufont #1}}
+
+% Urdu / Devanagari display fonts (XeLaTeX)
+\newfontfamily\urdufont[Script=Arabic,Scale=1.15]{Noto Nastaliq Urdu}
+\newfontfamily\devanagarifont[Script=Devanagari,Scale=1.05]{Kohinoor Devanagari}
+\newcommand{\texthindi}[1]{{\devanagarifont #1}}
+
+\DeclareLanguageMapping{urdu}{english}
+\addbibresource{bibliography.bib}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx,environ}
+\usepackage{array}
+\usepackage{mdframed}
+\usepackage{float}
+\usepackage{threeparttable}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage[capitalize,nameinlink,noabbrev]{cleveref}
+
+
+% Handy commands
+\newcommand{\eg}{e.g., }
+\newcommand{\ie}{i.e., }
+\newcommand{\etal}{et~al.\ }
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\G}{\mathcal{G}}
+\newcommand{\V}{\mathcal{V}}
+\newcommand{\E}{\mathcal{E}}
+
+% Boxed "Answer to RQn" summary, used once per research question in
+% \Cref{sec:evaluation}: states plainly what the findings indicate, then
+% the possible explanations for that pattern, mirroring how the results
+% are reported in the paper's companion public-facing article.
+\newmdenv[
+  linewidth=1pt,
+  linecolor=black!55,
+  backgroundcolor=black!3,
+  innertopmargin=8pt,
+  innerbottommargin=6pt,
+  innerleftmargin=10pt,
+  innerrightmargin=10pt,
+  skipabove=12pt,
+  skipbelow=6pt
+]{answerbox}
+
+\crefname{figure}{Figure}{Figures}
+\Crefname{figure}{Figure}{Figures}
+\crefname{table}{Table}{Tables}
+\Crefname{table}{Table}{Tables}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+
+
+\title{Do Low-Resource Languages Have a Place of Their Own in Large Language Models? An Empirical Study of Urdu}
+
+\author[1]{Syed Juned Ali}[orcid=0000-0003-1221-0278]
+\affiliation{1}{Business Informatics Group, TU Wien, Vienna, Austria}
+
+\keywords{low-resource languages, large language models, Urdu, Hindi, digraphia, mechanistic interpretability, representational geometry, activation patching}
+
+% List all authors in the bibliography (do not truncate with ``et al.'').
+\ExecuteBibliographyOptions{maxbibnames=99,minbibnames=99,maxcitenames=2,mincitenames=1}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2122}
+\pageend{2138}
+\paperorder{109}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/eyvHfWmLZ10O}
+\customhead{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large language models are trained overwhelmingly on English and a handful of other high-resource languages. Whether a low-resource language nonetheless gets a representational home of its own inside these models, or is instead processed through the dominant language's machinery, matters for whether such models can be trusted for that language. Existing low-resource NLP scholarship measures mainly what a model \emph{does}, not what it \emph{represents}. We investigate this question empirically on Urdu --- spoken by roughly 230 million people and still low-resource in today's training data --- against English and against Hindi, a closely related, similarly low-resource language that shares Urdu's spoken grammar but differs in script and literary style. Looking inside multiple open-weight LLMs, we find that whether a model keeps a non-English space for Urdu or collapses it into English depends on architecture-family-specific choices such as training-data language balance and tokenizer design, not on any general fact about these systems. We also find a causally verified pathway toward English that stays inactive in direct answers but switches on inside optional step-by-step ``reasoning'' scratch-work, defaulting to English even when the question and final answer are in Urdu. The pattern argues for caution when applying general-purpose models to low-resource-language material, and for curating better in-language data rather than assuming room for a language already exists. Our methodology is language-agnostic; we release the code so other low-resource languages can be checked the same way.\footnote{\url{https://github.com/junaidiiith/interpret-urdu}}%
+\end{abstract}
+
+\section{Introduction}
+
+Large Language Models (LLMs) have moved, in only a few years, from research curiosity to infrastructure. They sit behind everyday writing and translation tools, and increasingly inside computational-humanities workflows that help scholars read, annotate, and query text at a scale difficult to manage by hand. That adoption reaches far beyond English, into archives and low-resource languages~\citep{magueresse2020low}. If such tools will be used regardless of the language a scholar works with, understanding what happens to a piece of text once it enters the model is a precondition for responsible use, not a narrow technical curiosity.
+
+Every language an LLM was not trained heavily on is, in some sense, fit into the model. Whether that fit gives a low-resource language a genuine representational home of its own --- a dedicated region of internal vector space occupied on the language's own terms --- or instead routes it through the dominant language's machinery decides whether a scholar or reader can trust that the tool preserves vocabulary, register, and cultural weight rather than flattening them into an English-shaped approximation. Fluency gives no outward sign of which is happening, so the question can only be answered by looking inside the model. We test it on Urdu against English, and, as a second comparison, against Hindi --- a closely related low-resource language in a different script --- to check whether any pattern is about Urdu lacking a space of its own rather than an artifact of script or form.
+
+Take the word for love \texturdu{عشق} (Urdu), \texthindi{इश्क़} (Hindi transliteration), and \textit{ishq} (Roman transliteration). At the level of everyday speech, Urdu and Hindi are close to the same language; linguists use \textit{Hindustani} for their shared spoken core~\citep{masica1991indoaryan}. What separates them is nineteenth-century language politics that standardized one vernacular into two written languages --- Urdu in the Persian-Arabic script, drawing elevated vocabulary from Persian and Arabic; Hindi in Devanagari, drawing from Sanskrit --- a split hardened by colonial policy and Partition~\citep{king1994language,rahman2011hindi}. Urdu's literary history, from the Delhi and Lucknow schools through Ghalib and Faiz Ahmed Faiz, is why script and style carry political weight that a purely linguistic ``Hindi-Urdu'' account would miss~\citep{russell1992pursuit,pritchett1994nets,naim2004urdu,matthews1985urdu}.
+
+Urdu is spoken by roughly 230 million people~\citep{ethnologue2026urdu}. Hindi has a somewhat larger footprint in public pretraining corpora~\citep{conneau2020unsupervised,xue2021mt5}, but both remain low-resource beside English. If a model has learned Urdu as its own linguistic object, a scholar annotating a Ghalib manuscript should get output shaped by Urdu's register; if the model instead makes sense of Urdu via English, it reproduces, invisibly, the flattening under-resourced languages already risk under general-purpose tools. We do not treat closeness to Hindi itself as a problem: Hindi and Urdu share a spoken core, and keeping that Hindustani register distinct from English is arguably defensible~\citep{king1994language,rahman2011hindi}. Harder to defend is a model with no space for this register at all. English is an external dominant language that neither side of the Hindi--Urdu split claims. We ask whether Urdu and its Hindi-transliterated form have any measurable space of their own, distinct from English --- a distinction that should not be silently decided by whichever team built the model.
+
+Low-resource NLP scholarship measures what a model \emph{does}, not what it \emph{represents}. No existing study combines a validated, multi-method toolkit for this question. We therefore investigate three questions on six open-weight models spanning two architecture families:
+
+\begin{enumerate}[label={[\bfseries RQ\arabic*]},left=0pt]
+    \item Does the LLM's internal representation of Urdu default toward English, the dominant language, or does it keep a space more its own, closer to Hindi's?
+    \item Is there an internal pathway from Urdu toward English inside these models, and if so, what switches it on?
+    \item Does extra exposure to Urdu poetry, via fine-tuning, measurably reshape a model's internal relationship between Urdu, Hindi, and English?
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{enumerate}[label={[\bfseries C\arabic*]},left=0pt]
+    \item A three-method toolkit that cross-checks what a representation appears to show against what happens to model output when that representation is deliberately changed.
+    \item A test, across two independent architecture families, of whether Urdu's internal representation defaults toward English or keeps a space closer to Hindi's (RQ1).
+    \item A causal test of whether a pathway toward English exists (RQ2), and when it occurs in ordinary use.
+    \item Fine-tuning on Urdu poetry, measuring whether added exposure reshapes the internal relationship among the three languages (RQ3).
+    \item An open-source pipeline reusable on other low-resource, sibling-language script pairs with minimal changes.
+\end{enumerate}
+
+\section{Background and Related Work}
+\label{sec:related-work}
+
+This section situates the Hindi--Urdu boundary historically, surveys low-resource NLP work on measured inequality across languages, and introduces the mechanistic-interpretability~\citep{somvanshi2026bridging} toolkit used here --- including why we prefer lens-free and causal alternatives to raw logit-lens readouts. 
+
+\subsection{The Hindi-Urdu boundary}
+
+The scholarly consensus is that Hindi and Urdu are, at the spoken vernacular level, one language artificially divided by script, religious association, and colonial and postcolonial language policy~\citep{king1994language,masica1991indoaryan}. \citet{rahman2011hindi} traces how a single Hindustani continuum was actively pulled into two standardized styles over the nineteenth and twentieth centuries. Literary-historical scholarship on Urdu specifically~\citep{russell1992pursuit,pritchett1994nets,naim2004urdu,matthews1985urdu} shows that Urdu's Persian-Arabic-inflected style carries a distinct literary inheritance, most visibly in the ghazal tradition of poets. That inheritance is the basis of the question ``does a language model treat Urdu as its own language?''. However, ``the same language in a different script'' fits everyday speech compared to the formal, edited genre texts like news, scripture, and benchmark sentences translated for research use. So in this formal register the two languages may differ in wording, not just in script, and that difference could shape our results for reasons that have nothing to do with script itself. Therefore, without assuming, following \citet{bender2018data}'s call to state a dataset's origin and style plainly, we treat Hindi and Urdu datasets separately, and use the LLM's internal representation of Hindi as a second comparison point alongside English --- primarily to check whether any pattern found in the main Urdu-English comparison is about script and form, rather than about Urdu lacking a space of its own.
+
+\subsection{Low-resource language technology and measured inequality}
+
+A large body of NLP scholarship shows that language-technology performance is not evenly distributed across the world's languages, and that resource disparities in training data are a primary driver~\citep{joshi2020state,blasi2022systematic}. We cannot measure how much web-crawled text Hindi commands over Urdu in the closed training sets used to train the LLMs used in this work. However, the gap is documented for the public corpora these families plausibly draw from. Both CC-100~\citep{conneau2020unsupervised} and mC4~\citep{xue2021mt5} record Hindi as a substantially larger share of crawled web text than Urdu. That is a proxy for this paper's motivating assumption. Both languages, though, remain low-resource~\citep{joshi2020state}. Hindi's advantage over Urdu is small compared to the gap between Urdu and English, but it is real, and that is precisely why comparing Urdu against Hindi is a useful second layer on top of the main Urdu-English comparison, rather than a comparison of equal standing on its own. Hindi is a same-family, different-script sibling that is itself still low-resource, so a pattern that shows up against English but not against Hindi is more likely about Urdu's standing relative to a dominant language, not merely an artifact of script.
+
+\subsection{Peeking Into an LLM: the mechanistic-interpretability toolkit}
+
+While the low-resource NLP literature asks whether a model performs a task well, mechanistic interpretability asks what its internal computation is doing. RQ1 and RQ2 cannot be answered from output alone: both require inspecting --- and for RQ2, manipulating --- the hidden states built layer by layer. The \textit{logit lens}~\citep{nostalgebraist2020logitlens} projects a mid-network hidden state through the model's unembedding to preview what token the model ``would'' predict at that depth. The model was never trained to emit mid-computation outputs, so early- and middle-layer readouts are known to be unreliable; the \textit{tuned lens}~\citep{belrose2023eliciting} improves the mapping but remains a trained linear approximation of verbalization. Recent work on the Jacobian lens (J-lens)~\citep{gurnee2026jlens} further refines lens-style readout by estimating how a hidden state is poised to affect future verbalizable tokens, and has been explored in multilingual settings; we discuss it as related progress, but do not adopt it here because our headline claims are about causal consequence and spontaneous articulation, not about fitting another readout map. We therefore rely on lens-free and causal alternatives, chained because each closes a gap the previous leaves open.
+
+\paragraph{Why a lens-free causal alternative.}
+A logit-lens claim that ``layer $\ell$ looks English'' can mean several different things: the unembedding happens to decode English-like tokens from that state; the state is causally used for English-like generation; or the state would be verbalized as English if the model were asked to describe it. Those are not interchangeable. For low-resource languages, mistaking a projection artifact for a real English pathway would overstate the risk of representational collapse. Lens-free methods help in three concrete ways. First, \textit{Patchscopes}~\citep{ghandeharioun2024patchscopes} asks the model to continue from a transplanted hidden state in its own generative vocabulary, so any English (or Hindi) lean must survive the model's ordinary decoding path rather than a linear probe. Second, causal activation patching~\citep{meng2022locating,vig2020investigating,zhang2024best} overwrites a hidden state with one captured from real English text and reads the \emph{actual} next-token logits afterward, testing whether an English signal can redirect behavior. Third, Concept Activation Vector controls~\citep{kim2018interpretability} compare the real English direction against matched-magnitude null directions, so a large output swing is attributable to English content rather than to perturbation size alone. In short: Patchscopes tests spontaneous verbalization, patching tests causal availability, and TCAV-style nulls test concept specificity --- advantages a raw lens cannot supply on its own.
+
+\paragraph{\textit{Patchscopes}.}
+We transplant an Urdu hidden state into a fixed target template (e.g., completing ``This represents: \_\_\_'' / a few-shot repeat-the-word prompt) and read the model's own continuation. If the completion surfaces English or Hindi where the source was Urdu, that is evidence of spontaneous lean; if it stays in Urdu, the unforced pathway is not active at that depth.
+
+\paragraph{\textit{Causal activation patching}.}
+A quiet Patchscopes result does not prove that no English pathway exists --- only that it was not triggered. Patching resolves that ambiguity by intervening, then using TCAV-style null directions to check that the effect is about English specifically.
+
+\paragraph{LLM thinking mode.}
+Some models also support a ``thinking'' mode that first emits step-by-step scratch-work before a final answer. We use that mode only as an observational trigger check in RQ2.
+
+\subsection{Synopsis: limitations of the closest work, and the gap this paper fills}
+
+Closest to this design is work asking whether multilingual transformers route non-English input through an English-shaped representation. \citet{wendler2024llamas} use the logit lens to argue that Llama-family models pass through an English-like intermediate state even when answering in other languages; \citet{tang2024language} identify language-tied neurons as a more localized account of the same phenomenon. Both rely substantially on raw-lens-style readouts, on script pairs chosen for typological breadth rather than documented sociopolitical stake, and neither cross-checks its headline claim against a lens-free or causal alternative. The J-lens~\citep{gurnee2026jlens} is a relevant recent refinement of lens-style readout, but it remains a readout method rather than a causal intervention; our contribution is instead an end-to-end, cross-validated observational-plus-causal toolkit on one digraphic pair, released for computational humanities reuse on other low-resource languages.
+
+\section{A Multi-Method Interpretability Framework}
+\label{sec:framework}
+
+A single measurement instrument can itself be the source of a misleading finding. \Cref{sec:evaluation} shows this for raw lens-style readouts, whose headline numbers can describe something other than what they first appear to. We respond with a three-step framework, reusable on any language pair with a low-resource, script-sibling relationship comparable to Hindi--Urdu. \textbf{(1)} Select models across genuinely independent architecture families, so a pattern found in one is not assumed to hold for all. \textbf{(2)} Construct corpora that separate script, style, and raw quantity --- three effects a naive ``Urdu vs.\ Hindi'' comparison would otherwise bundle together. \textbf{(3)} Triangulate evidence across observational, causal, and interventional methods, rather than trusting any single measurement, with statistical corrections for multiple layer-wise tests. \Cref{sec:evaluation} instantiates this framework once per research question. \Cref{fig:framework} gives a visual overview of the full pipeline.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/fig0_framework_overview.pdf}
+\caption{The interpretability framework end to end. Steps 1, 2, and 3 are shared infrastructure common to all three research questions; Step 3 triangulates each question against a specific evidence type, color-coded and defined in the legend. RQ2 is the only track that combines two evidence types, cross-validating an observational read against a causal intervention.}
+\label{fig:framework}
+\end{figure}
+
+\subsection{Step 1: Selecting models across independent architecture families}
+
+We test six open-weight checkpoints spanning two architecture families and 0.8--3B parameters (\Cref{tab:models}): Qwen3.5~\citep{qwenteam2026qwen35,yang2025qwen3} and SmolLM3~\citep{bakouch2025smollm3}. We scope every experiment to this range for a methodological reason, not mere convenience. Causal activation patching and Patchscopes both require reading and overwriting hidden states mid-forward-pass --- access no closed, API-only frontier model offers at any parameter count. We also want to compare genuinely independent architecture families at a shared, tractable scale; a single frontier-scale model would supply only one data point. Staying in this range keeps the released pipeline runnable on a single lab GPU, in keeping with the argument that low-resource-language tooling should be accessible as well as capable. Restricting to smaller open-weight models is therefore a deliberate trade-off: it enables causal access and replication, at the cost of not speaking for frontier-scale systems (see \Cref{sec:discussion}).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}llrl@{}}
+\toprule
+Family & Variant & Params & Tuning \\
+\midrule
+Qwen3.5 & 0.8B & 0.8B & base + instruct \\
+Qwen3.5 & 2B & 2B & base + instruct \\
+SmolLM3 & 3B & 3B & base + instruct \\
+\bottomrule
+\end{tabular}
+\caption{Model roster. All checkpoints are open-weight and at most 3B parameters.}
+\label{tab:models}
+\end{table}
+
+\subsection{Step 2: Constructing corpora that separate script, style, and quantity}
+
+A comparison of ``Urdu'' against ``Hindi'' text bundles together at least three distinct effects: alphabet, style-specific vocabulary, and the sheer quantity of each language in training data. We use three corpora to pull these apart (\Cref{tab:corpora}). \textbf{Rekhta}~\citep{rekhtaorg}, a digital archive of Urdu poetry, publishes the same ghazal in Nastaliq Urdu, in word-for-word Devanagari transliteration, and in Roman transliteration. Because the Hindi field is a transliteration, not an independent translation, Rekhta comparisons isolate \emph{script alone}, with wording held fixed --- the \texturdu{عشق}/\texthindi{इश्क़}/\textit{ishq} triple that opens this paper is exactly this kind of matched item. A strict word-count alignment check retains roughly 150 poems per run, yielding over 10,000 matched word pairs. So, the Rekhta comparisons below measure shorter, simpler lines, not a representative cross-section of the archive. \textbf{FLORES-200}~\citep{nllb2022noleft} and \textbf{eBible}~\citep{ebibleorg} are, by contrast, independently authored translations that mix script, style, and lexical choice together. We never average Rekhta scores against FLORES/eBible scores because both datasets measure different aspects. FLORES/eBible has translations whereas Rekhta has transliterations. A fourth resource, OPUS subtitle data~\citep{tiedemann2012parallel}, was used as a data-quality check but is not part of the core grid.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Corpus & Hindi field is & Isolates & Scale used \\
+\midrule
+Rekhta ghazals & transliteration & script only & $\sim$150 aligned poems \\
+FLORES-200 & translation & script+style+lexis & 997 sentences \\
+eBible & translation & script+style+lexis & 2{,}000 verses \\
+\bottomrule
+\end{tabular}
+\caption{Corpora used, and which confound each isolates.}
+\label{tab:corpora}
+\end{table}
+
+\subsection{Step 3: Triangulating observational, causal, and interventional evidence}
+
+The three research questions are deliberately answered with three different kinds of evidence to make the experimentation rigorous. RQ1 is observational and compares existing hidden-state vectors of different languages. It says nothing about whether one representation \emph{causes} another, only whether the two sit close in vector space. So its claims are scoped to closeness of internal representations of different languages, not mechanism. 
+
+An LLM breaks a given text into subword tokens and represents the tokens into numbers. From then on, the LLM only sees these numbers. In order to get the LLM's internal representation of a text, for each text, we run a single forward pass through the model, obtaining a per-token hidden vector at every layer. Sub-word tokens are then averaged into a single vector. This produces, for each text and each layer, a single vector representing the text.
+
+RQ2 cross-validates an observational method (Patchscopes) against a causal one (activation patching). Where the two agree, the finding rests on firmer ground than either alone. Where they disagree, as \Cref{sec:evaluation} reports for the English pathway, that is informative, not a contradiction, since the two methods ask different questions --- what the model spontaneously does, versus what happens if a representation is forced in. 
+
+Finally, RQ3 is interventional: we manipulate the model via fine-tuning and measure the shift with RQ1's own measurement. Every hidden-pathway claim below rests on at least two of these three evidence types agreeing.
+
+Throughout, we apply Benjamini--Hochberg correction for multiple comparisons~\citep{benjamini1995controlling}. Layer-wise tests would otherwise risk pseudoreplication from treating autocorrelated adjacent-layer measurements as independent draws. Where this risk is most acute --- RQ3's paired before/after geometry deltas --- we additionally report a block-bootstrap statistic that resamples contiguous layer blocks rather than individual layers, and treat that block-bootstrap statistic as the test of record.
+
+\section{Experimental Setup and Results}
+\label{sec:evaluation}
+In the following, we expand on the setup of each experiment and then discuss the results as a response to the research questions. 
+
+
+\subsection{RQ1: Does LLM's internal representation of Urdu keep a space of its own?}
+
+\paragraph{Setup.} After Steps 1--2 in \Cref{fig:framework}, for each model, corpus, and language pair (Urdu--Hindi and Urdu--English), we extract hidden-state vectors for corresponding text pairs at every layer. Vectors are \emph{centered} at each layer (subtracting the per-layer mean) so cosine similarity reflects shared content rather than a constant language-identity offset. We convert similarity into an effect size against a shuffled-pair null baseline, reporting \texttt{effect\_size\_auc} (averaged over layers) and \texttt{peak\_layer\_frac} (depth fraction at which raw similarity peaks). A \emph{negative control} pairs real Urdu vectors with random vectors matched in per-layer statistics; near-zero effect size confirms the pipeline does not manufacture spurious convergence. A \emph{fragmentation covariate} (subword tokens per word) checks whether convergence gaps instead reflect uneven tokenization across scripts.
+
+\smallskip
+\noindent\textit{Worked example.} Take eBible verse 1 John 4:8, aligned across all three languages: Urdu \texturdu{جو محبت نہیں رکھتا وہ اللہ کو نہیں جانتا، کیونکہ اللہ محبت ہے۔}, Hindi \texthindi{वह जिसमें प्रेम नहीं, परमेश्वर से अनजान है क्योंकि परमेश्वर प्रेम हैं.}, English ``He who doesn't love doesn't know God, for God is love.'' Each verse is passed through the model; token representations are pooled to a sentence vector per layer (\Cref{sec:framework}); cosine similarity across language pairs then measures representational closeness.
+
+\paragraph{Results.} Pooled across all 18 tested (model, corpus) combinations, Urdu's representation resembles English's more often than Hindi's (12/18). Breaking this out by architecture family (\Cref{fig:rq1}) shows that the average describes no individual model: every one of Qwen3.5's 12 combinations favors English; every one of SmolLM3's 6 favors Hindi. Two opposite, perfectly consistent family tendencies, averaged into one misleading number. Which language Urdu's geometry resembles is therefore a property of which model family is asked, not of language models in general.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig1_rq1_family_split.pdf}
+\caption{All 18 (model, corpus) cells individually: solid color blocks per family, not a mixed pattern, are the real story.}
+\label{fig:rq1}
+\end{figure}
+
+\begin{answerbox}
+\noindent\textbf{Answer to RQ1: does Urdu's internal geometry default toward English, or keep a space of its own closer to Hindi's, and is that one universal fact about these models?}
+
+\smallskip
+\noindent\textit{What the findings indicate.} There is no single answer --- only which model family is being asked. Qwen3.5 favors English in every test (12/12); SmolLM3 favors Hindi in every test (6/6). The pooled 12/18 English-leaning figure misrepresents this as one noisy tendency rather than a clean two-way split.
+
+Teams likely used different balances of Urdu, Hindi, and English training text, invisible from outside the lab. Tokenizer differences in how each vocabulary fragments the three languages could also shape vector-space closeness, somewhat independently of meaning.
+\end{answerbox}
+
+\subsection{RQ2: is there a hidden English pathway, and what switches it on?}
+
+\paragraph{Setup.} We apply three methods in this case. 
+
+(1) \emph{Patchscopes}: a hidden state, at seven depths, is transplanted into a separate prompt and read out via the model's own generation, rather than through a linear probe. Concretely, we first fix one generic \emph{target template}, the same every time regardless of source content: two worked examples of the pattern ``repeat the word after the arrow'' -- \texturdu{لفظ: پتھر} $\to$ \texturdu{پتھر}, then \texturdu{لفظ: کاغذ} $\to$ \texturdu{کاغذ} -- followed by one more prompt left deliberately incomplete, \texturdu{لفظ: چیز} $\to$ (\textit{word: stone $\to$ stone, word: paper $\to$ paper, word: thing $\to$ \ldots}). We then take the model's hidden state for an Urdu sentence at a given depth representing the LLM's current representation of a text, and use it to overwrite the hidden state sitting at that incomplete final position, right after the last arrow — completely replacing what was there. From that point the model continues generating on its own, unassisted. What it produces tells us what concept it had encoded at that depth, and in which language/script it ``thinks'' that concept. 
+
+For example, we take Qwen3.5-0.8B-base's hidden state for the eBible next-word prefix of 1 John 4:8 (``\texturdu{...کیونکہ اللہ محبت}'', gold next word ``\texturdu{ہے۔}'' withheld) and transplant it, at layer 4 of 25, into the target template's last position. The model's completion from there is a newline followed by ``\texturdu{لفظ: پت}'': it falls back into the template's own recurring ``\texturdu{لفظ:}'' (``word:'') pattern, but stays in Urdu script. Transplanting the same sentence's layer-24 (final-layer) hidden state instead completes with ``\texturdu{کرت}'', then a newline, then ``\texturdu{لفظ: پ}'' --- again Urdu script. 
+
+Patchscopes only ever touches vectors extracted from Urdu text and tests that while the network is just doing ordinary Urdu processing, does its own internal state at any depth already lean toward an English (or Hindi) concept, such that forcing the network to articulate ``what is this'' surfaces a non-Urdu answer? If an LLM had some latent confusion or default drift toward English baked into how they represent Urdu content, this method that can catch it.
+
+(2) \emph{Causal activation patching with a concept-attribution significance test}: 
+In this experiment, we incorporate an English-context hidden state, captured from 60 content-matched FLORES pairs and are substituted into the Urdu forward pass, and real output logits are compared before and after the substitution. We adapt the Testing with Concept Activation Values (TCAV)~\citep{kim2018interpretability} against 30 null directions via a permutation test, to rule out that the effect is simply because of a large even though random change in the text. Separately, for the two families of LLM with an optional ``thinking'' mode, we force it on and off and classify the language of the reasoning scratch-work independently of the final answer. Unlike the first two methods, this targets RQ2's causal claim directly --- whether an English signal, once present, actually redirects the model's real output, not just an intermediate output --- and, via the thinking-mode check, the RQ2's second half and respond to \textit{what} switches such a pathway on without being forced. 
+
+For example, take content-matched FLORES pair: Urdu prefix ``\texturdu{...چھاتی کے کینسر جیسی بیماریوں سے بچنے کی شرح امیر ممالک کی مقابلے میں نصف ہو سکتی}'' and its English translation prefix ``...the survival rates for illnesses such as breast cancer can be half those of richer''. Running the LLM on Urdu text without substitution would process the Urdu text start to finish with nothing touched. Qwen3.5-0.8B-base's real next-token distribution puts $99.9\%$ of its mass on Urdu-script tokens. Separately, we extract vector of the last token position at layer 22 of 25 (88\% depth) from the corresponding English translation text, the same kind of single-layer, single-position vector Patchscopes transplants. We then run the Urdu prefix through the model a second time: layers $0$--$21$ process it completely normally, so the model's real, unperturbed Urdu representation builds up exactly as in the baseline pass; only at layer $22$'s output do we overwrite the last position's vector with the one taken from the English sentence, and layers $23$--$24$ then run forward as usual, but starting from this substituted vector. Nothing about the remaining layers or the classification head is altered, so the resulting real next-token distribution will be a genuine prediction, not an artificial probe.
+
+
+\paragraph{Results.} \textbf{No spontaneous hesitation toward Hindi or English.} Across 175 observations per model, Patchscopes resolves the LLM's representations to Urdu within the first tested layer, never once returning a Hindi- or English-leaning verbalization. That is not what we would expect if this depth were about Hindi or English's resource dominance. This result rules out one candidate possibility of spontaneous internal leakage towards a different higher resource language. However, this leaves the other one open: maybe there's no English pathway at all, or maybe there is one but it only activates when something actually English is present to trigger it, rather than by default.
+
+\textbf{But the pathway to English does exist and is not inert.} Causal activation patching shows that forcibly substituting a captured English hidden state into an Urdu forward pass swings the model's output by 70--90 points of script-mass toward English, in both Qwen3.5 and SmolLM3 (\Cref{fig:rq2}). Devanagari (Hindi-script) output mass stays essentially unmoved at every depth, so the patch specifically promotes English/Latin-script output, rather than generically suppressing Urdu. The concept-attribution test (\Cref{tab:tcav}) confirms this is genuinely about the English concept, not an artifact of any large perturbation. The real direction reaches the strongest significance available at this null size ($p=0.032$) in three of four (model, layer) combinations, failing only at Qwen3.5's already-weak shallower layer. That is reassuring, since the test does not manufacture significance everywhere (table note: this floor $p$-value does not imply comparable effect sizes across rows).
+
+\begin{table}[h]
+\centering
+\begin{threeparttable}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Model & Depth\tnote{a} & Real effect & Null mean $\pm$ SD & $p$\tnote{b} \\
+\midrule
+Qwen3.5-0.8B & 48\% & $+0.508$ & $0.177\pm0.214$ & $0.129$ \\
+Qwen3.5-0.8B & 88\% & $+0.454$ & $0.001\pm0.001$ & $\mathbf{0.032}$ \\
+SmolLM3-3B & 48\% & $+0.433$ & $0.0004\pm0.0006$ & $\mathbf{0.032}$ \\
+SmolLM3-3B & 88\% & $+0.012$ & $0.0003\pm0.0003$ & $\mathbf{0.032}$ \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\small
+\item[a] Rounded layer fractions; the underlying layers are 12/25 and 21/25 (Qwen3.5-0.8B) and 17/37 and 32/37 (SmolLM3-3B).
+\item[b] With $n=30$ null permutations, $p=0.032=1/31$ is the smallest value the test can return; see main text for why this marks two rows as equally significant despite very different effect sizes.
+\end{tablenotes}
+\caption{Concept-attribution significance test (TCAV-style; \citealp{kim2018interpretability}), permutation-tested against 30 null directions per (model, layer).}
+\label{tab:tcav}
+\end{threeparttable}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\linewidth]{images/fig2_rq2_causal.pdf}
+\caption{Causal patching of a real English hidden state, at deep layers, shifts real output logits by 70--90 points of script-mass toward English.}
+\label{fig:rq2}
+\end{figure}
+
+\textbf{The one place the pathway switches on by itself: reasoning scratch-work.} Neither passive check above, nor causal patching, explains when this machinery activates unforced. Testing this directly reveals exactly one trigger (\Cref{fig:rq3-reasoning}). Both SmolLM3 and Qwen3.5 support an optional step-by-step ``thinking'' mode, and when it is engaged, its scratch-work is 97.8\% non-Urdu by word count for SmolLM3 ($n=36$, on by default) and 77.6\% for Qwen3.5 ($n=6$, forced on). We confirmed this by reading the text itself, which narrates in English (``\textit{Language: Urdu \ldots Identify the Fact: \ldots}'') while quoting the Urdu question only as excerpted material. Qwen3.5's figure rests on only six generations and is suggestive, not precise. SmolLM3 has this mode on by default; Qwen3.5 has the identical mechanism off by default~(\Cref{fig:rq3-reasoning}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig3_rq2_reasoning_vs_answer.pdf}
+\caption{English appears unprompted only in optional reasoning scratch-work, not in direct answers.}
+\label{fig:rq3-reasoning}
+\end{figure}
+
+\begin{answerbox}
+\noindent\textbf{Answer to RQ2: is there a hidden English pathway inside the model, and what, if anything, makes it switch on?}
+
+\smallskip
+\noindent\textit{What the findings indicate.} While Patchscopes find no spontaneous hesitation toward Hindi or English while reading or answering Urdu, a causal test proves the pathway directly that forcing an English signal into the network reliably redirects the model's actual output at deep layers. The one place this happens without forcing is reasoning scratch-work, which defaults to English regardless of the task's language.
+
+\smallskip
+\noindent\textit{Possible explanations.} Patchscopes test what these models spontaneously do, while causal patching tests what happens when English is incorporated in the text --- a stronger question. So finding the pathway dormant passively yet real causally is not a contradiction. The text that taught these models step-by-step scratch reasoning was plausibly disproportionately English, so the ``reasoning style'' may default to English independent of the task. That is plausible, but we did not test it directly.
+\end{answerbox}
+
+
+\subsection{RQ3: does exposure to Urdu poetry reshape the Urdu--Hindi relationship?}
+
+\paragraph{Setup.} Four base models are each fine-tuned with LoRA~\citep{hu2021lora} ($r=16$, $\alpha=32$, learning rate $2\times10^{-4}$, one epoch, block size 512) on 3,000 Rekhta ghazals, holding out 300 poems never seen during training. Each run uses a single training seed (a limitation we return to in \Cref{sec:discussion}). We first confirm the fine-tuning did something real via held-out perplexity, then rerun RQ1's convergence measurement before and after training, splitting the delta into early (shallow) and late (deep) halves. A $2\times2$ hyperparameter grid on the cheapest model checks whether the effect's sign depends on learning rate and epoch count (\Cref{sec:appendix}).
+
+\smallskip
+\noindent\textit{Worked example.} For Qwen3.5-0.8B-base, held-out perplexity on the withheld 300 poems drops from $33.7$ (95\% CI $[32.3,35.1]$) to $23.0$ ($[22.1,23.9]$) --- a $31.8\%$ reduction --- confirming the adapter learned something real. We then rerun RQ1's Urdu--Hindi convergence measurement on the same Rekhta corpus before and after.
+
+\paragraph{Results.} Held-out perplexity drops substantially for every model (\Cref{fig:rq4}a): 26--33\% for three models. With that established, three of four models' point estimates push Urdu's representation \emph{away} from Hindi's after fine-tuning, more strongly in deep layers than shallow ones (\Cref{fig:rq4}b) --- the opposite of the naive ``more exposure blurs two similar languages together'' intuition, and consistent with building a dedicated deep-layer space for Urdu-specific vocabulary. Under the block-bootstrap test of record (\Cref{sec:framework}), the shift is significant for Qwen3.5-2B ($q=0.038$) and borderline for Qwen3.5-0.8B ($q=0.068$). SmolLM3 shifts slightly \emph{toward} Hindi in shallow layers and almost none in deep layers, and is indistinguishable from noise ($q=0.878$). The example below shows Qwen3.5-0.8B-base's continuation of \texturdu{محبت} (``mohabbat,'' love) before and after fine-tuning: a fluency shift related to, but distinct from, the geometry shift.
+
+A natural follow-up is whether Urdu-only fine-tuning damages representations or capabilities in other languages. Within the measurements already collected, it pushes Urdu \emph{further from} Hindi in deep layers for the Qwen models rather than collapsing the two, and the qualitative generations stay in Urdu with ghazal-like structure instead of drifting into unrelated languages. We did \emph{not}, however, run a multi-task retention suite (e.g., English or Hindi held-out tasks before vs.\ after), so we cannot claim that general capabilities are preserved; specialization and capability drift remain a recognized risk of narrow fine-tuning and are listed as an open threat below.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{images/fig4_rq3_finetune.pdf}
+\caption{(a)~Fine-tuning on Rekhta ghazals lowers held-out perplexity for all four models. (b)~Fine-tuning on Urdu poetry pushes Qwen3.5's representation of Urdu further from Hindi's, especially in deep layers, while SmolLM3 shows a small shift in the opposite direction.}
+\label{fig:rq4}
+\end{figure}
+
+\begin{mdframed}[linewidth=0.6pt,linecolor=black!45,backgroundcolor=black!2,innertopmargin=7pt,innerbottommargin=7pt,innerleftmargin=9pt,innerrightmargin=9pt,skipabove=10pt,skipbelow=10pt]
+\noindent\small\textbf{Qwen3.5-0.8B-base, prompted with} \texturdu{محبت} \textbf{(``mohabbat,'' love)}
+
+\smallskip
+\noindent\textit{Before fine-tuning:} \texturdu{محبتی محبتی (به لاتین:} Mahbati\texturdu{) یک منطقهٔ مسکونی در هند است که...} --- drifts into Persian, describing ``Mahbati'' as a residential area in India: a Wikipedia-style non sequitur unrelated to love, poetry, or Urdu.
+
+\smallskip
+\noindent\textit{After fine-tuning:} \texturdu{محبتے ہیں اسے بے خواب کیوں دیکھتے ہیں} --- stays in Urdu and falls into a couplet-like refrain (``\ldots why do we see it, sleepless\ldots''), structurally at home in the ghazal tradition.
+\end{mdframed}
+
+\begin{answerbox}
+\noindent\textbf{Answer to RQ3: does giving a model direct extra exposure to Urdu poetry reshape its internal relationship with Hindi, and does that show up in what it actually says?}
+
+\smallskip
+\noindent\textit{What the findings indicate.} Yes --- three of four models push Urdu further from Hindi after Urdu-only fine-tuning, more strongly in deep layers, the opposite of ``more exposure blurs two similar languages together.'' Only two of those three reach significance under the block-bootstrap test; the third is borderline. SmolLM3 is statistically indistinguishable from no shift. Fine-tuned generations also visibly shift from an unrelated language and style to staying in Urdu with poetic structure --- related to, but distinct from, the geometric claim. Existing before/after geometry does not show Hindi being pulled into Urdu's space, but we lack a multi-task retention evaluation of broader capability drift.
+
+\smallskip
+\noindent\textit{Possible explanations.} The deep-layer-strongest pattern is consistent with specialized structure for Urdu-poetry vocabulary and convention. Fine-tuning on \emph{any} narrow domain might push a representation away from its neighbors, and we ran no control arm to rule this out. SmolLM3's exception could be architectural, or a different starting point with less room for the effect.
+\end{answerbox}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the results mean, together.}
+The results agree across methods rather than hinging on any single number. RQ1 and RQ3 converge on the same family split --- Qwen favors English, SmolLM3 favors Hindi --- from observational and interventional angles. RQ1's split is unambiguous within these two families; RQ3's fine-tuning effect is directionally consistent across three of four models but significant for only two. A precisely qualified finding is a full result, not a weaker one.
+
+\paragraph{Implications for Computational Humanities.}
+For scholars using language models on Urdu material --- manuscript and periodical archives included --- the family-dependent finding is a reason for calibrated caution rather than blanket avoidance or trust. A tool that treats \textit{ishq-e-majazi} (worldly love) and \textit{ishq-e-haqiqi} (divine love) as nothing more than nearest English equivalents has lost the register those terms live in; a tool that reasons via Hindi's shared Hindustani vocabulary has at least stayed in the right neighborhood. Which architecture family a tool belongs to predicts which of these happens: Qwen3.5's English-leaning geometry is the more concerning case, SmolLM3's Hindi-leaning geometry the comparatively safer one. RQ3 adds a constructive corollary: targeted fine-tuning on Urdu poetic material improves in-language fluency (the \textit{mohabbat} example) and, for at least two of four models, reshapes the internal Urdu--Hindi relationship --- consistent with building a dedicated space for Urdu's register rather than inheriting one by accident. Fluent output is not evidence of fair internal treatment: RQ2's dormant English pathway, switching on inside reasoning scratch-work end users rarely see, is exactly what fluency-based evaluation cannot surface.
+
+\paragraph{Threats to Validity.}
+Every model tested is 0.8--3B parameters; no frontier-scale system is represented, which restricts external validity. Model selection is a convenience sample of two openly downloadable families, so ``architecture-family-dependent'' means dependent on at least these two implementations. RQ3 rests on a single training seed per model rather than averages across seeds, lacks a control arm to rule out that \emph{any} narrow domain produces a similar shift, and does not include a multi-task retention evaluation of whether English or Hindi capabilities degrade after Urdu-only adaptation. RQ2's causal-patching result is scoped to Qwen3.5 and SmolLM3 only. Most importantly, we tested exactly one digraphic, politically contested script pair.
+
+\paragraph{Future Work.}
+Concrete next steps are: a control fine-tuning arm (Hindi poetry or unrelated Urdu prose) plus multi-seed averaging; a retention suite for other languages and tasks after Urdu adaptation; extending the roster to further families (e.g., Gemma, Phi) and at least one larger open-weight scale; applying the same battery to text from additional domains beyond poetry, news-style FLORES, and scripture (e.g., prose fiction, periodicals, OCR'd manuscripts); and replicating the design on another digraphic pair --- Punjabi's Shahmukhi/Gurmukhi split being the most immediately available candidate for testing whether \Cref{sec:framework} generalizes.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Asked whether \texturdu{عشق}, \texthindi{इश्क़}, and \textit{ishq} point to the same internal address, this paper's answer is deliberately not a single number. Urdu's representation resembles English's in every Qwen3.5 test, and Hindi's in every SmolLM3 test. A real, causally verified, concept-specific English pathway exists underneath regardless, switching on in exactly one place --- unprompted reasoning scratch-work. Fine-tuning on Urdu poetry pushes three of four models' representations further from Hindi's, especially in deep layers. Taken together, these results argue against any single claim of the form ``AI erases Urdu'' or ``AI respects Urdu,'' and for a messier, architecture-contingent picture. The one place we tested a model actively building a space of its own for Urdu is also where a concrete intervention worked (RQ3): curated in-language data, not a generic architectural fix.
+
+General-purpose LLMs should therefore be used on low-resource-language material with real caution; the more durable fix is investment in language-specific data, models, and adaptation techniques --- not an assumption that scale alone will produce room for every language it touches. We release our code as open source so researchers can apply the same observational, causal, and interventional battery to other low-resource script-sibling pairs with minimal adaptation.\footnote{\url{https://github.com/junaidiiith/interpret-urdu}}
+
+% Print the biblography at the end. Keep this line after the main text of your paper, and before an appendix.
+\printbibliography
+
+\appendix
+\section{Supplementary Statistical Detail}
+\label{sec:appendix}
+
+\Cref{tab:lora-grid} (Qwen3.5-0.8B) confirms RQ3's effect direction is stable across a $2\times2$ grid of learning rate and epoch count, with magnitude scaling up with both.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Learning rate & Epochs & Early-half $\Delta$ & Late-half $\Delta$ \\
+\midrule
+$2\times10^{-4}$ (canonical) & 1 & $-0.151$ & $-0.359$ \\
+$1\times10^{-4}$ & 1 & $-0.135$ & $-0.273$ \\
+$1\times10^{-4}$ & 3 & $-0.188$ & $-0.434$ \\
+$2\times10^{-4}$ & 3 & $-0.211$ & $-0.446$ \\
+\bottomrule
+\end{tabular}
+\caption{LoRA hyperparameter grid, Qwen3.5-0.8B-base, effect on early/late-layer convergence delta.}
+\label{tab:lora-grid}
+\end{table}
+
+\Cref{tab:samplesizes} consolidates the sample size behind every quantitative claim in \Cref{sec:evaluation}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}p{4.3cm}p{3.4cm}p{4.3cm}@{}}
+\toprule
+Measurement & $N$ & Scope \\
+\midrule
+RQ1 convergence & 18 cells & 6 models $\times$ 3 corpora \\
+Rekhta ghazals & $\sim$150/run (6.6\% survivor pool); $>$10{,}000 word pairs & per corpus \\
+FLORES-200 & 997 sentences & per corpus \\
+eBible & 2{,}000 verses & per corpus \\
+Patchscopes & 175 observations & per model, 7 depths \\
+Causal patching & 60 FLORES pairs $\times$ 4 depths & Qwen3.5-0.8B, SmolLM3-3B \\
+TCAV & 30 null permutations & 4 (model, layer) pairs \\
+Reasoning-scratch language & 6 gen.\ (Qwen); 36 (SmolLM3) & per model \\
+LoRA fine-tuning & 3{,}000 train, 300 held-out & 4 models, 1 seed; $2\times2$ grid on 1 model \\
+\bottomrule
+\end{tabular}
+\caption{Sample sizes behind the quantitative claims in \Cref{sec:evaluation}, consolidated for auditability.}
+\label{tab:samplesizes}
+\end{table}
+
+\end{document}

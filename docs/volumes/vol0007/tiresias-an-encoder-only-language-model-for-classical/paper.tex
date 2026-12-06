@@ -1,0 +1,834 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{dsfont}
+\pgfplotsset{compat=1.18}
+\setlength{\intextsep}{6pt} 
+% ADD your own packages using \usepackage{}
+\usepackage{fontspec}
+\IfFontExistsTF{NewCM10-Book.otf}
+  {\newfontfamily\greekfont{NewCM10-Book.otf}[BoldFont=NewCM10-Bold.otf]}
+  {\newfontfamily\greekfont{FreeSerif}}
+\newcommand{\gr}[1]{{\greekfont #1}}
+\newcommand{\dw}[1]{\textbf{\underline{#1}}}   % disputed word
+\newcommand{\maskbox}{{\setlength{\fboxsep}{0pt}\fbox{\rule{0pt}{1.6ex}\rule{0.5em}{0pt}}}}
+\newcommand{\gap}[1]{\foreach \x in {1,...,#1}{\maskbox\hspace{0.1em}}\unskip}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{samplebox}[1]{enhanced, colback=white, colframe=black!75, boxrule=0.6pt, arc=2mm,
+  attach boxed title to top left={xshift=3mm, yshift=-2.5mm},
+  boxed title style={colback=white, colframe=black!35, boxrule=0.4pt, arc=1mm},
+  coltitle=black, fonttitle=\bfseries\small, title={#1}, top=3.5mm, left=2mm, right=2mm,
+  fontupper=\small\raggedright}
+\newsavebox{\sampletopA}\newsavebox{\sampletopB}
+\newlength{\samplehA}\newlength{\samplehB}\newlength{\samplehmax}
+\newcommand{\samplearrow}[1]{\par\smallskip{\centering\tikz\draw[-stealth, line width=0.8pt, black!75] (0,0) -- (0,-#1);\par}\smallskip}
+\newcommand{\field}[1]{{\footnotesize\ttfamily #1:}\par\nopagebreak}
+
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{TIRESIAS: an Encoder-only Language Model for Classical Philology}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1,2]{Jacob Murel}[
+  orcid=0000-0002-0959-5448
+]
+
+\author[3]{William Zhao}[
+  orcid=
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[2]{Barbara Graziosi}[
+  orcid=
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Research Computing, Princeton University, Princeton, USA}
+\affiliation{2}{Department of Classics, Princeton University, Princeton, USA}
+\affiliation{3}{Department of Computer Science, Princeton University, Princeton, USA}
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{language models, classical languages, philology, textual criticism, premodern Greek}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{692}
+\pageend{714}
+\paperorder{33}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/Behnz4PirjEK}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Language models for classical languages often adapt
+architectures built for modern languages that do not match the corruption philologists encounter in classical manuscripts and papyri. We introduce TIRESIAS, a tokenizer-free encoder and collator for span-based character-level infilling capable of running on local machines without HPC access. Evaluation for textual emendation and infilling is complicated by dual ground truth: a disputed passage carries both a transmitted reading and editorial conjecture. We contribute a dataset of 170+ Byzantine Greek emendations and two metrics--editorial preference rate and forced-choice agreement--measuring alignment with editorial judgment rather than solely accuracy against a singular ground truth. Tiresias outperforms four premodern Greek encoders at every reconstruction metric. Editorial alignment does not track reconstruction accuracy, as Logion BERT recovers disputed words less often yet agrees with editors more, illustrating reconstruction and adjudication are distinct capacities requiring distinct evaluation.
+\end{abstract}
+
+\section{Introduction} 
+
+Language model (LM) and natural language processing (NLP) applications for classical languages has grown significantly in recent years. Most such research applies pre-existing LM architectures developed for modern languages to classical languages \cite{singh-2021, riemenschneider-2023, cowen-2023, cullhed-2024, bamman2020latinbertcontextuallanguage}. These studies have laid an indispensable foundation by showcasing the potential for LM research with classical languages. But it remains uncertain whether pre-existing LM architectures--and more precisely, the tokenization algorithms on which they rely--are best-suited to assist in classical philological research tasks.
+
+Perhaps the foremost such task with which LMs may assist is infilling historical manuscripts and papyri. Current tokenization methods are not optimally suited for this. Gaps in manuscripts do not cleanly align to syntactic units; lacuna may occlude only several characters of a word and traverse word boundaries. Models that rely on popular subword tokenization methods, such as BERT \cite{devlin-2019} and RoBERTa \cite{liu-2019}, are unable to naturally accommodate such gaps. 
+
+Indeed, most tokenization methods have been designed and optimized for modern languages, with English being particularly pervasive. Research on inflectional languages and masked language modeling (MLM) suggests that subword tokenization may be, in fact, non-optimal for such cases \cite{vania-etal-2018-character, vania-lopez-2017-characters, toraman2023, tay2022charformerfastcharactertransformers, levine2021pmi}.
+
+Recent conversations in artificial intelligence have emphasized the benefit of smaller, case-specific models as opposed to general-use foundation models. We believe such models are of particular use to humanities researchers whose intended use cases may not be reflected in foundation model training. For these reasons, we believe out-of-the-box models (even when trained exclusively on classical languages) are of less benefit to philologists than an architecture specifically designed for their research tasks. To our knowledge, the development of a philologically-oriented architecture has not been addressed in the literature.
+
+In response, we introduce Tiresias, an encoder-only LM and MLM data collator designed specifically to perform span-based character-level infilling without a tokenizer.\footnote{Tiresias model package available at: \url{https://github.com/princeton-logion/tiresias-model}} The Tiresias model and collator combine separate architectural features from across several pre-existing architectures \cite{tay2022charformerfastcharactertransformers, clark-etal-2022-canine, cao-2023-best, he2021deberta, samuel-etal-2023-trained, ankner-etal-2024-dynamic, yang-etal-2023-learning}. We construct this model and collator to specifically address philological tasks like gap-filling for low-resource, inflectional languages (thereby targeting ancient languages). This model is designed to work with the HuggingFace infrastructure. We make this model freely available for others to use.\footnote{Tiresias model available at: \url{https://huggingface.co/princeton-logion/tiresias-cum-diacritics}}
+
+Evaluating LMs for philological research tasks is difficult due to the possibility for multiple ground truths. For example, when evaluating LM predictions of emended texts, should models be evaluated on the transmitted text or a philologist's emendation of that text? Moreover, what if two philologists disagree on potential emendations? To capture this difficulty, we evaluate using a dataset of 170+ philological emendations in Byzantine Greek.\footnote{Available at: \url{https://huggingface.co/datasets/princeton-logion/mlm_emendations}} To our knowledge, this is the only dataset compiled entirely by hand and designed specifically for MLM evaluation of textual emendations, prior emendation sets being derived from LM model predictions \cite{brooks2025}. We use this dataset to evaluate Tiresias and other encoder-only LMs on word- and character-level gap-filling.
+
+Our contributions are:
+\begin{enumerate}
+  \item Tiresias, a tokenizer-free encoder LM and collator designed for philological constraints (§\ref{sec:architecture});
+  \item a dataset of 170+ Byzantine Greek passages pairing transmitted readings with editorial emendations;
+  \item two metrics, editorial preference rate and text reading preference via forced choice, for more full evaluation of textual critical tasks (§\ref{sec:evaluation});
+  \item evidence that reading reconstruction and adjudication are distinct capacities (§\ref{sec:discussion});
+\end{enumerate}
+
+\section{Related Work}
+
+\subsection{LMs for Classical Languages}
+
+Many classical language LMs adapt pre-existing architectures developed for modern, analytic languages, such as BERT \cite{singh-2021, cowen-2023, bamman2020latinbertcontextuallanguage}, ELECTRA \cite{brooks2025}, and RoBERTa \cite{riemenschneider-2023}. This has established the potential of such architectures for modeling classical languages and generating philologically interesting conjectures \cite{graziosi-2023, kotwick2025, battezzato2025}. Select studies design original neural networks for textual restoration 
+\cite{assael2022, assael2025, dolganov2026}. Of these, the recent Stoicheia model is closest to Tiresias, as it applies character-level masked diffusion of premodern Greek for text restoration, parsing, and metrical scansion \cite{cullhed2026stoicheiacharacterlevelmaskeddiffusion}. 
+
+While demonstrating the potential of original systems to address research use cases with classical languages, these latter, original models are often too large to run locally and are designed for text infilling, typically with a focus on inscriptions. There remains need for an architecture designed for, and evaluated on, philological research with classical languages that can be finetuned to different philological tasks beyond infilling and remains small enough to run locally without HPC access.
+
+\subsection{Character models}
+
+Subword tokenization remains the default for encoder pretraining
+\cite{devlin-2019, liu-2019}, but recent research questions its necessity. CANINE \cite{clark-etal-2022-canine} operates directly on Unicode codepoints, matching subword baselines without a vocabulary, Charformer \cite{tay2022charformerfastcharactertransformers} makes segmentation learned and differentiable rather than fixed as with tokenizers, and BORT \cite{cao-2023-best} consolidates these findings through ablation studies of character-level encoders. Character-level tokenization (i.e., tokenizer-free) is especially suited for morphologically rich and inflectional languages \cite{toraman2023, mielke2021, vania-etal-2018-character, vania-lopez-2017-characters}.
+
+Character models are thus particularly suited for classical philology, which deals with inflectional languages and significant rates of hapax that may be poorly modeled in vocabulary-constrained models. Moreover, textual critical tasks in which LMs may assist--e.g., gap-filling, error correction, etc.--involve physical and orthographic events that do not necessarily align with the linguistic structures (e.g., word boundaries, syllables, etc.) but constrain subword encoders.
+
+\subsection{Philology and LM Evaluation}
+
+LM evaluation for classical languages follows traditional NLP and LM research. For example, EvaLatin has run editions for lemmatization and part-of-speech tagging \cite{sprugnoli2020}, morphological feature identification \cite{sprugnoli2022}, as well as dependency parsing and emotion polarity detection \cite{sprugnoli2024}. Papers on LMs for premodern Greek regularly report accuracy and $F_1$ on tagging, parsing, and other typical NLP tasks \cite{singh-2021, riemenschneider-2023}. These are all useful for measuring LM performance and natural language understanding, yet tasks such as tagging and lemmatization do not necessarily correspond to real-world use cases in textual criticism.
+
+Most glaring is that these evaluations assume a single ground truth. For example, Latin BERT evaluates how often it reconstructs 2,205 editorial emendations, scored against emendations alone, and sourcing emendations from text inside square brackets \texttt{[]} sourced from pre-digitized corpora \cite{bamman2020latinbertcontextuallanguage}. In textual criticism, passages carry not only a transmitted reading but also one or more editorial conjectures. A metric scored against one reading never shows whether a model aligns with transmitted text or the editor. Evaluation for textual criticism's multiple ground truths requires new metrics and a dataset that pairs each passage’s competing readings. We propose both.
+
+
+\begin{figure*}[p]
+  \centering
+  \includegraphics[height=\textheight, keepaspectratio]{images/model-diagram.pdf}
+  \caption{Tiresias architecture.}
+  \label{fig:architecture}
+\end{figure*}
+
+\section{Tiresias Model Architecture}
+\label{sec:architecture}
+
+Tiresias embeds characters, contextualizes them locally, downsamples them to multi-character molecules, passes the molecules through a deep encoder, then upsamples molecules back to characters for MLM prediction (Fig.~\ref{fig:architecture}). This overall structure follows \cite{clark-etal-2022-canine, cao-2023-best}. We pull individual components from pre-existing architectures to meet three philological requirements:
+
+\begin{itemize}
+
+
+\item lacunae and scribal errors don't align with linguistic boundaries, so the model must predict individual characters with no fixed segmentation
+
+\item the model must use a character vocabulary with diacritics to accomodate highly inflectional languages rich with hapax legomona
+
+\item the model must run locally for low-resource, premodern languages
+\end{itemize}
+
+\subsection{Character Embeddings}
+\label{sec:embeddings}
+
+Following CANINE \cite{clark-etal-2022-canine}, Tiresias embeds individuals character with $h=8$ hash functions, each indexing its own 16,000-bucket table, and concatenates the eight 96-dimensional outputs for a single character. Unlike CANINE, which hashes raw Unicode codepoints, Tiresias hashes indices from a closed 197-character vocabulary. The 197 indices never collide since each hash multiplier is coprime with the number of buckets. Tiresias adds the hashed embedding to a learned per-character table, and only this table is tied to the output projection (§\ref{sec:head}) given that prediction requires one vector per character.
+
+\subsection{Downsampling}
+
+A single-layer transformer with windowed local attention ($w=128$) first encodes local character interactions. Following BORT \cite{cao-2023-best}, a dense variant of Charformer's Gradient-Based Subword Tokenization (GBST) \cite{tay2022charformerfastcharactertransformers} then weights mean-pooled windows of 1--5 characters at every position and mean-pools the result over blocks (i.e., molecules) of $f$ characters (Fig.~\ref{fig:sampling}). Downsampling aims to circumvent issues plaguing subword and pure-character models: 1) we obtain a subword model's contextual reach without its vocabularly restriction, and 2) we reduce a pure-character model's computational cost and increase its context restriction. In this paper, we downsample by $f=4$ to reduce a 2048-character passage to 512 molecules. Downsampling's non-semantic groups further reflects the non-semantic boundaries encountered in philological labor, as segmentation becomes a differentiable and learned textual property rather than fixed.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{images/sampling-diagram}
+  \caption{Downsampling-Upsampling workflow illustrated using Iliad 1.1.}
+  \label{fig:sampling}
+\end{figure*}
+
+\subsection{Deep Encoder}
+\label{sec:deep}
+
+Molecules pass through a 12-layer encoder (hidden size 768, 12 heads) built from LTG-BERT layers with layer-wise scaling \cite{samuel-etal-2023-trained} and GeGLU activation \cite{shazeer2020gluvariantsimprovetransformer}, and we incorporate DeBERTa's disentangled attention \cite{he2021deberta}. We use disentangled attention in order to reflect editorial praxis. In the content-to-position and position-to-content terms, one side of each query–key pair is represented only by its relative offset, so this positional evidence remains available when the content at a position is masked or corrupt. Disentangling therefore provides a channel to target text similar to an editor reasoning--e.g., an extant article constrains what can fill damaged text or replace a suspected scribal error. We use relative encoding to reflect premodern Greek's more malleable, but not irrelevant, word order, at least compared to modern languages.
+
+\subsection{Upsampling and Prediction}
+\label{sec:head}
+
+After the deep encoder, molecules upsample to characters. Each molecule repeats $f$ times, concatenated with the local transformer's character states to add surface-level orthographic information that pooling may dilute, passed through a convolution, and combined with learned absolute character-position embeddings (Fig.~\ref{fig:sampling}). A 3-layer character encoder with disentangled attention provides relative reasoning over characters. The MLM head ties output weights to the per-character embedding table \cite{press-wolf-2017, inan-2017}. As a separate module, the MLM head keeps encoder representations general for other downstream philological tasks, e.g., metrical scansion, error correction, etc. We keep bias untied and free in order to absorb any skewed base-rate character frequency for premodern Greek.
+
+
+
+\section{Training}
+
+\subsection{Data}
+
+We pretrain Tiresias on a dataset of approximately 70 million words in premodern Greek comprised of texts from the 8th century BCE to the 15th century CE as used in prior work on premodern Greek language models \cite{singh-2021, cowen-2023, brooks2025, riemenschneider-2023, cullhed-2024}. Unlike subword models, character models are particularly well-suited for representing inflectional languages with accents and other diacritics. As such, while previous studies remove accents and diacritics from premodern Greek data to accommodate subword tokenizers, we pretrain on accented data, following a prior character-level Greek model.\footnote{\url{https://github.com/brennannicholson/ancient-greek-char-bert}}
+
+\subsection{Infilling Collator}
+\label{sec:collator}
+
+We pretrain Tiresias for gap infilling using a custom collator, which similarly borrows elements from preceding models. Rather than mask linguistic units such as words and subwords, the Tiresias collator masks variable-length, continuous spans of characters, intended to mimic the nature of manuscript and papyri lacuna. We sample span lengths from a Poisson distribution with mean $\lambda = L$, capped at $M$ characters. Our preliminary experiments suggest that previous methods of selecting character spans according to a subword tokenizer underperforms randomized span selection, contrary to \cite{cao-2023-best}. To avoid excessively continuous spans, the collator applies a buffer of no less than one unmasked character between spans.
+
+We lift BERT's 80/10/10 masking strategy (modified to apply at the character level): 80\% of masked positions are replaced with a [MASK] token, 10\% replaced with a random character, and 10\% retain their original character \cite{devlin-2019}. Each character in a span receives one of these three outcomes independently.
+
+Following RoBERTa \cite{liu-2019}, the collator generates masking patterns dynamically during each training step. This aims to prevent memorization via pre-computed static masks. We further deploy a dynamic masking rate scheduler that anneals per-sample masking rates over the course of training \cite{ankner-etal-2024-dynamic, yang-etal-2023-learning}. This provides the model with more masked spans early in its training, when linguistic representations are less refined, gradually adjusting to in-distribution gap rates aligned with potential manuscript and papyri.
+
+\subsection{Training Details}
+\label{sec:training-details}
+
+We train Tiresias on one H100 GPU for 90 hours, when training and evaluation loss converge and plateau. We train for 30 epochs without early stopping due to the collator's masking rate scheduler. We set the initial masking rate at .40, annealing to a rate of .15. We find this outperforms previously proposed schedule rates of .30 to .15 \cite{ankner-etal-2024-dynamic, yang-etal-2023-learning}. For the span Poisson distribution, we use $\lambda = 6$ with a maximum of $M = 10$ characters. We use a batch size of 32 and learning rate of 2e-4. We follow \cite{cao-2023-best} in using EMA decay, with a factor of .9, updated every 100 steps. Each train and evaluation data sample contains no more than 2048 characters. Our trained Tiresias model has 155.8M parameters. All pretraining and architecture settings used for our model are defaults in the released Tiresias model package.
+
+\section{Experiments}
+
+We compare Tiresias against four pre-existing encoder models for premodern Greek: Logion BERT \cite{cowen-2023}, GreBERTa \cite{riemenschneider-2023}, SyllaMoBert,\footnote{\url{https://huggingface.co/Ericu950/SyllaMoBert-grc-v1}} and Greek Char-BERT.\footnote{\url{https://github.com/brennannicholson/ancient-greek-char-bert}}.
+
+We select these models for a number of reasons. They serve as a collection of reported high-performing transformer LMs trained exclusively on premodern Greek. Their datasets are identical to or overlap with our own training data, though some models--e.g., GreBERTa--are trained on larger datasets. Lastly, these models cover a wide range of tokenization strategies: subword \cite{cowen-2023, brooks2025}, byte-pair encoding \cite{riemenschneider-2023}, syllables, and characters. Table~\ref{tab:models} summarizes the models compared.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lllll}
+    \toprule
+    Model & Architecture & Tokenization \\
+    \midrule
+    Tiresias & character encoder & characters \\
+    Logion BERT & BERT & WordPiece \\
+    GreBERTa & RoBERTa-base & byte-pair encoding \\
+    SyllaMoBert & ModernBERT & syllables \\
+    Greek Char-BERT & BERT & characters &\\
+    \bottomrule
+  \end{tabular}
+  \caption{Comparison of model architectures and tokenization methods.}
+  \label{tab:models}
+\end{table}
+
+We restrict our comparison to monolingual Greek encoder-only LMs. We therefore exclude monolingual encoder-decoders (GreTa, PhilTa) and bi- or trilingual models (PhilBERTa) \cite{riemenschneider-2023}, as well as generative models \cite{cullhed-2024,dolganov2026}. We exclude the Logion ELECTRA model as it is trained to detect errors rather than fill gaps \cite{brooks2025}. We exclude Stoicheia due to availability of the weights at the time of our experiments and writing. Ithaca and Aeneas target inscriptions \cite{assael2022, assael2025}, which is outside of our domain.
+
+\subsection{Data}
+
+We evaluate all models using an original dataset comprised of 178 emendations in Byzantine Greek from the corpus of Michael Psellos.\footnote{Emendations initially published in \cite{haubold2024corrections}. We have digitized, formatted for LM evaluation, and made these openly available by permission of the original authors.} Appendix~\ref{app:samples} presents a visualization of two data samples and their respective character-level masking. Each data sample contains two variants of the same passage: the transmitted reading and the philologists' emendation. For each sample, we mask target words as they appear in the transmitted and emended variants. This dual-ground-truth reflects a fundamental reality of textual criticism: the ``correct'' text may be either the transmitted reading (if the manuscript tradition is reliable) or the scholarly emendation (if a scribal error is identified).
+
+Some passages carry more than one disputed word: across 178 passages there are 202 disputed words. Disputed words rather than passages serve as the unit of evaluation in Tables~\ref{tab:Word-Level Model Performance} and~\ref{tab:Char-Level Model Performance}. For nine of these disputed words, their emended readings differ from transmitted counterparts only with respect to accentuation, becoming identical once diacritics are stripped. Since they admit no comparison on unaccented text, we exclude them when evaluating unaccented models. Additionally, in the entry $id=111$, the sole disputed word is accentual, and so we also drop it entirely from unaccented evaluation, leaving 171 unaccented passages against 172 accented passages. Text reading preference via forced choice (Fig.~\ref{fig:forced-choice} returns one verdict per passage and is reported over only those 171. Random-span masking (Tables~\ref{tab:Char-Level Model Performance on Randomly-Generated Masks} and~\ref{tab:Word-Level Model Performance on Randomly-Generated Masks} and Figs.~\ref{fig:lengths-char} and~\ref{fig:lengths-word}) retains all 172 passages, since in those experiments the masked target is an arbitrary character-based span, with the disputed word remaining ordinary unmasked context.
+
+\subsection{Inference}
+\label{sec:inference}
+
+We decode one disputed locus in each passage at at time, with other disputed loci in the chunk represented by \texttt{[UNK]} for subword models and \texttt{[MASK]} for character models. We rank candidates by conditional probabilities per \cite{brooks2024beam}.
+
+\paragraph{Subword models.} Because models like BERT predict at the subword level and a target word's number of subword tokens is unknown at prediction, we replace disputed words with one to three \texttt{[MASK]} tokens in turn. For each count, beam search fills the masks left to right. We join predicted subwords as one word, pool predictions across mask counts, deduplicate (retaining highest-scored instance), then rank them by probability without length normalization \cite{cowen-2023, jiang-etal-2020-x}.
+
+\paragraph{Character models.} The input represents each missing character in a disputed word with one \texttt{[MASK]}. Thus, we provide character models with length. For character models, instead of filling characters left to right, we first fill the position at which the model is most confident, we adopt a confidence-based decoding procedure \cite{jiang-etal-2020-x, cao-2023-best, ghazvininejad-etal-2019-mask}. For each unfilled position, we take the highest character probability in each beam and average, weighting each beam by normalized joint probability. We extend each beam with up to 40 of the most probable characters at that position, pruning to 20 candidates by joint probability.
+
+\section{Evaluation}
+\label{sec:evaluation}
+
+We evaluate all models for word-level predictions of both transmitted and emended target words. For character models, we evaluate character-level performance in addition to word-level performance. From this evaluation, we measure model accuracy for predicting transmitted versus emended readings. We further calculate each model's preference and utility as a discriminator as the rate to which it prefers editor readings (i.e., emendations) to transmitted readings. Note that under character-level evaluation the unit is the masked character position rather than the disputed word, so $N$ is correspondingly larger.
+
+For character models only, we also mask random spans of 1-12 characters in transmitted and emended text variants (unmasking prior disputed words when present) to evaluate infilling performance independent of word-constrained gaps and emendation alignment. For length-specific results, we separately mask random spans of each length in every transmitted and emendation reading, again with disputed words unmasked. Because we draw spans independently across both near-identical readings for these random and length-specific infilling tasks, we pool transmitted and emended readings in the length-resolved results below.
+
+For all infilling tasks--disputed words and random spans, word and character-level--we evaluate using top-$k$ accuracy and mean reciprocal rank (MRR). Top-$k$ accuracy is the proportion of samples for which a model predicts the ground truth within its top-$k$ predictions. Mean reciprocal rank (MRR) is the reciprocal average of the rank at which the ground truth appears in a list of ranked model predictions. We report accuracy for $k = 1$ and $k = 10$.
+
+Lastly, we present models with the complete passage for each reading and compute pseudo-log-likelihood (PLL) \cite{salazar2020, kauf2023}. In plain terms, gap-filling versus PLL is analogous to asking a reader to fill lacuna versus providing two possible restorations and querying which of the two the reader prefers. We evaluate this latter scenario with two proposed metrics.
+
+\subsection{Editorial Preference Rate}
+
+Accuracy measures how often models recover a given reading, but not which reading it favors. Because both readings are scored against the same ranked list, that list registers a preference whenever it contains one reading and not the other. Each model's set of top-10 predictions for a disputed word gap falls into one of four cases (depending on which reading appears in the top-10 predictions): transmitted reading only, emendation only, both, or neither.
+
+We propose editorial preference rate (EPR) to gauge the degree to which models align with transmitted versus emended text when filling disputed word gaps. We define EPR as the share of discriminating instances at which a model retrieves the philologist's conjecture, represented as:
+
+\begin{equation}
+\text{EPR}@k = \frac{n_e}{n_e + n_t}
+\end{equation}
+
+in which $n_e$ and $n_t$ count the disputed words for which only the emendation or transmitted reading is retrieved among the top-$k$ predictions. For subword models, both readings are checked against the same list. For character models (since they use specified lengths), each reading is checked against the list produced from its corresponding masked input. Instances in which a model retrieves both readings or neither contribute to neither term, with $p@k = 0.5$ indicating no preference. 
+
+\subsection{Text Reading Preference As Forced Choice}
+
+Encoder models do not assign probabilities to passages directly, but PLL provides a standard estimate \cite{wang2019bert,salazar2020}. The passage is left intact, and each unit of the target reading (e.g., wordpiece for subword models, character for character models, etc.) is hidden in turn while the model’s probability for the unit that actually stands there is recorded. The model only scores a given reading rather than generating an infilling candidate. The sum of the log-probabilities of these units is a score for the whole reading. Formally, for a candidate $c$ segmented into units $c_1, \ldots, c_m$ and set in the surrounding context $x$,
+
+\begin{equation}
+s(c \mid x) = \sum_{j=1}^{m} \log P_\theta\!\left(c_j \;\middle|\; x,\, c_{<j}\right)
+\label{eq:pll}
+\end{equation}
+ 
+Equation~\ref{eq:pll} conditions each unit on the units of $c$ that precede it, rather than all other units of $c$ as in its original formulation. Were we to leave remainders of a candidate visible, multi-unit readings may appear more probable since a hidden unit is often recoverable from the rest of the word--e.g., a character model restoring the fourth letter of a six-letter word while the other five are visible is ``reading'' orthography, not weighing disputed readings. As such, we adopt the left-to-right variant throughout \cite{kauf2023}.
+ 
+Equation~\ref{eq:pll} adds one negative term per unit, penalizing longer readings. Since transmitted and emended readings frequently differ in length, we compare their average score per unit \cite{brown2020language}. We define agreement with the editor as the proportion of instances in which the emendation scores higher than the transmitted reading:
+
+\begin{equation}
+A = \frac{1}{N} \sum_{i=1}^{N}
+\mathds{1}\!\left[\bar{s}(e_i \mid x_i) > \bar{s}(t_i \mid x_i)\right],
+\end{equation}
+
+in which $N$ is the number of passages scored. We refer to this as textual reading preference (TRP) via forced choice. Choosing between a transmitted reading and an editor's conjecture has no ground truth. We therefore report $A$ as agreement (with the editor) rather than accuracy, with $A=0.5$ indicating no preference. A passage at which both readings score equally is treated as no editor agreement. SyllaMoBert is the exception: it assigns identical scores to both readings at 135 of 171 passages so we report only over the 36 passages at which it does discriminate.
+
+Note TRP is distinct from EPR. The latter asks: when predicting a reading from scratch, how often does the model's prediction independently align with an editor's conjecture? By contrast TRP asks: when presented with two readings, which does the model weigh as more probable? We are unaware of any prior work that proposes TRP or EPR.
+ 
+
+\subsection{Statistical Reporting}
+
+EPR and forced-choice agreement are proportions over one decision per locus. For each proportion, we report a 95\% Wilson score interval \cite{wilson1927} and an exact two-sided binomial test against chance. We prefer Wilson to Wald (normal-approximation) interval, as the former generally has greater reliability and coverage than the latter at small sample sizes \cite{brown2001}. 
+
+\section{Results}
+
+We place emphasis on accuracy at 10, rather than at 1. This is motivated by our belief that LMs are useful as tools to aid in general philological inspiration as opposed to a means for automating text editing.
+
+\subsection{Disputed-Word Prediction}
+
+Table~\ref{tab:Word-Level Model Performance} reports word-level performance on disputed words for all five models.
+Tiresias outperforms every model, often with over 2x improvement in accuracy at 1 and 10 and MRR. Logion BERT is the strongest word-level baseline. At @10, the 95\% Wilson intervals for Tiresias and Logion BERT don't overlap (transmitted 33.7\% [27.5, 40.4] vs. 12.4\% [8.5, 17.8]; emendation 40.1\% [33.6, 47.0] vs. 22.8\% [17.4, 29.2]). Most models acheive higher accuracy for emendations than transmitted readings--exceptions being SyllaMoBert and Ancient Greek CharBERT.
+
+Table~\ref{tab:Char-Level Model Performance} reports character-level performance of both character models from the same experiments performed for Table~\ref{tab:Word-Level Model Performance}. Both models score higher than at word level. Tiresias outperforms Ancient Greek CharBERT with approximately two-fold increase in accuracy and MRR.
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Model & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    Tiresias & \textbf{8.42\%} & \textbf{33.66\%} & \textbf{0.1574} & \textbf{18.32\%} & \textbf{40.1\%} & \textbf{0.2538} \\
+    Logion BERT & 3.11\% & 12.44\% & 0.0593 & 11.4\% & 22.8\% & 0.1477 \\ 
+    SyllaMoBert & 2.59\% & 3.63\% & 0.0292 & .52\% & 1.55\% & 0.0104\\
+    GreBERTa & 0\% & 5.18\% & 0.0140 & 4.66\% & 9.84\% & 0.0625 \\ 
+    Greek Char-BERT & .5\% & 7.92\% & 0.0301 & 1.98\% & 6.93\% & 0.0336\\ 
+    \bottomrule
+  \end{tabular}
+  \caption{Word-level Prediction Prediction on Whole Disputed Word Gaps. $N=202$ disputed words for character models; 193 for models evaluated on unaccented text}
+  \label{tab:Word-Level Model Performance}
+\end{table}
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Model & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    Tiresias & \textbf{20.99\%} & \textbf{51.56\%} & \textbf{0.2955} & \textbf{23.75\%} & \textbf{55.61\%} & \textbf{0.3315} \\
+    Greek Char-BERT & 10.21\% & 31.63\% & 0.1619 & 11.70\% & 30.19\% & 0.1693 \\ 
+    \bottomrule
+  \end{tabular}
+  \caption{Character-level Prediction Performance on Whole Disputed Word Gaps. $N=202$ disputed words. Character-level $N$ counts masked character positions.}
+  \label{tab:Char-Level Model Performance}
+\end{table}
+
+\subsection{Editor Preference Rate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+    \pgfplotstableread{
+    row T  B  E
+    0   12 4  10
+    1   11 57 24
+    2   6  1  2
+    3   6  4  15
+    4   10 14 30
+    }\datatable
+    \begin{axis}[
+    xbar stacked,
+    stack negative=on previous,
+    width=0.9\linewidth,
+    height=9cm,
+    xmin=-60, xmax=60,
+    ytick={0,1,2,3,4,5,6},
+    yticklabels={
+    CharBERT,
+    Tiresias,
+    SyllaMoBert,
+    GreBERTa,
+    Logion BERT,
+    },
+    axis x line*=bottom,
+    bar width=18pt,
+    xlabel={Number of disputed words},
+    legend style={at={(0.5,-0.2)},
+    anchor=north, legend columns=3},
+    extra x ticks={0},
+    extra x tick labels={},
+    extra x tick style={grid=major, grid style={black, thick}},
+    xticklabel={\pgfmathparse{abs(\tick)}\pgfmathprintnumber{\pgfmathresult}},
+    ]
+    \addplot [draw=none, fill=none, forget plot]
+    table [x expr=-(\thisrow{T}+\thisrow{B}/2), y=row] {\datatable};
+    \addplot [fill=blue!70]
+    table [x=T, y=row] {\datatable};
+    \addlegendentry{Transmitted only}
+    \addplot [fill=violet!70]
+    table [x=B, y=row] {\datatable};
+    \addlegendentry{Both}
+    \addplot [fill=red!70]
+    table [x=E, y=row] {\datatable};
+    \addlegendentry{Emendation only}
+    \end{axis}
+\end{tikzpicture}
+\caption{Word-Level Model Prediction Alignment with Transmitted versus Editor Conjectures. Bar width gives the number of disputed words for which a model retrieved either reading in its top-ten predictions. Instances wherein model retrieved both readings are split symmetrically at 0.}
+\label{fig:epa}
+\end{figure}
+
+Figure~\ref{fig:epa} decomposes each model's top-ten predictions. Tiresias retrieves one or both readings at 92 of 202 disputed words, against 54 for Logion BERT and 26 for Greek Char-BERT. Among discriminating instances--i.e., those
+retrieving exactly one reading--Logion BERT yields $p@10 = 0.75$, GreBERTa
+0.71, Tiresias 0.69, Greek Char-BERT 0.46, and SyllaMoBert 0.25, though the
+latter two rest on 22 and 8 instances respectively. The leading three rest on 40, 21, and 35 instances, and their intervals overlap (Logion BERT [0.60, 0.86], GreBERTa [0.50, 0.86], Tiresias [0.52, 0.81]). Tiresias retrieves both
+readings at 57 passages, 62\% of those where it retrieves either. Tiresias thus surfaces the competing pair more than it ``adjudicates'' between them.
+
+
+\subsection{Random-Span Prediction}
+
+Tables~\ref{tab:Char-Level Model Performance on Randomly-Generated Masks} and~\ref{tab:Word-Level Model Performance on Randomly-Generated Masks} report character model performance on randomly masked spans of 1-12 characters unconstrained by semantic or word boundaries and with prior disputed words unmasked. Both models achieve significantly higher accuracy on random spans than prior word-specific spans. Tiresias outperforms Ancient Greek CharBERT with up to 2.5x increase in character-level accuracy, and up to 3.7x increase in whole span-level accuracy. Comparison with Tables~\ref{tab:Word-Level Model Performance} and~\ref{tab:Char-Level Model Performance} suggests whole-word-constrained gaps may be markedly harder to fill than random, non-word-constrained spans.
+
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Model & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    Tiresias & \textbf{64.75\%} & \textbf{82.6\%} & \textbf{0.7062} & \textbf{58.83\%} & \textbf{83.03\%} & \textbf{0.6614} \\
+    Greek Char-BERT & 26.13\% & 47.36\% & 0.3237 & 28.49\% & 48.4\% & 0.3426 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Character-level Prediction Performance on Randomly Masked Spans, between 1-12 characters}
+  \label{tab:Char-Level Model Performance on Randomly-Generated Masks}
+\end{table}
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Model & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    Tiresias & \textbf{56.4\%} & \textbf{74.42\%} & \textbf{0.6340} & \textbf{52.33\%} & \textbf{73.84\%} & \textbf{0.5945} \\
+    Greek Char-BERT & 15.17\% & 32.02\% & 0.2045 & 18.54\% & 28.65\% & 0.2211 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Span-level Prediction Performance on Randomly Masked Spans, between 1-12 characters}
+  \label{tab:Word-Level Model Performance on Randomly-Generated Masks}
+\end{table}
+
+
+\subsection{Model Performance per Span Lengths}
+
+Figures~\ref{fig:lengths-char} and~\ref{fig:lengths-word} plot accuracy by span length with transmitted and emended text variants pooled. Both models decline monotonically with span length. Tiresias exceeds Greek CharBERT at every length in every condition. The margin between models is markedly wider under span-level versus character-level evaluation: at length 12 Tiresias exceeds Ancient Greek Char-BERT by a factor of 1.4 at the character level but by a factor of 4.0 at the span level. Ancient Greek Char-BERT recovers a comparable share of individual characters but assembles far fewer spans correctly. This is particularly notable for $span=11,12$, as Tiresias is trained to fill gaps at a max span length of 10 characters with central distribution of 6 characters.
+
+
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \tikzset{
+      tiresias-accented/.style={color=blue!70!black, thick},
+      charbert/.style={color=red!70!black, thick},
+      atone/.style={densely dotted, mark=*, mark options={solid}, mark size=1.5pt},
+      atten/.style={solid, mark=square*, mark size=1.5pt},
+    }
+    \begin{axis}[
+        width=0.85\linewidth, height=6.5cm,
+        xlabel={Span Length}, ylabel={Accuracy},
+        xmin=1, xmax=12, ymin=0, ymax=1,
+        xtick={1,...,12}, grid=major,
+        grid style={dashed, gray!25},
+        legend pos=south west, legend style={font=\small},
+      ]
+
+    \addplot[tiresias-accented, atten] coordinates {
+       (1,1.000) (2,0.9986) (3,0.9913) (4,0.9782) (5,0.9512) (6,0.9380) (7,0.9066) (8,0.8645) (9,0.8140) (10,0.7867) (11,0.7445) (12,0.7026)};
+    \addlegendentry{Tiresias @10}
+
+    \addplot[tiresias-accented, atone] coordinates {
+      (1,0.9709) (2,0.9579) (3,0.8993) (4,0.8547) (5,0.7902) (6,0.7437) (7,0.6923) (8,0.6217) (9,0.5614) (10,0.5215) (11,0.4897) (12,0.4494)};
+    \addlegendentry{Tiresias @1}
+
+    \addplot[charbert, atten] coordinates {
+      (1,0.9651) (2,0.9608) (3,0.9341) (4,0.8714) (5,0.8332)   (6,0.7932) (7,0.7243) (8,0.6908) (9,0.6512) (10,0.5992) (11,0.5635) (12,0.5090)};
+    \addlegendentry{Char-BERT @10}
+
+    \addplot[charbert, atone] coordinates {
+      (1,0.8954) (2,0.8576) (3,0.7781) (4,0.6934) (5,0.6099)   (6,0.5688) (7,0.4855) (8,0.4583) (9,0.4216) (10,0.3867) (11,0.3558) (12,0.3130)};
+    \addlegendentry{Char-BERT @1}
+    \end{axis}
+    \end{tikzpicture}
+  \caption{Span Character-Level Accuracy Pooled Across Both Transmitted and Emendation Versions by Length (n = 344 spans from 172 passages)}
+  \label{fig:lengths-char}
+\end{figure}
+
+We omit MRR from Figures~\ref{fig:lengths-char} and~\ref{fig:lengths-word} as it correlates with $\text{Acc}@1$ and is bounded by both accuracy curves. Full per-length accuracy values (including MRR) are provided in Appendix~\ref{app:metrics}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \tikzset{
+      tiresias-accented/.style={color=blue!70!black, thick},
+      charbert/.style={color=red!70!black, thick},
+      atone/.style={densely dotted, mark=*, mark options={solid}, mark size=1.5pt},
+      atten/.style={solid, mark=square*, mark size=1.5pt},
+    }
+    \begin{axis}[
+        width=0.85\linewidth, height=6.5cm,
+        xlabel={Span Length}, ylabel={Accuracy},
+        xmin=1, xmax=12, ymin=0, ymax=1,
+        xtick={1,...,12}, grid=major,
+        grid style={dashed, gray!25},
+        legend pos=south west, legend style={font=\small},
+      ]
+
+    \addplot[tiresias-accented, atten] coordinates {
+       (1, 1.000) (2, 0.9971) (3,0.9797) (4,0.9506) (5,0.9016) (6,0.8489) (7,0.7791) (8,0.6802) (9,0.5814) (10,0.5029) (11,0.4099) (12,0.3489)};
+    \addlegendentry{Tiresias @10}
+
+    \addplot[tiresias-accented, atone] coordinates {
+      (1,0.9709) (2,0.9419) (3,0.8518) (4,0.7791) (5,0.6628) (6,0.5727) (7,0.4855) (8,0.3838) (9,0.3052) (10,0.2529) (11,0.1861) (12,0.1396)};
+    \addlegendentry{Tiresias @1}
+
+    \addplot[charbert, atten] coordinates {
+      (1,0.9651) (2,0.9302) (3,0.8866) (4,0.7878) (5,0.7006) (6,0.6134) (7,0.4505) (8,0.3900) (9,0.3053) (10,0.2180) (11,0.1541) (12,0.0989)};
+    \addlegendentry{Char-BERT @10}
+
+    \addplot[charbert, atone] coordinates {
+      (1,0.8954) (2,0.8198) (3,0.6919) (4,0.5669) (5,0.4388) (6,0.3459) (7,0.2297) (8,0.1832) (9,0.1279) (10,0.0756) (11,0.0552) (12,0.0349)};
+    \addlegendentry{Char-BERT @1}
+  \end{axis}
+  \end{tikzpicture}
+  \caption{Span-Level Accuracy Pooled Across Both Transmitted and Emendation Versions by Length (n = 344 spans from 172 passages)}
+  \label{fig:lengths-word}
+\end{figure}
+
+\subsection{Text Reading Preference via Forced Choice}
+
+
+Figure~\ref{fig:forced-choice} presents text reading preference. Logion BERT
+prefers the editorial conjecture at 0.737 of passages (95\% CI [0.666, 0.797],
+$p < 0.001$), Tiresias at 0.651 ([0.577, 0.718], $p < 0.001$), and GreBERTa at
+0.591 ([0.516, 0.662], $p = 0.022$); all three exceed no preference. Greek Char-BERT
+agrees at 0.546 ([0.472, 0.619], $p = 0.253$), indistinguishable
+from no preference. SyllaMoBert assigns identical scores to both readings at 135 of
+171 passages, since its syllable vocabulary encodes each as a single unknown
+token; over the 36 passages at which it discriminates it agrees at 0.389
+([0.248, 0.551], $p = 0.243$)--we don't treat this as yielding a usable estimate.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=0.85\linewidth, height=8cm,
+        xlabel={Agreement with editor},
+        xmin=0.20, xmax=0.84,
+        ytick={1,2,3,4,5,6,7,8,9},
+        yticklabels={{SyllaMoBert, decided}, {Char-BERT, matched}, {Char-BERT, all},
+                     {GreBERTa, matched}, {GreBERTa, all},
+                     {Tiresias, matched}, {Tiresias, all},
+                     {Logion BERT, matched}, {Logion BERT, all}},
+        y tick label style={font=\small},
+        ymin=0.4, ymax=9.6,
+        xmajorgrids, grid style={dashed, gray!25},
+        axis on top,
+      ]
+      \draw[dashed, gray!70, thick] (axis cs:0.5,0.4) -- (axis cs:0.5,9.6);
+
+      % all passages -- filled
+      \addplot[only marks, mark=*, mark size=2.2pt, color=blue!70!black,
+               error bars/.cd, x dir=both, x explicit]
+        table[x=A, y=pos, x error plus=ep, x error minus=em] {
+          A       pos  ep      em
+          0.7368  9    0.0603  0.0706
+          0.6512  7    0.0672  0.0739
+          0.5906  5    0.0710  0.0749
+          0.5465  3    0.0726  0.0746
+        };
+
+      % length-matched -- hollow
+      \addplot[only marks, mark=o, mark size=2.2pt, color=blue!70!black,
+               error bars/.cd, x dir=both, x explicit]
+        table[x=A, y=pos, x error plus=ep, x error minus=em] {
+          A       pos  ep      em
+          0.7422  8    0.0679  0.0821
+          0.5949  6    0.1014  0.1102
+          0.5676  4    0.0883  0.0929
+          0.4430  2    0.1097  0.1043
+        };
+
+      \addplot[only marks, mark=triangle*, mark size=3pt, color=gray!60!black,
+               error bars/.cd, x dir=both, x explicit]
+        table[x=A, y=pos, x error plus=ep, x error minus=em] {
+          A       pos  ep      em
+          0.3889  1    0.1625  0.1411
+        };
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Forced-choice agreement with editor, with 95\% Wilson intervals.
+    Filled markers give all passages; hollow markers give the length-matched
+    subset, on which per-unit normalization cannot affect the verdict.
+    SyllaMoBert (triangle) is reported over the 36 passages at which it
+    assigns distinct scores to the two readings. Full table of values in
+    Appendix~\ref{app:metrics}}
+  \label{fig:forced-choice}
+\end{figure}
+
+\section{Discussion}
+\label{sec:discussion}
+
+Across all reconstruction tasks and metrics, Tiresias demonstrates unambiguous improvement for infilling tasks. We believe this is not solely attributable to its character-level tokenization, as Greek Char-BERT underperforms the subword Logion BERT model. Nor is it attributable to the size of Tiresias' pretraining data; underperforming models are trained on overlapping and/or identical datasets, with at least being GreBERTa trained on a significantly larger dataset (for some models, the size of pretraining data is unclear). We argue Tiresias' unambiguous out-performance against other standard architectures is consistent with the value of engineering small models designed for specific digital humanities research use cases rather than attempting to adapt general-use architectures optimized for other domains.
+
+Notably, editor preference rate and text reading preference differs from accuracy. Logion BERT recovers the disputed word (transmitted or emended) at 37-57\% of Tiresias' @10 rate (Table~\ref{tab:Word-Level Model Performance}) but agrees with the editor more often, as shown in Figures~\ref{fig:epa} and~\ref{fig:forced-choice}. Admittedly, 95\% intervals overlap for both metrics, suggesting paired comparisons with a larger set may be required to confirm this gap. Nevertheless, we suggest this may point to how a model's capability for word reconstruction remains distinct from capability for adjudication of proposed readings. A model may be markedly better at adjudication than infilling, or vice-versa. In other words, a model show better or worse performance for \emph{examinatio} (i.e., testing whether the transmitted text is sound) versus \emph{divinatio} (i.e., conjecturing a reading where it is not) \cite{maas1958}. Editor preference is potentially fraught. Editor agreement may partly measure agreement with editorial conventions embedded in training data, showcasing the circularity of machine–human collaboration for philology as discussed in \cite{battezzato2025}.
+
+Models degrade when predicting disputed words. Tiresias' span-level accuracy @10 is 74\% for random spans (Table~\ref{tab:Word-Level Model Performance on Randomly-Generated Masks}) but 34-40\% for disputed words (Table~\ref{tab:Word-Level Model Performance}). At the moment, this is unclear, but we offer two hypotheses for future testing. First, disputed words are, by their nature, exceptionally difficult to predict, as they represent editorial interventions where transmitted text is problematic. Additionally, random spans cut through words leaving letters from target words visible, while disputed words are masked entirely.
+
+Our goal in developing Tiresias is to build out a tool to meaningfully assist (but not automate) adjudication. For this reason, models that don't obtain exact match are still useful, as published philological findings with Logion BERT demonstrate \cite{kotwick2025, graziosi-2023, battezzato2025}. Tiresias places editor emendations among its top ten candidates for 40\% of disputed words and the transmitted reading for 34\%, and, for random gaps of up to five characters, the correct restoration is in its top-ten no less than 90\% of the time (Fig.~\ref{fig:lengths-word}). For reference, Ithaca alone achieves 62\% restoration accuracy on inscriptions, and its study reports human participants improve from 25\% unaided to 72\% with Ithaca \cite{assael2022}. While Ithaca's use case differs from our own--inscriptions as opposed to manuscripts--it suggests a tool can remain helpful to experts though scoring far from perfect.
+
+Our results demonstrate the need for evaluating models for downstream philological concerns rather than traditional NLP metrics alone. Models score differently when evaluated against transmitted versus emended readings. On the one hand, this shows the need for reporting the source of ground truth when evaluating LMs for classical languages. Digitized collections used for model training are edited, and the source of emendations may contribute to model preference for certain readings over others. Indeed, it is interesting that nearly every model seems to prefer emendations over transmitted text. All of the models tested here do not report using data augmentation during pretraining. This may perhaps align them to specific scholarly traditions, and so a preference for certain kinds of emended texts. In itself, this is not a negative. But it does highlight the need for awareness when training and testing models on classical languages.
+
+\section{Limitations}
+
+Our emendation dataset covers one author and the judgments of one editorial team in Byzantine prose. Results may differ for other periods, genres, and editors. Its 202 disputed words suffice to separate Tiresias from the baseline on accuracy, but EPR rests on 8 to 40 discriminating instances per model, and the forced-choice intervals of the leading models overlap, so differences in editorial alignment among them remain tentative.
+
+\section{Future Work}
+
+We have designed this model specifically to assist with textual critical tasks for premodern Greek manuscripts and papyri. This results from our own research interests and focus. In theory, this model may also assist with tasks for other premodern language manuscripts, papyri, and inscriptions. Further empirical testing for other languages is necessary however. We hope to apply this architecture to Latin, as well as eventually other premodern languages, such as Akkadian.
+
+Tiresias currently trains on a single GPU, which suffices for most ancient corpora, given they are low-resource. Latin, with models trained on as many as 642 million words \cite{bamman2020latinbertcontextuallanguage}, requires multi-GPU training and would show how our architecture adapts to larger-resource settings.
+
+Additionally, Tiresias currently receives exact lengths for gaps, whereas editors often estimate a lacuna's size. Decoder models have been used for filling gaps without explicit character counts \cite{dolganov2026}. Because of their bidirectional nature, however, we propose encoders are better suited to gap-filling and emendation conjectures. The fixed length prediction nevertheless remains a limitation of character-level encoder models. We plan to explore methods of training character models without fixed-mask-length restrictions for instances in which editors fill gaps of unknown length as in \cite{assael2025, cullhed2026stoicheiacharacterlevelmaskeddiffusion, shen-etal-2020-blank}.
+
+Lastly, in keeping with our goal of a LM designed for real-world textual critical research, we intend to further develop Tiresias to support scribal error correction. Previous studies have explored BERT- and ELECTRA-based models for the detection and correction of scribal errors in premodern Greek \cite{cowen-2023, brooks2025}, with notable philological findings \cite{kotwick2025, graziosi-2023, battezzato2025}--this is the Logion BERT model we evaluate against. Scribal errors often consist of character-level alterations, and, as the aforecited papers argue, emendations can be 1–3 Levenshtein distance of the transmitted text. We therefore believe a character model may be naturally suited for error correction.
+
+To better support scribal error correction, we recognize two immediate directions for future work. Probability-based adjudication remains a blind spot. PLL favors more predictable readings, whereas the textual critical principle of \emph{lectio difficilior} favors more difficult readings \cite{west1973}. We suspect models may agree with editors more often when an emendation corrects a mechanical error than when restoring a rare word against a scribe's simplification. This requires classifying and testing against different correction types however. The second direction involves improvements for supporting metrical reconstruction. LMs are notoriously ill-equipped to handle metrical reconstruction in most languages, and \cite{cullhed2026stoicheiacharacterlevelmaskeddiffusion} is (to our knowledge) the first to explore metrical parsing for premodern Greek. Given Tiresias' character-level architecture, we suspect it may show promise for metrically-constrained emendations, an area not yet explored in the literature to our knowledge.
+
+\section{Conclusion}
+
+We introduce Tiresias, a character-level, encoder-only LM architecture designed for textual critical research tasks and here piloted for premodern Greek. Tiresias achieves up to 2.7 times the prediction accuracy of the strongest existing premodern Greek encoder, Logion BERT. We additionally contribute an original Byzantine Greek emendation dataset that enables evaluation against both transmitted and emended readings. We demonstrate how smaller models with use-specific architectures may prove more beneficial to digital humanities research than out-of-the-box architectures and tools. In this way, we hope to show the need for creative architectural innovations in order to meaningfully apply AI advancements to assist classical philology, and the humanities more broadly.
+
+\section{Ethics statement}
+
+We emphasize the need for care and awareness when using LMs for text reconstruction of premodern and underrepresented languages. We affirm that LMs, to quote previous scholars, may contribute to premodern text reconstruction ``provided we use them responsibly and hold on to the fact that, while machines may make intriguing suggestions, only human philologists can ultimately adjudicate philological problems'' \cite{kotwick2025}.
+
+\section{AI statement}
+
+The authors used AI coding and writing assistants (Anthropic’s Claude, models Fable 5 and Opus 5) during this project to assist in code implementation and spelling/grammar checking. All content generated by such tools was checked and approved by the authors. The authors take full responsibility for all content.
+
+\section{Acknowledgments}
+
+We thank Johannes Haubold and Stratis Papaioannou for allowing us to digitize, format for MLM, and make openly available their emendations to Michael Psellos. We thank Alberto Ravani for expertise and help in digitizing these emendations. The work reported here was supported by computational resources provided by Princeton Language and Intelligence (PLI) and the Princeton Research Software Engineer (RSE) group.
+
+\printbibliography
+
+\appendix
+
+\section{Full Numerical Results for Model Performance Diagrams}
+\label{app:metrics}
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Span Length & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    1 & 0.9709 & 1.000 & 0.9840 & 0.9709 & 1.000 & 0.9840 \\
+    2 & 0.9564 & 0.9971 & 0.9732 & 0.9593 & 1.000 & 0.9776 \\
+    3 & 0.8973 & 0.9845 & 0.9319 & 0.9012 & 0.9981 & 0.9396 \\
+    4 & 0.8866 & 0.9797 & 0.9220 & 0.8227 & 0.9767 & 0.8786 \\
+    5 & 0.8105 & 0.9465 & 0.8575 & 0.7698 & 0.9558 & 0.8413 \\
+    6 & 0.7636 & 0.9341 & 0.8198 & 0.7238 & 0.9419 & 0.8004 \\
+    7 & 0.7068 & 0.9078 & 0.7706 & 0.6777 & 0.9053 & 0.7517 \\
+    8 & 0.6228 & 0.8750 & 0.6980 & 0.6206 & 0.8539 & 0.6909 \\
+    9 & 0.5504 & 0.8056 & 0.6201 & 0.5724 & 0.8224 & 0.6481 \\
+    10 & 0.5052 & 0.7692 & 0.5801 & 0.5378 & 0.8041 & 0.6152 \\
+    11 & 0.4937 & 0.7489 & 0.5642 & 0.4857 & 0.7400 & 0.5610 \\
+    12 & 0.4293 & 0.6982 & 0.5033 & 0.4695 & 0.7069 & 0.5349 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Tiresias Accuracy on Randomly Masked Spans Evaluated on Character-Level by Span Length. $N=178$ passages per text version, pooled as 356.}
+  \label{tab:Tiresias Char-Level Accuracy by Length}
+\end{table}
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Span Length & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    1 & 0.9012 & 0.9651 & 0.9194 & 0.8895 & 0.9651 & 0.9145 \\
+    2 & 0.8488 & 0.9622 & 0.8895 & 0.8663 & 0.9593 & 0.8982 \\
+    3 & 0.7636 & 0.9380 & 0.8219 & 0.7926 & 0.9302 & 0.8382 \\
+    4 & 0.7108 & 0.8895 & 0.7610 & 0.6759 & 0.8532 & 0.7385 \\
+    5 & 0.6035 & 0.8465 & 0.6809 & 0.6163 & 0.8198 & 0.6815 \\
+    6 & 0.5640 & 0.8014 & 0.6357 & 0.5736 & 0.7849 & 0.6382 \\
+    7 & 0.4693 & 0.7226 & 0.5381 & 0.5017 & 0.7259 & 0.5683 \\
+    8 & 0.4390 & 0.6788 & 0.5047 & 0.4775 & 0.7028 & 0.5425 \\
+    9 & 0.4180 & 0.6486 & 0.4800 & 0.4251 & 0.6537 & 0.4922 \\
+    10 & 0.3919 & 0.5942 & 0.4446 & 0.3814 & 0.6041 & 0.4399 \\
+    11 & 0.3584 & 0.5645 & 0.4129 & 0.3531 & 0.5624 & 0.4075 \\
+    12 & 0.3062 & 0.5199 & 0.3655 & 0.3198 & 0.4981 & 0.3695 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Greek Char-BERT Accuracy on Randomly Masked Spans Evaluated on Character-Level by Span Length. $N=178$ passages per text version, pooled as 356.}
+  \label{tab:CharBERT Char-Level Accuracy by Length}
+\end{table}
+
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Span Length & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    1 & 0.9709 & 1.000 & 0.9840 & 0.9709 & 1.000 & 0.9840 \\
+    2 & 0.9419 & 0.9942 & 0.9647 & 0.9419 & 1.000 & 0.9665 \\
+    3 & 0.8547 & 0.9709 & 0.9039 & 0.8488 & 0.9884 & 0.9031 \\
+    4 & 0.8198 & 0.9593 & 0.8718 & 0.7384 & 0.9419 & 0.8179 \\
+    5 & 0.6919 & 0.8953 & 0.7670 & 0.6337 & 0.9070 & 0.7456 \\
+    6 & 0.5988 & 0.8547 & 0.6875 & 0.5465 & 0.8430 & 0.6580 \\
+    7 & 0.5174 & 0.7849 & 0.6004 & 0.4535 & 0.7733 & 0.5655 \\
+    8 & 0.4070 & 0.7151 & 0.4984 & 0.3605 & 0.6453 & 0.4541 \\
+    9 & 0.3023 & 0.5640 & 0.3749 & 0.3081 & 0.5988 & 0.3985 \\
+    10 & 0.2442 & 0.4942 & 0.3131 & 0.2616 & 0.5116 & 0.3362 \\
+    11 & 0.2035 & 0.4070 & 0.2655 & 0.1686 & 0.4128 & 0.2372 \\
+    12 & 0.1279 & 0.3605 & 0.1907 & 0.1512 & 0.3372 & 0.2092 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Tiresias Accuracy on Randomly Masked Spans Evaluated on Word-Level by Span Length. $N=178$ passages per text version, pooled as 356.}
+  \label{tab:Tiresias Char-Level Accuracy by Length}
+\end{table}
+
+\begin{table}[H]
+  \centering 
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Transmitted} & \multicolumn{3}{c}{Emendation} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+    Span Length & @1 & @10 & MRR & @1 & @10 & MRR \\
+    \midrule
+    1 & 0.9012 & 0.9651 & 0.9194 & 0.8895 & 0.9651 & 0.9145 \\
+    2 & 0.8023 & 0.9244 & 0.8537 & 0.8372 & 0.9360 & 0.8726 \\
+    3 & 0.6686 & 0.8895 & 0.7506 & 0.7151 & 0.8837 & 0.7756 \\
+    4 & 0.5872 & 0.8140 & 0.6559 & 0.5465 & 0.7616 & 0.6288 \\
+    5 & 0.4182 & 0.7093 & 0.5137 & 0.4593 & 0.6919 & 0.5380 \\
+    6 & 0.3430 & 0.6221 & 0.4360 & 0.3488 & 0.6047 & 0.4298 \\
+    7 & 0.2209 & 0.4709 & 0.2879 & 0.2384 & 0.4302 & 0.3018 \\
+    8 & 0.1744 & 0.3605 & 0.2257 & 0.1919 & 0.4186 & 0.2490 \\
+    9 & 0.1163 & 0.2791 & 0.1622 & 0.1395 & 0.3314 & 0.1954 \\
+    10 & 0.0698 & 0.1860 & 0.1064 & 0.0814 & 0.2500 & 0.1239 \\
+    11 & 0.0581 & 0.1570 & 0.0897 & 0.0523 & 0.1512 & 0.0796 \\
+    12 & 0.0291 & 0.0872 & 0.0490 & 0.0407 & 0.1105 & 0.0618 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Greek Char-BERT Accuracy on Randomly Masked Spans Evaluated on Word-Level by Span Length. $N=178$ passages per text version, pooled as 356.}
+  \label{tab:CharBERT Word-Level Accuracy by Length}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lcccc}
+    \toprule
+    Model & $N$ & $A$ & 95\% CI & $p$ \\
+    \midrule
+    Logion BERT         & 171 & 0.737 & [0.666, 0.797] & $<0.001$ \\
+    Tiresias   & 172 & 0.651 & [0.577, 0.718] & $<0.001$ \\
+    GreBERTa            & 171 & 0.591 & [0.516, 0.662] & 0.022 \\
+    Greek Char-BERT     & 172 & 0.546 & [0.472, 0.619] & 0.253 \\
+    SyllaMoBert         & \phantom{0}36 & 0.389 & [0.248, 0.551] & 0.243 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Text reading preference via forced-choice agreement with editor. Character models use accented text
+    ($N = 172$), subword models unaccented text ($N = 171$). SyllaMoBert assigns same scores to both readings at 135 passages, so we report the 36 passages it discriminates.}
+  \label{tab:forced-choice}
+\end{table}
+
+\section{Data Samples}
+\label{app:samples}
+
+Figure~\ref{fig:samples} reproduces two entries from our test set as transcribed from \cite{haubold2024corrections}. Each entry pairs a transmitted reading with a respective emendation. Masked inputs replace one character of a disputed word with a single \texttt{[MASK]} token. Masked inputs for transmitted and emended readings of one passage may therefore differ whenever the readings differ in length, as in entry~2. By contrast, in entry~3, transmitted and emended readings of the disputed word have the same character length, and so the same masked input for either reading.
+
+\begin{figure}[H]
+  \sbox{\sampletopA}{\begin{minipage}{\dimexpr0.5\linewidth-2mm\relax}
+    \begin{samplebox}{Entry 2}
+      \field{Transmitted}
+      \gr{Ὀναίμην οὖν σου τοσοῦτον \dw{ὁπόσα} δὴ καὶ \dw{σκιᾶς} τοῦ σώματος}
+      \par\medskip
+      \field{Emendation}
+      \gr{Ὀναίμην οὖν σου τοσοῦτον \dw{ὁπόσον} δὴ καὶ \dw{σκιὰ} τοῦ σώματος}
+    \end{samplebox}
+  \end{minipage}}%
+  \sbox{\sampletopB}{\begin{minipage}{\dimexpr0.5\linewidth-2mm\relax}
+    \begin{samplebox}{Entry 3}
+      \field{Transmitted}
+      \gr{Βούλομαί σου θαυμάσαι τὸ ἀκριβὲς τῆς φρονήσεως ἢ \dw{τῷ} ἐν σώματι εἶναί σε καὶ κόσμῳ καὶ τοῖς ἐν κόσμῳ συστρέφεσθαι ἀσωμάτως διάγειν καὶ ἀγγελικῶς πολιτεύεσθαι}
+      \par\medskip
+      \field{Emendation}
+      \gr{Βούλομαί σου θαυμάσαι τὸ ἀκριβὲς τῆς φρονήσεως ἢ \dw{τὸ} ἐν σώματι εἶναί σε καὶ κόσμῳ καὶ τοῖς ἐν κόσμῳ συστρέφεσθαι ἀσωμάτως διάγειν καὶ ἀγγελικῶς πολιτεύεσθαι}
+    \end{samplebox}
+  \end{minipage}}%
+  \setlength{\samplehA}{\dimexpr\ht\sampletopA+\dp\sampletopA\relax}%
+  \setlength{\samplehB}{\dimexpr\ht\sampletopB+\dp\sampletopB\relax}%
+  \setlength{\samplehmax}{\ifdim\samplehA>\samplehB \samplehA\else\samplehB\fi}%
+  \noindent
+  \begin{minipage}[t]{\dimexpr0.5\linewidth-2mm\relax}\vspace{0pt}
+    \usebox{\sampletopA}
+    \samplearrow{\dimexpr0.55cm+\samplehmax-\samplehA\relax}
+    \begin{samplebox}{Entry 2: masked input}
+      \field{Transmitted\_mask}
+      \gr{Ὀναίμην οὖν σου τοσοῦτον \gap{5} δὴ καὶ \gap{5} τοῦ σώματος}
+      \par\medskip
+      \field{Emendation\_mask}
+      \gr{Ὀναίμην οὖν σου τοσοῦτον \gap{6} δὴ καὶ \gap{4} τοῦ σώματος}
+    \end{samplebox}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{\dimexpr0.5\linewidth-2mm\relax}\vspace{0pt}
+    \usebox{\sampletopB}
+    \samplearrow{\dimexpr0.55cm+\samplehmax-\samplehB\relax}
+    \begin{samplebox}{Entry 3: masked input}
+      \field{Transmitted\_mask}
+      \gr{Βούλομαί σου θαυμάσαι τὸ ἀκριβὲς τῆς φρονήσεως ἢ \gap{2} ἐν σώματι εἶναί σε καὶ κόσμῳ καὶ τοῖς ἐν κόσμῳ συστρέφεσθαι ἀσωμάτως διάγειν καὶ ἀγγελικῶς πολιτεύεσθαι}
+      \par\medskip
+      \field{Emendation\_mask}
+      \gr{Βούλομαί σου θαυμάσαι τὸ ἀκριβὲς τῆς φρονήσεως ἢ \gap{2} ἐν σώματι εἶναί σε καὶ κόσμῳ καὶ τοῖς ἐν κόσμῳ συστρέφεσθαι ἀσωμάτως διάγειν καὶ ἀγγελικῶς πολιτεύεσθαι}
+    \end{samplebox}
+  \end{minipage}
+
+  \caption{Two example entries from Psellos test dataset. Top: transmitted and emended readings as recorded in \cite{haubold2024corrections}. Disputed words bolded and underlined. Bottom: corresponding masked inputs fed to models during inference. A box represents one \texttt{[MASK]} token.}
+  \label{fig:samples}
+\end{figure}
+
+\end{document}

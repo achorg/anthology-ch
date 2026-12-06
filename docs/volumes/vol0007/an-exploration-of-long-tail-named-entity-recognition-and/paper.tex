@@ -1,0 +1,440 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xeCJK}
+% ADD your own packages using \usepackage{}
+
+\usepackage{todonotes}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{An Exploration of Long-Tail Named Entity Recognition and Linking for the Study of 19th Century Opium Trade}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1,2,3]{Yijia Izzie He}[
+  orcid=0009-0003-7775-6420
+]
+
+\author[1]{Sander Molenaar}[
+  orcid=0000-0002-4516-0628
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[2]{Marieke van Erp}[
+  orcid=0000-0001-9195-8203
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{International Institute of Social History, Royal Netherlands Academy of Arts and Sciences, Amsterdam, the Netherlands}
+\affiliation{2}{DHLab, Royal Netherlands Academy of Arts and Sciences, Amsterdam, the Netherlands}
+\affiliation{3}{Vrije Universiteit Amsterdam, Amsterdam, the Netherlands}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{long-tail, named entity recognition, entity linking, competency question, commodity frontiers, global economic history}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{506}
+\pageend{519}
+\paperorder{24}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/sxEbHQPMBflV}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+%TC:ignore
+\begin{abstract}
+Long-tail entities that occur less frequently in a corpus, as opposed to head entities, are of key interest to historians but have been proven difficult for knowledge extraction tasks. In this short paper, we use maritime opium trade in 19th century China as a case study to explore the effects of long-tail entities on computational historical research. In the early 19th century, opium, as a commodity frontier, directly impacted Northern India where poppies were cultivated and also created a secondary impact in China where other commodities were produced for export in response to the opium trade. This makes opium an excellent case study for global commodity history research. We manually evaluated FLAIR named entity recognition (NER) and entity linking (EL) outputs on a corpus of 45 opium-related travelogues, assessing performance by head/tail bucket and against 21 competency questions (CQs).  FLAIR's NER model achieves high precision (85.6\%) and performs consistently across head and tail entities. EL, by contrast, performs markedly worse on tail entities than on head entities (27.3\% vs. 65.2\%). NER's high precision masks poor coverage when measured against the CQs, exposing a gap between token-level accuracy and task-level importance. We argue that historical commodity frontier research requires a domain-specific annotation scheme, and that FLAIR NER has proven a promising model for fine-tuning on such annotated data. Moreover, EL needs a more sophisticated strategy beyond linking to general-purpose knowledge bases to avoid reproducing the over-representation of well-known actors in historiographical narrative.
+\end{abstract}
+%TC:endignore
+
+\section{Introduction}
+
+\noindent``A tail isn`t a tail to them; it`s just a little bit extra at the back."
+
+— Eeyore, qtd. in Milne, A. A. \textit{Winnie-the-Pooh}. E.P. Dutton \& Co., 1926, p. 124.
+
+As it turns out, the under-appreciation of `tails' isn't just a problem for Eeyore the donkey in Hundred-Acre Wood, but it plagues computational humanists and information scientists alike who seek to extract information from large historical corpora. Due to bias in evaluation datasets, many studies have found that modern language tools perform better on ``head" entities that occur more frequently in a corpus, and underperform on less frequent ``tail" entities. This is known as the ``long-tail" problem \cite{van-erp-etal-2016-evaluating,vanErp_unflattening_2023}. With a case study of travel writing on maritime opium trade in 19th century China, this study investigates the long-tail phenomenon and its effects on knowledge extraction (KE) tasks for global economic history research. 
+
+This study is embedded the SevenFrontiers\footnote{\url{https://cordis.europa.eu/project/id/101141427}} project, which examines social transformations in the Global South in the nineteenth century through analysis of the production and trade of seven commodities: coffee, tea, sugar, cereal, cotton, silver/gold, and opium. These commodities made up a significant portion of trade in the Global South \cite{bairoch_structure_1985} and global demand for them turned production areas into commodity frontiers, mobilising ever more land and labour \cite{beckert_commodity_2021}. Taking opium as an example, barely four thousand chests of opium were exported to China in 1818-19, but two decades later, in 1838-39, that number had grown to more than forty thousand chests \cite{morse_tables_1910}. The growing opium trade stimulated the mobilisation of land and labour for poppy cultivation in northern India, where this opium frontier created competition for labour and land with other agricultural commodities. At the same time, opium trade with China encouraged Chinese export of silk, porcelain, and tea \cite{bauer_peasant_2019}. Opium is therefore an excellent lens for the study of global commodity trade and its impact on social transformations in the Global South.
+
+To investigate the changing global commodity trade over time, we employ information extraction methods to extract commodities, actors, times, and locations from a large corpus of 19th century travelogues. This period saw the institutionalisation of opium trade between British India and China. Our corpus of 45 digitized, open-source travelogues offers the perspective of individuals involved in the establishment of networks that facilitated the flow of opium into China, and the return of silk, porcelain, and tea, among other commodities. Our data collection is guided by competency questions (CQs)~\cite{cqs} - a set of questions formulated by a historian on the project breaking down their information needs - which we also re-used to evaluate our experiment results. 
+
+The remainder of this paper is organised as follows. In section~\ref{sec:relwork}, we discuss related work. In section~\ref{sec:cqs} the CQs are presented, followed by our corpus in section~\ref{sec:data}. Our experimental setup and results are presented in sections~\ref{sec:setup}
+ and~\ref{sec:results} respectively. This paper concludes with a discussion and directions for future work in section~\ref{sec:discussion}.
+ 
+\section{Related Work}\label{sec:relwork}
+
+The British opium trade with China has traditionally been studied through the lens of imperialism within the context of the opium wars \cite{waley_opium_1958, chang_commissioner_1964, chung_china_1978, fairbank_trade_1953, wenlan_fan__zhongguo_1949, hu_sheng__diguozhuyi_1948}. More recent scholarship moves away from imperialism as analytical framework and examines instead how opium trade reshaped global commodity trade networks \cite{platt_imperial_2018, van_dyke_canton_2005, lovell_opium_2011, lin_china_2006}. For example, Tu et al. argued in 2024 that ``the integration of global and maritime history frameworks" reveals how merchants, seafarers, and laborers mediated between local and global economies through transnational networks that ``facilitated the flow of goods, people, and ideas" \cite{hanzhang_beyond_2024}. Thilly takes a similar approach in \textit{The Opium Business} where he argues that Fujian seafarers adapted long-established maritime trade and smuggling networks to opium trade and formed well-oiled opium brokerage systems with their British counterparts \cite{thilly_opium_2022}. Our study of 19\textsuperscript{th} century travelogues contributes to the analysis of opium trade through the identification and extraction of the individuals, commodities, times, and places that made up global commodity trade networks. 
+
+Similar work has been done for the extraction of information about global commodities in the Trading Consequences project \cite{clifford2016geoparsing}, with two key differences. First, their corpus primarily relies on British House of Commons Parliamentary Papers, which reflects institutionalised knowledge about global commodity trade networks, whereas our choice for travelogues emphasises the exploratory nature of opium trade in the early 19\textsuperscript{th} century. Second, the study was conducted in 2016 and the NER model used was rule-based, focusing only on a small set of entity types. EL was also only performed on locations. Our study utilises FLAIR \cite{akbik_2019_flair} for transformer-based NER model and EL across all entity types. 
+
+
+%\cite{colliaux2024discourse} "extract and analyze a corpus of 19th century French texts about the practices of market gardening in Paris, and to apply a variety of possible visualizations in an integrated interface. Our work includes a Named Entity and Linking procedure for creating maps of the locations mentioned in these texts as well as the social networks of people cited in the books. " 
+
+
+NER and EL are common upstream KE tasks for computational methods for navigating large historical corpora, such as knowledge graph construction, network analysis, implementing historical geographical information systems, and so on \cite{debruyne_2022_creating, shimizu_2020_enslaved, clifford2016geoparsing}. Recently, interest has grown in studying the performance of modern large language models (LLMs) in KE tasks. Studies by Graciotti et al. \cite{graciotti_llamas_2025} and Tudor et al. \cite{tudor_2025_prompting} examine LLMs' capacity in event extraction and NER, respectively. Both studies conclude that although LLMs show some capacity, their performance is not reliable enough for practical use in historical corpora. To address the challenge of domain-specificity, Arnoult et al. \cite{arnoult_fine-grained_2025} introduced an annotated dataset for early modern Dutch. When BERT-based smaller language models are trained on this dataset, they demonstrate improved performance for NER tasks. Nonetheless, producing such a large volume of annotated dataset requires time and effort from domain experts, making this approach inaccessible to smaller projects with shorter time spans. Off-the-shelf tools such as Flair \cite{akbik_2019_flair} and SpaCy~\cite{spacy} are easy to use, but their performance decreases on out-of-domain historical data~\cite{ehrmann2023named}. 
+
+Furthermore, long-tail entities are of prime interest to historians as that is where potential new insights can be uncovered~\cite{de2019playing}. In recent years, long tail entities have received more attention in workshops such as the X-Tail workshop series,\footnote{\url{https://www.xtail-workshop.org/} Last visited: 8 August 2026} analyses of the long tail~\cite{naik-etal-2022-adapting, boscariol2025evaluation} and benchmark datasets such as~\cite{graciotti-etal-2025-ke}. Building on this line of inquiry, our study evaluates the performance of FLAIR's NER and EL models on long-tail versus head entities, and investigates how this performance affects the capacity for computational historical research, as assessed against our CQs.
+
+%\todo[inline]{If you want to add more on linking of historical entities then it's good to cite \cite{sprugnoli-2018-arretium,ardanuy2023past,colliaux2024discourse}}
+
+\section{Competency Questions}\label{sec:cqs}
+
+We break down our research question regarding the impact of opium production and trade on social transformations in the Global South into a set of 21 CQs (see appendix \ref{appdx:CQ}). The CQs range from Type-1: one-dimensional, factual questions, and Type-2: complex, factual questions, to Type-3: interpretative questions. 
+
+Type-1 questions combine a small number of entities with direct relationships, for example, a commodity like opium is combined with a location in a direct relationship of production to answer \textit{CQ2. ``where was opium produced?"}. 
+
+Type-2 questions build on type-1 questions and involve more complex relationships. For instance, the \textit{CQ3. ``who controlled opium production areas?" }builds on the answer to Type-1 CQ2 of opium production areas, but also introduces a more complex relationship as `control' may take the form of military occupation, diplomatic agreement, financial investment, and so on.
+
+Finally, Type-3 questions weigh the impact of several factors that combine Type-1 and Type-2 questions. To understand \textit{CQ17. ``what was the impact of opium on Chinese society?"} we must ask Type-1 questions such as \textit{CQ10. ``who purchased opium?"} and \textit{CQ14. ``what was opium used for?"} but also Type-2 questions such as \textit{CQ12. ``which factors affected the price of opium?"}, \textit{CQ9. ``what other products were traded alongside opium?"}, and \textit{CQ19. ``who opposed the opium trade?"} Moreover, the relative importance of each of the answers to these questions must be weighed to understand the impact of opium on Chinese society and social transformations in the Global South.
+
+
+
+\section{Corpus Collection and Preprocessing}\label{sec:data}
+
+To examine how the production and trade of opium integrated various parts of Asia in global trade networks, we curated a corpus of nineteenth-century Anglophone travelogues. British travellers, whether in official or private capacity, recorded personal observations of opium production in northern India, trade across the Indian Ocean and into Southeast and East Asia, as well as the mechanisms of both legitimate trade and smuggling into China. Their unique involvement in all segments of the trade, from officials in Indian opium agencies to supercargoes in Canton and later as customs agents in all Chinese treaty ports, allows us to pose questions on both production and trade within the same corpus. In addition, although Anglophone travelogues cover both maritime and overland journeys to China, we have opted to select only those produced within the context of maritime journeys. This increases the likelihood of first-hand observations of opium production and trade between India and China, rather than second-hand reproduction of opium-related information in travelogues not produced within the context of British maritime trade between India and China. The resulting corpus is a set of 45 travelogues, each with highly relevant observations of the entities involved in opium production and trade.
+
+Thanks to the digitisation efforts of various libraries, these travelogues are freely available on the Internet Archive along with their content as plain text files. An Excel sheet with links to all the travelogues can be downloaded via \url{https://github.com/izzieitch/long-tail-KE-evaluation/blob/main/corpus-info.xlsx}.
+
+
+
+
+\section{Experimental Setup}\label{sec:setup}
+
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.8\linewidth]{images/pipline.drawio.png}
+  \caption{Experiment execution pipeline}
+  \label{fig:pipeline}
+\end{figure}
+
+Our pipeline is illustrated in fig. \ref{fig:pipeline}. After downloading the text files, they are tokenised into a corpus of 5,395,633 tokens with 112,734 types. To establish a baseline consistency, we checked for optical character recognition (OCR) quality by word error rate. If a text file has a low recognition rate against our dictionary, we opted for alternative versions digitised by other libraries with at least 69.95\% recognition rate. 
+
+We segmented the tokenised text into sentences and retained only those containing string matches for opium and its synonyms - opiate, and poppy. For the synonyms, their plural forms are also included. For all three targets, we applied a fuzzy threshold of 0.85, allowing matches with OCR errors, such as `op1ates' for `opiate'. However, upon examination, some undesirable matches also occurred. Two common ones are ``puppies" for `poppies' and `pirates' for `opiates', which are explicitly excluded from the results. In the end, 1138 sentences are extracted. In earlier stages of this study, we initially experimented with SpaCy's NER framework, which only recognised 1,453 entity mentions.
+
+Subsequently, we performed NER using the FLAIR NLP framework \cite{akbik_2019_flair}, specifically loading the \verb|flair/ner-english-ontonotes-large| sequence tagger model trained on the OntoNotes corpus covering 18 entity types (see Appendix \ref{appdx:types}). Each sentence was wrapped in a FLAIR \verb|Sentence| object and passed to the tagger's \verb|predict()| method, outputting a set of tagged spans with entity text, label, and confidence score. EL was subsequently performed using FLAIR's \verb|Classifier| linker over the NER output, which maps recognised entities to Wikipedia articles. 
+
+Our code can be found via \url{https://github.com/izzieitch/long-tail-KE-evaluation}.
+
+
+
+\section{Results}\label{sec:results}
+
+A total of  \textbf{2,688} entities are recognised, 1,353 of which are able to be linked to a Wikipedia article. The distribution of entity types can be found in fig. \ref{fig:total_types}.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/total_type_composition.png}
+  \caption{Total entity type distribution}
+  \label{fig:total_types}
+\end{figure}
+
+
+
+In our corpus, entity mentions follow the well-known long-tailed distribution commonly observed in NER tasks, as discussed in section \ref{sec:relwork}. According to the Pareto principle, 20\% of entities would account for 80\% of total mentions, and the rest of the entities are considered the `tail'. Visualising the entity frequency chart in fig. \ref{fig:pareto} showcases an even more left-skewed curve with many entities occurring only once, so we define the tail as single-mention entities and summarise the resulting split in table \ref{tab:head-tail-dis}.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/pareto_chart.png}
+  \caption{Entity frequency distribution}
+  \label{fig:pareto}
+\end{figure}
+
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lccc}
+    \toprule
+     &no. unique entity&  \% of entities&\% of mentions\\
+    \midrule
+     Head&273&  19.3&57.9\\
+     Tail&1141&  80.7&42.1\\
+  \end{tabular}
+  \caption{Head and tail distribution}
+  \label{tab:head-tail-dis}
+\end{table}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/sampled_type_composition.png}
+  \caption{Sampled entity type distribution}
+  \label{fig:sampled_types}
+\end{figure}
+
+
+\subsection{Named Entity Recognition}
+
+We randomly sampled 1,000 entity mentions, with 500 head entity mentions and 500 tail entity mentions. The entity type distribution of the sample can be seen in fig. \ref{fig:sampled_types}. With three annotators, we manually evaluated them. We opted for a relaxed scheme where mention detections with imprecise boundaries are accepted as correct \cite{herman-bernardim-andrade-etal-2023-comparative}. Due to time constraints, precision evaluation is prioritised, however, we recognise that recall is an important metric to evaluate for future work. 
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/top_entity_correctness.png}
+  \caption{NER precision score for top entity types}
+  \label{fig:top_NER}
+\end{figure}
+
+We first evaluated 50 entities together and compared results to reach an informal agreement. Because the corpus is highly specialised and only one annotator had domain expertise, our goal was not to compute formal inter-annotator agreement, but to align on ambiguous cases through discussion. Importantly, we agreed to merge the LOC and GPE entity types for the analysis, as the distinction between the two is not consequential for answering the CQs. 
+
+The overall precision rate is 85.6\%, with 87.2\% for head entities and 84.0\% for tail entities. This suggests that FLAIR's NER model performs consistently across both head and tail entities in our historical corpus. For entity types with more than 100 sampled mentions, namely CARDINAL, GPE, DATE, NORP, and PERSON, their head and tail evaluation results are visualised in fig. \ref{fig:top_NER}.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/top_EL_results.png}
+  \caption{Linking rate for top entity types}
+  \label{fig:top_EL}
+\end{figure}
+
+\subsection{Entity Linking}
+
+In terms of EL, there is a noticeable difference between the linking rate of head and tail entities. Overall, 65.2\% of head entities are linked whereas only 27.3\% of tail entities are linked. This bias is observed across all major entity types, as showcased in table \ref{tab:GPE-EL}, \ref{tab:NORP_EL}, \ref{tab:PERSON_EL} and visualised in fig. \ref{fig:top_EL}. For future work, we plan to expand on these results and perform a thorough evaluation benchmark including precision. 
+
+
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lcc}
+    \toprule
+     &\% linked& Support\\
+    \midrule
+     Head&92.9& 507\\
+     Tail&77.4& 133\\
+    \bottomrule
+ total& 89.7&640\\
+  \end{tabular}
+  \caption{GPE entity type EL result}
+  \label{tab:GPE-EL}
+\end{table}
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lcc}
+    \toprule
+     &\% linked& Support\\
+    \midrule
+     Head&92.8& 400\\
+     Tail&65.7& 35\\
+    \bottomrule
+ total& 90.6&435\\
+  \end{tabular}
+  \caption{NORP entity type EL result}
+  \label{tab:NORP_EL}
+\end{table}
+
+\begin{table}[h]
+  \centering 
+  \begin{tabular}{lcc}
+    \toprule
+     &\% linked& Support\\
+    \midrule
+     Head&84.7& 131\\
+     Tail&74.4& 129\\
+    \bottomrule
+ total& 79.6&260\\
+  \end{tabular}
+  \caption{PERSON entity type EL result}
+  \label{tab:PERSON_EL}
+\end{table}
+
+
+\subsection{Back to CQs }
+
+As the NER and EL outputs alone at this stage are insufficient to address interpretative CQs and more complex factual CQs, we selected 9 one-dimensional factual CQs and 1 complex factual CQ to evaluate the extent to which the NER and EL results can support CQ answering, assuming that relevant relations can be extracted and mapped accordingly at a later stage. Below are the assessments per CQ.
+
+\subsubsection{Type-1: One-dimensional, factual CQs}
+
+\noindent \textit{CQ2. where was opium produced?}
+
+Answering this CQ concerns the extraction of GPE and LOC. The NER and EL models have good coverage of these two entity types showcased by the large number of results. However, for both NER and EL, head entities have better precision and linking rate than tail. If we use the current results for downstream tasks, such as populating knowledge graphs, the resulting coverage can be uneven, favouring head entities over tails.
+
+\noindent \textit{CQ5. how much opium was produced? }
+
+Answering this CQ concerns the extraction of the entity type QUANTITY, of which the current model outputs only 34 mentions, thus not adequate to answer this question.    
+
+It is worth noting that some travelogues include tables listing commodity volumes and values, but digitisation practice observed in our corpus causes them to be recognised as running text rather than tables. During manual evaluation, at least 42 instances of CARDINAL values that originates from tables are found and the model is not able to recognise when they represent QUANTITY or MONEY. This leads us to conclude that the current pipeline cannot reliably extract quantity information from tabular data.
+
+Moreover, during evaluation, 38 instances are identified where entities are mislabelled as CARDINAL when they actually represent quantity information.
+
+\noindent \textit{CQ7. how much opium was imported to China?}
+
+Answering this CQs concerns the same entity type QUANTITY, as discussed under CQ5, as well as type GPE and LOC for geographical locations within China. The bias of the later two types is discussed under CQ2.
+
+\noindent \textit{CQ11. what was the price of opium?}
+
+The current model output only includes 71 mentions of entity of type MONEY, thus not adequate to answer this question. The complication introduced by tabular data as discussed under CQ5 also applies here. Other than that, in the evaluated sample there are 9 instances where entities are mislabelled as CARDINAL when they represent monetary values.
+
+
+\noindent \textit{CQ6. who traded opium? } --- \textit{CQ10. who purchased opium?} --- \textit{CQ13. who used opium}
+
+These three CQs concerns the proper extraction of entity type PERSON. PERSON is among the top entity types in terms of amount recognised and linked, thus the current models can produce good coverage. However, both NER and EL show a slight performance bias favouring head entities over tail entities.
+
+\noindent \textit{CQ8. how many ships were involved in the opium trade?}
+
+Answering this CQ concerns the extraction of entity type PRODUCT, as vessels fall under it. Only 16 PRODUCT mentions are recognised in the NER model output, thus not adequate to answer this CQs. Noticeably, here are three instances in our evaluated sample where vessels are recognised as PERSON due to the fact that they are named after persons in history.
+
+
+\subsubsection{Type-2: Complex, factual question}
+
+\noindent \textit{CQ9. What other products were traded alongside opium?}
+
+As addressed previously, the current model output only includes 16 mentions of entity of type PRODUCT. A simple test of exact string matching of the 6 other commodities of interest as introduced in the beginning of this paper returns a substantial amount of results, as seen in table \ref{tab:commodities}. Evidently, for researchers interested in the interconnected commodity networks, relying on the PRODUCT entity type recognition is not sufficient. 
+
+
+\begin{table}
+    \centering
+    \begin{tabular}{ccccccc}\toprule
+         \textbf{Target word}&  sugar&  coffee&  tea&  metal&  cotton& grain\\\midrule
+         count&  811&  239&  4031&  213&  1116& 594\\ \bottomrule
+    \end{tabular}
+    \caption{Target commodity word counts}
+    \label{tab:commodities}
+\end{table}
+
+
+\section{Discussion and Future Work}\label{sec:discussion}
+
+
+While FLAIR's NER model demonstrates strong precision for both head and tail entities, its coverage presents a significant limitation. As this study is embedded in a historical research project, gathering CQs from historian colleagues and assessing NER coverage against them enabled us to identify a discrepancy between token-level accuracy and task-level importance. Reflecting on the suitability of the extracted entities for answering the CQs, we find that the standard label set is inadequate. We therefore argue that historical commodity frontiers research requires a domain-specific, requirements-informed annotation scheme. Once such an annotated dataset is established, FLAIR's NER model is a promising candidate for fine-tuning or retraining to achieve improved task-level performance.
+
+
+FLAIR's EL, however, exhibits a bias towards head entities (65.2\%) over tail entities (27.34\%), which is particularly problematic given the aims of this study. A central motivation for using travel writing as a corpus is to move beyond institutionalised resources and surface previously under-represented actors in global economic history. A model that reproduces the same biases present in existing historiographical discourses directly undermines this goal. A future research direction distinct for our study is to link to domain-specific datasets beyond general-purpose knowledge bases like Wikipedia. Being embedded in a historical research institute positions us well to actively monitor emerging linked datasets from projects such as GLOBALISE.\footnote{\url{https://globalise.huygens.knaw.nl/}}
+
+In conclusion, this study extracted opium-related sentences from 45 travelogues, with opium serving as an exemplary case study for historical commodity frontiers research. We applied FLAIR's NER and EL pipelines and evaluated outputs across head and tail entities. As most extracted entities do not contain opium-specific terms, we expect the findings to transfer well to other commodity-focused studies. The results and future research directions discussed above highlight the limitations of general-purpose NER and EL tools for computational economic history and the need for domain-specific approaches to better surface long-tail entities and support task-level KE.
+
+%TC:ignore
+\section*{Acknowledgments}
+Funded by the European Union under grant agreement 101141427 - SevenFrontiers and 101088548 - TRIFECTA. Views and opinions expressed are however those of the authors only and do not necessarily reflect those of the European Union or the European Research Council. Neither the European Union nor the granting authority can be held responsible for them. 
+
+Author contributions are summarised as follows: All three author contributed to conceptualisation, as well as writing - original draft and review \& editing. Additionally, Yijia Izzie He contributed to data curation, formal analysis, methodology, and visualisation. Sander Molenaar contributed to data curation. Marieke van Erp contributed to methodology and supervision. 
+
+The authors would also like to thank prof. dr. Ulbe Bosma for his feedback on the conceptualisation of this study and for reviewing the original draft.
+%TC:endignore
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+%\appendix
+
+%\section{First Appendix Section} \label{appdx:first}
+
+%Optional appendix sections can be included after the references section. 
+
+%TC:ignore
+
+
+\appendix
+
+\newpage \section{Categorised Competency Questions} \label{appdx:CQ}
+
+\subsection{Type-1: One-dimensional, factual}
+
+CQ2. where was opium produced?
+
+CQ5. how much opium was produced?
+
+CQ6. who traded opium?
+
+CQ7. how much opium was imported to China?
+
+CQ8. how many ships were involved in the opium trade?
+
+CQ10. who purchased opium?
+
+CQ11. what was the price of opium?
+
+CQ13. who used opium?
+
+CQ14. What was opium used for?
+
+\subsection{Type-2: Complex, factual}
+
+CQ1. What are the stages of opium production?
+
+CQ3. Who controlled opium production areas?
+
+CQ4. Was there competition between opium production areas?
+
+CQ9. What other products were traded alongside opium?
+
+CQ12. Which factors affected the price of opium?
+
+CQ19. Who opposed the opium trade?
+
+CQ20. Which actions were undertaken to stop opium trade?
+
+\subsection{Type-3: Interpretative}
+
+CQ15. How was opium perceived by traders?
+
+CQ16. How was opium perceived by Chinese?
+
+CQ17. What was the impact of opium on Chinese society?
+
+CQ18. How were opium users perceived?
+
+CQ21. How effective was the opposition to opium trade?
+
+\newpage \section{Entity Types} \label{appdx:types}
+
+\begin{table}
+\centering
+
+\begin{tabular}{l l}\toprule
+\textbf{Entity Type}& \textbf{Definition} \\\midrule
+PERSON  & People, including fictional \\
+NORP  & Nationalities or religious or political groups \\
+FACILITY  & Buildings, airports, highways, bridges, etc. \\
+ORGANIZATION  & Companies, agencies, institutions, etc. \\
+GPE  & Countries, cities, states \\
+LOCATION  & Non-GPE locations, mountain ranges, bodies of water \\
+PRODUCT  & Vehicles, weapons, foods, etc. (Not services) \\
+EVENT  & Named hurricanes, battles, wars, sports events, etc. \\
+WORK OF ART  & Titles of books, songs, etc. \\
+LAW  & Named documents made into laws \\
+LANGUAGE  & Any named language \\
+DATE  & Absolute or relative dates or periods \\
+TIME  & Times smaller than a day \\
+PERCENT  & Percentage (including ``\%") \\
+MONEY  & Monetary values, including unit \\
+QUANTITY  & Measurements, as of weight or distance \\
+ORDINAL  & ``first", ``second" \\
+CARDINAL  & Numerals that do not fall under another type \\ \bottomrule 
+
+\end{tabular}
+
+\end{table}
+
+Extracted from the documentation for OntoNotes Release 4.0. \footnote{https://catalog.ldc.upenn.edu/docs/LDC2011T03/OntoNotes-Release-4.0.pdf}
+
+%TC:endignore
+
+\end{document}

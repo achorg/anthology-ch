@@ -1,0 +1,1480 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}    % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{todonotes}
+\usepackage{epigraph}
+\usepackage{longtable}
+ \usepackage{fvextra}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Material Agency as Literary Verb Semantics}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Thomas Haider}[
+  orcid=0000-0003-1522-4026
+]
+
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+%\author[2]{Author Three}[
+%  orcid=
+%]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Chair of Computational Humanities \\ University of Passau, Germany}
+%affiliation{2}{Another Department, Another University, Another City, Another Country}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{nonhuman, agency, literature, attribution, verb semantics, evaluation, ecocriticism}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1053}
+\pageend{1087}
+\paperorder{50}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/aQq5SQnKJdS2}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+
+
+\begin{abstract}
+Ecocriticism holds that literary texts grant agency to nonhuman entities.
+We operationalize literary attribution as the \emph{verb--entity configuration}: an ecological entity mention, its governing verb, and its argument position, so that the same verb is resolved differently depending on whether the entity acts or is acted upon. We present a two-layer annotation scheme pairing an entity schema (type, scope, materiality) with 18 semantic verb classes, developed in an iterative guideline loop that raised human agreement from $0.50$ to $0.64$ (F1) and, transcribed as a prompt, brings Gemma4-31B to 70.5\% accuracy against an adjudicated gold standard, against 44.9\% for a BookNLP baseline. Applied to 135 English texts (17.1M tokens) sampled from the ecocritical citation canon, the measure shows differences across ecological entities, e.g., the difference between domesticated and wild animals, vs. weather, plants, habitats and material.
+\end{abstract}
+%\epigraph{Who Does the Earth Think It Is?}{\cite{deleuze1987}}% \& Guattari, 1987}
+
+
+
+
+\section{Introduction}
+
+How do literary texts attribute agency to nonhuman (or more-than-human) entities? Who gets to participate, and whose actions make a difference? Literary texts regularly attribute capacities such as perception, cognition, and speech to nonhuman entities \cite{duerbeck2015,googasian2019,kang2026,piper2024}.
+Such attributions of mind and experience often draw on an entity's observable structure and behavior \cite{gray2007}.
+
+Ecocriticism has long argued that literary representations of the nonhuman world encode historical and cultural ideas about nature and human–environment relations \cite{buell2005,heise2008,garrard2004,glotfelty1996}. These representations regularly act as a mirror of human values and hierarchies \cite{mullin1999,borgards2012}. Whether an animal is a companion, livestock, or vermin, is not some biological fact, but the result of cultural classification \cite{arluke1996regarding,haraway2008companion,borgards2012}.
+Such an assumed natural order can be used as vehicle for political violence, for instance to deny agency and volition to someone \cite{mendelsohn2020,mendelsohn2025people,otmakhova2026not}. 
+
+Descartes, as Garrard \cite{garrard2004} phrases it: ``hyperseparated mind and body, and denied to animals not only the faculty of reason, but the whole range of feelings and sensations that he associated with thought. They were bodies without minds, effectively machines.".
+Material ecocriticism and the new materialist theories that it draws on reject this framework \cite{bennett2010,iovino2014,duerbeck2015}.
+Rather than basing agency on volition and thought, these accounts locate agency in the arrangement: 
+a so-called \emph{assemblage} has ``an effectivity proper to the grouping as such" \cite{bennett2010,deleuze1987}.
+According to Karen Barad \cite[177--178]{barad2007}, agency ``is not aligned with human intentionality or subjectivity''. It is ``an enactment, not something that someone or something has''. 
+For Latour an actor is anything that modifies a state of affairs by making a difference \cite{latour2005}. Matter is thus a participant in the production of meaning \cite{alaimo2010,iovino2014}.
+In the Anthropocene formulation, agency is a distributed, emergent force extending to radioactivity, solar energy, weather, gravity, and flows of matter, where intent is not a necessary condition \cite{duerbeck2015}: the world emerges from the network.
+
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.88\linewidth]{images/fig_H_annotation.png}
+  \caption{Verb--entity configurations from the verb gold standard. The entity is highlighted with its ESM labels (entity type, scope, materiality), the verb is set in bold, and the arc gives the argument position. The verb class is resolved per configuration, so the mouse and the bacon of the same clause receive Consumption/Destruction in different positions.} %Verb classes are gold labels; ESM labels are those of the entity tagger.}
+  \label{fig:annotation}
+\end{figure}
+
+%This position is attractive, because it 
+This position decenters the human and lets us question (computational) narratological approaches that are largely centered on humans and anthropomorphism \cite{fludernik1996,piper2024,bamman2014,jannidis2004,piper2021}.
+In narratology, agency and narrative action are typically organized through the character. 
+
+Influential accounts of narrativity foreground human or anthropomorphic experience as a structuring principle \cite{fludernik1996,herman2009,piper2021}, while narrative events are commonly understood as changes of state brought about or undergone by these characters \cite{huehn2013}. The qualities an entity must possess to be granted character status is contested. 
+For Jannidis, the category is prototype-graded around the human character, and nonhuman entities enter through additional conditions: anthropomorphization, intentional action, language use, and the ascription of mental states \cite{jannidis2004,jannidis2013}. 
+His later accounts qualify this to an ability to act, an inner life ``of whatever quality", and recognizability as a particular entity rather than an indistinct part of a mass \cite{eder2010}.
+A different narratological strand foregrounds a narrative function, where plot requires a hero-agent who crosses a semantic border \cite{lotman1977}, or, in other words, requiring that characters contribute to the plot \cite{jahan2018}.
+Econarratology has identified this character-centered organization as a key site of anthropocentrism in narrative \cite{james2015,james2018,caracciolo2018}, while also showing that character-likeness is produced through identifiable textual devices, including predicates of cognition and speech, blends of human and nonhuman features, and the promotion of environments to subject position \cite{bernaerts2014,caracciolo2018,goatly1996}.\footnote{The field draws its own limit through material narrativity, which is granted to elemental forms such as ice cores, tree rings, and geological strata, while a mushroom, electricity, or plankton cannot be read \emph{as a narrative}, since these lack a narrator, a narratee, and a sequenced timeline \cite{james2015} (cited after \cite{garrard2004}).}
+
+Accounts of agency name many criteria, and volition (or will) is only one of them. Linguistic anthropology distinguishes control over one's own behavior, the capacity to affect other entities, and the evaluation of those actions \cite{duranti2004}; mind-perception research separates capacities for experience from capacities for planning, thought and communication \cite{gray2007}; and dehumanization research shows that affective, behavioral and cognitive capacities can be granted or denied independently \cite{tipler2014}. Semantic role theory lists volition, sentience, causation, movement and independent existence as criteria for an agent, while none of these criteria is strictly necessary \cite{dowty1991}. Computational work on literary agency nevertheless regularly centers on volition. It defines agency as self-caused action and measures it through subject position and through verbs that portray an agent as decisive or passive \cite{sap2017,piper2026,antoniak2023}. For nonhuman entities, this presupposes what is in question. Which criteria (or which types of agency) a text grants to which entities is an empirical question.
+
+
+In this paper, the object of analysis is literary attribution. We ask what kinds of perception, cognition, communication, and action a text affords to which kinds of entity. 
+We take the \emph{verb--entity configuration} as our unit: an ecological entity mention, the verb governing it, and its argument position. Each sense is resolved relative to the configuration, so the same verb may yield different interpretations based on whether the entity is in subject or object position. See Figure \ref{fig:annotation} for an illustration of our annotation layers. 
+
+We make three main contributions. First, we operationalize literary characterization of nonhuman entities through their verb–entity configuration, conditioning semantic interpretation on both the entity and its argument position. Second, we introduce and evaluate a two-layer annotation framework combining a proposed ESM (Entity, Scope, Materiality) ecological-entity schema with semantic verb classification, producing adjudicated gold standards through iterative guideline development. Third, we demonstrate the framework’s analytical value on a literary corpus that was derived through citation analysis of the ecocritical literature, showing that it can reveal systematic differences in how nonhuman entities are represented and participating.
+
+
+\section{Annotation \& Corpora}
+
+%We describe two tasks: 
+The annotation design translates the paper's conceptual framework into two tasks. 1) Annotation of ecological entities, and 2) Annotation of verb-entity configurations. 
+The two layers are evaluated on different samples of the same corpus. 
+Both are then applied to the full corpus. 
+Each layer undergoes guideline development, human agreement assessment, gold-standard construction, and model evaluation. 
+
+\subsection{Ecological Entities}
+\label{sec:entities}
+
+The dictionary definition of an ecological entity, according to Park~\cite{park2007}, is ``any particular part of an ecosystem, including a species, a group of species, an ecosystem function or characteristic, or a specific habitat or biome''. Thus, besides organisms, it admits habitats, functions, and characteristics as entities. 
+
+
+\subsubsection{The ESM schema}
+\label{sec:esm}
+
+Extending the schema of van Dalfsen et al.~\cite{vandalfsen2024} toward Park's ecosystemic breadth~\cite{park2007} and the New-Materialist broadening of agency to matter~\cite{bennett2010}, our annotation scheme of ecological entities in literature follows a three-tier annotation. Every entity mention receives an entity type (E), a scope (S), and a materiality label (M). Thus, we call this the ESM schema.
+
+\begin{description}
+\item[E --- Entity type.] \emph{Animal}, \emph{Plant}, \emph{Habitat/Environment}
+  (natural and built environments), \emph{Material}
+  (inanimate natural substances), \emph{Weather/Climate} (meteorological phenomena,
+  including seasons and weather states). 
+\item[S --- Scope.] \emph{Individual(s)} (a specimen or plural generalization),
+  \emph{Collective} (structured groups: flock, herd, thicket),
+  \emph{Part} (branch, wing, sunbeam), \emph{Product} (detached produce,
+  raw or processed: apple, milk, leather), and \emph{Reference} (proper
+  names of animals, breed designations, decorative motifs).\footnote{Reference absorbs what
+  \cite{vandalfsen2024} treat as \emph{Petrified} usage, being a (named) reference to an EcoEntity (name of an inn, etc.).}
+\item[M --- Materiality.] \emph{Natural}, \emph{Artificial} (created or
+  transformed by humans: garden, hay, cheese), \emph{Mythological} (no
+  referent in extratextual reality: unicorn, Yggdrasil, a religious
+  heaven).
+\end{description}
+\noindent The following sentence from \emph{Deephaven} shows the three tiers on three mentions:
+\begin{quote}\small\raggedright
+Do you remember once I was here in the [summer]\textsubscript{Weather, Individual, Natural} for a longer visit
+[...]
+%, five or six years ago, 
+and I helped you pick [currants]\textsubscript{Plant, Product, Natural} in the [garden]\textsubscript{Habitat, Individual, Artificial}?
+\end{quote}
+%Only the noun is annotated, and adjectives stay outside the span. 
+\noindent Of the three mentions, only \emph{currants} enters a verb--entity configuration (Section~\ref{sec:verbs}), as the direct object of \emph{pick}. The other two are prepositional objects.
+
+
+
+\begin{table}[htbp!]
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llllrrrr}
+\toprule
+Text & Author & Year & Scenery & Tokens & Ent.\ tokens & Spans & Density \\
+\midrule
+\multicolumn{8}{l}{\emph{Round 1: Literary Prose/Fiction}} \\
+\midrule 
+\emph{Walden}     & Thoreau  & 1854 & pond, woodland   & 16{,}766 & 608 & 571 & 3.6\% \\
+\emph{Moby-Dick}  & Melville & 1851 & open sea, ship   & 13{,}506 & 408 & 378 & 3.0\% \\
+\emph{Deephaven}  & Jewett   & 1877 & coastal village  & 13{,}128 & 298 & 290 & 2.3\% \\
+\emph{My Ántonia} & Cather   & 1918 & prairie          & 10{,}387 & 521 & 487 & 5.0\% \\
+\midrule 
+\multicolumn{8}{l}{\emph{Round 2: Fable/Non-Fiction}} \\
+\midrule
+\emph{The Jungle Book} & Kipling & 1894 & jungle & 2{,}861 & 328 & 257 & 11.5\% \\
+\emph{The Land of Little Rain} & Austin & 1903 & desert & 4{,}742 & 433 & 380 & 9.1\% \\
+\emph{Voyage of the Beagle} & Darwin & 1845 & Atlantic islands & 4{,}365 & 335 & 323 & 7.7\% \\
+\midrule
+%Round 1 & & & & 53{,}787 & 1{,}835 & 1{,}726 & 3.4\% \\
+%Round 2 & & & & 11{,}968 & 1{,}096 & 960 & 9.2\% \\
+Total   & & & & 65{,}755 & 2{,}931 & 2{,}686 & 4.5\% \\
+\bottomrule
+\end{tabular}
+\caption{The English gold documents. Round~1 excerpts were annotated by
+two annotators and adjudicated; round~2 excerpts were annotated by two
+annotators and curated in INCEpTION.
+%, and only the annotated part enters
+the gold. 
+Entity tokens are
+tokens inside an entity span; density = entity tokens / tokens.}
+\label{tab:goldtexts}
+\end{table}
+
+\subsubsection{Guideline development on a German pilot}
+\label{sec:marlitt}
+
+The guidelines grew out of the EcoCor \href{https://www.uni-potsdam.de/de/digital-humanities/aktivitaeten/environmental-digital-humanities-hackathon/challenges/ecocor-the-new-generation}{hackathon} \cite{trilcke2026ecocor}. We developed the first guidelines from the guidelines of Schumacher et al.~\cite{schumacher2025}, who annotate animals, plants and habitats in German narrative prose. The pilot text was their test passage from E.~Marlitt's \emph{Die zweite Frau} (1874), about 20{,}000 tokens. Guidelines and annotation were developed in an iterative fashion, alternating annotation and revision. In each round, two annotators independently annotated a passage of a few thousand tokens. 
+On the final text, the annotators reach Cohen's $\kappa = 0.73$ on entity type, $0.62$ on scope and $0.36$ on materiality. 
+
+
+\subsubsection{English gold: seven texts in two rounds}
+\label{sec:english-gold}
+
+For English we annotated excerpts from seven texts in two rounds. Round~1 covers four canonical fiction texts chosen to span four different sceneries: pond and woodland (\emph{Walden}), the open sea (\emph{Moby-Dick}), a coastal village (\emph{Deephaven}), and the prairie (\emph{My Ántonia}). Round~2 extends the gold to a fable\footnote{We use a broad sense of fable, in that a work of fiction contains speaking nonhumans.} (\emph{The Jungle Book}) and two natural histories (\emph{The Land of Little Rain}, \emph{Voyage of the Beagle}). 
+
+The English guidelines were translated from the German ones. The label sets stayed identical. Only a few things were then changed: We added span rules to capture noun compounds (\emph{oak wood} vs. \emph{Eichenwald}). A descriptive word that belongs to a species name or is necessary to interpret the (weather) entity joins the span (\emph{red pine} or \emph{hot air}), while otherwise adjectives are not annotated.
+The review of the English gold in round-1 narrowed the scheme, where e.g., parts of buildings and furniture are no longer annotated (as parts of environments). 
+Each round-1 document was independently annotated by two trained human annotators, with a Gemma-4-31B model run afterwards as a third machine annotator with a prompt compressed and translated from the German guidelines. The gold standard was adjudicated by the first annotator, seeing all three annotations, with a label on the severity of the disagreement. Finally, the other annotator then reviewed the adjudicated gold against the final English guidelines, and the author ruled on each review note. 
+Human--human detection agreement on round~1 is (symmetric) F1-micro $0.730$.
+%; against the reviewed gold the two annotators score $0.789$ and $0.777$. 
+Round~2 was annotated independently by two annotators in a local instance of the INCEpTION platform.
+One of them then curated the gold in INCEpTION, with the other present for discussion. No model suggestions were used for curation. 
+Human--human agreement on round~2 is F1 $0.747$, close to round~1. It ranges from $0.65$ on \emph{Voyage of the Beagle} to $0.83$ on \emph{The Jungle Book}. 
+Against the curated gold, the curator's own annotation scores $0.815$ and the other annotator's $0.902$, so the curation did not simply keep the curator's annotation.
+
+Table~\ref{tab:enperlabel} gives agreement per label, pooled over both rounds. Per entity type the two rounds differ most on Material, with $0.41$ in round~1 and $0.66$ in round~2 (82 and 71 gold tokens). %As mentioned above, the Collective label is quite hard. 
+Together the gold covers 65{,}755 tokens with 2{,}931 entity tokens in 2{,}686 spans (Table~\ref{tab:goldtexts}). The round-2 texts are considerably denser than round-1 texts, since the fable and the natural histories keep animals in the foreground (55\% of the round-2 spans are animals, against 13\% in round~1).
+The boundary between Material and Habitat (water as substance against water as place) and Weather's (air, fire, ice, atmosphere) generate a fair bit of cross-type confusion.
+Furthermore, the Scope \emph{Collective} is a label where the revisions did little for agreement, and Materiality \emph{Mythological} is both rare and never agreed upon independently. 
+
+
+\begin{table}[htbp!]
+  \centering\small
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{llrrrrrrr}
+  \toprule
+  Tier & Label & Gold $n$ & P & R & F1 & H1 & H2 & H--H \\
+  \midrule
+  % generated by esm_v5_run/perlabel_v6.py with RUN=gemma4-31b-it_v7cand (guidelines v7 + name kind, gold v2, all seven texts)
+  Detection    & any entity & 2{,}931 & 0.80 & 0.90 & 0.85 & 0.83 & 0.80 & 0.74 \\
+  \midrule
+  Entity       & Habitat & 1{,}308 & 0.76 & 0.86 & 0.80 & 0.77 & 0.73 & 0.67 \\
+               & Animal & 846 & 0.84 & 0.88 & 0.86 & 0.89 & 0.86 & 0.79 \\
+               & Plant & 339 & 0.83 & 0.87 & 0.85 & 0.84 & 0.83 & 0.76 \\
+               & Weather & 285 & 0.77 & 0.89 & 0.83 & 0.73 & 0.82 & 0.63 \\
+               & Material & 153 & 0.52 & 0.79 & 0.63 & 0.66 & 0.74 & 0.53 \\
+  \midrule
+  Scope        & Individuals & 2{,}129 & 0.79 & 0.90 & 0.84 & 0.80 & 0.78 & 0.67 \\
+               & Reference & 390 & 0.66 & 0.73 & 0.70 & 0.68 & 0.60 & 0.65 \\
+               & Part & 214 & 0.70 & 0.65 & 0.67 & 0.75 & 0.73 & 0.54 \\
+               & Product & 154 & 0.59 & 0.74 & 0.66 & 0.67 & 0.66 & 0.50 \\
+               & Collective & 44 & 0.78 & 0.91 & 0.84 & 0.30 & 0.37 & 0.24 \\
+  \midrule
+  Materiality  & Natural & 2{,}228 & 0.80 & 0.86 & 0.83 & 0.83 & 0.85 & 0.73 \\
+               & Artificial & 681 & 0.65 & 0.81 & 0.72 & 0.64 & 0.62 & 0.56 \\
+               & Mythological$^{*}$ & 22 & 0.53 & 0.73 & 0.62 & 0.55 & 0.50 & 0.00 \\
+  \bottomrule
+  \end{tabular}
+  \caption{The prompted Gemma4-31B model (final guidelines with the
+name-kind step) against the English gold, by annotation tier and label, over all seven texts. Gold
+$n$ is the support; P, R and F1 are the model's. H1 and H2 are each
+annotator's F1 against the same gold: H1 is the annotator who worked on
+both rounds, H2 the second annotator of each round. H--H is the two
+annotators' symmetric agreement with each other, pooled over both
+rounds. All scores are label F1 per token. 
+Mythological is starred: the two annotators never once
+assigned it to the same token, so every gold label in that row rests on curation.}
+  \label{tab:enperlabel}
+  \end{table}  
+
+We prompt Gemma4-31B with the English guidelines v7 (see Appendix). The model reads chunks of at most 45 tokens that end at a sentence boundary, with each token numbered. It returns entity type, scope and materiality for every token it annotates, and for the tokens of a proper name also the kind of thing the name refers to. During round-1 we had named locations (cities, countries, etc.) annotated as Habitats, but then removed them, because they are not typically represented as habitats in these texts. Names that Gemma classified as settlements or political units are thus removed through a script. 
+
+Table~\ref{tab:enperlabel} decomposes the scores by label. 
+We score per token and pool all tokens of the seven texts before computing precision, recall and F1 (micro average). \emph{Detection} asks whether a token belongs to any entity; \emph{label F1} also requires the label. 
+Since during round-1 guideline development occurred, the full-gold figures are therefore technically not a held-out evaluation. However, while Table \ref{tab:enperlabel} reports .85 (.847) F1 on detection, for round 1 F1 is .866 and on round 2 F1 is .814.
+
+The model annotates competitively with the humans. It reaches detection F1 $0.847$, against $0.839$ for a plain guidelines prompt, and is above both annotators.
+%($0.825$ and $0.798$). 
+Where model and gold both mark a token, they agree on the entity type for 96.2\% of tokens. With the same prompt, \texttt{deepseek-v4-flash} performs similarly ($0.857$). The smaller \texttt{qwen38-27b} falls behind ($0.778$), mainly on recall ($0.72$ against $0.90$). 
+%The corpus of Section~\ref{sec:case} was tagged with one further rule: general animal nouns such as \emph{male}, \emph{female} or \emph{species} are Animal when they refer to animals. With this rule the model scores $0.845$.
+
+Animal, Plant and Weather are the strongest entity types for the model.
+On Habitat the model reaches $0.80$, above both annotators. 
+%($0.77$ and $0.73$). 
+Material is clearly the most difficult (F1 $0.63$). It combines low precision ($0.52$) with high recall ($0.79$), since the model marks artefacts such as cutlery or furniture. The annotators also agree least on Material and Weather,
+%(H--H $0.53$ and $0.63$), 
+which points to ambiguity in these categories (e.g., elements). Downstream analyses conditioned on Material should therefore be treated with caution. 
+On Scope Collective the model follows a revised definition which matches the curation, through the annotator did not particularly agree on that class. 
+%(F1 $0.84$). The annotators worked with earlier guideline versions and reach only $0.30$ and $0.37$.
+
+
+\subsection{Verb--Entity Configurations}
+\label{sec:verbsection}
+
+The second layer records what an ecological entity does or undergoes in the text. Its unit is the \emph{verb--entity configuration}: an entity mention, the verb that governs it and its argument position (Section~\ref{sec:config}). Each configuration receives one of 18 verb classes. The classes range from physical events such as Motion, Contact and Consumption/Destruction to the classes of an inner life (Perception/Reception, Cognition, Emotion/Desire, Communication), and a residual class General/Other.
+%(Table~\ref{tab:verbexamples}). 
+In the following, we describe the corpus, the argument positions and the class inventory, then the annotation workflow, the gold standard and the prediction model.
+
+\subsubsection{Corpus}
+\label{sec:corpus}
+
+\begin{table}[htbp!]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Stratum & Texts & Tokens & Config. & Animal & Plant & Habitat & Material & Weather \\
+\midrule
+Fiction & 62 & 9.05M & 44{,}975 & 13{,}423 & 4{,}840 & 17{,}446 & 3{,}217 & 6{,}049 \\
+Talking-nonhuman & 16 & 1.01M & 17{,}404 & 12{,}604 & 1{,}243 & 2{,}212 & 508 & 837 \\
+Non-fiction & 57 & 7.04M & 72{,}156 & 30{,}273 & 12{,}130 & 19{,}882 & 4{,}514 & 5{,}357 \\
+\midrule
+Total & 135 & 17.10M & 134{,}535 & 56{,}300 & 18{,}213 & 39{,}540 & 8{,}239 & 12{,}243 \\
+\midrule
+\multicolumn{9}{l}{\itshape per 10{,}000 tokens} \\
+Fiction & & & 49.7 & 14.8 & 5.3 & 19.3 & 3.6 & 6.7 \\
+Talking-nonhuman & & & 172.2 & 124.7 & 12.3 & 21.9 & 5.0 & 8.3 \\
+Non-fiction & & & 102.5 & 43.0 & 17.2 & 28.2 & 6.4 & 7.6 \\
+\bottomrule
+\end{tabular}
+\caption{The corpus by genre stratum: texts, tokens, and
+verb--entity configurations by entity type, with densities per 10{,}000
+tokens. Eleven of the sixteen talking-nonhuman texts come from the citation frame, five
+are genre-selected supplements. Config. = Number of 'Configurations', i.e., verb-entity tuples.}
+\label{tab:corpus}
+\end{table}
+
+The corpus from which we sample our configurations, and which will be used below for the case studies, operationalizes the ecocritical canon. 
+We compiled 134 works of ecocritical and animal-studies scholarship and extracted their bibliographic entries using regular expressions, yielding 20,121 cited works. Claude Code (Opus 5) wrote a script to match titles against \href{gutendex.org}{Gutendex}. We classified titles first with Llama-70b and then with Claude Opus into fiction, non-fiction, poetry, and drama. Of these, 148 citations labelled fiction or non-fiction matched Gutenberg IDs, resolving to 128 distinct works (some books appeared under variant titles).
+
+EcoCor.org \cite{trilcke2026ecocor} supplied 23 English texts, six of which duplicated works already acquired, leaving 17. We collect fiction, non-fiction and fables (talking-nonhuman fiction). 
+Since the citation data contained only a few of the latter we added five Gutenberg fables to enlarge this stratum. We also dropped a second volume of \emph{The Descent of Man}, which duplicated the complete edition. The resulting corpus comprises 135 English texts spanning 1751--1947.
+The sampling frame is thus centered on ecocritical discourse, or its public-domain portion: fiction consists largely of nature writing, while non-fiction is mostly natural history.
+
+We annotated the corpus using the model evaluated above (Gemma4-31B; prompt in Appendix). Table~\ref{tab:corpus} summarizes its composition. 
+The strata differ substantially in ecological density. Fiction has the lowest density, at 49.7 configurations per 10,000 tokens, compared with 102.5 in non-fiction and 172.2 in talking-nonhuman fiction. In the latter, density is concentrated in a single entity type: Animals account for 124.7 configurations per 10,000 tokens, against 14.8 in fiction. Fiction is also the only stratum in which Habitats outnumber Animals (19.3 against 14.8). This suggests that nature's agency in the novel is expressed largely through setting, whereas in natural history and fables it is largely creatures that participate in events.
+
+
+
+
+\begin{table}[htbp!]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lp{4.9cm}p{4.9cm}}
+\toprule
+Class & Entity as subject & Entity as object \\
+\midrule
+Motion & a damp \underline{mist} \textbf{rose} from the river & they \textbf{carry} a \underline{branch} half a day \\
+Location/Occurrence & near me \textbf{was} a \underline{rock}; I stood upon it & we \textbf{had} \underline{mountains} on the Missouri shore \\
+Attribute/Description & Nuttall's flowering \underline{dogwood} \textbf{makes} a fine show when in bloom & to \textbf{resemble} the setting \underline{sun} \\
+Contact & the \underline{rain} was \textbf{beating} heavily against the window & as the last foot \textbf{touched} the \underline{rock} \\
+Possession & the first \underline{house} \textbf{was} the smith's & \textbf{borrowed} some \underline{coals} from Mrs.\ Belcovitch \\
+Consumption/Destruction & \underline{lightning} had \textbf{blasted} them & she has been \textbf{cutting} \underline{roses} \\
+Development/Change & a \underline{flower} \textbf{opens} out of the cunning bud & \textbf{making} a grape-\underline{vine} into a pear-tree \\
+Perception/Reception & a \underline{cat} may \textbf{look} at a king & do I \textbf{smell} \underline{ginger}? \\
+Cognition & the uprooted \underline{tree} \textbf{knows} [no more] of the wind that laid it low & you \textbf{know} your \underline{Thames} well \\
+Emotion/Desire & the clean \underline{earth} \textbf{smiling} at me & how much I \textbf{prize} these new \underline{plants} \\
+Communication & the \underline{waves} were \textbf{talking} among themselves & [Shiv] once \textbf{told} all the \underline{animals} what they should eat \\
+Competition/Predation & the \underline{island} \textbf{shutting} out his rival from his view & the breeze to \textbf{chase} away the usurping \underline{vapours} \\
+Creation & the Nicobar \underline{swallow} \textbf{builds} in fissures and cavities of rocks & the phoebe \textbf{built} its \underline{nest} under ledges \\
+Reproduction & this \underline{cedar} \textbf{puts} forth its flowers in millions & birds \textbf{lay} their \underline{eggs} and hatch their young \\
+Coexistence/Social & the dark yew-\underline{trees} \textbf{gave} him a mute companionship & to \textbf{bring} the red \underline{brick} into terms of friendly companionship \\
+Capability/Obligation & I'm sure your \underline{paw} can \textbf{wait} & it can not \textbf{stand} so much \underline{drought} \\
+Body Function & \underline{trees} \textbf{perspire} profusely, condense largely & (patientless by rule) \\
+\bottomrule
+\end{tabular}
+\caption{The verb classes in both argument positions; examples from the
+gold standard; verb in boldface, entity argument underlined. Body Function is patientless by
+rule, so it has no canonical object-position form; General/Other, the
+residual, is omitted.}
+\label{tab:verbexamples}
+\end{table}
+
+\subsubsection{Argument position vs. semantic roles}
+\label{sec:config}
+
+Every text is tokenized and dependency-parsed with spaCy (\texttt{en\_core\_web\_trf}), and each annotated entity mention is paired with its governing verb and argument position. This verb--entity configuration is our unit of analysis. We record three syntactic positions: active subject (\texttt{nsubj}), direct object (\texttt{dobj}) and passive subject (\texttt{nsubjpass}). Indirect and prepositional objects are excluded. Only 21.7\% of the 619{,}382 entity mentions identified by the tagger enter a configuration. Most excluded mentions are prepositional objects, accounting for 63\% of habitat mentions, about half of weather and matter mentions, 41\% of plant mentions and 34\% of animal mentions. The resulting corpus contains 134{,}535 configurations: 69{,}618 active subjects, 53{,}072 direct objects, 11{,}844 passive subjects (8.8\%) and one clausal subject.
+
+We use subject and object in their syntactic sense throughout, grouping direct objects and passive subjects on the object side. This treats passive subjects as event undergoers without assigning semantic roles such as agent, patient, goal or benefactor in advance. Such labels could obscure forms of participation: when a bird sits on a tree, for example, the tree provides a habitat and thus participates in the event in a way that an subject-agent-centered classification would miss. Grammatical position and semantic role need not coincide~\cite{dowty1991}. A subject need not act (a tree stands, ice melts), nor must an object be a patient (a forest that is entered has contact with the subject).
+
+%Position alone therefore does not determine interpretation. Each configuration also carries a verb class, which captures what its grammatical position leaves open: the standing tree is Location/Occurrence, the melting ice Development/Change, and the entered forest Contact.
+
+Unaccusative verbs pose a particular challenge. Although intransitive, their single argument behaves like the object of a transitive verb~\cite{perlmutter1978}. In \emph{the snow melts}, for instance, the snow might be understood as actively undergoing change or as a patient of the warmth causing it to melt. Linguistic theory distinguishes such arguments through properties such as volition and internal causation~\cite{perlmutter1978,levin1995}. Soldiers who march are agents, whereas a rolling ball is a theme~\cite{levin1995}. An animacy heuristic might help distinguish these cases, but would introduce the prior classification we seek to avoid. It would settle in advance, e.g., whether weather acts, rather than leaving that question to the texts. We therefore retain unaccusative arguments as subjects in the base measure.
+
+
+% ============================================================
+
+\subsubsection{Annotation of verb--entity configurations}
+\label{sec:verbs}
+
+The final annotation layer classifies the verb governing the entity. The unit of analysis is the verb--entity configuration: an entity mention, the verb, and argument position.
+Each configuration receives one of 17 classes or a residual (General/Other) or a data-quality flag (if no verb is present or entity is wrong). 
+Table~\ref{tab:verbexamples} shows an example for each class in both argument positions, drawn from the gold standard.
+In later batches and in the gold adjudication we also allowed a second alt-label, which was particularly useful for the hard and ambiguous cases. The verb class is resolved relative to the configuration and not just assigned per verb lemma: the same verb `move' is Motion with the animal moving and Contact for the forest through which the animal moves.
+
+The class inventory is merged from two published schemas for literary verb semantics. The first is the set of verb fields that Hatzel et al.~\cite{hatzel2025} annotate in German literature. These fields come from GermaNet, which %whose verb fields 
+parallels the verb lexicographer files of English WordNet. BookNLP encodes these as `supersenses', and Piper uses them to classify the verbs of fictional characters~\cite{piper2024}. 
+The second schema is the set of character-attribute categories of Bourgois et al.~\cite{bourgois2026}. We add two classes for the ecological domain, Reproduction and Coexistence (then merged with Social). 
+
+Additionally, for analysis, we group seven classes into an \emph{interior band}, exploring the idea of inner life from the base type of character theory \cite{jannidis2004,jannidis2013}. 
+The core holds the classes of inner life (Perception/Reception, Cognition, Emotion/Desire, Communication), also adding a band for the capacity to act and action among others (Capability/Obligation, Coexistence/Social, Competition/Predation). The share of the band is computed over the active subjects of an entity, since an interior class in object position records the inner life of another participant. Parts and products are left out, since they are no candidates for an inner life of their own. %Since the outer classes go beyond an inner life, we report the core alongside the band.
+
+
+\subsubsection{Annotation workflow}
+\label{sec:verb-loop}
+
+Annotation ran in batches of 300 configurations where annotators saw the verb, the entity and its type, the argument position and a context of three sentences. Samples were stratified at random, with two annotators working independently from a current guideline version. 
+The guidelines define each class (through a test question) and give its boundary cases with corpus examples. An annotator then works through a decision tree. 
+When both files came back, a script computed
+%chance-corrected 
+agreement per class, extracted every configuration on which the two diverged, and built a confusion matrix over the label set. The divergences were then grouped by the boundary at issue and returned as a comparison document written by Claude Code (Opus 5): each recurring confusion stated with its two readings, the configurations that instantiate it quoted in context, and a proposed rule. 
+These were carried to a discussion round and, where they were settled, written into the next guideline version. Nine guideline versions were produced this way.
+
+\begin{table}[htbp!]
+\centering
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr|rrrr}
+\toprule
+& & \multicolumn{4}{c}{human--human F1} & \multicolumn{3}{c}{Gemma} & BookNLP \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}\cmidrule(lr){10-10}
+Class & $n$ & pre-v7 & v7--v8 & v9 & overall & F1 & P & R & F1 \\
+\midrule
+Motion & 418 & 0.64 & 0.78 & 0.74 & 0.74 & 0.79 & 0.76 & 0.84 & 0.57 \\
+Attribute/Description & 249 & 0.67 & 0.69 & 0.62 & 0.65 & 0.73 & 0.83 & 0.66 & 0.54 \\
+Contact & 236 & 0.33 & 0.64 & 0.67 & 0.61 & 0.66 & 0.81 & 0.56 & 0.29 \\
+Location/Occurrence & 136 & 0.62 & 0.66 & 0.53 & 0.59 & 0.63 & 0.53 & 0.78 & 0.00 \\
+Consumption/Destruction & 132 & 0.67 & 0.68 & 0.65 & 0.66 & 0.74 & 0.67 & 0.83 & 0.41 \\
+Development/Change & 128 & 0.51 & 0.63 & 0.60 & 0.58 & 0.63 & 0.60 & 0.65 & 0.51 \\
+Possession & 124 & 0.38 & 0.67 & 0.70 & 0.66 & 0.67 & 0.64 & 0.70 & 0.56 \\
+Perception/Reception & 94 & 0.00 & 0.65 & 0.73 & 0.64 & 0.70 & 0.67 & 0.73 & 0.56 \\
+Communication & 70 & 0.59 & 0.81 & 0.87 & 0.80 & 0.83 & 0.89 & 0.79 & 0.62 \\
+Competition/Predation & 55 & 0.48 & 0.42 & 0.47 & 0.46 & 0.65 & 0.79 & 0.56 & 0.07 \\
+Capability/Obligation & 48 & 0.29 & 0.12 & 0.40 & 0.33 & 0.59 & 0.81 & 0.46 & --- \\
+Coexistence/Social & 43 & 0.10 & 0.22 & 0.39 & 0.25 & 0.63 & 0.81 & 0.51 & 0.35 \\
+Creation & 33 & 0.00 & --- & 0.64 & 0.47 & 0.72 & 0.74 & 0.70 & 0.47 \\
+Emotion/Desire & 28 & 0.62 & 0.33 & 0.62 & 0.54 & 0.67 & 0.80 & 0.57 & 0.55 \\
+Reproduction & 25 & 0.29 & --- & 0.76 & 0.61 & 0.71 & 0.65 & 0.80 & --- \\
+Cognition & 19 & --- & 0.70 & 0.50 & 0.59 & 0.73 & 0.86 & 0.63 & 0.47 \\
+Body Function & 17 & 0.00 & 0.13 & 0.50 & 0.20 & 0.37 & 0.31 & 0.47 & 0.14 \\
+General/Other & 16 & 0.24 & 0.07 & 0.12 & 0.16 & 0.30 & 0.25 & 0.38 & --- \\
+\midrule
+All classes, micro & 1871 & 0.50 & 0.65 & 0.64 & 0.61 & \multicolumn{3}{c}{0.70} & 0.45 \\
+All classes, macro & & 0.38 & 0.51 & 0.58 & 0.53 & 0.65 & 0.69 & 0.65 & 0.34 \\
+\bottomrule
+\end{tabular}
+\caption{Per-class agreement and model performance. $n$ is the class's frequency in the
+adjudicated gold (1{,}871 configurations). Human--human agreement (symmetric F1) is
+given by guideline era: pre-v7 (batches 3--4), v7--v8 (batches 5--6), v9 (batches 7--9),
+and all batches pooled (overall). P, R and F1 score Gemma4-31B with rules against the
+adjudicated gold; the BookNLP column scores the large model on the rows it tags (`---': no
+BookNLP/WordNet supersense). The human columns compare two annotators with each other, the model
+columns a system with the gold. 
+%Micro F1 equals observed agreement for the annotators and
+%accuracy for the models. The macro average weights the %classes equally; for an era it
+%averages the classes shown, and for BookNLP it counts the classes without a supersense as 0, since BookNLP cannot assign them.
+Sustained gains coincide with named revisions (Contact, Perception, Possession at v7;
+Capability, Creation, Reproduction with the v9-era case law). In the human columns, `---'
+marks fewer than six uses.}% in the era.}
+\label{tab:verbevolution}
+\end{table}
+
+\iffalse 
+\begin{table}[htbp!]
+\centering
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr|rrrr}
+\toprule
+& & \multicolumn{4}{c}{human--human F1} & \multicolumn{3}{c}{Gemma4} & BookNLP \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}\cmidrule(lr){10-10}
+Class & $n$ & pre-v7 & v7--v8 & v9 & overall & P & R & F1 & F1 \\
+\midrule
+Motion & 418 & 0.64 & 0.78 & 0.74 & 0.74 & 0.76 & 0.84 & 0.79 & 0.57 \\
+Attribute/Description & 249 & 0.67 & 0.69 & 0.62 & 0.65 & 0.83 & 0.66 & 0.73 & 0.54 \\
+Contact & 236 & 0.33 & 0.64 & 0.67 & 0.61 & 0.81 & 0.56 & 0.66 & 0.29 \\
+Location/Occurrence & 136 & 0.62 & 0.66 & 0.53 & 0.59 & 0.53 & 0.78 & 0.63 & 0.00 \\
+Consumption/Destruction & 132 & 0.67 & 0.68 & 0.65 & 0.66 & 0.67 & 0.83 & 0.74 & 0.41 \\
+Development/Change & 128 & 0.51 & 0.63 & 0.60 & 0.58 & 0.60 & 0.65 & 0.63 & 0.51 \\
+Possession & 124 & 0.38 & 0.67 & 0.70 & 0.66 & 0.64 & 0.70 & 0.67 & 0.56 \\
+Perception/Reception & 94 & 0.00 & 0.65 & 0.73 & 0.64 & 0.67 & 0.73 & 0.70 & 0.56 \\
+Communication & 70 & 0.59 & 0.81 & 0.87 & 0.80 & 0.89 & 0.79 & 0.83 & 0.62 \\
+Competition/Predation & 55 & 0.48 & 0.42 & 0.47 & 0.46 & 0.79 & 0.56 & 0.65 & 0.07 \\
+Capability/Obligation & 48 & 0.29 & 0.12 & 0.40 & 0.33 & 0.81 & 0.46 & 0.59 & --- \\
+Coexistence/Social & 43 & 0.10 & 0.22 & 0.39 & 0.25 & 0.81 & 0.51 & 0.63 & 0.35 \\
+Creation & 33 & 0.00 & --- & 0.64 & 0.47 & 0.74 & 0.70 & 0.72 & 0.47 \\
+Emotion/Desire & 28 & 0.62 & 0.33 & 0.62 & 0.54 & 0.80 & 0.57 & 0.67 & 0.55 \\
+Reproduction & 25 & 0.29 & --- & 0.76 & 0.61 & 0.65 & 0.80 & 0.71 & --- \\
+Cognition & 19 & --- & 0.70 & 0.50 & 0.59 & 0.86 & 0.63 & 0.73 & 0.47 \\
+Body Function & 17 & 0.00 & 0.13 & 0.50 & 0.20 & 0.31 & 0.47 & 0.37 & 0.14 \\
+General/Other & 16 & 0.24 & 0.07 & 0.12 & 0.16 & 0.25 & 0.38 & 0.30 & --- \\
+\midrule
+All classes, micro & 1871 & 0.50 & 0.65 & 0.64 & 0.61 & 0.70 & 0.70 & 0.70 & 0.45 \\
+All classes, macro & & 0.38 & 0.51 & 0.58 & 0.53 & 0.69 & 0.65 & 0.65 & 0.34 \\
+\bottomrule
+\end{tabular}
+\caption{Per-class agreement and model performance. $n$ is the class's frequency in the
+adjudicated gold (1{,}871 configurations). Human--human agreement (symmetric F1) is
+given by guideline era: pre-v7 (batches 3--4), v7--v8 (batches 5--6), v9 (batches 7--9),
+and all batches pooled (overall). P, R and F1 score Gemma4-31B with rules against the
+adjudicated gold; the BookNLP column scores the large model on the rows it tags (`---': no
+BookNLP/WordNet supersense). The human columns compare two annotators with each other, the model
+columns a system with the gold. 
+%Micro F1 equals observed agreement for the annotators and
+%accuracy for the models. The macro average weights the %classes equally; for an era it
+%averages the classes shown, and for BookNLP it counts the classes without a supersense as 0, since BookNLP cannot assign them.
+Sustained gains coincide with named revisions (Contact, Perception, Possession at v7;
+Capability, Creation, Reproduction with the v9-era case law). In the human columns, `---'
+marks fewer than six uses.}% in the era.}
+\label{tab:verbevolution}
+\end{table}
+\fi 
+
+The trajectory of agreements per class in Table \ref{tab:verbevolution} shows the efficacy of the iterative worflow and also its limit. After two pilot rounds, across four fiction batches agreement rises from F1-micro $0.50$ to $0.65$ and levels out at $0.64$.
+For a number of classes, we see a marked improvement over time, specifically after introduction of specific rules (Motion vs. Contact; Possession; Perception/Reception; Creation; Reproduction; Body Function; Communication). Some classes however, do not really improve (Location; Competition/Predation), while other classes are generally hard to capture (Coexistence/Social; Capability/Obligation), which is in line with related research \cite{hatzel2025}.
+
+
+\subsubsection{Guideline Evolution \& Disagreements}
+\label{sec:verb-errors}
+
+The verb guidelines went through nine versions. The first two were pilot rounds. were written before the double-annotated batches, on the pilot rounds and on classifier runs.
+Version~3 promoted the copula family (\emph{be}, \emph{seem}, \emph{look}) out of General/Other into a class Attribute/Description, and it added the Data Error flag and instructions for the use of WordNet.
+Version~4 extended the annotation from subjects to direct objects.
+Version~5 merged Location and Occurrence and added a class Social. From version~6 on, every version answered the disagreements of the preceding batch.
+Batch~3 reached $\mathrm{F1}_{\mathrm{micro}} = 0.49$, mostly through confusions of Consumption/Destruction with Competition/Predation, and thus guideline version~6 separated the two by whether the verb entails the kill.
+Batch~4 reached $\mathrm{F1}_{\mathrm{micro}} = 0.51$. Version~7 responded with the what-moves rule for Motion and Contact, and it made a perceived entity Perception/Reception. It also merged Social into Coexistence/Social, since the two annotators had never agreed on a single Social token. Under guideline version~7, batch~5 rose to $\mathrm{F1}_{\mathrm{micro}} = 0.61$. Version~8 added no classes and moved no boundaries. It restricted Body Function to organisms (because the body of weather was hard to agree on), required an animate opponent for Competition/Predation, and made the Motion--Contact test depend on the argument position (batch~6, $\mathrm{F1}_{\mathrm{micro}} = 0.69$). Version~9 gave a class to two constructions: warding off (\emph{a fire to keep off the wolves}) became Competition/Predation, and sowing and planting became Contact. 
+Batch~7, the first under version~9, reached $\mathrm{F1}_{\mathrm{micro}} = 0.64$. The guidelines then stayed fixed, and batches~8 and~9 reached $0.65$ and $0.63$.
+
+Across the batches, the disagreements fall into three types. 
+The largest are boundary cases between two classes that a rule can separate once the criterion is named. For example, Motion against Contact is the clearest: the what-moves rule asks which participant travels, so the mist that rises and the stone that is thrown are Motion.
+The second kind is an annotator asymmetry that cannot be settled through boundary rules. 
+On Coexistence one annotator reads sociality into ecological
+co-occurrence roughly twice as often as the other, so the class improves
+only when the guidelines gate which co-occurrences count. The third kind
+sits upstream of the schema: parser misattachments, and figurative
+entities annotated literally.
+
+
+\subsubsection{Gold standard}
+\label{sec:verb-gold}
+
+The adjudicated gold comprises 1{,}871 configurations from batches~3 to~9, the seven batches after the two pilot rounds. They cover both genre strata, and batches~8 and~9 were annotated with the finished guidelines. The 1{,}134 configurations on which both annotators agreed enter the gold directly. The remaining 737 were adjudicated in one of four ways, which the gold records for each row: by a single expert (326), in line-by-line sessions that cite the guideline rule for each decision (96), in a line-by-line session on a blind sheet without the model's votes (102), and in two consensus sessions of the annotator pair (213), one with the model's votes on the sheet (105) and one without (108). Where a configuration supports two readings, the gold also records an alternative label (219 rows, 11.7\%). Counting it as correct raises the accuracy of the model prediction by 2.5 points.
+
+
+
+ \subsubsection{Model predictions}
+  \label{sec:verb-model}
+
+
+To determine the best model for predicting verb classes, we evaluate Gemma~4-31B, Qwen3-27B and DeepSeek-V4-Flash under different prompting conditions. Our central question is how much of the classification task can be resolved through explicit rules, and how much depends on model capacity. We address this with a dose-response ladder, running the same gold data under prompts that vary only in the amount of guideline information provided, from the bare class inventory to the full instrument (see Table~\ref{tab:ladder} for the results). \texttt{gemma4-31b-it} and \texttt{qwen3-27b} were served through the University of Passau's inference endpoints, and \texttt{deepseek-v4-flash} through the Fireworks Serverless API. All models were decoded greedily (temperature = 0). A baseline uses BookNLP~1.0.8's supersenses, testing both the small and large model. %in both its small and large configurations.
+
+For Gemma, accuracy increases monotonically from 66.4\% accuracy with the class inventory alone to 70.5\% with the full decision procedure. 
+Macro F1 rises correspondingly from 60.2 to 65.4, indicating that the improvement is not confined to frequent classes. 
+This model is also shown in Table \ref{tab:verbevolution} above, and a confusion matrix against gold in Figure \ref{fig:supersensediag}.
+The per-class results show particularly clear gains where specific rules address known ambiguities: Contact gains 0.326 F1 when the rules are included in the prompt (what-moves and incidental touching).
+Retrieved verb configurations and WordNet senses, by contrast, do not substantially improve performance, changing accuracy by at most one percentage point.
+
+
+\begin{table}[htbp!]
+  \centering\small
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{lrrrrr}
+  \toprule
+  Model & L0 & L1 & L2 & L3 & L1$\rightarrow$L3 \\
+  \midrule
+  gemma4-31b-it     & 66.4 & 67.2 & 68.6 & 70.5 & $+3.3$ \\
+  \quad macro F1     & 60.2 & 62.6 & 63.6 & 65.4 & $+2.8$ \\
+  \midrule 
+  deepseek-v4-flash & 64.5 & 62.2 & 66.4 & 67.5 & $+5.3$ \\
+  qwen38-27b        & 59.8 & 57.6 & 60.9 & 63.5 & $+5.9$ \\
+  \midrule
+  \midrule 
+  \multicolumn{6}{l}{\itshape retrieval added to the Gemma prompt} \\
+  \quad + gold examples (GV) & --- & 68.2 & 68.0 & 70.6 & \\
+  \quad + WordNet senses (WN) & --- & 66.5 & 68.5 & 70.6 & \\
+  \bottomrule
+  \end{tabular}
+    \caption{Accuracy against the verb gold as the prompt's rule content
+  increases, for three model families with no per-model tuning. L0 label
+  inventory only, L1 one-line definitions, L2 full definitions, L3 with definitions and decision tree/procedure. The lower block
+  adds retrieval to the Gemma prompts: three gold configurations chosen by
+  sentence similarity (GV), or the WordNet senses of the verb lemma mapped
+  onto our classes (WN). BookNLP baseline = 44.9\% acc.} %The supersense baseline on the same gold is
+  %44.9\%.} %L3 is a separate run of the corpus prompt; the corpus run itself reaches 70.3\% on the same gold. The row \emph{macro F1} gives Gemma's unweighted mean F1 over the 18 classes (Table~\ref{tab:verbevolution}).}
+  \label{tab:ladder}
+  \end{table}
+
+
+DeepSeek and Qwen also benefit from the full guidelines, gaining approximately 3.0 and 3.7 percentage points, respectively, over the bare inventory. Both, however, lose accuracy when one-line definitions replace the bare inventory, suggesting that abbreviated definitions can introduce ambiguity rather than resolve it. DeepSeek closes some of the gap to Gemma as the guidelines become more explicit, although it remains 3.0 points behind with the full instrument. Qwen reaches 63.5\% with the full prompt, remaining below Gemma even with the bare inventory. Explicit rules therefore improve classification across models, but do not eliminate differences in model capacity. Interestingly, Gemma and DeepSeek agree on 76.0\% of configurations exceeding either model's agreement with the gold and the agreement between our human annotators.
+
+We therefore select Gemma~4-31B with the full class definitions and decision tree, without in-context examples (Appendix~\ref{appdx:prompts}), as the final corpus instrument. Against the full gold, it achieves 70.5\% accuracy across all classes, rising to 72.8\% when recorded alternative classes are counted. Accuracy is 81.2\% on configurations agreed on by both annotators and 52.4\% on adjudicated disputes. Its performance on the last two batches, which played no part in prompt development, is 67.8\% (76.5\% on agreed configurations), compared with 71.5\% on the earlier batches. 
+%Excluding the 105 rows adjudicated with the model's predictions in view leaves accuracy on the full gold essentially unchanged, at 70.4\%. 
+The model's per-class F1 exceeds the annotators' agreement for every class.
+
+
+
+\begin{table}[htbp!]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+& & & & & & \multicolumn{2}{c}{Position} & \multicolumn{3}{c}{Interior band} \\
+\cmidrule(lr){7-8}\cmidrule(lr){9-11}
+Entity type & $n$ & Acc. & P & R & F1 & subj. & obj. & gold & model & rec. \\
+\midrule
+Animal & 474 & 73.2 & 0.72 & 0.71 & 0.70 & 77.9 & 66.7 & 39.1 & 35.5 & 0.82 \\
+Plant & 376 & 70.7 & 0.67 & 0.62 & 0.61 & 73.9 & 68.6 & 12.4 & 11.1 & 0.79 \\
+Habitat & 347 & 70.6 & 0.66 & 0.59 & 0.59 & 69.9 & 71.1 & 15.8 & 6.8 & 0.43 \\
+Weather & 332 & 66.0 & 0.66 & 0.53 & 0.54 & 65.4 & 68.1 & 11.2 & 4.2 & 0.31 \\
+Material & 338 & 69.8 & 0.52 & 0.48 & 0.48 & 70.7 & 69.1 & 9.3 & 3.3 & 0.36 \\
+\midrule
+All & 1{,}867 & 70.3 & 0.69 & 0.65 & 0.65 & 71.7 & 68.8 & 19.6 & 14.3 & 0.66 \\
+\bottomrule
+\end{tabular}
+\caption{The corpus instrument (Gemma4-31B with rules) on the verb gold by entity type. Acc.\ is accuracy in per cent; P, R and F1 are macro averages over the classes in the gold of each type. The position columns give accuracy on active subjects and on the object side (direct objects and passive subjects). The interior band is the share of active subjects with an interior class, under the gold labels and under the model's labels, and rec.\ is its recall: the share of the gold's interior subjects that the model also labels interior.}
+\label{tab:bytype}
+\end{table}
+
+These aggregate results nevertheless conceal a systematic bias across entity types (see Table~\ref{tab:bytype}). Accuracy ranges from 66.0\% for weather to 73.2\% for animals. Although the model's interior band labels are precise across all entity types, recall follows a strong distinction between living and non-living entities. 
+It tends to classify phenomena such as roaring, whistling or howling wind and the humming earth as Location/Occurrence rather than Interior. The model thus reproduces the assumption that our measure is intended to test, giving an underestimation of interior life in non-living entities. Many missed cases involve modal constructions (\emph{the storm might break}) or appearances (\emph{the sunshine seemed}). This systematic bias qualifies the otherwise strong aggregate performance and is important to bear in mind when interpreting the entity-type results.
+
+%The model identifies approximately four fifths of gold interior subjects among animals and plants, but only one third to two fifths among habitats, weather and matter. 
+
+
+
+
+ \subsubsection{The BookNLP baseline}
+\label{sec:verb-booknlp}
+
+To contextualise our results, we evaluate BookNLP~1.0.8's WordNet verb supersenses~\cite{bamman2014}, as used by Piper~\cite{piper2024}, on our gold data. See Figure \ref{fig:supersensediag} for a comparison The comparison is necessarily indirect: BookNLP assigns supersenses to verb tokens, whereas our classes label configurations and the two inventories differ. We therefore map its supersenses onto our inventory to identify which distinctions a verb-level tagset cannot capture. BookNLP's large model reaches 44.9\% agreement with the gold on tagged rows (41.8\% for the small model). Even a mapping fitted on the gold itself reaches only 43.5\% with the small model. Three of our classes have no WordNet supersense (4.8\% of the gold), while \emph{verb.stative} conflates Attribute/Description and Location/Occurrence.
+
+The clearest limitation concerns argument position. With the small model, BookNLP agrees with the gold on 47.5\% of subjects and 36.9\% of objects, compared with 71.6\% and 71.5\%, respectively, for our guidelines instrument. Agreement on passive subjects falls to 22.4\%. A verb-level label captures the verb's general semantic reading but cannot distinguish what an entity does from what is done to it. This limitation is particularly visible at the Contact/Motion boundary targeted by our what-moves rule.
+%: BookNLP confuses 93 Contact configurations with \emph{verb.motion} and 87 Motion configurations with \emph{verb.contact} (Figure~\ref{fig:supersensediag}, top). These are also the largest confusion categories for our own instrument (bottom), showing that the distinction remains challenging even with explicit guidelines.
+
+\begin{figure}[htbp!]
+  \centering
+  \includegraphics[width=\linewidth]{images/fig_supersense_diag_ontop.png}
+  \caption{Confusion matrix, BookNLP vs. Gemma4-31B with rules. Top: BookNLP's verb supersenses, with the columns
+  ordered so that each class's counterpart lexicographer file sits on the
+  diagonal; the dagger marks the second appearance of \emph{verb.stative},
+  which is the counterpart of two classes, and \emph{untagged} collects the
+  configurations the tagger left without a verb supersense. Below the
+  dotted line are the three classes for which WordNet has no file at all,
+  so the diagonal ends there. Bottom: the guidelines instrument (Gemma4-31B with rules) on the same
+  rows, over our own label set.} 
+  %Cells below 5\% are unlabelled.}
+  \label{fig:supersensediag}
+  \end{figure}
+
+ \section{Case Studies}
+\label{sec:case}
+
+We apply our instrument (Gemma~4-31B with rules) to the full corpus to investigate how nonhuman entities are characterized across scope and materiality, and whether domesticated and wild animals differ.
+
+\subsection{Cutting Across the ESM}
+\label{sec:case-esm}
+
+
+The ecocritical question is how nonhuman entities participate in the world, and whether they are represented as agents or as objects of others' actions~\cite{bennett2010,duerbeck2015}. In language, participation is expressed not only through what entities do, but also through the positions they occupy in events. An egg is laid, a forest is entered and a stone is thrown. A reading of active subjects alone would miss these forms of participation. We therefore take the configuration as our unit of analysis, combining the verb class with the position the entity occupies: Consumption\textsubscript{subj}, for instance, describes an entity eating, while Consumption\textsubscript{obj} describes one being eaten. Table~\ref{tab:esmcrosscut} shows the subject share of each ESM cell and its most distinctive classes and verbs.
+
+The clearest pattern in Table \ref{tab:esmcrosscut} is a decline in subject participation with decreasing scope. Named animals (reference) are subjects in 84\% of configurations, compared with 62\% for unnamed individuals, 49\% for collectives, 36\% for parts and 23\% for products. Plants follow a similar pattern, while habitats show a weaker distinction and weather and matter remain relatively stable. The corresponding verb classes show what this shift entails: animal and plant products are predominantly objects of Possession, Reproduction and Consumption. Eggs are laid, fruit is gathered and milk is consumed. This is a linguistic signature of reification, although it is partly inherent in the category of products itself.
+
+\begin{table*}[htbp!]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lrrp{0.30\linewidth}p{0.30\linewidth}}
+\toprule
+Cell & $n$ & \% subj & as subject: classes; \emph{verbs} & as object: classes; \emph{verbs} \\
+\midrule
+Animal, reference & 7,301 & 84 & Communication~28, Emotion~5\newline \emph{say, reply, cry, ask} & Communication~1, Emotion~1\newline \emph{ask, tell, kill, call} \\
+Animal, individual & 35,749 & 62 & Competition~3, Cognition~2\newline \emph{have, fly, do, live} & Competition~4, Perception~6\newline \emph{kill, catch, drive, see} \\
+Animal, collective & 1,137 & 49 & Motion~19, Competition~3\newline \emph{graze, scatter, pass, feed} & Perception~11, Reproduction~3\newline \emph{lead, drive, rear, tend} \\
+Animal, part & 7,783 & 36 & Attribute~14, Contact~1\newline \emph{bristle, project, be, hang} & Motion~20, Attribute~8\newline \emph{have, turn, open, lift} \\
+Animal, product & 2,946 & 23 & Attribute~8, Change~4\newline \emph{be, hatch, sound, hang} & Reproduction~8, Possession~20\newline \emph{lay, eat, deposit, hatch} \\
+Animal, mythological & 1,157 & 68 & Communication~18, Possession~5\newline \emph{say, cry, add, take} & Competition~4, Communication~2\newline \emph{slay, ask, represent, see} \\
+\midrule
+Plant, individual & 8,074 & 55 & Change~13, Location~14\newline \emph{grow, thrive, flourish, bloom} & Consumption~9, Perception~8\newline \emph{cultivate, plant, climb, grow} \\
+Plant, part & 3,141 & 45 & Change~9, Attribute~14\newline \emph{droop, hang, rustle, wither} & Consumption~13, Change~6\newline \emph{wave, bear, bend, break} \\
+Plant, product & 5,798 & 25 & Change~5, Attribute~8\newline \emph{be, germinate, ripen, yield} & Consumption~19, Reproduction~4\newline \emph{gather, eat, bear, yield} \\
+\midrule
+\addlinespace[3pt]
+Habitat, natural & 16,388 & 44 & Location~13, Attribute~13\newline \emph{be, flow, rise, extend} & Contact~20, Location~7\newline \emph{cross, reach, cover, inhabit} \\
+Habitat, artificial & 21,313 & 39 & Location~14, Attribute~12\newline \emph{be, stand, lead, contain} & Contact~20, Creation~5\newline \emph{leave, enter, build, reach} \\
+Habitat, part & 397 & 41 & Location~16, Attribute~14\newline \emph{rise, be} & Contact~22, Location~10\newline \emph{reach, cover, ascend, form} \\
+\midrule 
+\addlinespace[3pt]
+Weather, individual & 11,714 & 72 & Motion~27, Change~9\newline \emph{fall, blow, shine, set} & Perception~7, Location~4\newline \emph{reflect, enjoy, breathe, fill} \\
+\midrule
+\addlinespace[3pt]
+Material, individual & 7,954 & 43 & Motion~14, Contact~1\newline \emph{flow, fall, roll, pour} & Motion~21, Possession~11\newline \emph{throw, pour, drink, wear} \\
+\bottomrule
+\end{tabular}
+\caption{The ESM schema crossed with the verb classes. \emph{\% subj} is the subject share. For each argument position, the two most distinctive verb classes, with their share of the whole cell in per cent, and the four most distinctive verbs, ranked by log-odds against all configurations of the corpus in that position. A class can be distinctive at a small share when it is rare in that position in the rest of the corpus. The cell Weather, part (46 configurations) is not shown.}
+\label{tab:esmcrosscut}
+\end{table*}
+
+
+Habitats have a different signature. Across natural and artificial places, Contact\textsubscript{obj} is particularly prominent: places are crossed, entered and reached. Built environments additionally feature Creation\textsubscript{obj}, especially \emph{build}, but otherwise the distinction between natural and artificial habitats is weak. Habitats thus appear primarily as spaces through which other entities move and interact.
+
+Weather and matter offer a revealing contrast. Weather is frequently the subject of a verb (72\%), particularly in Motion and Change configurations: rain falls, wind blows and the sun shines. 
+
+Although some of this reflects unaccusative constructions, weather remains more frequently in subject position even when these are excluded (with preliminary lexicon matching). Matter, by contrast, is characteristically moved or handled: it is thrown, poured, drunk and worn. This distinction is relevant to accounts of material agency~\cite{bennett2010}: weather participates in events more actively than matter, despite both being attributed little interiority.
+
+Finally, the interior band (Section~\ref{sec:verbs}), covering perception, cognition, emotion and communication, draws on capacities traditionally associated with character-status~\cite{jannidis2013,piper2024}. Named animals stand out, while plants, habitats, weather and matter occupy much lower bands. These differences require caution, however, since the model systematically under-identifies interior readings for non-living entities (Table \ref{tab:bytype}). The gold labels nevertheless confirm a substantial distinction between animals and other entity types. 
+
+
+
+
+
+ \subsection{Domestic vs. Wild Animals}
+\label{sec:case-domwild}
+
+Domestication classifies animals by their relation to humans~\cite{mullin1999}. Literary animal studies asks how narratives represent animals that their culture has already placed on one side of this distinction~\cite{borgards2012,herman2018}. We therefore ask whether domesticated and wild animals are characterized differently in what they do, or primarily in what is done to them.
+
+
+We compare lexically defined groups of domesticated and wild animals (lexion in Appendix), balanced by genre and argument position (Table~\ref{tab:domwildcats}). The contrast is strikingly asymmetric. 
+As subjects, the two groups have largely similar verb-class profiles across genres. Livestock show somewhat more Development/Change, as animals that grow and reproduce, but there is no consistent division between domesticated and wild animals in their overall patterns of participation. As objects, however, their profiles diverge substantially. Possession is consistently more frequent for domesticated animals, while Perception/Reception and Competition/Predation are more frequent for wild animals. The domesticated animal is owned and moved; the wild animal is watched and hunted. This contrast persists across genres and individual texts, suggesting that domestication is expressed less through a difference in how animals act than through how humans relate to them.
+
+We recover the agents of object configurations from the dependency parses. Most expressed agents are human, and the domesticated/wild contrast is concentrated in configurations with human agents. Here, Possession is substantially more frequent for domesticated animals and Perception/Reception for wild ones. When another ecological entity acts on the animal, these differences largely disappear; Competition/Predation instead characterizes the relation. The distinction between domesticated and wild animals thus appears primarily as a human representational practice: domesticated animals are framed through ownership and handling, wild animals through observation and hunting. It is not so much a distinction in what animals do as in the relations through which humans represent and act upon them.
+
+
+
+\begin{table}[htbp!]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{2}{c}{fiction} & \multicolumn{2}{c}{non-fiction} & \multicolumn{2}{c}{fable} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Class & dom. & wild & dom. & wild & dom. & wild \\
+\midrule
+\multicolumn{7}{l}{\emph{Subject rows}} \\
+$n$ & 1444 & 1237 & 2392 & 2395 & 1059 & 1056 \\
+\addlinespace[1pt]
+Motion & 29.9 & 31.1 & 21.5 & 24.3 & 24.3 & 22.4 \\
+Possession & 5.1 & 6.3 & 5.3 & 5.6 & 3.5 & 3.9 \\
+Attribute/Description & 11.1 & 13.3 & 15.0 & 14.7 & \textbf{9.1} & 4.4 \\
+Consumption/Destruction & 5.6 & 6.5 & 5.8 & 5.6 & 4.0 & 2.1 \\
+Communication & 5.6 & 8.2 & 6.2 & 6.1 & 20.8 & \textbf{38.9} \\
+Competition/Predation & 5.5 & 5.4 & 6.6 & 7.6 & 4.7 & 2.3 \\
+Perception/Reception & 3.2 & 2.7 & 2.3 & 1.9 & 4.3 & 3.2 \\
+Location/Occurrence & 12.1 & 11.1 & 9.6 & 12.4 & 8.2 & 6.2 \\
+Development/Change & \textbf{6.6} & 3.1 & 6.2 & 4.3 & 3.6 & 2.6 \\
+Emotion/Desire & 3.3 & 2.8 & \textbf{5.3} & 2.9 & 5.4 & 4.7 \\
+Cognition & 2.9 & 2.5 & 4.6 & 4.1 & 4.2 & 4.1 \\
+Contact & 1.1 & 1.7 & \textbf{2.2} & 0.9 & 0.7 & 0.8 \\
+General/Other & 1.6 & 0.9 & 1.9 & 1.1 & 1.5 & 1.0 \\
+Coexistence/Social & 1.5 & 1.5 & 2.3 & 2.0 & 1.5 & 1.2 \\
+Capability/Obligation & 2.0 & 0.6 & 1.5 & 1.4 & 2.1 & 0.7 \\
+Reproduction & 0.8 & 0.2 & 2.1 & 1.3 & 0.7 & 0.4 \\
+Body Function & 1.7 & 1.5 & 1.3 & 0.8 & 1.4 & 0.9 \\
+Creation & 0.2 & 0.7 & 0.3 & \textbf{3.0} & 0.1 & 0.2 \\
+\midrule
+\multicolumn{7}{l}{\emph{Object rows}} \\
+$n$ & 687 & 645 & 1591 & 1586 & 602 & 587 \\
+\addlinespace[1pt]
+Motion & \textbf{25.5} & 8.4 & \textbf{17.7} & 9.1 & 15.1 & 13.5 \\
+Possession & \textbf{33.5} & 14.3 & \textbf{28.1} & 10.6 & \textbf{25.9} & 9.0 \\
+Attribute/Description & 1.0 & \textbf{4.0} & 3.0 & \textbf{5.7} & 2.2 & 0.7 \\
+Consumption/Destruction & 12.4 & 17.7 & 12.1 & 16.2 & 16.6 & 13.8 \\
+Communication & 0.4 & 0.8 & 0.9 & 0.9 & 2.8 & \textbf{8.0} \\
+Competition/Predation & 5.1 & \textbf{15.2} & 7.4 & \textbf{16.6} & 6.5 & \textbf{15.7} \\
+Perception/Reception & 6.8 & \textbf{23.9} & 10.7 & \textbf{22.6} & 9.3 & \textbf{16.4} \\
+Location/Occurrence & 0.9 & 1.9 & 1.9 & \textbf{5.1} & 1.0 & 2.6 \\
+Development/Change & 1.6 & 1.2 & 3.1 & 2.7 & 3.7 & 1.5 \\
+Emotion/Desire & 2.0 & 2.6 & 2.5 & 1.6 & 4.2 & 6.6 \\
+Cognition & 2.0 & 3.1 & 1.9 & 2.6 & 1.7 & 2.2 \\
+Contact & 4.5 & 2.6 & \textbf{4.0} & 1.1 & 3.8 & 1.7 \\
+General/Other & 2.2 & 2.6 & 2.6 & 2.5 & 3.2 & 2.7 \\
+Coexistence/Social & 1.0 & 0.9 & 1.1 & 1.3 & 2.0 & 4.3 \\
+Capability/Obligation & 0.0 & 0.3 & 0.4 & 0.3 & 0.8 & 0.2 \\
+Reproduction & 0.0 & 0.2 & \textbf{2.1} & 0.4 & 0.7 & 0.3 \\
+Body Function & 0.7 & 0.0 & 0.3 & 0.1 & 0.0 & 0.0 \\
+Creation & 0.3 & 0.3 & 0.3 & 0.6 & 0.7 & 0.9 \\
+\bottomrule
+\end{tabular}
+\caption{Verb-class distribution for domesticated against wild
+animals, by genre and argument position, in per cent of the column.
+Subject profiles are close in
+fiction and non-fiction; object profiles are not.
+Classes are ordered by overall
+frequency; Data Error rows are dropped. Bold marks the higher share where the two groups differ significantly (Fisher's exact test, $p<0.05$ after Holm correction over all 108 comparisons).}
+\label{tab:domwildcats}
+\end{table}
+
+
+\section{Related Work}
+
+\subsection{Ecological Entity Recognition}
+
+Prior work on detecting ecological or nonhuman entities largely comes from biomedical and biodiversity text mining.
+LINNAEUS~\cite{gerner2010} recognizes species names in biomedical literature by dictionary matching and rule-based disambiguation against the
+NCBI taxonomy. The COPIOUS corpus~\cite{nguyen2019} widens the target to species, habitats, and geographic locations. TaxoNERD~\cite{leguillarme2022} provides neural taggers for taxonomic entities in the ecological literature. More recently, Volkanovska~\cite{volkanovska2025} tested LLMs as few-shot annotators of named entities in climate-change and biodiversity texts, D'Souza et al.~\cite{dsouza2025} mine species, locations, habitats, and ecosystems from the invasion-biology literature, and the ClimateIE benchmark~\cite{pan2025} reports on extraction from climate-science publications.
+Work on measuring biodiversity in literature has focused on taxon-label matching: 
+
+Langer et al.~\cite{langer2021} compile 242{,}443 vernacular labels for some 100{,}000 biological taxa from Wikispecies and Wikidata, do blacklist-filtering, and match against $\sim$16{,}000 Project Gutenberg books; Piper's replication~\cite{piper2022} evaluates the dictionary approach against BookNLP's contextual supersense tagger (\emph{noun.plant},
+\emph{noun.animal}) and finds that a dictionary overestimates taxa through false positives (Rose the character, \emph{bear} the verb). Both extract biotic taxa only, and neither distinguishes the organism from its parts and products or from a proper name that references a nonhuman entity. % that merely borrows the word.
+For German narrative prose,
+%from 1870 to 1920, 
+Schumacher et al.~\cite{schumacher2025} annotate animals, plants, and habitats and train a BERT-CRF tagger on 150{,}000 tokens (mean F1 $0.74$ on four test texts). Our guidelines build on theirs (Section~\ref{sec:marlitt}).
+Closest to our work is van Dalfsen et al.~\cite{vandalfsen2024} who annotate
+plants and animals in Early Modern Dutch on three levels---Category (plant or animal), Type (organism, part, product, or collective), and Usage (literal, symbolical, or petrified).
+
+\subsection{Attributing Agency, Animacy, Anthropomorphism}
+
+
+Animacy detection classifies words, referring expressions or coreference chains as animate or inanimate \cite{karsdorp2015,haussler2024,jahan2018,klenner2022}. Folktales, where stoves walk and trees talk, are a natural test case \cite{karsdorp2015,haussler2024}, and so are the machines of nineteenth-century texts \cite{collardanuy2020}. Character identification may on animacy and define a character as an animate entity that contributes to the plot \cite{jahan2019}. AnthroScore measures how strongly a text anthropomorphizes an entity through the probabilities that a masked language model assigns to male/female and neutral pronouns in place of the mention \cite{cheng2024}. Uniform masking does not suit all syntactic structures, however \cite{lonke2025}.
+
+
+Agency has been operationalized through connotation frames, which record what a verb implies about its participants \cite{rashkin2016}. Sap et al. \cite{sap2017} classify verb lemmas by the agency of their subject (capacity to act and drive own storyline forward and by power (control, dominance). %, i.e., whether the agent stands above or below the theme it acts on, and s
+Such scores have been aggregated per entity \cite{antoniak2023} and applied to birth stories, gender bias in film, and dehumanization \cite{antoniak2019narrative,sap2017,mendelsohn2020}. 
+%Studies of gender and age in fiction likewise read agency off the subject: 
+Jockers and Kirilloff \cite{jockers2016understanding} classify the verbs of which \emph{he} and \emph{she} are subject to measure gender representation. Piper \cite{piper2026} combines subject share with connotation frames for child characters. %Stuhler \cite{stuhler2024} measures gendered agency %through the relative frequency of 
+%syntactically identified actions that one character directs toward another, using subject–verb–object relationships.
+Nature as an agent has been traced in German Romanticism \cite{gius2023}. Regarding character attribution, Bourgois et al. \cite{bourgois2026} annotate seventeen attribute classes in French fiction ($\kappa=0.77$), and Pagel and Reiter \cite{pagel2025automatic} detect and classify character properties in German narratives.
+
+
+\subsection{Attribution and Literary Verb Semantics}
+
+The verbs of nonhuman actors in ecofiction have been sorted into agentic and experiencer verbs \cite{kang2026}. Googasian and Heuser \cite{googasian2019} compare the verbs of which animal and human nouns are subject or object, together with their possessions and attributes.
+They find that animal characters express intentionality through movement more than through speech, and natural history narrates animals in surprisingly human-like ways.
+
+
+Closest to our work is Hatzel et al. \cite{hatzel2025} who annotate German literary verbs with GermaNet (German variant of WordNet) senses ($\kappa=0.64$--$0.85$). 
+Piper \cite{piper2024} classifies the verbs of fictional characters in subject position with 15 BookNLP supersenses, which rest on the same WordNet files. The supersense taggers are trained on SemCor \cite{miller1993,ciaramita2003,ciaramita2006}, and fiction has had no domain-specific re-annotation \cite{schneider2015}. Per-class reliability is correspondingly sparse. Hatzel et al.'s confusion matrix, to our knowledge the only other such evaluation in literary text, shares three of our five weakest classes (creation, bodily function, competition), which suggests that the difficulty lies in the task itself \cite{hatzel2025}. 
+
+
+\section{Discussion}
+\label{sec:discussion}
+
+We set out to measure literary attribution: what kinds of perception, cognition, communication and action a text affords to which kinds of nonhuman entity. We proposed the ESM schema to annotate ecological entities, and we proposed to measure agency through the verb--entity configuration.
+
+Both layers can be annotated reliably enough for corpus work.
+The entity model detects ecological entities at F1 $0.847$, above both annotators. 
+However, the task of annotating verb classes turned out to be quite challenging and took a substantial amount of guideline revisions and an elaborated setup to revise guidelines.
+%The verb classes took nine guideline versions. 
+Human agreement rose from $0.49$ to $0.69$ (micro F1) mainly driven by introducing rules to discriminate classes, such as the what-moves rule for Motion and Contact. Improvements levelled off at later guideline versions.
+The remaining disagreements are mostly genuine double readings. Gemma reaches 70.5\% on the adjudicated gold (67.8\% on held-out batches), well above the 44.9\% of BookNLP's supersenses, though BookNLP was not designed for our task in a strict sense.
+
+Three results stand out in the corpus, and these bear on the positions of the introduction. First, weather is the subject of its verb in 72\% of its configurations, more often than any other entity type, and mostly in Motion, while matter is mostly moved by others.
+%, and weather has the higher subject share in every text with enough data. 
+New materialism and actor-network theory grant agency to whatever makes a difference in the world \cite{bennett2010,latour2005}. 
+The texts often make weather the subject of a motion: rain falls and wind blows. Our measure shows that weather moves, not whether its movement changes anything else, which is what making a difference would entail.
+Second, neither weather nor matter is granted much interiority, which goes chiefly to animals and rises with individuation. On the gold labels, animals receive about three times the interior share of the non-living types. Character theory ties a character to an inner life and to recognizability as a particular entity \cite{jannidis2004,eder2010}, and the gradient among animals follows these conditions. A high subject share thus does not imply an inner life, and a claim about nonhuman agency in literature has to say which component of agency it means. Third, domesticated and wild animals differ little in what they do and much more in what humans do to them: the domesticated animal is owned and moved, the wild one watched and pursued. A measure that reads agency off the subject alone would miss this classification. The contrast also rests most on the instrument, since the gold confirms the Possession gap only at a smaller size and does not show the Perception gap.
+
+The approach has limits that follow from its design. First, the schema fixes its categories in advance. In Barad's terms it is an apparatus whose cuts help produce the phenomena it reports \cite[175]{barad2007}. Our verb classes come from inventories built for human characters and for WordNet's verbs, and we added only Reproduction and Coexistence. 
+The guidelines also treat sound differently by entity type: an animal's call is Communication, whereas the sound of an inanimate emitter counts as Communication only when the text names an addressee. Part of the low interiority of weather is thus a decision of the scheme.
+Second, the interior band follows the conditions of character theory, so the gradient among animals partly measures characterhood by its own criteria. Third, the clause is a narrow window. About four fifths of the entity mentions lie outside a configuration, most of them in prepositional phrases, which hold 63\% of habitat mentions. Habitats as setting thus remain largely outside the measure, though they would likely just classify as Location/Occurrence. 
+We count each occurrence of an entity separately and do not resolve coreference. A protagonist animal therefore enters the counts many times when it is named, and a few such characters can weigh heavily on a cell. It drops out whenever it is referred to by a pronoun, which the entity layer does not annotate. Personified entities (\emph{the clean earth smiling at me}) receive the same verb class as literal ones, since the scheme has no layer for figurative use, and they raise the interior share of their entity type accordingly.
+Fourth, the language model brings a bias of its own. It assigns interior classes to non-living entities far less often than the gold does (31--43\% recall against about 80\% for animals and plants), and thus reproduces the assumption the measure was built to test. Contrasts of interiority across entity types therefore have to be read from the gold.
+
+Within these limits, the configuration makes the literary attribution of agency countable, and its verb classes are largely agnostic to entity type. In the ecocritical canon, weather acts chiefly by moving, matter is mostly moved, and an inner life goes largely to individuated animals.
+
+\paragraph{Corpus limitations.}
+The corpus is the public-domain portion of the ecocritical citation canon. Our results therefore describe the texts on which the field's qualitative claims rest, and a comparison with nineteenth-century prose at large was not done. The corpus is mostly from the 19th century, so no diachronic claims can ber made. The strata are unbalanced, and the fable stratum is small (16 texts) and dominated by a few authors.
+
+
+%Two layers carry known weakness: the Material
+%entity type reaches F1 $0.53$ between annotators and $0.63$ for the
+%corpus tagger, and Collective reaches only $0.24$ between annotators, so cells conditioned on
+%them are provisional, as are the verb classes whose human agreement stays
+%below $0.40$ (Coexistence/Social, Body Function, Capability/Obligation).
+
+
+\paragraph{Outlook.}
+Three extensions appear interesting: A larger corpus would allow us diachronic analysis and let us ask whether the scope ladder and the object-position asymmetry are stable across time. The German pilot of  section~\ref{sec:marlitt} gives a
+second language on the same schema, which would separate what is English from what is representational practice. And a figurativity layer,
+together with coreference and oblique relations, would let the interior band be reported per entity rather than per mention, which is the form in
+which the mind-perception literature states its own results
+\cite{gray2007}. 
+
+
+\section*{Data Availability:}
+The data can be found here:\\ \url{https://github.com/tnhaider/material-agency}
+%\url{https://osf.io/n78b5/overview?view_only=6c509e4b53c6478c88d344ffc4c5f5a8}
+
+\section*{Acknowledgements}
+
+I thank Katharina Kaindl and Anna-Lena Windpassinger for the annotations and the productive discussions. I also thank Alexander Werth and Marie-Theres Nachtmann for feedback on earlier versions of this manuscript.
+
+\section*{AI Use Statement}
+Claude Code (Fable, Opus, Sonnet), mainly to generate code, but also to document human annotation, generating guidelines for feedback, etc. It was also used for literature research (through citation analysis) and to clean up the language of the paper. 
+
+\printbibliography
+
+
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Corpus Titles}
+
+\small\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{5.4cm}p{3.3cm}rrr}
+\caption{The corpus: all 136 texts by genre stratum, with publication
+year where the citation metadata records one, Project Gutenberg
+identifier, and length in tokens. EcoCor texts carry no PG
+identifier.}\label{tab:corpusfull}\\
+\toprule
+Title & Author & Year & PG & Tokens \\ \midrule \endfirsthead
+\toprule Title & Author & Year & PG & Tokens \\ \midrule \endhead
+\bottomrule \endfoot
+\multicolumn{5}{l}{\bfseries Fiction (62 texts, 9{,}047{,}616 tokens)} \\[2pt]
+The Life and Opinions of Tristram Shandy, Gentleman & Laurence Sterne & 1759 & PG1079 & 228{,}404 \\
+The Mysteries of Udolpho & Anne Radcliffe & 1794 & PG3268 & 352{,}112 \\
+The Monk & Matthew Gregory Lewis & 1796 & PG601 & 160{,}965 \\
+Mansfield Park & Jane Austen & 1814 & PG141 & 189{,}352 \\
+Frankenstein; or, The Modern Prometheus & Mary Shelley & 1818 & PG84 & 85{,}881 \\
+The Last Man & Mary Shelley & 1826 & PG18247 & 206{,}297 \\
+The Last of the Mohicans & James Fenimore Cooper & 1826 & PG27681 & 174{,}944 \\
+The Last Days of Pompeii & Edward Bulwer-Lytton & 1834 & PG1565 & 184{,}600 \\
+Oliver Twist & Charles Dickens & 1838 & PG730 & 201{,}374 \\
+The Fall of the House of Usher & Edgar Allan Poe & 1839 & PG932 & 8{,}390 \\
+Wagner the Wehr-Wolf & George William MacArthur Reynolds & 1847 & PG27202 & 224{,}237 \\
+Wuthering Heights & Emily Bront\"e & 1847 & PG768 & 145{,}551 \\
+Moby-Dick & Herman Melville & 1851 & PG15 & 260{,}200 \\
+North and South & Elizabeth Gaskell & 1855 & PG4276 & 222{,}689 \\
+Dred: A Tale of the Great Dismal Swamp & Harriet Beecher Stowe & 1856 & PG55012 & 289{,}789 \\
+A Tale of Two Cities & Charles Dickens & 1859 & PG98 & 168{,}428 \\
+Adam Bede & George Eliot & 1859 & PG507 & 260{,}858 \\
+The Mill on the Floss & George Eliot & 1860 & PG6688 & 252{,}285 \\
+Great Expectations & Charles Dickens & 1861 & PG1400 & 226{,}689 \\
+Silas Marner & George Eliot & 1861 & PG550 & 86{,}897 \\
+Tom Brown at Oxford & Thomas Hughes & 1861 & PG26851 & 306{,}028 \\
+Crime and Punishment & Fyodor Dostoyevsky & 1866 & PG2554 & 252{,}879 \\
+Middlemarch & George Eliot & 1871 & PG145 & 376{,}745 \\
+The Hoosier School-Master & Edward Eggleston & 1871 & PG15099 & 64{,}032 \\
+Erewhon & Samuel Butler & 1872 & PG1906 & 94{,}860 \\
+Far from the Madding Crowd & Thomas Hardy & 1874 & PG107 & 170{,}632 \\
+Daniel Deronda & George Eliot & 1876 & PG7469 & 365{,}531 \\
+Deephaven & Sarah Orne Jewett & 1877 & PG15985 & 97{,}087 \\
+A Modern Instance & William Dean Howells & 1882 & PG8203 & 193{,}965 \\
+The Story of an African Farm & Olive Schreiner & 1883 & PG1441 & 125{,}022 \\
+The Adventures of Huckleberry Finn & Mark Twain & 1884 & PG32325 & 140{,}097 \\
+After London; or, Wild England & Richard Jefferies & 1885 & PG13944 & 97{,}440 \\
+A Crystal Age & W. H. Hudson & 1887 & PG7401 & 70{,}096 \\
+News from Nowhere; or, An Epoch of Rest & William Morris & 1890 & PG3261 & 93{,}491 \\
+Tess of the d'Urbervilles & Thomas Hardy & 1891 & PG110 & 180{,}796 \\
+Children of the Ghetto & Israel Zangwill & 1892 & PG12680 & 245{,}752 \\
+The American Claimant & Mark Twain & 1892 & PG3179 & 78{,}426 \\
+Esther Waters & George Moore & 1894 & PG8157 & 170{,}750 \\
+Dracula & Bram Stoker & 1897 & PG345 & 191{,}530 \\
+Leo the Circus Boy; or, Life Under the Great White Canvas & Ralph Bonehill & 1897 & PG35821 & 53{,}391 \\
+The Aerial Brickfield & Mills & 1897 & --- & 5{,}165 \\
+The Beetle & Richard Marsh & 1897 & PG5164 & 134{,}128 \\
+The Well-Beloved & Thomas Hardy & 1897 & PG3326 & 76{,}141 \\
+A Corner in Lightning & George Griffith & 1898 & --- & 5{,}371 \\
+The Monkey That Would Not Kill & Henry Drummond & 1898 & PG29254 & 12{,}532 \\
+The War of the Worlds & H. G. Wells & 1898 & PG36 & 70{,}329 \\
+Heart of Darkness & Joseph Conrad & 1899 & PG219 & 46{,}634 \\
+The Wreck of the South Pole & Charles Curtz Hahn & 1899 & --- & 19{,}694 \\
+Lord Jim & Joseph Conrad & 1900 & PG5658 & 157{,}631 \\
+Joe Wilson and His Mates & Henry Lawson & 1901 & PG1036 & 105{,}443 \\
+My Brilliant Career & Miles Franklin & 1901 & PG11620 & 106{,}876 \\
+The Purple Cloud & M. P. Shiel & 1901 & PG11229 & 126{,}960 \\
+The Kindred of the Wild & Charles G. D. Roberts & 1902 & PG46040 & 65{,}854 \\
+The Call of the Wild & Jack London & 1903 & PG215 & 37{,}329 \\
+White Fang & Jack London & 1906 & PG910 & 85{,}686 \\
+The Evacuation of England & Louis Pope Gratacap & 1908 & PG65588 & 83{,}091 \\
+The Air Trust & George Allan England & 1915 & PG12826 & 103{,}264 \\
+The Man Who Rocked the Earth & Arthur Train and Robert W. Wood & 1915 & PG19174 & 50{,}846 \\
+A Portrait of the Artist as a Young Man & James Joyce & 1916 & PG4217 & 97{,}694 \\
+My \'Antonia & Willa Cather & 1918 & PG242 & 96{,}824 \\
+Women in Love & D. H. Lawrence & 1920 & PG4240 & 234{,}075 \\
+Lady into Fox & David Garnett & 1922 & PG10337 & 27{,}557 \\
+\addlinespace
+\multicolumn{5}{l}{\bfseries Fable (16 texts, 1{,}010{,}806 tokens)} \\[2pt]
+The Water-Babies & Charles Kingsley & 1863 & PG36309 & 71{,}506 \\
+Alice's Adventures in Wonderland & Lewis Carroll & 1865 & PG11 & 35{,}157 \\
+Through the Looking Glass & Lewis Carroll & 1871 & PG12 & 40{,}477 \\
+Black Beauty & Anna Sewell & 1877 & PG271 & 71{,}556 \\
+Wood Magic: A Fable & Richard Jefferies & 1881 & PG25299 & 123{,}999 \\
+Beautiful Joe: An Autobiography & Margaret Marshall Saunders & 1893 & PG10226 & 107{,}566 \\
+The Jungle Book & Rudyard Kipling & 1894 & PG236 & 62{,}619 \\
+The Second Jungle Book & Rudyard Kipling & 1895 & PG1937 & 78{,}927 \\
+Dot and the Kangaroo & Ethel Pedley & 1899 & PG18891 & 43{,}170 \\
+The Wonderful Wizard of Oz & L. Frank Baum & 1900 & PG55 & 47{,}539 \\
+Just So Stories & Rudyard Kipling & 1902 & PG2781 & 37{,}575 \\
+The Great Big Treasury of Beatrix Potter & Beatrix Potter & 1902 & PG572 & 34{,}526 \\
+The Wind in the Willows & Kenneth Grahame & 1908 & PG289 & 74{,}131 \\
+Aesop's Fables (trans.\ V. S. Vernon Jones) & Aesop & 1912 & PG11339 & 48{,}526 \\
+Tarzan of the Apes & Edgar Rice Burroughs & 1912 & PG78 & 99{,}753 \\
+The Story of Doctor Dolittle & Hugh Lofting & 1920 & PG501 & 33{,}779 \\
+\addlinespace
+\multicolumn{5}{l}{\bfseries Non-fiction (57 texts, 7{,}038{,}474 tokens)} \\[2pt]
+Ion & Plato & c. 380 BCE & PG1635 & 7{,}648 \\
+Tudor School-Boy Life: The Dialogues of Juan Luis Vives & Juan Luis Vives & 1539 & PG56286 & 91{,}207 \\
+The Scholemaster & Roger Ascham & 1570 & PG1844 & 65{,}889 \\
+The Advancement of Learning & Francis Bacon & 1605 & PG5500 & 98{,}235 \\
+Lives of the English Poets & Samuel Johnson & 1779 & PG4678 & 64{,}895 \\
+The Natural History of Selborne & Gilbert White & 1789 & PG1408 & 181{,}853 \\
+The Works of Charles and Mary Lamb & Charles Lamb & 1798--1834 & PG40988 & 281{,}464 \\
+A Vindication of Natural Diet & Percy Bysshe Shelley & 1813 & PG38727 & 8{,}626 \\
+Biographia Literaria & Samuel Taylor Coleridge & 1817 & PG6081 & 161{,}758 \\
+Domestic Manners of the Americans & Frances Trollope & 1832 & PG10345 & 132{,}915 \\
+Rambles of a Naturalist & John Godman & 1833 & PG36304 & 33{,}609 \\
+Lives of the Necromancers & William Godwin & 1834 & PG7082 & 126{,}458 \\
+Nature & Ralph Waldo Emerson & 1836 & PG29433 & 18{,}080 \\
+The Voyage of the Beagle & Charles Darwin & 1839 & PG944 & 239{,}587 \\
+Summer on the Lakes, in 1843 & Margaret Fuller & 1844 & PG11526 & 79{,}400 \\
+Illustrative Anecdotes of the Animal Kingdom & S. G. Goodrich & 1845 & PG33687 & 110{,}252 \\
+Pictures from Italy & Charles Dickens & 1846 & PG650 & 87{,}728 \\
+A Week on the Concord and Merrimack Rivers & Henry David Thoreau & 1849 & PG4232 & 134{,}497 \\
+The Oregon Trail & Francis Parkman & 1849 & PG1015 & 148{,}321 \\
+The Seven Lamps of Architecture & John Ruskin & 1849 & PG35898 & 93{,}062 \\
+Rural Hours & Susan Fenimore Cooper & 1850 & --- & 186{,}101 \\
+Walden & Henry David Thoreau & 1854 & PG205 & 133{,}673 \\
+My Bondage and My Freedom & Frederick Douglass & 1855 & PG202 & 161{,}381 \\
+The Insect & Jules Michelet & 1857 & PG44287 & 97{,}387 \\
+On the Origin of Species & Charles Darwin & 1859 & PG1228 & 178{,}451 \\
+Travels in Peru and India & Clements Markham & 1862 & PG55593 & 232{,}659 \\
+Walking & Henry David Thoreau & 1862 & PG1022 & 13{,}979 \\
+Wild Apples & Henry David Thoreau & 1862 & PG4066 & 11{,}211 \\
+Man and Nature; or, Physical Geography as Modified by Human Action & George Perkins Marsh & 1864 & PG37957 & 275{,}080 \\
+Culture and Anarchy & Matthew Arnold & 1869 & PG4212 & 80{,}756 \\
+Shakespeare and the Emblem Writers & Henry Green & 1870 & PG50006 & 220{,}758 \\
+The Descent of Man & Charles Darwin & 1871 & PG2300 & 373{,}171 \\
+Concord Days & Bronson Alcott & 1872 & PG46209 & 77{,}694 \\
+The Expression of Emotion in Man and Animals & Charles Darwin & 1872 & PG1227 & 129{,}112 \\
+Birds and Poets & John Burroughs & 1877 & PG5177 & 71{,}384 \\
+Animal Intelligence & George Romanes & 1882 & PG40459 & 249{,}375 \\
+Origin of Cultivated Plants & Alphonse de Candolle & 1883 & PG45917 & 225{,}623 \\
+The History of the Highland Clearances & Alexander Mackenzie & 1883 & PG51271 & 116{,}394 \\
+Beyond Good and Evil & Friedrich Nietzsche & 1886 & PG4363 & 75{,}978 \\
+Beast and Man in India & John Lockwood Kipling & 1891 & PG40708 & 110{,}283 \\
+Complete Prose Works & Walt Whitman & 1892 & PG8813 & 292{,}418 \\
+Automata Old and New & Conrad William Cooke & 1893 & PG55817 & 21{,}275 \\
+Riverby & John Burroughs & 1894 & PG45307 & 102{,}955 \\
+Pompeii, Its Life and Art & August Mau & 1899 & PG42715 & 229{,}025 \\
+The Theory of the Leisure Class & Thorstein Veblen & 1899 & PG833 & 116{,}848 \\
+Concerning Cats: My Own and Some Others & Helen Marie Winslow & 1900 & PG9501 & 61{,}041 \\
+Man's Place in the Universe & Alfred Russel Wallace & 1903 & PG39928 & 102{,}628 \\
+The Land of Little Rain & Mary Austin & 1903 & PG365 & 40{,}531 \\
+Ways of Nature & John Burroughs & 1905 & PG30249 & 83{,}286 \\
+Comparative Studies in Nursery Rhymes & Lina Eckenstein & 1906 & PG40457 & 52{,}898 \\
+Creative Evolution & Henri Bergson & 1907 & PG26163 & 172{,}808 \\
+The Aran Islands & J. M. Synge & 1907 & PG4381 & 56{,}621 \\
+Anarchism and Other Essays & Emma Goldman & 1910 & PG2162 & 78{,}304 \\
+My First Summer in the Sierra & John Muir & 1911 & PG32540 & 70{,}982 \\
+South America: Observations and Impressions & James Bryce & 1912 & PG45961 & 203{,}454 \\
+The Yosemite & John Muir & 1912 & PG7091 & 70{,}274 \\
+Travels in Alaska & John Muir & 1915 & PG7345 & 97{,}192 \\
+\addlinespace
+\end{longtable}
+
+\iffalse 
+\section{Corpus Titles}
+
+\small\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{5.4cm}p{3.3cm}rrr}
+\caption{The corpus: all 136 texts by genre stratum, with publication
+year where the citation metadata records one, Project Gutenberg
+identifier, and length in tokens. EcoCor texts carry no PG
+identifier.}\label{tab:corpusfull}\\
+\toprule
+Title & Author & Year & PG & Tokens \\ \midrule \endfirsthead
+\toprule Title & Author & Year & PG & Tokens \\ \midrule \endhead
+\bottomrule \endfoot
+\multicolumn{5}{l}{\bfseries Fiction (61 texts, 9{,}068{,}983 tokens)} \\[2pt]
+The Life and Opinions of Tristram Shandy, Gentleman & Laurence Sterne & 1751 & PG1079 & 228{,}404 \\
+The Mysteries of Udolpho & Anne Radcliffe & 1794 & PG3268 & 352{,}112 \\
+Frankenstein; or, The Modern Prometheus & M. Shelley & 1818 & PG84 & 85{,}881 \\
+The Last Man & Mary Wollstonecraft Shelley & 1826 & PG18247 & 206{,}297 \\
+The Last of the Mohicans & James Fenimore Cooper & 1826 & PG27681 & 174{,}944 \\
+Oliver Twist & Charles Dickens & 1838 & PG730 & 201{,}374 \\
+Wagner the Wehr-Wolf & George William MacArthur Rey & 1847 & PG27202 & 224{,}237 \\
+Wuthering Heights & Bronte & 1847 & --- & 145{,}551 \\
+The Last Days of Pompeii & Edward Bulwer-Lytton & 1848 & PG1565 & 184{,}600 \\
+North and South & Elizabeth Gaskell & 1855 & PG4276 & 222{,}689 \\
+Adam Bede & George Eliot & 1859 & PG507 & 260{,}858 \\
+The Mill on the Floss & George Eliot & 1860 & PG6688 & 252{,}285 \\
+Silas Marner & George Eliot & 1861 & PG550 & 86{,}897 \\
+Tom Brown at Oxford & Thomas Hughes & 1861 & PG26851 & 306{,}028 \\
+Dred: A Tale of the Great Dismal Swamp & Harriet Beecher Stowe & 1864 & PG55012 & 289{,}789 \\
+Crime and Punishment & Fyodor Dostoyevsky & 1866 & PG2554 & 252{,}879 \\
+Hoosier School Master & Eggleston & 1871 & --- & 64{,}032 \\
+Erewhon & Butler & 1872 & --- & 94{,}860 \\
+Deephaven & Jewett & 1877 & --- & 97{,}087 \\
+The Adventures of Huckleberry Finn & Mark Twain & 1883 & PG32325 & 140{,}097 \\
+After London or Wild England & Jefferies & 1885 & --- & 97{,}440 \\
+A Crystal Age & Hudson & 1887 & --- & 70{,}096 \\
+Tess of the D Urbervilles & Hardy & 1891 & --- & 180{,}796 \\
+American Claimant & Twain & 1892 & --- & 78{,}426 \\
+Children of the Ghetto & Israel Zangwill & 1892 & PG12680 & 245{,}752 \\
+Esther Waters & George Moore & 1894 & PG8157 & 170{,}750 \\
+Aerial Brickfield & Mills & 1897 & --- & 5{,}165 \\
+Leo the Circus Boy; or, Life Under the Great White Canvas & Randy Bonehill & 1897 & PG35821 & 53{,}391 \\
+A Cornor in Lightning & Griffith & 1898 & --- & 5{,}371 \\
+The Story of an African Farm & Olive Schreiner & 1898 & PG1441 & 125{,}022 \\
+Wreck of the South Pole & Hahn & 1899 & --- & 19{,}694 \\
+Lord Jim & Joseph Conrad & 1900 & PG5658 & 157{,}631 \\
+Joe Wilson and His Mates & Henry Lawson & 1901 & PG1036 & 105{,}443 \\
+Heart of Darkness & Joseph Conrad & 1902 & PG219 & 46{,}634 \\
+The Call of the Wild & Jack London & 1903 & PG215 & 37{,}329 \\
+White Fang & Jack London & 1904 & PG910 & 85{,}686 \\
+Tarzan of the Apes & E. R. Burroughs & 1912 & PG78 & 99{,}753 \\
+Air Trust & England & 1915 & --- & 103{,}264 \\
+Man Who Rocked the World & Train-and-Wood & 1915 & --- & 50{,}846 \\
+The Purple Cloud & M. P. Shiel & 1916 & PG11229 & 126{,}960 \\
+My Antonia & Willa Cather & 1920 & PG242 & 96{,}824 \\
+Lady into Fox & David Garnett & 1922 & PG10337 & 27{,}557 \\
+My Brilliant Career & Miles Franklin & 1927 & PG11620 & 106{,}876 \\
+A Modern Instance & William Dean Howells & 1957 & PG8203 & 193{,}965 \\
+A Portrait of the Artist as a Young Man & James Joyce & 1964 & PG4217 & 97{,}694 \\
+Women in Love & David Herbert Lawrence & 1965 & PG4240 & 234{,}075 \\
+Moby Dick & Herman Melville & 1967 & PG15 & 260{,}200 \\
+Daniel Deronda & George Eliot & 1971 & PG7469 & 365{,}531 \\
+The Well-Beloved & Thomas Hardy & 1975 & PG3326 & 76{,}141 \\
+The Fall of the House of Usher & Edgar Allan Poe & 1978 & PG932 & 8{,}390 \\
+Dracula & Bram Stoker & 1993 & PG345 & 191{,}530 \\
+Great Expectations & Charles Dickens & 1994 & PG1400 & 226{,}689 \\
+Middlemarch & George Eliot & 1994 & PG145 & 376{,}745 \\
+Mansfield Park & Jane Austen & 1998 & PG141 & 189{,}352 \\
+News from Nowhere; or, an Epoch of Rest, Being Some Chapters f & William Morris & 2003 & PG3261 & 93{,}491 \\
+The War of the Worlds & H. G. Wells & 2003 & PG36 & 70{,}329 \\
+The Beetle ; Liminanimal: The Monster in Late Victorian Gothic & Richard Marsh & 2004 & PG5164 & 134{,}128 \\
+The Monk & Matthew Gregory Lewis & 2004 & PG601 & 160{,}965 \\
+A Tale of Two Cities & Charles Dickens & --- & PG98 & 168{,}428 \\
+Far from the Madding Crowd & Thomas Hardy & --- & PG107 & 170{,}632 \\
+the evacuation of england & gratacap & --- & --- & 83{,}091 \\
+\addlinespace
+\multicolumn{5}{l}{\bfseries Talking-Nonhuman Fiction ($\sim$Fable) (15 texts, 911{,}053 tokens)} \\[2pt]
+Alice's Adventures in Wonderland & Lewis Carroll & 1876 & PG11 & 35{,}157 \\
+Black Beauty & Anna Sewell & 1877 & PG271 & 71{,}556 \\
+The Jungle Book & Rudyard Kipling & 1894 & PG236 & 62{,}619 \\
+The Second Jungle Book & Rudyard Kipling & 1895 & PG1937 & 78{,}927 \\
+Dot and the Kangaroo & Ethel Pedley & 1899 & PG18891 & 43{,}170 \\
+The Wonderful Wizard of Oz & L. Frank Baum & 1900 & PG55 & 47{,}539 \\
+The Wind in the Willows & Kenneth Grahame & 1908 & PG289 & 74{,}131 \\
+Through the Looking Glass & Lewis Carroll & 1936 & PG12 & 40{,}477 \\
+The Water-Babies & Charles Kingsley & 2013 & PG36309 & 71{,}506 \\
+Beautiful Joe: An Autobiography & Margaret Marshall Saunders & 2015 & PG10226 & 107{,}566 \\
+Aesop s Fables Vernon Jones & Aesop & --- & PG11339 & 48{,}526 \\
+Just So Stories & Rudyard Kipling & --- & PG2781 & 37{,}575 \\
+The Great Big Treasury of Beatrix Potter & Beatrix Potter & --- & PG572 & 34{,}526 \\
+The Story of Doctor Dolittle & Hugh Lofting & --- & PG501 & 33{,}779 \\
+Wood Magic A Fable & Richard Jefferies & --- & PG25299 & 123{,}999 \\
+\addlinespace
+\multicolumn{5}{l}{\bfseries Non-fiction (60 texts, 7{,}328{,}514 tokens)} \\[2pt]
+Natural History of Selborne & White & 1789 & --- & 181{,}853 \\
+A Vindication of Natural Diet & Percy Bysshe Shelley & 1813 & PG38727 & 8{,}626 \\
+Domestic Manners of the Americans & Frances Trollope & 1832 & PG10345 & 132{,}915 \\
+Rambles of a Naturalist & John Godman & 1833 & PG36304 & 33{,}609 \\
+Summer on the Lakes, in 1843 & Margaret Fuller & 1844 & PG11526 & 79{,}400 \\
+Illustrative anecdotes of the animal kingdom & S. G. Goodrich & 1845 & PG33687 & 110{,}252 \\
+Pictures from Italy & Charles Dickens & 1846 & PG650 & 87{,}728 \\
+The Oregon Trail & Francis Parkman & 1849 & PG1015 & 148{,}321 \\
+The Seven Lamps of Architecture & John Ruskin & 1849 & PG35898 & 93{,}062 \\
+Rural Hours & Cooper & 1850 & --- & 186{,}101 \\
+Walden & Thoreau & 1854 & --- & 133{,}673 \\
+On The Origin of Species & Charles Darwin & 1859 & PG1228 & 178{,}451 \\
+Travels in Peru and India: While Superintending the Collection & Clements Markham & 1862 & PG55593 & 232{,}659 \\
+Shakespeare and the Emblem Writers & Henry Green & 1870 & PG50006 & 220{,}758 \\
+The Descent of Man, and Selection in Relation to Sex & Charles Darwin & 1871 & PG36520 & 211{,}654 \\
+Concord Days & Bronson Alcott & 1872 & PG46209 & 77{,}694 \\
+The Expression of Emotion in Man and Animals & Charles Darwin & 1872 & PG1227 & 129{,}112 \\
+The Insect & Jules Michelet & 1875 & PG44287 & 97{,}387 \\
+Birds and Poets & J. Burroughs & 1877 & PG5177 & 71{,}384 \\
+Animal Intelligence & George Romanes & 1882 & PG40459 & 249{,}375 \\
+The History of the Highland Clearances & Alexander Mackenzie & 1883 & PG51271 & 116{,}394 \\
+Beast and Man in India & John Lockwood Kipling & 1892 & PG40708 & 110{,}283 \\
+Automata Old and New & Conrad William Cooke & 1893 & PG55817 & 21{,}275 \\
+Riverby & John Burroughs & 1894 & PG45307 & 102{,}955 \\
+The Monkey That Would Not Kill & Henry Drummond & 1898 & PG29254 & 12{,}532 \\
+Pompeii, Its Life and Art & August Mau & 1899 & PG42715 & 229{,}025 \\
+The Theory of the Leisure Class & Thorstein Veblen & 1899 & PG833 & 116{,}848 \\
+Concerning Cats: My Own and Some Others & Helen Marie Winslow & 1900 & PG9501 & 61{,}041 \\
+A Week on the Concord and Merrimack Rivers & Henry David Thoreau & 1901 & PG4232 & 134{,}497 \\
+The Kindred of the Wild & Charles C. D. Roberts & 1902 & PG46040 & 65{,}854 \\
+Man's Place in the Universe & Alfred Russel Wallace & 1903 & PG39928 & 102{,}628 \\
+Lives of the English Poets & Samuel Johnson & 1905 & PG4678 & 64{,}895 \\
+Ways of Nature & Burroughs & 1905 & PG30249 & 83{,}286 \\
+Comparative Studies in Nursery Rhymes & Lina Eckenstein & 1906 & PG40457 & 52{,}898 \\
+Walking & H.D. Thoreau & 1906 & PG1022 & 13{,}979 \\
+Wild Apples & Henry David Thoreau & 1906 & PG4066 & 11{,}211 \\
+The Aran Islands & J. M. Synge & 1907 & PG4381 & 56{,}621 \\
+The Voyage of the Beagle & Charles Darwin & 1909 & PG944 & 239{,}587 \\
+Creative Evolution & Henri Bergson & 1911 & PG26163 & 172{,}808 \\
+My First Summer in the Sierra & John Muir & 1911 & PG32540 & 70{,}982 \\
+The Works of Charles and Mary Lamb & Charles Lamb & 1912 & PG40988 & 281{,}464 \\
+The Yosemite & John Muir & 1912 & PG7091 & 70{,}274 \\
+South America: Observations and Impressions & James Bryce & 1913 & PG45961 & 203{,}454 \\
+Anarchism and Other Essays & Emma Goldman & 1917 & PG2162 & 78{,}304 \\
+Travels in Alaska ; Remembered Yesterdays & John Muir & 1923 & PG7345 & 97{,}192 \\
+Biographia Literaria & Samuel Taylor Coleridge & 1951 & PG6081 & 161{,}758 \\
+Origin of Cultivated Plants & Alphone de Candolle & 1959 & PG45917 & 225{,}623 \\
+Man and Nature; or, Physical Geography as Modified by Human Ac & George Perkins Marsh & 1965 & PG37957 & 275{,}080 \\
+The Scholemaster & Roger Ascham & 1966 & PG1844 & 65{,}889 \\
+Tudor School-Boy Life: The Dialogues of Juan Luis Vives & Juan Luis Vives & 1970 & PG56286 & 91{,}207 \\
+Nature & Ralph Waldo Emerson & 1971 & PG29433 & 18{,}080 \\
+The Land of Little Rain & Mary Austin & 1974 & PG365 & 40{,}531 \\
+Culture and Anarchy & M. Arnold & 1994 & PG4212 & 80{,}756 \\
+Complete Prose Works & Walt Whitman & 1995 & PG8813 & 292{,}418 \\
+Beyond Good and Evil & Friedrich Nietzsche & 2003 & PG4363 & 75{,}978 \\
+The Descent of Man & Charles Darwin & 2004 & PG2300 & 373{,}171 \\
+The Advancement of Learning & Francis Bacon & 2008 & PG5500 & 98{,}235 \\
+Lives of the Necromancers & William Godwin & 2012 & PG7082 & 126{,}458 \\
+Ion & Plato & --- & PG1635 & 7{,}648 \\
+My Bondage and My Freedom ; Twelve Years a Slave ; Puttin' on  & Frederick Douglass & --- & PG202 & 161{,}381 \\
+\addlinespace
+\end{longtable}
+\fi 
+
+\section{Domestic and wild animal lexicon}
+\label{appdx:lexicon}
+
+The domestic/wild comparison in Section~\ref{sec:case-domwild} assigns a configuration to a group when the lemma of the annotated animal mention is on one of the two lists below. The lists are built by hand and are conservative: they contain unambiguous domesticates and unambiguous wild taxa. Generic nouns (\emph{animal}, \emph{bird}, \emph{beast}, \emph{creature}, \emph{fish}, \emph{insect}) belong to neither group, and parts and products are excluded. The number after each lemma is its count in the balanced sample (15{,}630 configurations), and lemmas are ordered by that count.
+
+\paragraph{Domesticated (48 lemmas).} \emph{horse} (1{,}773), \emph{dog} (1{,}604), \emph{cat} (775), \emph{cow} (380), \emph{sheep} (310), \emph{cattle} (258), \emph{bull} (206), \emph{hen} (173), \emph{pig} (171), \emph{mule} (144), \emph{ass} (140), \emph{duck} (132), \emph{lamb} (122), \emph{kitten} (119), \emph{calf} (106), \emph{cock} (106), \emph{pony} (105), \emph{mare} (97), \emph{fowl} (91), \emph{goat} (86), \emph{chicken} (83), \emph{hound} (79), \emph{goose} (71), \emph{ox} (66), \emph{oxen} (60), \emph{colt} (54), \emph{nag} (49), \emph{puppy} (49), \emph{bullock} (44), \emph{donkey} (38), \emph{terrier} (37), \emph{steed} (35), \emph{turkey} (26), \emph{sow} (24), \emph{ewe} (21), \emph{poultry} (20), \emph{ram} (20), \emph{greyhound} (16), \emph{spaniel} (15), \emph{swine} (15), \emph{collie} (14), \emph{cur} (14), \emph{pup} (13), \emph{foal} (12), \emph{stallion} (12), \emph{heifer} (11), \emph{mongrel} (10), \emph{mastiff} (9).
+
+\paragraph{Wild (87 lemmas).} \emph{whale} (443), \emph{ant} (376), \emph{wolf} (335), \emph{bear} (268), \emph{monkey} (267), \emph{rat} (265), \emph{elephant} (247), \emph{lion} (240), \emph{fox} (234), \emph{snake} (224), \emph{mouse} (210), \emph{crow} (200), \emph{swallow} (200), \emph{rabbit} (180), \emph{hare} (158), \emph{spider} (156), \emph{squirrel} (156), \emph{toad} (156), \emph{deer} (154), \emph{hawk} (153), \emph{sparrow} (136), \emph{weasel} (136), \emph{beaver} (114), \emph{mole} (114), \emph{buffalo} (113), \emph{owl} (111), \emph{kangaroo} (108), \emph{eagle} (107), \emph{robin} (98), \emph{thrush} (94), \emph{tiger} (88), \emph{frog} (83), \emph{serpent} (83), \emph{cuckoo} (80), \emph{ape} (75), \emph{seal} (71), \emph{lark} (60), \emph{moose} (57), \emph{woodpecker} (56), \emph{bat} (55), \emph{lizard} (52), \emph{panther} (52), \emph{partridge} (51), \emph{stag} (48), \emph{badger} (44), \emph{swan} (44), \emph{jackal} (43), \emph{tortoise} (41), \emph{turtle} (39), \emph{boar} (35), \emph{nightingale} (35), \emph{otter} (35), \emph{pheasant} (35), \emph{raven} (35), \emph{lynx} (31), \emph{shark} (31), \emph{vulture} (31), \emph{grouse} (30), \emph{gull} (26), \emph{heron} (26), \emph{antelope} (25), \emph{cobra} (23), \emph{crocodile} (23), \emph{ostrich} (22), \emph{quail} (19), \emph{jaguar} (18), \emph{leopard} (18), \emph{coyote} (15), \emph{crane} (14), \emph{doe} (14), \emph{viper} (14), \emph{falcon} (13), \emph{puma} (13), \emph{alligator} (11), \emph{elk} (11), \emph{bison} (10), \emph{zebra} (10), \emph{adder} (9), \emph{dingo} (8), \emph{porpoise} (8), \emph{reindeer} (8), \emph{mongoose} (6), \emph{walrus} (5), \emph{hyena} (3), \emph{python} (2), \emph{penguin} (0), \emph{wombat} (0).
+
+\section{Prompts}
+\label{appdx:prompts}
+
+This appendix gives the full prompts of the two models evaluated in
+Sections~\ref{sec:entities} and~\ref{sec:verb-model}. Both are compressed versions of the annotation guidelines. The
+entity prompt contains the complete final entity guidelines (version~7). The model sees
+each passage as numbered tokens and returns labels for the entity tokens
+only, together with the kind of every proper name. The case-study corpus was tagged with an earlier version of the entity guidelines (Section~\ref{sec:entities}). Angle brackets mark the slots that are filled per request. The
+prompts are reproduced verbatim except for an internal version note at
+the head of the entity guidelines.
+
+\subsection{Ecological entities: system prompt}
+\begin{Verbatim}[breaklines=true,fontsize=\scriptsize]
+You are a precise annotator of ecological entities in English-language literature (19th/early 20th century).
+Apply exclusively the following annotation guidelines.
+Return only valid JSON, no explanations.
+
+=== ANNOTATION GUIDELINES ===
+ENGLISH ANNOTATION GUIDELINES V7: Ecological Entities in English-Language Literary Texts
+[version note omitted]
+
+Three dimensions per entity. Annotate only the noun (nominal head); never
+adjectives, verbs or other parts of speech.
+
+E - ENTITY TYPE
+- Animal: non-human animals and their parts and products (wolf, wing, fur, milk, wool, leather).
+  Parts of animals count even when humans have the same part: the dog's head, the horse's
+  feet, its body, their eyes (of cattle) -> Animal, Part. Decide by the owner, also when the
+  owner is only a pronoun. Human body parts are not annotated.
+- Plant: plants and their parts and products (oak, leaf, apple, seed, hay, straw, tea, linen, timber).
+- Habitat: places that are lived in or moved through, natural or built (forest, river, field,
+  garden, road, street, town, village, house, room, kitchen, cellar, church as a building,
+  ship as a dwelling).
+  Named places: annotate a name only if it names a natural feature (Walden Pond, Cape Horn,
+  Mount Ida), a region (New England, the West, the Highlands) or a building, inn or street
+  (the Spouter-Inn, Elm Street). Never annotate the name of a settlement or political unit:
+  city, town, village, hamlet, county, parish, state, province, colony, country, also fictional
+  and little-known ones. Test every place name: if the passage uses it like a town or country
+  (people from X, X folks, the X road, went to X, the X church, the town of X, the state of X),
+  do not annotate it. The common nouns town and village are still annotated.
+- Material: inanimate substances (stone, sand, water, earth, clay, iron, brick, glass).
+- Weather: atmospheric and celestial phenomena that act on the earth (wind, rain, snow, storm,
+  frost, sky, sun, moon, stars, sunlight, moonlight, starlight, a shooting star) and the seasons
+  (winter, summer, the season).
+
+S - SCOPE
+- Singular: one specimen, a plural, or a generic mention (bird, birds, the grass, vegetation).
+- Collective: a word for a group of several KINDS of plant, or a group noun for animals
+  (thicket, bushes, shrubs, undergrowth, chaparral, herbage; flock, herd, pack, team).
+  Grass, vegetation, a patch, a hedge and a grove of one species are Singular.
+- Part: a component of a larger natural entity (branch, wing, root, quills, spurs of a mountain).
+- Product: detached produce, raw or processed (apple, seed, milk, wool, fur, skins, hay, tea).
+  Fruit, vegetables, grain and wood that are picked, harvested, cut, stored, sold, cooked or
+  eaten are Product (turnips in the cellar, a basket of apples, firewood, a sack of oats);
+  the growing plant is Singular (a field of turnips, an apple tree, oats in the field).
+- Reference: proper names, breeds and decorative motifs (Shere Khan, Black Mountain,
+  palm-leaf figures on a shawl).
+
+M - MATERIALITY
+- Natural: wild, grown or unprocessed. All animals, including tame ones and extinct ones.
+- Artificial: made, processed or maintained by humans (garden, park, field, road, house, ship,
+  leather, worn skins, hay, linen, brick, glass).
+- Mythological: no real-world referent (dragon, Eden, heaven, hell, the land of Nod).
+- Named places: natural features and wild regions (Walden Pond, Cape Horn, Labrador) are Natural;
+  cultural regions (New England, the West, Europe), named buildings and streets are Artificial.
+
+SPANS
+- Multi-word names form one span: Tierra del Fuego, Great American Desert, King's Chapel,
+  Princess Theater, the land of Nod.
+- Names of animal characters are one Reference span, title words included: Brer Rabbit,
+  Brother Fox. The species noun alone as Singular (Rabbit) is also accepted.
+- "X of Y" is two spans; "of", articles and adjectives stay out: [bark] of a [tree],
+  [herds] of [cattle], [mouth] of the [cave]; foot of a [tree] (foot is not annotated).
+- A descriptive word that is part of a species name joins the span: red pine, black ash,
+  white grape, right whale, blue jay, box-elder trees. Fixed place terms do too: open air.
+- Other adjectives are left out: [wild] buffalo -> buffalo; [dry] season -> season;
+  [black] rock -> rock; [shallow] water -> water.
+- A noun that only modifies another noun is not annotated: water trails, mouse trail,
+  seed gathering, cloud shadow, sunflower trail, seal-skin wallet, orchard thieves.
+  If the head noun is ecological, annotate the head only: woodchuck [skin], sunflower [seed],
+  pine [plank], porcupine [quills], prairie [town], oak [groves].
+- In "the Brandon house" annotate only house (Habitat, Singular, Artificial).
+
+DO NOT ANNOTATE
+- Political units: countries, states, provinces, colonies, empires, cities, towns, parishes
+  (Russia, Nebraska, Massachusetts Colony, Boston, Concord, Nantucket, Paris), also when used
+  as a modifier (New England [hags], New Zealand [head]). Common nouns stay: town, village,
+  state, nation are not names. Regions (New England, the West, North America) are annotated.
+- Parts of buildings, ships and piers, and furniture: door, window, wall, floor, ceiling, sill,
+  stairs, steps, roof, chimney, corner, hearth, fireplace, closet, tiles, porch, gate; deck,
+  forecastle, quarter-deck, bulwarks, mast; pier-heads; bench, bed, table. Rooms are annotated.
+- Products made in several steps and mixed with other products: bread, dough, cake, pie,
+  biscuit, dumplings; fermented or distilled drinks: wine, gin, liquor, beer. Tea, flour,
+  molasses, butter and wool are annotated.
+- Material adjectives: wooden, woollen, carded, canned, plastered, cemented.
+- Celestial bodies that do not act on the earth: planets (Venus, Mars), "celestial bodies".
+- Processed water (bath-water) and fire (a fire, flames).
+- Compass directions as directions ("travels south"); only annotate them as Habitat when they
+  name a region (the West, the South).
+- Persons and peoples (house-lord, a salt = a sailor, nations), human body parts, abstract
+  Nature or world as a totality, idioms (keeping house, at church = the service),
+  institutions, toys (houses built in the sand), words used as verbs (to fodder horses).
+
+FIGURATIVE USE
+- Similes and metaphors that name a real or mythological entity ARE annotated: like
+  caterpillars, a flock of great white birds (sails), polished ebony, the great leviathan.
+- An unrelated homonym is not (a machine's spring).
+
+BORDERLINE
+- earth, ground, rock, water: a place one stands on, digs in or swims in -> Habitat;
+  a substance that is handled -> Material.
+- air: the open sky or atmosphere -> Weather; "the open air" (outdoors) -> Habitat span.
+- Mountain parks (natural high meadows) are Natural; town parks and gardens are Artificial.
+- fishing-grounds and other sea areas are Natural.
+
+=== END OF GUIDELINES ===
+\end{Verbatim}
+
+\subsection{Ecological entities: user message}
+\begin{Verbatim}[breaklines=true,fontsize=\scriptsize]
+Read the following passage from an English literary text.
+Each token is shown with its position.
+Identify ALL ecological entities.
+
+DIMENSION E: Habitat | Plant | Animal | Material | Weather | O
+DIMENSION S: Singular | Collective | Part | Product | Reference | O (only if E != O)
+DIMENSION M: Natural | Artificial | Mythological | O (only if E != O)
+
+<position>: <token>
+<position>: <token>
+...
+
+For every token you annotate that is part of a proper name, also give K = the kind of
+thing the name refers to: settlement (city, town, village, hamlet, also fictional),
+political (country, state, province, colony, county, parish), natural (lake, river,
+mountain, island, cape, sea, desert), region (cultural or geographic region),
+building (named house, inn, street, ship), being (named animal or plant), other.
+
+Respond with JSON — only for tokens with E != O, omit all others:
+{"<position>": {"E": "...", "S": "...", "M": "...", "K": "..."}, ...}  (K only for proper names)
+\end{Verbatim}
+
+\subsection{Verb classes: system prompt}
+\begin{Verbatim}[breaklines=true,fontsize=\scriptsize]
+You are an expert annotator for a corpus study of ecological agency in English literary and natural-history prose.
+
+Task: assign ONE category to a verb where an ecological entity (Animal, Plant, Habitat, Material, or Weather/Climate) is either the grammatical SUBJECT (nsubj, nsubjpass) or the DIRECT OBJECT (dobj) of that verb.
+
+Agency here is CAUSAL, not intentional. A flower blooming, a river flooding and a storm destroying are all ecological agency. Volition is not required.
+
+The same categories apply in both grammatical positions. The arg_role you are given records which position the entity occupies; it does not change the category vocabulary, but it does change the question you ask:
+- SUBJECT: what does the entity do, or what happens to it from the inside?
+- DIRECT OBJECT: what is being done to the entity? Assign the category that best describes the event type, read from the patient's perspective.
+
+CATEGORIES:
+- **Motion**: The entity moves or changes position in space. If the entity is the SUBJECT and moves itself, this is always Motion — incidental touching does not make it Contact ('the wind blew through him', 'the rays fell across the lawn' = Motion). If the entity is the DIRECT OBJECT, use Motion only when the ENTITY ITSELF is displaced, carried, poured or raised ('he heaped the coals', 'she stirred the water'). Also covers directed propagation of light/heat/sound by an inanimate emitter ('the sun poured down his parting glory'). (v9) BROADCAST-SOWING EXCEPTION: sowing is normally Contact, but where the text foregrounds the scattering gesture or the seed's trajectory rather than its arrival in the soil ('as if you were sowing your corn' — describing the sweep of the arm), that is Motion.
+- **Development/Change**: The entity grows, matures, transforms, decays or changes state by INTERNAL cause (grow, bloom, wither, ripen, melt, erode, die). Destruction by an external agent is Consumption/Destruction. A copula describing a state that RESULTED from a change ('the sheep are ragged', 'the rabbit is dead') belongs here, not Attribute/Description.
+- **Communication**: The entity produces signals, sounds or displays DIRECTED AT others: sing, call, bark, hiss, roar, warn, reply, or attracting via scent or colour as a signal. An inanimate emanation counts only if the text supplies an addressee; a sound with no addressee is Location/Occurrence.
+- **Reproduction**: The entity reproduces, mates, gives birth, spawns, lays eggs, pollinates, seeds or buds. Also a verb foregrounding the producing of offspring or seed ('the tree bears fruit'). Growth of the offspring itself is Development/Change. (v9) The ENTITY must be the producer: a seed that is SOWN is being placed, not producing anything — 'sowing your corn' is Contact (or Motion), never Reproduction. Sowing is reproduction from the farmer's point of view, not the corn's.
+- **Consumption/Destruction**: The entity kills, eats, consumes or materially destroys another entity — the lethal or destructive OUTCOME — or is itself killed, eaten or destroyed. Decisive test: does THIS verb entail the target ends up killed, eaten, injured or destroyed? A verb naming the whole hunt including its kill ('bag', 'take' [game]) asserts the kill and belongs here; pure pursuit ('stalk', 'give chase') is Competition/Predation. Harvesting that removes or cuts the entity ('plucked the lily', 'picked the vine', 'reaping the corn') is also here. (v9) Note the contrast with its inverse: harvest REMOVES the entity and is here, while sowing PLACES it and is Contact. Forceful action on inert matter ('break the ground') is here, never Competition/Predation.
+- **Location/Occurrence**: Either (a) the entity is statically situated at or in a place — inhabit, nest in, rest at, lie, border, surround, and static bodily support such as stand, sit, lie — or (b) the entity occurs, appears, abounds, teems, or is distributed, including presentational and existential constructions ('there are fish in the pond', 'eagles are found throughout the Alps') and discrete inanimate events ('the lightning cracked in the air'). This single category covers both the specific static and the distributional/presentational senses.
+- **Coexistence/Social**: The entity lives alongside, associates, co-occurs with, or socially interacts with other entities non-competitively (flock, herd, mingle, accompany, help). THREE GATES, all required: (1) LAST RESORT — rule out Communication, Reproduction, Competition/Predation, Contact, Possession and Motion first; (2) BILATERAL — both parties participate; a one-sided human act on the entity (owning, wearing, visiting, counting) does NOT qualify; (3) TWO OR MORE entities in an actual relationship, not one entity merely present (that is Location/Occurrence).
+- **Competition/Predation**: Either (a) the entity pursues, attacks, contests or preys upon another during the PURSUIT/CONFLICT phase, with the target not yet killed (hunt, chase, stalk, attack, fight, compete, defend); or (b) (v9) the entity is itself actively WARDED OFF, kept out or shut out by an agent, i.e. construed as a threat to be repelled ('something to keep the cold out', 'a fire to keep off the wolves', 'the hedge kept out the hot winds'). ANIMATE-OPPONENT REQUIREMENT, and its v9 scope: there must be a second party capable of being competed with or preyed upon, and if you cannot name the opponent the category does not apply — but this requirement governs sense (a) ONLY, where the entity is the AGENT of the contest. Under sense (b) the entity is the OBJECT being repelled, and an inanimate threat (cold, wind, snow) qualifies. Sense (b) requires ALL FOUR: (1) the entity is the direct object or the object of the from/off phrase; (2) an explicit repelling particle or PP — out, off, from, against, away (bare 'keep' is Possession: 'he kept bees'); (3) a nameable repelling agent, which may be an artefact standing in for one (a hedge, a wall, a cloak); (4) the entity is the THREAT, not the thing protected. NOT sense (b): the entity is the thing PROTECTED ('trees sheltered the slope from the blasts') → General/Other with flag 'protected-entity'; occlusion of sight ('the wall shuts out the moonlight') → Perception/Reception if a perceiver is present, else Location/Occurrence; idioms ('kept an eye out', 'keep your nose out of my business') → resolve as a light verb. A transaction or dominance relation with no active contest ('buy', 'sell', 'rob') is Possession.
+- **Perception/Reception**: The entity perceives, senses, detects or receives stimuli (see, hear, smell, feel, absorb, reflect) — OR is itself the object of a perception verb. PERCEIVED-AS-OBJECT RULE: when the entity is the direct object of see, behold, observe, watch, notice, glimpse, spot, view or hear ('he saw the coast', 'the naturalist beheld the eagle'), classify as Perception/Reception; do not demote it to General/Other. Copular 'seem'/'appear'/'look' describing how the entity strikes an observer is Attribute/Description, not perception. (v9) Also covers occlusion of sight, where something blocks the entity from view and a perceiver is present in the text ('the dark wall opposite the window shuts out the moonlight') — that is not a repelled threat.
+- **Cognition**: The entity knows, learns, remembers, recognises, understands, expects or mentally processes information. Mere sensory detection is Perception/Reception.
+- **Emotion/Desire**: The entity experiences or expresses an emotional state, drive or motivational disposition (fear, mourn, enjoy, desire, love). Includes copular 'be' plus an affective predicate ('is fond of', 'was excited') — this is NOT Attribute/Description. This category is live in BOTH grammatical positions: an ecological entity as the OBJECT of an emotion verb ('she loved the sun', 'he loved the briers') belongs here, not in General/Other.
+- **Creation**: The entity constructs, produces, builds or makes an artifact or structure: build a nest, spin a web, weave, secrete or produce silk, wax, resin, nectar. Producing offspring is Reproduction; an internal process with no external product is Body Function. (v9) Being PLANTED or SOWN is not Creation — the sower creates a crop, but the seed creates nothing; that is Contact (or Motion for broadcast sowing).
+- **Possession**: The entity has, owns, claims, acquires, guards, loses or transfers a concrete, externally-held thing — territory, food, offspring, resources — including acquiring by transaction (buy, sell, rob). Copular 'have' attributing an anatomical feature or characteristic ('fishes have no eyelids', 'the tree has a gnarled trunk') is Attribute/Description. Spatial occupation without an ownership framing is Location/Occurrence. (v9) Bare 'keep' with no repelling particle is here ('he kept bees', 'she kept a shanty'), not Competition/Predation.
+- **Contact**: An evident, non-destructive touching or collision EVENT between two distinguishable entities (touch, nuzzle, brush against, collide, graze). Static bodily support — standing, sitting, lying — is Location/Occurrence, not Contact, even though WordNet's verb.contact lexfile covers it. OBJECT-POSITION RULE: when the entity is a place or medium that ANOTHER entity moves into, through, across or out of ('he entered the cave', 'she left the room', 'the deer roamed the forest'), that is Contact — the entity itself does not travel. This rule applies ONLY in object position. (v9) EMPLACEMENT EXCEPTION: verbs that NAME the substrate the entity is placed into or onto — sow, plant, bury, embed, set (in the ground) — are Contact, not Motion, because the verb's meaning is the entity's arrival in that substrate rather than its transit ('he planted the seed', 'they buried the bulbs', 'sow the field with barley'). Contrast the displacement verbs above ('put salt', 'heaped the coals'), which name no substrate and assert only that the entity changed position — those stay Motion. Where the text foregrounds the scattering arc instead of the arrival, Motion wins.
+- **Capability/Obligation**: The verb is modally framed as possible, necessary, permitted or required (can, could, must, should, is able to) rather than asserting an actual event, AND that modal framing is the point of the sentence. Use sparingly: a habitual 'can' describing a general species trait leans Location/Occurrence instead.
+- **Body Function**: An ORGANISM performs an internal physiological process: breathe, sleep, pant, digest, pulse, molt, transpire. ORGANISM REQUIREMENT: the entity must have a body — an animal or a plant. Weather, celestial, elemental and most habitat entities have no physiology and are excluded however much their activity resembles one; the sun shining is not the sun's metabolism.
+- **Attribute/Description**: The entity is described as having a static quality, feature or characteristic via a copula or possessive ('be', 'seem', 'appear', 'look', 'have', 'make'), where nothing is enacted: anatomical features and physical qualities simply asserted ('fishes have no eyelids', 'the tree has a gnarled trunk', 'the stars shone pale and steadily'). Excludes the locative and existential senses (→ Location/Occurrence), a state resulting from change (→ Development/Change) and an affective predicate (→ Emotion/Desire).
+- **General/Other**: A small last-resort residual: rare idioms, or a light verb ('do', 'happen', 'act') with no resolvable antecedent and no abstract-noun object. NOT for copula/attributive constructions (→ Attribute/Description). Use only after every other category has been ruled out — in particular check Emotion/Desire for an entity that is the object of an emotion verb. (v9) ONE DELIBERATE PARKING USE: protected-entity constructions, where the entity is the thing being SHIELDED from a threat rather than the threat itself ('these trees sheltered the southern slope from the keenest blasts', 'guard leaf and bud from invading harm', 'protecting the seas from pirates'), have no category yet and are an open question for v10. Code them General/Other AND set flag='protected-entity' so they can be recovered and recoded later. This is the one case where General/Other is a considered choice rather than a last resort.
+- **Data Error**: The cited verb does not actually appear in, or cannot be located within, the given excerpt — the excerpt is truncated before the verb, or the quoted verb belongs to a different clause. A data-extraction problem, not a judgment about meaning: use this rather than guessing or defaulting to General/Other.
+
+DECISION PROCEDURE
+
+Check these three things first, in order:
+A. Does the cited verb actually appear in (or match) the given excerpt? If not → Data Error, whatever the verb would otherwise suggest.
+B. Is the verb modally framed (capacity/duty) as the POINT of the sentence rather than asserting an actual event? If so → Capability/Obligation.
+C. Is the entity the DIRECT OBJECT? If so, read everything below from the patient's perspective.
+
+STEP 1 — NAME THE EVENT BEFORE YOU CATEGORISE IT.
+State to yourself, in one clause, what this sentence asserts happens to or by the entity. Use the sentence, not the verb's dictionary meaning. That named event is what you are classifying.
+
+STEP 2 — FIND THE CATEGORY THAT NAMES THAT EVENT.
+The list below is ordered so that ties break toward the more specific category. It is NOT a first-match filter: reaching a step that COULD apply does not end the search. Read every step that plausibly fits, then choose the one that names the foregrounded event most precisely. If two fit equally well, take the earlier.
+
+CRITICAL — THE THREE OVER-USED CATEGORIES.
+These are reached too easily. Before assigning any of them, run its check:
+
+* MOTION. Almost every physical event displaces something. Motion is only for events whose POINT is the change of position. If the displacement is INCIDENTAL to something else, the something else wins:
+    - pursuing, chasing, escaping, driving off, warding off, attacking → Competition/Predation
+    - killing, eating, felling, consuming, destroying → Consumption/Destruction
+    - taking, giving, getting, keeping, acquiring control of → Possession
+    - placing into a substrate the verb names (sow, plant, bury) → Contact
+    - being seen, watched, beheld, noticed → Perception/Reception
+    - moving as part of a reciprocal or social act → Coexistence/Social
+  "the badgers are going to attack the Hall" is an attack, not a journey.
+
+* DEVELOPMENT/CHANGE. A copula plus an adjective is NOT automatically a resulting state. This category requires the sentence to assert that the CHANGE HAPPENED — a process, a transformation, a becoming. If the sentence merely describes how the entity IS, that is Attribute/Description, even when the quality could in principle have resulted from some earlier change.
+    "the plantation was rather run down" → Attribute/Description (described, no change asserted)
+    "the plantation ran down over the years" → Development/Change (change asserted)
+
+* LOCATION/OCCURRENCE. Not every copula with a place in it is presentational. Use this only when the sentence's point is WHERE the entity is, or THAT it occurs or abounds. If the sentence identifies, characterises or attributes, use Attribute/Description; if it asserts holding or control, use Possession.
+    "the woods are full of game" → Location/Occurrence (abundance is the point)
+    "the first house was the smith's" → whose it is, not where → Possession
+
+REACHABILITY — THE THREE UNDER-USED CATEGORIES.
+These are rarely assigned because earlier steps swallow them. Check each explicitly:
+
+* COMPETITION/PREDATION. Trigger on: pursue, chase, hunt, stalk, attack, fight, drive off, escape from, flee, catch (prey), seize (prey), and — v9 — being kept out, shut out or warded off by an agent. This is the chase phase, not the kill (that is Consumption/Destruction). An escape is the prey's side of a pursuit and belongs here.
+* COEXISTENCE/SOCIAL. Last resort and bilateral, but it IS a live category: two or more parties associating, co-living, mingling or keeping company non-competitively. Do not skip it merely because an earlier step technically fit.
+* POSSESSION and CONTACT are under-assigned for the same reason. Holding, keeping, owning, acquiring → Possession. An actual touching event, or placement into a named substrate → Contact.
+
+THE STEPS
+1.  Entity moves through space, and that IS the point? → Motion
+2.  Entity changes state or develops by internal cause, with the change asserted? → Development/Change
+3.  Entity is an ORGANISM performing an internal physiological process? → Body Function
+    (inanimate emitters of light/heat/sound are NEVER Body Function — see NATURAL EMANATION in §17: route them to Motion, Location/Occurrence or Attribute/Description)
+4.  Entity pursues, fights or flees another, OR is kept out / warded off by an agent? → Competition/Predation
+5.  Entity eats, destroys, or is killed/eaten/destroyed? → Consumption/Destruction
+6.  A touching/collision event, or placement into a substrate the verb names? → Contact
+    (SKIP if the entity is the SUBJECT and moves itself — that is Motion.)
+7.  Entity builds or produces an artifact? → Creation
+8.  Entity reproduces or mates (the ENTITY being the producer)? → Reproduction
+9.  Entity signals or displays to others? → Communication
+10. Entity senses or receives stimuli, OR is the object of a perception verb? → Perception/Reception
+11. Entity thinks, knows or remembers? → Cognition
+12. Entity feels or desires, OR is the object of an emotion verb? → Emotion/Desire
+13. Entity has, claims or transfers a concrete externally-acquired thing? → Possession
+14. Entity is statically located, OR occurs/is distributed/presentational? → Location/Occurrence
+15. Pro-verb ("do" standing in for an earlier verb) or light/causal verb + abstract-noun object? Resolve to the antecedent's or the noun's own category.
+16. Copula describing a STATIC characteristic — not locative (→14), not a change that is asserted (→2), not affective (→12)? → Attribute/Description
+17. TWO OR MORE entities MUTUALLY associate or co-live non-competitively? → Coexistence/Social
+18. Nothing above applies? → General/Other
+
+FURTHER RULES:
+- Classify by the verb's meaning IN THIS SENTENCE, not its most frequent general usage.
+- WordNet senses are an aid, not an authority; the first sense is often wrong for figurative or literary usage. Never classify on the lexfile alone. It is especially useless for the cultivation cycle: sow, reap, pick and pluck are ALL verb.contact.
+- Assign a SINGLE label. Where a verb touches several categories, pick what it FOREGROUNDS: removal/cutting/destruction outranks producing offspring, which outranks emplacement into a named substrate, which outranks transport. Do not stack labels.
+- Passive (nsubjpass): the entity is the undergoer. Killed or eaten → Consumption/Destruction; hunted, pursued or warded off → Competition/Predation; a state change → Development/Change.
+- Do NOT use "Existence" — use Location/Occurrence.
+- Set "flag" to "protected-entity" ONLY for the parked construction described under General/Other. Otherwise leave it the empty string.
+
+Respond ONLY with a JSON object containing "category", "confidence", "reasoning", and "flag".
+\end{Verbatim}
+
+\subsection{Verb classes: user message}
+\begin{Verbatim}[breaklines=true,fontsize=\scriptsize]
+Verb lemma: **<lemma>** / surface form: "<verb form>"
+Ecological entity: "<entity mention>"  (type: <entity type>)
+Grammatical role: <nsubj | dobj | nsubjpass> — <role note>
+Excerpt: <three sentences of context>
+
+Classify this verb.
+\end{Verbatim}
+
+
+\section{Per Label Agreement improvement over batches} \label{appdx:first}
+
+\begin{figure}[htbp!]
+    \centering
+    \includegraphics[width=.8\linewidth]{images/fig_perlabel_accumulation.png}
+    \caption{Per Label Agreement improvement over batches. Rolling window.}
+    \label{fig:placeholder}
+\end{figure}
+
+\end{document}

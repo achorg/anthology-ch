@@ -1,0 +1,421 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}        % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+\usepackage[dvipsnames]{xcolor}
+\usepackage{amsmath,amsfonts,url,amssymb,dsfont,mathtools}
+\usepackage{graphicx}
+\usepackage{color}
+\usepackage{csquotes}
+
+\renewcommand{\topfraction}{1}
+\renewcommand{\bottomfraction}{1}
+\renewcommand{\floatpagefraction}{1}
+\renewcommand{\textfraction}{0} 
+\hfuzz=1.5pt % ignore sub-point overfull boxes (invisible)
+
+\definecolor{components}{HTML}{ff7f0e}
+\definecolor{mode}{HTML}{2ca02c}
+\definecolor{region}{HTML}{d62728}
+\definecolor{free}{HTML}{1f77b4}
+
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{A Bayesian Approach to Modality and Regionality in Medieval Chant}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Tim Eipert}[
+  orcid=0009-0000-3967-0827
+]
+
+\author[2]{Christoph Finkensiep}[
+  orcid=0000-0002-7002-6586
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by defining an empty ID.
+\author[1]{Fabian C. Moss}[
+  orcid=0000-0001-9377-2066
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+%, and an affiliation can be given to multiple authors. 
+\affiliation{1}{Julius-Maximilians-Universität Würzburg, Würzburg, Germany}
+\affiliation{2}{University of Amsterdam, Amsterdam, The Netherlands}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases separated by commas
+% using the following command
+\keywords[eng]{medieval chant, symbolic music analysis, music information retrieval, probabilistic generative models, Bayesian modeling}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1324}
+\pageend{1337}
+\paperorder{64}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/Cy4In3my5NKT}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+\ExecuteBibliographyOptions{maxbibnames=99,minbibnames=99} % list all authors in the bibliography
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+What structural principles influence the shape of medieval chant melodies? 
+We investigate three possible factors to this question using a Bayesian workflow, testing whether these melodies are best described by general melodic tendencies, modal frameworks, or regional dialects.  
+To evaluate these hypotheses, we model pitch sequences of two medieval repertoires, introits and tropes, using Markov chain models. A baseline model, utilizing a single transition matrix to represent general interval probabilities, is compared against (1) an axiomatic model that implements simple theoretically motivated rules, and (2) models that assign independent transition matrices to specific subsets of the data, such as individual modes or distinct geographic regions.
+Our results show that theoretical melodic principles alone are insufficient to fully explain the observed melodic behavior, even in a more streamlined repertoire such as Introits. We further investigate how transition matrices and melodic structures vary systematically across the different modes and regions.
+\end{abstract}
+
+\section{Introduction} 
+The study of medieval chant brings us to the outer bounds of Western musical culture, marking the point where melodies systematically become visible in a notation closely resembling our own, and where larger repertoires become accessible to posterity \cite{hileyGregorianChant2009}. The melodies of this tradition have been shaped by a multitude of forces over hundreds of years. To understand these forces better, we can narrow our focus to two major perspectives that are considered fundamental to medieval music: as sacred music believed to be divinely given, chant was subject to the efforts of the Catholic Church to fix and regulate its form and content. At the same time, chant is sung music, and much of its melodic behavior may simply reflect general principles of vocal melody that would hold for any such repertoire. An interesting question regarding the chant repertoire is, therefore, whether the chants' musical ``language'' is already well captured by general melodic principles or whether it carries more idiosyncratic structures.
+
+
+As the notated music of the chant tradition survives largely without explicit rhythmic notation, 
+we base our study on \textbf{pitch sequences} because they carry the bulk of structural 
+information about the melodies.\footnote{Other parameters such as syllabic groupings related to the lyrics are not considered here.}
+Over the course of the Middle Ages, chants used in the liturgies of the Roman Catholic Church 
+were organized into different \textbf{modes} according to their \textit{final},\footnote{The concluding note; either one of D4, E4, F4, or G4.}
+and their \textit{ambitus},\footnote{The melodic range; either moving largely above or around the final, resulting in so-called \textit{authentic} and \textit{plagal} melodies, respectively.}
+as well as other melodic characteristics, leading to eight distinct modal categories in total that were
+used to systematize this initially oral tradition~\cite{atkinson2008critical}. 
+Apart from the pitch content of the melodies and their modal classes, we also include 
+the geographical \textbf{region} of origin as a central contextual factor into our models,
+as chants may group into regional melodic dialects -- similar to 
+local idiomatic variants found in oral folk traditions~\cite{hileyObservationsInterrelationshipsTropes1981,Eipert2026_InferringCommunitiesMedieval}. 
+
+Our study is thus guided by two research questions, addressing both the structural content (modes) 
+and the contextual embedding (regions) of medieval chant melodies:
+\begin{enumerate}
+    \item Can the chant melodies be modeled well by a small number of simple, axiomatic musical principles? 
+    \item If no musical principles are assumed, can modal or regional groupings account for melodic behavior? 
+    
+\end{enumerate}
+
+
+Investigation into the languages underlying melodies has long been 
+a cornerstone of computational musicology~\cite{pinkertonInformationTheoryMelody1956,HuronmelodicarchWestern1996}.
+Datasets of melodies have been among the first to be widely available for computational research \cite{schaffrath1995essen}, and melodies have been collected from a wide range of contexts,
+such as Dutch~\cite{kranenburgComputationalApproachContentBased2010,janssenFindingOccurrencesMelodic2017}, Iberian~\cite{carvalhoComputationalSimilarityPortuguese2023}, or Irish~\cite{vilaStatisticalEvaluationAbcformatted2023} folk music, medieval chant~\cite{dvovrakova2026making}, Western popular music \cite{arthur_cocopops}, Iranian classical music \cite{maziar_kanani_2025_17811549}, and many others.
+Approaches to melodic structure fall broadly into two categories:
+Descriptive analysis usually starts with the operationalization of one or more properties of interest which are then analyzed quantitatively \cite{HuronmelodicarchWestern1996,VonHippelWhySkipsPrecede2000,arthur2021structural,bas_cornelissen_cosine}. Descriptive approaches to chants have been used to study the tonal relationship of endings and beginnings from certain chant parts (showing evidence for the melodic arch hypothesis)~\cite{cornelissenStudyingLargePlainchant2020}, analyzed melodic variety in different parts of chants~\cite{eipert2023monodikit}, or tackled mode classification based on tf-idf vectors~\cite{cornelissenModeClassificationNatural2020, lanz2023text}.
+In contrast, generative modeling seeks to provide an \emph{explanation} for the observed melodies by modeling the generative process that produced them.
+The two main generative approaches to melodic structure are based on note transitions \cite{Narmouranalysiscognitionbasic1990,pearce2004improved,temperley2007music} and hierarchical structure \cite{LerdahlGenerativeTheoryTonal1983,Nevill-ManningIdentifyingHierarchicalStructure1997,YustFormalmodelsprolongation2006,GilbertProbabilisticContextFreeGrammar2007,AbdallahAnalysingSymbolicMusic2016,FinkensiepModellingSyntaxNorth2019}.
+
+Recent studies of chant use generative models for segmentation~\cite{lanz2025gregorian}, analyze the relationship between pitch transitions and modality using mixture models~\cite{nakamura2023historical}, or aim to better understand the transmission patterns of chants~\cite{Eipert2026_InferringCommunitiesMedieval}.
+
+In this paper, we adopt a Bayesian approach to generative modeling and model comparison \cite{temperley2007music,AbdallahAnalysingSymbolicMusic2016,FinkensiepMusicTheoryModelDriven2025}: melodies are modeled through a probabilistic process that is based on note transition probabilities.
+Different variants of this process implement different possible explanations of the melodic structure in our dataset.
+The Bayesian approach allows us, on one hand, to quantify these generative processes in a principled way by inferring posterior distributions of the model parameters.
+On the other hand, it facilitates model comparison by placing different hypotheses about melodic structure under a common framework.
+
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Datasets}
+
+The first dataset comprises 453 \emph{introit} melodies collected from the Corpus Monodicum (CM)~\cite{CorpusMonodicumDataset2024} and Cantus Corpus Datasets~\cite{dvovrakova2026making}. 
+The introit serves as the processional chant for the entrance of the clergy in Roman Catholic liturgy, and its text and melody are typically selected to introduce the specific feast being celebrated -- for example, the introit \textit{Puer natus est nobis} (``A child is born to us'') for Christmas.
+Each melody in the dataset is annotated with mode labels 1, \dots, 8, and with one of three geopolitical regions (West, East, Italy) established in CM~\cite{hileyObservationsInterrelationshipsTropes1981,Eipert2026_InferringCommunitiesMedieval}.
+The second dataset consists of 439 \emph{tropes} to the introits, extracted from CM. Tropes are region-specific melodic and textual additions inserted into already existing chants, 
+and as such provide a repertoire that is stylistically (and modally) related, 
+but less rigidly codified than the core introits~\cite{eipert2025corpus}.
+
+Figure~\ref{fig:mode_region_counts} shows how modes and regions are distributed in 
+the \texttt{Introits} and \texttt{Tropes} datasets.\footnote{The datasets and code for reproducing the results are available at \url{https://github.com/timeipert/generative-model-medieval-chant}.} While the overall modal distribution is relatively
+similar between the two corpora, they differ distinctly with respect to geographical 
+origin: the \texttt{Introits} dataset contains more Western chants, while \texttt{Tropes} contains a larger quantity of Italian chants.
+The overall pitch distribution in the two datasets (Figure~\ref{fig:mode_region_counts}, bottom)
+clearly shows the general ambitus to lie between A3 and G5, with most of the pitches occurring in the
+octave from C4 to C5.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[height=3.9cm]{images/img1.pdf}%
+    \hfill
+    \includegraphics[height=3.9cm]{images/img2.pdf}\\
+    \vspace{1em}
+    \includegraphics[width=0.8\linewidth]{images/img3.pdf}
+    \caption{Absolute counts of modes (top left) and regions (top right), and distribution of pitches (bottom) in the two datasets.}
+    \label{fig:mode_region_counts}
+\end{figure}
+
+
+
+
+
+One limitation of the data is that the encodings do not consistently distinguish between B natural and B flat, as this was not recorded in the original manuscripts. Singers within this tradition already knew the melodies and the correct pitch. 
+Computational methods struggle with this fact, and researchers have applied various heuristics to address it~\cite {helsen2023sticky}.
+Here, we collapse both natural and flat B's into a single pitch B, fully aware that this represents a major limitation, particularly concerning modal differentiation. 
+
+\subsection{Probabilistic Melody Models}
+\subsubsection{Baseline Model}
+
+
+The first model ($\mathcal{M}^{\text{base}}$) is a simple first-order Markov model (also known as a bigram model) that assigns a conditional probability to each note transition.
+Let $V$ denote the size of the pitch vocabulary including octaves (e.g., C4 $\neq$ C5) and let melody $m$ with $T_m + 1$ notes be described by a sequence of pitches $\mathbf{x}^{(m)} = (x_0^{(m)}, x_1^{(m)}, \dots, x_{T_m}^{(m)})$. The model uses an initial-state distribution $\pi$ and a transition matrix $\mathbf{A} \in \mathbb{R}_{\geq 0}^{V \times V}$ (with $\sum_j A_{ij} = 1$) to generate pitch sequences: The initial probability vector $\pi$ and each row $A_i$ of the transition matrix $\mathbf{A}$ are drawn from a symmetric Dirichlet distribution. For each melody, the starting pitch $x_0$ is then drawn from a categorical distribution parametrized by $\pi$. Each subsequent pitch $x_t$, for $t \geq 1$, is drawn from a categorical distribution given by  $A_{x_{t-1}}$. 
+The model is fully specified by:
+\begin{align}
+\begin{split}
+    \pi     &\sim \text{Dirichlet}(\mathbf{\alpha}) \\
+    A_{i}   &\sim \text{Dirichlet}(\mathbf{\beta}) \quad \text{for } i \in \{1, \dots, V\} \\
+    &\text{for each melody $m$:}\\
+    &\begin{aligned}
+        x_0^{(m)}   &\sim \text{Categorical}(\pi) \\
+        x_t^{(m)}   &\sim \text{Categorical}(A_{x_{t-1}})
+        \ \text{for}\ t \in \{1, \ldots, T_m\}, 
+    \end{aligned}
+\end{split}
+\end{align}
+where the hyperparameters are $\mathbf{\alpha} = \mathbf{\beta} := 1.05 \cdot \mathbf{1}^V$.\footnote{A uniform prior would be $\alpha=1$, but 1.05 was used for stability of the inference procedure.}
+
+\subsubsection{Axiomatic Model}
+The second model ($\mathcal{M}^{\text{axiom}}$) derives the transition probabilities from various melodic principles:
+\begin{itemize}
+    \item \textbf{Preference for small intervals ($I$):} Melodic motion in steps is generally more probable than larger leaps.
+    \item \textbf{Register center ($R$):} The melodic line evolves around the average pitch $\mu_R$, which we expect to be on the lower quarter of the pitch vocabulary.
+    \item \textbf{Avoidance of repeated notes ($P$):} Although small intervals are favored, immediate pitch repetition is generally penalized to avoid static melodic gestures. 
+    \item \textbf{Directionality ($D$):} The overall trajectory of the melodic line can be balanced (where ascending and descending intervals cancel each other out) or clearly directed upwards or downwards.
+\end{itemize}
+%
+Mathematically, this model is defined by a log-potential $L_{ij}$ of pitch $i$ transitioning to pitch $j$, which is a weighted sum of scores reflecting the four principles,
+\begin{align}\label{logit_mt}
+\begin{aligned}
+    L_{ij} = 
+    &-w_I \, (i-j)^2  %\\
+    &- w_R \, (j-\mu_R)^2  \\
+    &+ w_P \, \mathds{1}(i=j) % \delta_{ij} %\\
+    &+ w_D \, \text{sgn}(j-i) ,
+\end{aligned}
+\end{align}
+with the weights having the following distributions:
+\begin{equation}
+\begin{aligned}
+    w_I, w_R &\sim \text{HalfNormal}(1.0) \\
+    w_P, w_D &\sim \text{Normal}(0, 1.0) \\
+    \mu_R &\sim \text{Normal}(4.5, 4.5)
+\end{aligned}
+\end{equation}
+The interval and register weights $w_I$ and $w_R$ are restricted to non-negative values via a $\text{HalfNormal}$ distribution, since their associated terms are squared distances entering Eq.~\eqref{logit_mt} with a negative sign and we want to constrain the component to just represent whether small intervals are more probable than large ones. 
+In contrast, for $w_D$, we want to infer both the sign and strength of its effect: a corpus may exhibit overall ascending, descending, or balanced melodies.
+%
+The final transition probabilities $A_{ij}$ are obtained by applying the softmax function over the states:
+\begin{equation}\label{softmax}
+A_{ij} = \frac{\exp(L_{ij})}{\sum_{k=1}^{V}\exp(L_{ik})},
+\end{equation}
+and sequence generation is again modeled as a Markov chain:
+\begin{align}
+% \centering
+\begin{split}
+\pi &\sim \text{Dirichlet}(\alpha)\\
+% x_0 &\sim \text{Categorical}(\pi) \\
+% x_t &\sim \text{Categorical}(A_{x_{t-1}}) \\
+    &\text{for each melody $m$:}\\
+    &\begin{aligned}
+        x_0^{(m)}   &\sim \text{Categorical}(\pi) \\
+        x_t^{(m)}   &\sim \text{Categorical}(A_{x_{t-1}})
+        \ \text{for}\ t \in \{1, \ldots, T_m\}.
+    \end{aligned}
+\end{split}
+\end{align}
+
+\subsubsection{Mode and Region Models}
+We use two further models to investigate the generative parameters of the melodies conditioned on their context. We consider two factors that have been argued to shape medieval chant: \textbf{regionality} and \textbf{modality}. 
+These models implement the hypothesis that (a) melodic dialects vary systematically between geographic regions and that (b)
+the modes employ different melodic idioms, both of which are captured by the transition probabilities. 
+ 
+
+We treat both factors as a discrete contextual variable $c \in \mathcal{C}$ assigned to each melody. Conditioning is implemented by replacing the baseline model's single transition matrix with context-specific transition matrices $A^{(c)}$. 
+The generative process is then:
+\begin{align}
+    \begin{aligned}
+        \pi &\sim \text{Dirichlet}(\alpha) \\
+        A^{(c)}_{i} &\sim \text{Dirichlet}(\beta) \quad \text{for}\ i \in \{1, \dots, V\},\ c \in \mathcal{C} \\ 
+        &\text{for each melody $m$ with context $c$:}\\
+        &\begin{aligned}
+             x^{(m)}_{0} &\sim \text{Categorical}(\pi) \\
+             x^{(m)}_{t} &\sim \text{Categorical}(A^{(c)}_{x_{t-1}}) \ \text{for}\ t \in \{1, \ldots, T_m\}.
+           \end{aligned}
+    \end{aligned}
+\end{align}
+Each matrix receives an independent Dirichlet prior. Since the model cannot use information from the other contexts, the posterior of contexts with little data might stay close to the prior.
+The initial-pitch distribution $\pi$ is shared across contexts, so that differences between contexts are localized in the transition dynamics. A more hierarchical model is left for future work.
+%
+For the regional model $\mathcal{M}^{\text{region}}$, $\mathcal{C} = \{\text{West}, \text{East}, \text{Italy}\}$, and for the modal model $\mathcal{M}^{\text{mode}}$, $\mathcal{C} = \{1, ..., 8\}$. In both cases, the context label is observed during the inference, so that posterior inference reduces to estimating context-specific parameters conditional on the known grouping. 
+ 
+
+
+\subsection{Model Inference}
+
+Posterior inference for all models was performed using Markov chain Monte Carlo (MCMC) methods implemented in the \texttt{PyMC} probabilistic programming framework \cite{abril2023pymc}.
+ 
+To sample from the posterior distribution, we utilized the No-U-Turn Sampler (NUTS) \cite{hoffman2014no}. For each model configuration, we sampled 4 independent chains, each with 1000 tuning steps and 1000 draws. Convergence was assessed using the Gelman-Rubin statistic ($\hat{R}$), with $\hat{R} < 1.01$ indicating successful mixing \cite{vehtari2021rank}.
+
+The conditional transition probabilities are estimated by the mean of the posterior samples from the transition matrices.
+In addition, we also consider the \emph{absolute prevalence} of a transition under each model, which is how often it has been observed (according to the model), or how often it would be generated by the model when re-generating a dataset of the same size as the input data. This value is estimated by fitting a Dirichlet distribution to the posterior samples and observing the resulting parameters, which can be interpreted as ``pseudocounts''.\footnote{
+For a Dirichlet-categorical model such as the matrix-based models,
+the posterior distribution has the shape $\text{Dirichlet}(\alpha_0 + n_0, \ldots, \alpha_K + n_K)$,
+where $\alpha_k$ is the prior parameter of category $k$ and $n_k$ is the number of times $k$ is observed in the data.
+The cell size in Figure \ref{fig:base_models} and following is proportional to $\alpha_k + n_k$, i.e., the posterior parameter for $k$.
+For the axiomatic model, the fitted Dirichlet distribution is an approximation of the actual posterior density.
+}
+
+\subsection{Model Comparison}
+To formally compare the model fits, we performed approximate leave-one-out cross-validation (LOO-CV)~\cite{vehtariPracticalBayesianModel2017} 
+using \texttt{arviz}~\cite{Kumar2019}. By estimating the expected log predictive density (ELPD) for each model, LOO-CV provides a robust measure of predictive accuracy that naturally penalizes excessive model complexity.
+The penalization is particularly important for our study, as it allows us to quantify the trade-off between the flexibility and simplicity of the different models. 
+Since we also want to compare models fitted to datasets of different size, 
+we normalize the ELPD and its standard deviation by the number of observed notes, giving us the average ELPD per note.
+
+\section{Results \& Discussion}\label{sec:results}
+\subsection{Baseline Model}
+The posterior transition probabilities of the baseline model $\mathcal{M}^{\text{base}}$ are visualized in Figure \ref{fig:base_models}.
+The color of each cell represents the expected transition probability; for instance, out of all the times we are on C4, what percentage of the time do we go to D4? 
+The area of the square within each cell corresponds to the Dirichlet pseudocounts, reflecting the absolute prevalence of a transition.
+
+
+The most prominent feature across both datasets is a strongly defined diagonal axis, particularly concentrated within the core melodic ambitus between C4 and G5. Most of the probability mass is at pitch repetitions and stepwise motion. Therefore, small intervallic movements form the structural foundation in both repertoires. 
+This observation aligns well with some of the principles of the axiomatic model, such as step size and register center, while the avoidance of pitch repetition is less prominent. 
+Beyond these general tendencies, the base model captures more idiosyncratic melodic behaviors. Particularly at the boundaries of the vocal range, there are some departures from the diagonal trend. For example, the transition from the lowest pitch (A3) is highly likely to ascend to C4. Conversely, the higher pitches show a trend for downward steps (from D5 to C5 onward), functioning as a gravitational pull back towards the lower pitches, which is consistent with melodic tendencies found in other repertoires~\cite{huronVoiceLeadingScienceMusical2016}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{images/img4.pdf}
+    \includegraphics[width=0.75\linewidth]{images/img5.pdf}
+    \caption{Posterior transition probabilities for \texttt{Introits} and \texttt{Tropes} (baseline model). 
+    Cell color shows the conditional probability of a transition $p(x_{t+1}|x_t)$, which is normalized per row.
+    Square sizes show the absolute prevalence in pseudocounts $\propto p(x_t,x_{t+1})$.}
+    \label{fig:base_models}
+\end{figure}
+
+\subsection{Melodic Axioms}
+
+Figure \ref{fig:component-params} shows the posterior estimates for the weights of the melodic principles. The preference for small intervals ($w_I$) is substantial and consistent across both genres.
+%
+In contrast, the register weight ($w_R$) shows only a weak penalty on pitches diverging from the register center.
+Looking at the transition probabilities in Figure \ref{fig:component-params}, it is clear that the register component of the axiomatic model fails to capture the ambitus of the chants.
+A possible explanation is that the quadratic penalty on the distance to the register center (which corresponds to a discretized normal distribution) does not match the shape of the pitch distribution within the ambitus (see Figure \ref{fig:mode_region_counts}).
+
+
+ Both genres penalize immediate repetition of notes ($w_P$). With only the component of $w_I$, a tone repetition is the most likely transition event. Therefore, $w_P$ is expected to be negative. However, the avoidance of repetition is markedly stronger in the \texttt{Tropes} dataset, likely because tropes have fewer recitative passages. 
+The directionality weight ($w_D$) reveals an overall descending tendency in both repertoires, which is again more pronounced in the \texttt{Tropes} dataset. 
+%
+Tropes have a more ``active'' melodic behavior, characterized by stronger directionality and a stricter avoidance of repetition, whereas introits present comparatively more restrained melodic contours.
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{images/img6.pdf}
+    \includegraphics[width=0.75\linewidth]{images/img7.pdf}
+    \includegraphics[width=1\linewidth]{images/img8.pdf}
+    \caption{Top: Posterior transition probabilities of the axiomatic model. Bottom: Posterior estimates for the four weights of the musical components model for the two datasets. Markers indicate posterior means, and horizontal bars show 94\% highest density intervals (HDI).}
+    \label{fig:component-params}
+\end{figure}
+
+\subsection{Modality}
+
+\begin{figure*}[htb]
+    \centering
+    \includegraphics[width=0.49\linewidth]{images/img9.pdf}%
+    \hfill
+    \includegraphics[width=0.49\linewidth]{images/img10.pdf} \\
+    \includegraphics[width=0.85\linewidth]{images/img11.pdf}
+    \caption{Posterior transition probability deltas for $\mathcal M^{\text{mode}}$ in the \texttt{Introits} (left) and \texttt{Tropes} (right).
+    Authentic modes are shown in the first column; plagal ones in the second.
+    Rows 1--4 show modes with finals D, E, F, and G, respectively.
+    Cell sizes are proportional to inferred pseudocounts.
+    Cell colors show the signed difference between posterior probabilities and the baseline model.}
+    \label{fig:mode_introit_figure}
+
+\end{figure*}
+
+To evaluate the mode model $\mathcal{M}^\text{mode}$, we visualize the posteriors as difference plots to highlight how each mode diverges from the baseline $\mathcal{M}^{\text{base}}$ (Figure~\ref{fig:mode_introit_figure}). Reddish squares indicate that a specific transition is more probable in that particular mode than the global average would suggest. Conversely, a bluish cell shows that transitions are less characteristic. Cell size continues to represent the pseudocounts.
+
+In the introits, modes are most clearly differentiated by a shift in ambitus: among the authentic modes, the activity is progressively concentrated higher, with only Mode~5 breaking the pattern. 
+This indicates an idiomatic difference between Mode~5 and the other modes, as pitches below the final are rarely used.
+While the ambitus of the plagal modes differ slightly from their authentic counterparts,
+the relationship between plagal and authentic modes appears to be more complex than simply a shift by fourth.
+For the tropes, modes are not primarily distinguished by ambitus, but rather by specific pitches that are repeatedly approached. 
+The final of the mode is strongly attracting (more than in the introits), and is reached from a relatively wide neighborhood of surrounding pitches. In some cases, the reciting tone (tenor) also is a likely target, for instance A4 in Mode 1 or C5 in Mode 8 of the tropes. 
+Mode 5 is an exception here, but only because the tropes contain too few Mode 5 chants to support reliable estimates. 
+
+Some of the distinctive intervals can be traced back to characteristic initial formulas. The interval D4 to G4 in Mode 3, for example, appears at the beginning of Introits such as \textit{Confessio}.\footnote{\url{https://cantusdatabase.org/chant/638654}}
+
+General directional differences between the modes can be observed by comparing the transition probabilities on the two sides of the repetition line (main diagonal): compared to the baseline model, the lower Modes 1--4 have a greater tendency toward descending intervals, whereas the higher Modes 5--8 are more likely to be ascending.
+This is particularly evident when comparing Modes 2 and 7 in both genres.
+
+\subsection{Regionality}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.44\linewidth]{images/img12.pdf}
+    \includegraphics[width=0.44\linewidth]{images/img13.pdf}
+        \includegraphics[width=0.6\linewidth]{images/img14.pdf}
+    \caption{Posterior distribution of transition probabilities per region for introits (left) and tropes (right).}
+    \label{fig:regions}
+\end{figure}
+
+The regional transition probabilities show less systematic deviations from the baseline. We observe a relative avoidance of transitions to B4 in Western Introits. This is likely not simply due to a higher number of Mode 1 \& 2 transitions in the West, which, as Fig.~\ref{fig:mode_introit_figure} shows, could account for the modal tendency. 
+By contrast, the leap to E4 is prominent in the West. E4 is the final of Modes 3 \& 4, and they are indeed strongly represented in the Western region. In the tropes, however, the leap to E is strong in the West and Italy, even though Mode 3 \& 4 transitions are generally rather scarce in proportion. 
+Taken together, this suggests that some markers, particularly around the semitone steps, distinguish the regions. However, modes and regions are not independent in our datasets (Figure~\ref{fig:mode_region_counts}), and it cannot be definitively answered whether these patterns reflect genuine regional dialects or are artifacts of differing modal compositions across regions. Disentangling the two effects would require a model that conditions transition probabilities jointly on both mode and region, which we leave for future work.
+Also, an explicit model of the positions of halftone steps would help with a better understanding of this repertoire, since the pitches around the halftone steps are important.
+
+\subsection{Model Comparison}
+
+
+\begin{figure}[thb]
+    \centering
+    \includegraphics[width=1\linewidth]{images/img15.pdf}
+    \caption{Average expected log point-wise prediction density (ELPD) per note for each model (\textcolor{free}{Base},  \textcolor{components}{Axiom}, \textcolor{mode}{Mode}, \textcolor{region}{Region}), fitted on the \texttt{Introits} and \texttt{Tropes} datasets. Error bars around the mean show standard error; higher values indicate better predictive performance.}
+    \label{fig:model-comparison}
+\end{figure}
+
+Figure \ref{fig:model-comparison} shows the average ELPD per note for all different models 
+with the two datasets. 
+Notably, the axiomatic model ($\mathcal{M}^{\text{axiom}}$) yields the poorest predictive performance in both genres, despite having substantially fewer parameters than the unconstrained models ($V \cdot (V-1)$ vs 5 free parameters for the transition matrix). The substantial performance gain achieved by the baseline model ($\mathcal{M}^{\text{base}}$) addresses our first research question: the simple music-theoretical principles implemented here are insufficient to capture the full structural complexity of both repertoires. This inadequacy is particularly pronounced in the repertoire of tropes. 
+The axiomatic model captures the structure of Introits slightly better, which aligns with the musicological expectation that Introits constitute a more regular repertoire.
+
+However, since the axiomatic model also fails to capture the ambitus and overall pitch distribution of the melodies correctly, it remains unclear whether this insufficiency is due to the melodic principles themselves or due to their concrete implementation in the model.
+Alternative formalizations of the principles could be explored, as well as models that account for other principles, such as tonal hierarchies or specific pitch functions.
+
+Addressing our second research question, both context-conditioned models ($\mathcal{M}^{\text{region}}$ and $\mathcal{M}^{\text{mode}}$) outperform the baseline, with modality emerging as the more informative conditioning variable.
+While we expected the modal system to govern the Introits strongly, the mode model's strong performance on the tropes is particularly noteworthy. Since tropes are characterized by high regional diversity and are not inherently bound to the modal constraints of their host chants, it is not clear \textit{a priori} whether region or mode has the greater predictive capability for this repertoire. In fact, the dominance of the mode model suggests that the regional divergence of the tropes is limited when observing abstract pitch transitions; despite geographic variations, their fundamental melodic ``language'' stays consistent, which can also be seen in the small difference between $\mathcal{M}^\text{base}$ and $\mathcal{M}^\text{region}$ for the tropes.
+
+
+
+
+\section{Conclusion}\label{sec:conclusion}
+We compared four generative models of medieval chant on two datasets, \texttt{Introits} and \texttt{Tropes}. The axiomatic model, despite its theoretical motivation, was outperformed by all alternatives, indicating that the selected melodic principles did not capture the complex structure of either repertoire. Conditioning on mode and region, on the other hand, recovered more variation, and the inferred transition matrices revealed music-theoretically interpretable structure. Future work should also benchmark against stronger sequential baselines, such as higher- or variable-order Markov models, and fit a joint mode-region model to disentangle the extent to which regional effects are confounded with modal composition. Future models could be hierarchical and incorporate other contextual parameters such as text boundaries and semantics, date of origin, or rhythmic information, as well as genre or liturgical context, all of which could be directly compared within the Bayesian framework.
+
+
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+
+
+\end{document}

@@ -1,0 +1,453 @@
+\documentclass[final]{anthology-ch}
+
+\usepackage{graphicx}
+
+\usepackage{pifont}
+\usepackage[dvipsnames]{xcolor}
+
+\usepackage{tabularray}
+\usepackage{booktabs}
+\UseTblrLibrary{diagbox}
+
+\title{KERNEL: \texorpdfstring{\textsc{Kernel}}{KERNEL} Exists to Recognize Nucleus in Eclectic Lyrics}
+
+\author[1]{Marceau Hernandez}[
+  orcid=0009-0007-1979-4719,
+  email=articles@marceau-h.fr,
+  corresponding=true
+]
+
+\author[1]{Gaël Lejeune}[
+  orcid=0000-0002-4795-2362,
+  email=gael.lejeune@sorbonne-universite.fr,
+]
+
+\author[2]{Karine Abiven}[
+  orcid=0000-0001-9518-1040,
+  email=karine.abiven@univ-rouen.fr,
+]
+
+\affiliation{1}{CERES, STIH, Sorbonne Université, Paris, France}
+\affiliation{2}{CÉRÉdI, Université de Rouen, Rouen, France}
+
+\keywords[eng]{annotation tool, versified texts, metrics, vocalic nucleus}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1352}
+\pageend{1366}
+\paperorder{66}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/bdsqNTwkNlBi}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+\newcommand\century[1]{$#1$\textsuperscript{th} century}
+\newcommand{\centuries}[2]{$#1$\textsuperscript{th} and $#2$\textsuperscript{th} centuries}
+
+\newcommand{\pristine}{{\color{Blue}\ding{51}~\ding{51}}}
+\newcommand{\good}{{\color{Green}\ding{51}}}
+\newcommand{\meh}{{\color{YellowOrange}(~\ding{51}~)}}
+\newcommand{\bad}{{\color{Red}\ding{53}}}
+
+\newcommand{\kernel}{\textsc{kernel}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+    The automatic annotation of metrics for versified texts is a growing research area. While some tools have been developed for various languages and metrical tasks (such as those surveyed by \textcite{desisto2024understanding}), there remains a lack of specialized, adaptable interfaces dedicated to the phonological annotation of historical French lyrics.
+    The manual annotation of such linguistic data is a time-consuming and error-prone process, particularly for tasks lacking adequate tool support. 
+    This paper presents \kernel{}, a web-based annotation tool designed to streamline the extraction of vocalic nuclei while addressing broader hurdles in manual annotation workflows. 
+    Key features include pre-annotation capabilities, customizable key mappings for efficient input of phonetic symbols, embedded document visualization to reduce context switching, comprehensive timing analytics, and flexible evaluation metrics including annotator agreement measurements.
+    The modular architecture supports adaptation to diverse annotation tasks through configurable layouts and validation rules. 
+    In the pilot campaign ($89$ couplet submissions, three annotators), pre-annotation nearly halves the median active annotation time per couplet ($214$~s to $111$~s) while inter-annotator agreement stays high (median Cohen's $\kappa=0.81$).
+    The tool is released as open-source software under AGPLv3+ to facilitate specialized annotation campaigns that extend beyond the capabilities of existing general-purpose annotation platforms.\footnote{GNU Affero General Public License version 3 and above.}  
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+Manually annotating linguistic and literary corpora is a foundational yet highly time-consuming and error-prone endeavor in natural language processing (NLP) and computational humanities. To streamline this process, a wide array of annotation tools has been developed over the past decades. However, as
+Baledent emphasized, there is no universal or ``one-size-fits-all'' annotation platform; researchers frequently face specific task requirements that generic tools cannot fulfill efficiently~\cite{baledent:tel-04011353}. In a recent survey of NLP tools for poetry analysis,
+De Sisto et al. highlighted that while automated and semi-automated metrical parsers exist for several languages, user-friendly and adaptable interfaces specifically designed for the fine-grained phonological annotation of historical verse remain scarce~\cite{desisto2024understanding}.
+
+In computational poetics and literary history, extracting vocalic nuclei per verse directly yields syllable counts, rhyme qualities, rhyme genders, and stanzaic templates~\cite{delente-renault-2015-traitement}. For early-modern French songbooks such as \textit{La clef des chansonniers}, where contrafactum practices paired new lyrics with pre-existing melodies~\cite{leblanc2025ouverture}, these metrical signatures enable tracing melody reuse across unnotated sources and studying how sung scansion diverges from spoken classical verse (Section~\ref{sec:corpora}).
+
+In this article, we present \kernel{}, an open-source web-based annotation tool tailored for the extraction of vocalic nuclei in versified texts, while maintaining a modular architecture designed to be adaptable to other specialized annotation tasks.
+
+% We begin by discussing the theoretical and practical challenges inherent to manual corpus annotation and explain how our tool aims to mitigate them (Sections~\ref{sec:sota}~\&~\ref{sec:goal_task}). Next, to illustrate the task and the necessity of creating a dedicated annotation workflow to annotate new texts, we present two corpora (Section~\ref{sec:corpora}).
+% Finally, we present \kernel{}'s architecture, key ergonomic features, timing analytics, and agreement evaluation metrics (Section~\ref{sec:tool}). 
+
+\section{Related work}\label{sec:sota}
+\subsection{Phonetic and Metrical Analysis}
+We define vocalic nuclei according to the definitions proposed by the community~\cite{mertens2004outil, simon2008detection}. A vocalic nucleus is the voiced portion of a syllable exhibiting the highest intensity. In French phonology, this acoustic reality almost systematically corresponds to a vocalic phoneme, sometimes preceded by a glide. In our \textit{état de langue} (temporal and geographical variety), vocalic nuclei coincide with syllabic nuclei, defined as the most prominent segment of a syllable~\cite{mertens1995pitch}.\footnote{In English, however, the syllabic nucleus can also consist of syllabic consonants such as /l/, /n/, or /m/~\cite{wells1965phonological}.} 
+When processing written verse or song lyrics rather than speech signals, vocalic nuclei represent expected metrical syllable peaks rather than realized acoustic tokens.
+Following \textit{Métrique en Ligne}~\cite{delente-renault-2015-traitement}, we annotate these expected nuclei directly from orthographic representations under a hybrid norm: vowel timbres follow modern standard French phonemes, whereas syllable segmentation follows classical French versification~\cite{cornulier1995art, delente-renault-2015-traitement} adjusted to the engraved musical score when present.
+
+Computational approaches to meter and versification have historically relied on rule-based phonemic transcription and dictionary lookups. Early systems like \textit{Metrometer} automated syllable counting and dieresis handling for classical French alexandrines~\cite{beaudouin1996metrometer}. Similarly, the \textit{Métrique en Ligne} or \textit{Anamètre} project introduced metricometric heuristics to process TEI-XML versified corpora without complete phonetic transcription~\cite{delente-renault-2015-traitement}. More recent work has explored statistical and neural paradigms: introducing unsupervised language-independent HMMs for rhyme scheme discovery, developing \textit{SPPAS} for multi-lingual speech phonetization, and proposing \textit{ALBERTI}, a multi-lingual language model pre-trained specifically for poetry scansion~\cite{reddy-knight-2011-unsupervised, bigi2015sppas, alberti2023poetry}. As recently surveyed, while computational poetry tools have advanced rapidly across European languages, specialized web-based tools designed for the fine-grained phonological annotation of historical song lyrics remain scarce~\cite{desisto2024understanding}.
+
+\subsection{Pre-Annotation and Annotator Ergonomics}
+Integrating automated pre-annotations can substantially decrease manual annotation effort.
+However, this process carries inherent risks.
+Inaccurate pre-annotations can increase total correction time compared to manual annotation from scratch~\cite{fort:hal-00484294}.
+Furthermore, pre-annotations can introduce cognitive bias, leading annotators to uncritically accept erroneous predictions they would not have produced independently~\cite{fort:hal-00484294, baledent:tel-04011353}.
+
+Annotator throughput also exhibits learning effects over time: as annotators become familiar with a task, their speed increases~\cite{fort:tel-00797760}. To quantify these dynamics, our tool incorporates fine-grained timing analytics. To control for learning-curve confounding factors when measuring pre-annotation gain, we implement two experimental protocols: (1) probabilistic random assignment of pre-annotated versus raw documents, and (2) a counterbalanced ``completion'' mode where annotators process unassisted documents prior to pre-annotated counterparts (or vice-versa).
+
+\subsection{Comparison of Annotation Interfaces}
+\begin{table*}
+\centering
+\resizebox{\linewidth}{!}{\begin{tblr}{
+  cell{1}{1} = {r=2}{c},
+  cell{3}{2} = {c},
+  cell{3}{3} = {c},
+  cell{3}{4} = {c},
+  cell{3}{5} = {c},
+  cell{3}{6} = {c},
+  cell{4}{2} = {c},
+  cell{4}{3} = {c},
+  cell{4}{4} = {c},
+  cell{4}{5} = {c},
+  cell{4}{6} = {c},
+  cell{5}{2} = {c},
+  cell{5}{3} = {c},
+  cell{5}{4} = {c},
+  cell{5}{5} = {c},
+  cell{5}{6} = {c},
+  cell{6}{2} = {c},
+  cell{6}{3} = {c},
+  cell{6}{4} = {c},
+  cell{6}{5} = {c},
+  cell{6}{6} = {c},
+  cell{7}{2} = {c},
+  cell{7}{3} = {c},
+  cell{7}{4} = {c},
+  cell{7}{5} = {c},
+  cell{7}{6} = {c},
+  cell{8}{2} = {c},
+  cell{8}{3} = {c},
+  cell{8}{4} = {c},
+  cell{8}{5} = {c},
+  cell{8}{6} = {c},
+  vlines,
+  hline{1,3-9} = {-}{},
+  hline{2} = {2-6}{dotted},
+}
+\diagbox{Feature}{Tool} & GATE & AWOCATo & INCEpTION & brat & KERNEL \\
+                        &    \cite{kenter2005using}                    &        \cite{daudert-2020-web}                   &         \cite{klie-etal-2018-inception}                    &   \cite{stenetorp-etal-2012-brat}                     &    (ours)    \\
+pre-annotation          & \good                  & \good                     & \pristine                   & \bad                   & \good  \\
+evaluation              & \bad                   & \bad                      & \good                       & \meh                   & \good  \\
+modularity              & \meh                   & \good                     & \meh                        & \meh                   & \meh   \\
+adjudication            & \bad                   & \good                     & \good                       & \good                  & \bad   \\
+task attribution        & \bad                   & \good                     & \good                       & \good                  & \good  \\
+key-mappings            & \bad                   & \bad                      & \bad                        & \bad                   & \good  
+\end{tblr}
+}
+\caption{Comparison of features of interest between popular tools. \bad{} the feature is missing; \meh{} the feature is partially present; \good{} the feature is present in a satisfactory state; \pristine{} the feature is particularly well implemented.}
+\label{tab:tools}
+\end{table*}
+
+Existing annotation frameworks offer varying support for pre-annotation, inter-annotator agreement evaluation, task management, and modularity. Table~\ref{tab:tools} summarizes the capabilities of established platforms: GATE, AWOCATo, INCEpTION, and brat; in comparison with \kernel{}~\cite{kenter2005using, daudert-2020-web, klie-etal-2018-inception, eckart-de-castilho-etal-2024-integrating, stenetorp-etal-2012-brat}. 
+
+While platforms such as INCEpTION provide advanced machine-learning pre-annotation features and robust adjudication workflows, they present key limitations for historical verse annotation. Specifically, general-purpose text annotation platforms do not natively provide dual-pane manuscript image visualization alongside text (essential for cross-referencing OCR errors against original historical prints) nor do they support custom phonetic/IPA keyboard mappings to streamline specialized character entry. We detail how \kernel{} addresses these domain-specific requirements in Section~\ref{sec:tool}.
+
+\section{Manual annotation: hurdles and mitigations}\label{sec:goal_task}
+The primary goal of this paper is to introduce \kernel{}, a specialized yet adaptable web-based annotation tool designed to alleviate annotation complexity through tailored interface design and ergonomics.
+
+Our target task is the extraction of vocalic nuclei from each verse of a document. Specifically, given a line from a versified text, the annotator identifies and verifies the sequence of vocalic nuclei.\footnote{For instance, for the pre-modern French verse \textit{``Ah ! que nous sommes bien icy !''} (`Ah! How nice it is to be here!'), the corresponding sequence of vocalic nuclei is ``a | ə | u | ɔ | ə | jɛ̃ | i | i''. The complete IPA transcription for this verse in modern phonetic realization would be [a.kə.nu.sɔ.mə.bjɛ̃.i.si].} We focus specifically on pre-modern French texts from the \centuries{17}{18}. Throughout this article, we analyze the design of \kernel{} through the lens of vocalic nucleus extraction, as it represents our primary application scenario.
+
+To ensure consistency, campaign annotators follow a concise guideline protocol.
+First, vowel timbres follow modern standard French, whereas syllabification follows classical French versification~\cite{cornulier1995art, delente-renault-2015-traitement} with one song-related tweak on the ``/ə/'' treatment: prevocalic word-final \textit{e muet} is elided, preconsonantal \textit{e caduc} counts, and verse-final feminine \textit{-e} is annotated.
+Second, prevocalic glides are retained inside the nucleus token because (i) glide/vowel alternations can be analyzed as diphthongal structures without a separate synaeresis rule;\footnote{For instance, pipe-delimited ``(glide)+vowel'' units directly distinguish synaeresis from diaeresis in \textit{Adieu, Cruelle} in song~14 as ``a | jø | y | ɛ'', contrasting monosyllabic ``jø'' with disyllabic ``y | ɛ''.} and (ii) this preserves our schema alignment with \textit{Métrique en Ligne}~\cite{kaye1984syllabicite, cornulier1995art, delente-renault-2015-traitement}.
+
+Annotation complexity can be conceptualized along two primary dimensions: execution time (the temporal cost per annotation unit) and cognitive load (the mental effort required per unit)~\cite{dandapat-etal-2009-complex, fort:hal-00769631}. These two dimensions directly govern annotator throughput and dataset quality. A higher cognitive load correlates directly with increased annotator error rates~\cite{dandapat-etal-2009-complex}. Furthermore, annotator fatigue limits sustained thorough annotation to a few hours per day. For example, Penn TreeBank annotators typically performed parsing and POS tagging correction for approximately three hours per day~\cite{marcus-etal-1993-building}. As session duration or task difficulty increases, annotators become increasingly susceptible to fatigue-induced errors~\cite{baledent:tel-04011353}.
+
+We build on the annotation complexity taxonomy of \textcite{fort:hal-00769631}, which identifies six dimensions: \emph{discrimination}, \emph{delimitation}, \emph{expressiveness}, \emph{tagset dimension}, \emph{degree of ambiguity}, and \emph{context weight}.
+Within our task, three dimensions seem especially influential (two from the aforementioned taxonomy and one from our experience):
+\begin{description}
+    \item[Discrimination:] The difficulty of identifying and delimiting target units within text. For instance, distinguishing vocalic nuclei from surrounding sounds.
+    \item[Context Weight (External Resources):] The cognitive overhead incurred when annotators must consult external context or original source material. For instance, when OCR transcription errors obscure a verse, annotators must refer back to original manuscript prints to verify the text.
+    \item[Write Effort (our addition):] The physical and input complexity of producing annotations. Inputting International Phonetic Alphabet (IPA) symbols poses significant write effort on standard keyboards, often forcing annotators to rely on copy-pasting or external input method editors (IMEs).\footnote{While ASCII-based alternatives such as the Speech Assessment Methods Phonetic Alphabet (SAMPA) exist, annotators in our campaign preferred standard IPA notation due to its widespread familiarity in French linguistics.}
+\end{description}
+
+\kernel{} is engineered to address these challenges by: (1) reducing both active annotation time and administrative overhead; and (2) mitigating cognitive load through integrated manuscript visualization, validation checks, and custom IPA keyboard mappings.
+Among the complexity factors outlined above, our tool is designed to have the greatest positive impact on \emph{Context Weight} and \emph{Write Effort}.%, the two factors whose mitigation most directly lies within the control of the annotation interface rather than the task itself.
+
+\section{What do we want to annotate}\label{sec:corpora}
+% In this article, we consider two primary corpora. The first is \textit{Métrique en Ligne} (also known as the Malherbe corpus), which served as the foundation for training our neural pre-annotation model~\cite{renault:hal-01873911}. The second, \textit{La clef des chansonniers}, is an \century{18} collection referencing lyrics, musical scores, and tune titles from popular songs of that period~\cite{ballard1717clef}.
+
+\subsection{The Malherbe Corpus: A Pre-Existing Silver Standard}
+\href{https://crisco4.unicaen.fr/verlaine/index.php}{\textit{Métrique en Ligne}} is a digital humanities project containing a large XML-encoded corpus of French poetry and theater, accessible via a web portal~\cite{delente-renault-2015-traitement, renault:hal-01873911}.
+The texts in this corpus are versified and annotated with the vocalic nuclei of each verse to support metrical analyses. The resource comprises
+$19~753$ poems and $133$ plays by $239$ distinct authors, spanning from the late \century{16} to the early \century{20}. From this dataset, we extracted $1~038~121$ paired verse-nucleus lines.
+
+However, these annotations were not manually produced from scratch: the project authors developed an automated metrical parser and manually corrected a portion of the output.\footnote{We contacted the laboratory previously housing the project, but the parser could not be recovered.} %Consequently, the extracted pairs cannot be treated as a true gold standard; 
+Following the terminology of Rebholz-Schuhmann et al., we qualify this resource as a silver-standard corpus~\cite{rebholz2011assessment}.
+In the absence of a manually verified gold standard, we used these pairs to train a small character-level sequence-to-sequence model \cite{hernandez:hal-05330665}. However, when manually analyzing disagreements between model predictions and this silver ``Ground Truth'' (GT), we observed that many discrepancies stemmed from errors in the silver GT itself rather than in the model's output.
+Precisely quantifying true model error rates would require manually annotating all $3~343$ disagreed-upon pairs across multiple annotators.
+Furthermore, relying solely on disagreement analysis is insufficient, as systematic errors shared by both the silver GT and the model could hide within agreement cases. A robust evaluation requires sampling and manually annotating pairs from the $124~575$ test partition.
+
+Finally, \textit{Métrique en Ligne} presents genre and orthographic limitations for our target application: it focuses predominantly on classical Alexandrine poetry and theatrical verse in normalized editions, whereas historical popular songbooks differ structurally and rhythmically and still exhibit spelling instability~\cite{gabay:hal-04704549}.
+
+\subsection{The perfect fit}
+\textit{La clef des chansonniers ou recueil des vaudevilles} (The key to the songwriters or collection of vaudevilles) is a collection of well-known songs that left an imprint in the last century of traditions.
+J.-B.-Christophe Ballard comes from a lineage of king's printers who held a long-standing royal privilege and asserted an exclusive monopoly over music printing in France~\cite{guillo2005legal}.
+He made an inventory of \textit{vaudevilles}: short, easy to remember, easy to sing, and easy to reuse with new lyrics.
+In order to create new vaudevilles, some songs were simplified from other sources, like opera songs. For example, the lyrics shown in the annotation interface in Figure~\ref{fig:screen:big_expanded} demonstrate typical vaudeville properties: short verses, a straightforward rhyme scheme, and a simple rhythmic structure designed to perfectly match a widely known score.
+To ensure the transmission of those songs, with a constant melody but changing lyrics, he decided to accompany the scores with \textit{canevas} (canvas), lyrics with the sole purpose of conveying information about the metric needed to fit this melody. Canvases were meant to help design new lyrics, as without them, one would need to know the metrical structure that goes along with the melody.
+
+Annotating vocalic nuclei enables us to compute four foundational parameters of French strophic meter: syllable count, rhyme gender (masculine vs.\ feminine), rhyme vowel quality, and stanzaic rhyme scheme~\cite{hernandez:hal-05330665}.
+In research on the \emph{pratique du timbre} (contrafactum, writing new lyrics onto pre-existing melodies)~\cite{leblanc2025ouverture}, these metrical signatures allow us to link unnotated or parodied song texts back to melodies whose titles and lyrics mutated across print and manuscript traditions. For instance, $36$ of the $45$ \emph{Fronde} song melodies catalogued by \textcite{abiven2024repertoire} survive in Ballard's collection under altered titles and depoliticized lyrics.
+
+% This corpus then presents several advantages that were absent from the previous one, for instance:
+% \begin{itemize}
+%     \item The texts are only composed of lyrics, which we are aiming to predict, rather than poetry and theatre;
+%     \item The source is available, as we have the images of the original documents, we can evaluate the impact of Optical Character Recognition (OCR) errors on our model's predictions.
+% \end{itemize}
+% However, it also presents a substantial hurdle, as no annotations, even partially correct ones, are available for it. This corpus is also significantly smaller than \textit{Métrique en Ligne}, comprising
+Unlike \textit{Métrique en Ligne}, Ballard~\cite{ballard1717clef} contains exclusively song lyrics and provides scans of the original prints to assess how Optical Character Recognition (OCR) errors affect predictions; however, it lacks any prior annotations and spans only $4~104$ verses across our $300$ texts.
+
+\section{A tailored annotation tool}\label{sec:tool}
+\begin{figure*}[ht]
+    \centering
+    \includegraphics[width=\linewidth]{images/vers-annot_expanded.drawio.png}
+    \caption{Screenshot of the single-page interface with the image column being expanded. Note that the transcription and nuclei displayed contain errors, reflecting the real-world noise the tool is designed to help correct.}
+    \label{fig:screen:big_expanded}
+\end{figure*}
+
+% As described earlier, \kernel{} was specifically built for the task at hand, but despite its specificity, it also has been designed in order to be easily reusable and is available on GitHub under the AGPLv3+.\footnote{\url{https://github.com/Marceau-h/VERS-Annot}} Therefore, we have tested our tool with different scripts (Latin, Cyrillic, and CJKV), which seem to be well supported, at least to our capacity. As no author is able to understand it, we were unable to test our tool on Right-To-Left (RTL) scripts, but feedback would be more than welcome.
+% In order to describe this tool more extensively, we will start by presenting the interface before presenting key details, abstracted from the interface.
+\kernel{} is available on GitHub under AGPLv3+.\footnote{\url{https://github.com/Marceau-h/VERS-Annot}}
+And is designed for reusability beyond our task, and community feedback is welcome.
+
+
+\subsection{One page to rule them all: Front-end}
+
+The user interacts with the tool via a web interface.
+We have chosen this approach as: % we think that it eases the use in several aspects:
+(1) it does not require any installation; %, which can be a problem for the annotators or a constraint for who runs the annotation campaign, ``which enables linking to individual annotations for discussions in e-mail, documents and on web pages''~\cite{stenetorp-etal-2012-brat}; 
+(2) it is cross-platform by design; %, and was tested on Gecko, Chromium and WebKit based browsers (desktop only);
+(3) it facilitates the collaboration; %, allowing for an easier annotation, as the server that serves the page receives the annotations as soon as they are completed; 
+and (4) it allows easier customization as it is written in pure HTML/CSS/JS.
+As presented in Figure~\ref{fig:screen:big_expanded}, the annotation interface is composed of a single page. 
+% The interface is built with a fully dynamic JavaScript module-based framework.
+% For our task, the \texttt{ModuleRegistry} is configured to display three modules from left to right:
+The interface is modular and displays three modules in our task:
+\begin{description}
+    \item[Original Image] It contains the source document images associated with the passage, in our case every page composing the verse to be annotated.\footnote{The first box is expanded in this screenshot but is collapsed by default, as shown in Figure~\ref{fig:screen:big_collapsed} (appendix, page~\pageref{fig:screen:big_collapsed}).} %The intent of this module is to prevent time-consuming back-and-forth: when annotators doubt the transcription they can consult the source without leaving the interface;
+    \item[Transcription] This module contains the transcription of the document.\footnote{In our case, the transcription was obtained via OCR using Tesseract~\cite{TessOverview} with the fra-best model (\url{https://github.com/tesseract-ocr/tessdata_best}) and then manually corrected.}
+    \item[Nuclei] This is where the user annotates. It comprises as many annotation lines as there are lines in the transcription.\footnote{These lines can be pre-annotated, as shown in Figure~\ref{fig:screen:big_expanded}, or empty, as shown in Figure~\ref{fig:screen:sans_annot} (appendix, page~\pageref{fig:screen:sans_annot}).}
+\end{description}
+
+In the Nuclei box, keystrokes are intercepted while special composition keys are ignored\footnote{We avoid using Super and Ctrl as modifiers so OS and browser shortcuts remain unaffected.} and up/down arrows move across lines.
+Then, the key is converted according to special mappings; for example, in the current implementation, the letter ``è'' becomes the phoneme /ɛ/.
+%  There are three kinds of mappings: 
+%  \begin{itemize}
+%      \item one that converts simple keys to phonemes;
+%      \item one that is active when pressing the Alt (non-Gr) key and that will also convert keys to phonemes; 
+%      \item and one that is active when pressing the Shift key that simply adds tildes (\texttt{\textasciitilde}) to the nasalizable vowels in French.
+% \end{itemize}
+Three key mappings convert input directly into IPA: plain keys, +Alt (non-Gr), and +Shift.
+Because French glides must precede their vowel, typing a glide after a vowel automatically inserts a nucleus boundary.
+Deleting an empty nucleus removes its boundary.
+
+%Once the annotation is updated, the line is validated to ensure structural correctness. The 
+Finally, the validator checks each nucleus (segment delimited by the markers ``\texttt{|}'') against three rules derived from the phonotactics of French vocalic nuclei:
+\begin{enumerate}
+    \item Each nucleus contains at most one vowel phoneme;
+    \item A glide may appear at most once per nucleus, and only \emph{before} the vowel (i.e.\ a glide followed by a vowel is accepted, a vowel followed by a glide is rejected);
+    \item A glide cannot stand alone in a nucleus: it must be followed by a vowel.
+\end{enumerate}
+Lines with errors are highlighted (Figure~\ref{fig:screen:sans_annot_erreur}, appendix) and blocks submission until corrected.
+The available mappings are displayed below the main annotation area.
+% Clicking on a row in the mapping tables copies the resulting phoneme to the clipboard.
+
+\subsection{The invisible forces at play: Back-end}
+To measure annotation complexity precisely, submissions passively collect three global timestamps (page load, first keystroke, and final submission) and two per-line timestamps (first focus and last blur), enabling managers to compute pre-annotation speedups and learning curves. Each annotator is identified via a session-cookie UUID or an optional registered-account token, transmitted on submission to support server-side IAA, IaAA, timing analytics, and task management.
+% Alongside the annotation content, timing datapoints are collected automatically. Three global timestamps and two per-nucleus-line timestamps are recorded to measure annotation complexity precisely. The global timestamps capture:
+% \begin{itemize}
+%     \item the moment the page finishes loading;
+%     \item the moment of the annotator's first keystroke on any line;
+%     \item the moment of final submission.
+% \end{itemize}
+% For each nucleus line, the system records:
+% \begin{itemize}
+%     \item the first time the line receives focus (i.e.~is in the active, editable state);
+%     \item the last time the line lost focus.
+% \end{itemize}
+% These timestamps are submitted alongside the annotation data, enabling campaign managers to compute per-document and per-annotator time statistics, to quantify the speedup attributable to pre-annotations, or to draw learning curves across successive submissions.
+
+% Each annotator is identified either through a UUID, which is generated on first page load if no session cookie is present, or through a token associated with their registered account if they ever make one.
+% The client transmits user identity with every submission, enabling server-side computation of inter-annotator agreement, intra-annotator agreement, and annotation timing statistics. User identity also underpins the role and task management system described in the next subsection.
+
+\subsection{Roles and task management}
+
+Task management is implemented through \emph{identifier spans}: ordered sets of document IDs specifying which texts a given user should annotate.
+Document identifiers are integers; non-contiguous sets and ranges are both supported, and gaps (missing IDs) are handled gracefully.
+
+% If the resolved span is empty, no restriction is applied.
+% In practice, spans serve not to block annotators but to guide them towards the appropriate subset of documents for their role in the campaign. Annotators may modify their own span and mode, but altering another user's assignment requires admin privileges. Direct access to any document outside the assigned span remains possible through URL query parameters, enabling anyone to share specific items for discussion or review. 
+
+\subsection{How to store}
+Annotation data are persisted in a SQLite3 database comprising two primary tables.\footnote{\url{https://sqlite.org/index.html}}
+The \texttt{users} table stores per-annotator data,
+while the \texttt{annotations} table stores per-submission data.
+
+\paragraph{Input and Output Formats}
+For interoperability, \kernel{} separates the database from the exchange logic.
+Source corpora (text identifiers, line-segmented verses, and optional automated pre-annotations) are ingested as Apache Parquet files via Polars, as it is straightforward to convert tabular data to this format and, compared to CSV files, it guarantees faster load times and prevents us from relying on type inference.
+Agreement reports and timing logs are exported through the API and the CLI in Parquet, CSV, and JSON; while computed consensus annotations are exposed in JSON the API; the aggregation pipeline can also merge consensus layers back into a copy of the input Parquet or CSV schema.
+Native XML-TEI import and export remain future work.
+
+\subsection{Evaluation and timings}
+% \subsection{Evaluation and Agreement Metrics}
+% Evaluating the produced annotations at any time of the campaign allows one to direct more easily the task, see what is challenging the annotators, where the task can be poorly explained, and more.
+% \kernel{} provides built-in metrics for three types of evaluations: inter-annotator agreement, intra-annotator agreement, and annotation timing analytics.
+
+% For agreement measurements, the tool extracts vocalic nuclei sequences and computes four complementary metrics: Krippendorff's Alpha (KA), Cohen's Kappa (CK), Word Error Rate (WER), and Character Error Rate (CER). Additional custom evaluation metrics can be readily implemented.
+
+% The rationale for this metric selection stems from corpus annotation standards: KA and CK are established inter-coder agreement coefficients in computational linguistics, enabling direct comparison across annotation campaigns~\cite{10.1162/coli.07-034-R2}. Conversely, WER and CER are standard evaluation metrics in automatic speech recognition and OCR error analysis; their inclusion allows direct quantitative comparison between model predictions, raw silver references, and manual annotations.
+
+% The tool provides both Inter-Annotator Agreement (IAA) and Intra-Annotator Agreement (IaAA).
+% For all pairwise agreement distributions, \kernel{} provides statistical summaries including quartiles, median, interquartile range (IQR), mean, variance, and standard deviation.
+
+% We also plan to integrate gold-standard evaluation modes to measure annotator accuracy under different pre-annotation conditions. This will clarify whether specific errors are introduced or suppressed by automated pre-annotations. Such gold-standard benchmarks are critical because, as it was demonstrated, ``agreement and consensuality are not systematically a guarantee of performance''; annotators could reach high mutual agreement while systematically converging on incorrect labels~\cite{baledent-etal-2022-validity}. Gold standards for evaluation will be established through expert post-annotation adjudication discussions.
+
+Continuous evaluation supports campaign steering through built-in inter-annotator agreement (IAA), intra-annotator agreement (IaAA), and timing analytics, all summarized with quartiles, median, IQR, mean, variance, and standard deviation. \kernel{} computes four complementary agreement metrics (with custom metrics easily added): Krippendorff's Alpha (KA) and Cohen's Kappa (CK) for cross-campaign comparability~\cite{10.1162/coli.07-034-R2}, alongside WER and CER (from speech/OCR evaluation) to compare annotations. Because ``agreement and consensuality are not systematically a guarantee of performance''~\cite{baledent-etal-2022-validity}, we plan gold-standard evaluation modes (established via expert adjudication) to test whether pre-annotations introduce or suppress specific errors.
+
+
+
+% \paragraph{Time to annotate}
+% As mentioned before, beyond agreement, \kernel{} also records fine-grained timestamps for key moments of the annotation process, like the time spent on each individual annotation line. The same statistical summaries offered for agreement (quartiles, median, IQR, variance, standard deviation) are computed for timing distributions. The timing API supports queries by user, list of users, document, or list of documents. Crucially, it also supports querying by annotation rank, enabling analysts to compare the $n$-th annotation produced by different users irrespective of absolute submission date which are a prerequisite for studying annotator learning curves and the temporal evolution of annotation speed under pre-annotation.
+Beyond agreement, timing distributions use the same statistical summaries and can be queried via the API by users, documents, or chronological annotation rank ($n$-th submission irrespective of date), a prerequisite for comparing annotator learning curves and pre-annotation speedup.
+
+
+
+\paragraph{Pre-Campaign on \textit{La clef des chansonniers}}\label{sec:eval}
+In order to evaluate our design empirically, we conducted a small annotation pilot with three annotators: two co-authors of this paper and one external domain expert.
+The dataset comprises $89$ couplet submissions, totaling $634$ annotated verse lines and $4~925$ vocalic nuclei (mean $7.77$ nuclei/line): $77$ pre-annotated couplet submissions ($552$ lines) and $12$ unassisted couplet submissions ($82$ lines).
+
+\begin{table}[ht]
+\centering
+\resizebox{.9\linewidth}{!}{\begin{tabular}{lrrr}
+\toprule
+\textbf{Timing Metric (s)} & \textbf{Unass.\ Med (IQR)} & \textbf{Pre-ann.\ Med (IQR)} & \textbf{Speedup} \\
+\midrule
+Active time / couplet & $213.99$ ($75.20$) & $111.45$ ($88.28$) & $1.92\times$ \\
+Wall-clock / couplet & $224.14$ ($194.95$) & $132.78$ ($138.36$) & $1.69\times$ \\
+Per-line focus (all) & $38.71$ ($32.06$) & $21.46$ ($21.09$) & $1.80\times$ \\
+Per-line (excl.\ line~1) & $39.19$ ($26.13$) & $19.82$ ($16.26$) & $1.98\times$ \\
+First line (adjusted) & $46.61$ ($38.68$) & $13.88$ ($33.68$) & $3.36\times$ \\
+\bottomrule
+\end{tabular}}
+\caption{Pre-annotated ($77$ couplets, $552$ lines; $n=76$ wall-clock, $n=75$ active) vs.\ unassisted ($12$ couplets, $82$ lines). One overnight outlier ($>12$~h) was excluded from both timings, and one zero-edit submission had no active-edit timestamp.}
+\label{tab:preannot}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\resizebox{.9\linewidth}{!}{\begin{tabular}{lrr}
+\toprule
+\textbf{Annotator (Half 1 / Half 2)} & \textbf{Active Couplet (s)} & \textbf{Per-Line Focus (s)} \\
+\midrule
+A1 ($n=15/16$; unass.\ $2/1$) & $146.03 \to 107.17$ ($-26.6\%$) & $35.53 \to 16.75$ ($-52.9\%$) \\
+A2 ($n=14/14$; unass.\ $2/2$) & $118.89 \to 96.77$ ($-18.6\%$) & $35.50 \to 19.12$ ($-46.2\%$) \\
+A3 ($n=14/14$; unass.\ $2/3$) & $159.21 \to 112.25$ ($-29.5\%$) & $33.20 \to 21.44$ ($-35.4\%$) \\
+\bottomrule
+\end{tabular}}
+\caption{Comparing first vs.\ second half of chronological submissions by annotator (medians in seconds).}
+\label{tab:learning}
+\end{table}
+
+Table~\ref{tab:preannot} shows that pre-annotation nearly halves median active couplet time ($1.92\times$ faster) and cuts per-line focus by $44.6\%$, while Table~\ref{tab:learning} shows time reduction across all three annotators ($35.4\%$ to $52.9\%$).
+Seeing these learning gains raises a new question: how much faster would unassisted annotation become with equal practice? Part of the gap may reflect lower unassisted exposure, since we skewed assignment toward pre-annotation to prevent fatigue (and some unassisted items were still skipped). Even before learning effects accrue, however, pre-annotated items were already substantially faster than unassisted ones.
+
+Across the 552 pre-annotated lines, 155 (28.1\%) required zero edits and 289 (52.4\%) required only 1 or 2 phoneme edits.
+Qualitatively, pre-annotation most often omitted unelided sung schwas, which was expected with the training data used for the model.
+This error was easy to find, as we expected it and annotators restored the /ə/.
+
+However, we would still need a larger campaign to analyze discrepancies between pre-annotated and unassisted annotations to draw further conclusions.
+We also did not evaluated the influence of verse length. 
+Collation across the 28 multi-annotated couplets (median Cohen's $\kappa=0.81$) shows 94 unanimous lines (47.0\%) and 106 lines (53.0\%) with divergence, concentrated on mid-vowel aperture ([e]/[ɛ], [o]/[ɔ], [ø]/[œ]) % MH : oui l'outil me sert d'IME
+and synaeresis versus diaeresis rather than tool friction.
+
+Retrospectively, these divergences reveal that we overlooked the \emph{degree of ambiguity} criterion~\cite{fort:hal-00769631} when designing the task and interface: because the current validator checks phonotactic well-formedness only and offers no uncertainty marker, genuine phonological hesitation can only be observed \textit{a posteriori} through multi-annotator disagreement.
+Formal user-satisfaction surveys and direct timing baselines against general-purpose tools such as INCEpTION or brat remain future work.
+
+\section{Conclusion}\label{sec:conclusion}
+This paper presented \kernel{}, an open-source, modular web tool targeting both the temporal and cognitive dimensions of historical verse annotation.
+
+In our short pilot campaign, pre-annotation cut the median active annotation time per couplet by $47.9\%$ and the per-line focus time by $44.6\%$.
+
+% Furthermore, the platform's modularity, fine-grained timing analytics, and built-in IAA and IaAA metrics enable robust evaluation of dataset quality and throughput. While tailored for vocalic nuclei extraction in historical French lyrics, \kernel{}'s architecture adapts through configurable components and customizable client-side validation rules to tasks outside the native capabilities of general-purpose platforms like INCEpTION~\cite{klie-etal-2018-inception}, as illustrated by earlier deployments for OCR correction and information extraction (Figures~\ref{fig:screen:mazette} and~\ref{fig:screen:c19}).
+
+% Specifically, the ability to add domain-tailored features such as custom IPA key mappings and automatic nucleus-boundary insertion is designed to reduce the write effort, although we did not isolate the contribution of these factors themselves.
+% Likewise, embedded source-image visualization is meant to reduce disruptive context switching when verifying noisy OCR transcriptions against original historical prints.
+Although we did not isolate individual UI factors, custom IPA key mappings, automatic boundary insertion, and embedded source-image viewing target \emph{Write Effort} and \emph{Context Weight}, while configurable components and validation rules adapt \kernel{} beyond general platforms as illustrated by earlier deployments for OCR correction and information extraction (Figures~\ref{fig:screen:mazette} and~\ref{fig:screen:c19}).
+
+Future work will evaluate neural models on noisy OCR transcriptions, add gold-standard pre-annotation bias benchmarks, and integrate active learning pipelines.
+% Several avenues for future work emerge from this research. 
+% The ongoing annotation campaign on \textit{La clef des chansonniers} will enable empirical evaluation of neural model performance on noisy OCR texts, facilitating systematic study of how input transcription noise impacts phonological prediction accuracy.
+
+% We plan to extend \kernel{}'s evaluation framework to include gold-standard benchmark comparisons, enabling detailed investigation of how pre-annotation modalities influence annotator accuracy and bias. Future developments will also integrate active learning pipelines and dedicated adjudication interfaces to streamline collaborative campaign management.
+
+\section*{Limitations and Ongoing Work}
+% We were able to address some of the remarks addressed by the reviewers in the body of this article.
+% However, three points led us to see missing or lacking features:
+
+\paragraph{Adjudication}
+\kernel{} already computes IAA and IaAA.
+However, a curator cannot edit, validate, or write back an adjudicated annotation directly in database from the interface. %, which is why Table~\ref{tab:tools} leaves adjudication marked as absent.
+We are currently working on a collation viewer with an interactive write-back adjudication workflow using the base interface; this is the next capability we plan to implement.
+
+\paragraph{Ambiguity Markup}
+The client-side validator checks only the phonotactic well-formedness of each nucleus and does not yet allow annotators to flag an ambiguous vowel.
+Currently, ambiguity is therefore captured only \emph{a posteriori} through multi-annotator disagreement; adding an explicit per-nucleus uncertainty marker is a reviewer-suggested perspective we plan to add.
+
+\paragraph{Interoperability}
+Corpora are ingested in Parquet, exports are in CSV, JSON, JSON Lines, or Parquet (Section~\ref{sec:tool}). Native XML-TEI import and export are not yet supported and remain a planned perspective.
+
+\printbibliography
+
+\clearpage
+\appendix
+\section{Appendix}
+
+\begin{figure*}[hp!]
+    \centering
+    \includegraphics[width=.9\textwidth]{images/big_collapsed.png}
+    \caption{Screen capture of the single-page interface with the image column being collapsed.}
+    \label{fig:screen:big_collapsed}
+\end{figure*}
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=.9\textwidth]{images/sans_annot.png}
+    \caption{Example of an annotation task that does not provide a pre-annotation.}
+    \label{fig:screen:sans_annot}
+\end{figure*}
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=.9\textwidth]{images/sans_annot_erreur.png}
+    \caption{Example of a structural error in the annotation: here the user has typed an ``l'' which is not a valid character for a vocalic nucleus. The error sets a special style on the line and prevents the user from submitting their annotation while it is not resolved.}
+    \label{fig:screen:sans_annot_erreur}
+\end{figure*}
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=.9\textwidth]{images/mazette.png}
+    \caption{Example of an early version of the tool. Here, we used it to correct OCR transcriptions.}
+    \label{fig:screen:mazette}
+\end{figure*}
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=.9\textwidth]{images/c19.png}
+    \caption{Example of an early version of the tool. Here, we used it to extract information.}
+    \label{fig:screen:c19}
+\end{figure*}
+
+\end{document}

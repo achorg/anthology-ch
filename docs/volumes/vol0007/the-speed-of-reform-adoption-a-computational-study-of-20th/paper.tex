@@ -1,0 +1,495 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{needspace}
+% \usepackage[table,xcdraw]{xcolor}
+\usepackage{colortbl} 
+\usepackage{longtable}
+
+% \title{From Reforming Language to Adopting Changes: The Case of Norwegian in 20th-Century Newspapers}
+\title{The Speed of Reform Adoption: A Computational Study of 20th-Century Norwegian Newspapers}
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Amélie Quilichini}[
+  orcid=0009-0003-2198-1805
+]
+
+\author[1]{David Nabergoj}[
+  orcid=0000-0001-6882-627X
+]
+
+\author[1,2]{Antoine Doucet}[
+  orcid=0000-0001-6160-3356
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+
+\author[1]{Marko Robnik Šikonja}[
+  orcid=0000-0002-1232-3320
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Faculty of Computer and Information Science, University of Ljubljana, Ljubljana, Slovenia}
+\affiliation{2}{Laboratoire Informatique Image et Interaction, La Rochelle University, La Rochelle, France}
+
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{linguistic reform, media, norm change, computational study, longitudinal analysis}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1651}
+\pageend{1662}
+\paperorder{82}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/sRBlvxG3ztbE}
+\customhead{}  
+
+
+\addbibresource{bibliography.bib}
+
+\DeclareSourcemap{
+  \maps[datatype=bibtex]{
+    \map{
+      \step[fieldsource=doi, match=\regexp{.+}, final]
+      \step[fieldset=url, null]
+      \step[fieldset=urldate, null]
+    }
+    \map{
+      \step[fieldsource=keywords, match=\regexp{hide-url}, final]
+      \step[fieldset=url, null]
+      \step[fieldset=urldate, null]
+    }
+  }
+}
+
+\newcommand{\mrs}[1]{\textcolor{blue}{#1}}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+
+
+\maketitle
+
+\begin{abstract}
+Institutionally mandated language reforms are typically enacted in a single year, but whether private-sector writing adopts the prescribed form immediately, gradually, or not at all remains unclear. We introduce a corpus-based method for measuring the time to adoption of a reform in non-institutional written usage, and apply it to a newly compiled corpus of 32,375 Norwegian newspaper issues spanning the entire 20th century. Using a smoothed, uncertainty-aware adoption estimator and Kaplan-Meier survival analysis over competing old/new word-form pairs, we measure the time to reach a target adoption level for five major reforms and find that this time varies by close to
+a factor of four across reforms, from about 10 to over 40 years. We illustrate this aggregate result with representative adoption curves showing abrupt shifts, contested reversals, and slow monotonic convergence. The method provides a general, replicable way to quantify the gap between normative language intervention and dominant usage, and is applicable beyond the Norwegian case studied.
+\end{abstract}
+
+\section{Introduction} 
+
+Norway has two official written language standards, Bokmål and Nynorsk, which emerged from a 19th-century language conflict and underwent repeated reforms in the 20th century. Some of these reforms affected only one standard, some both, and some, under the banner of ``Samnorsk'', attempted to merge them~\cite{bull_two_2019}.
+These reforms were primarily implemented through public organs of the country, notably public administration and the educational system, as described by Jahr's work on language planning~\cite{jahr_language_2014}. An important question, however, is how those prescribed norms affect the writing practices of private institutions, in particular newspapers, and at what speed. In newspaper corpora, while some reforms, such as the French 1990 reform, show limited signs of adoption in France to this day due to both old and new forms being authorized~\cite{dedkova_lancienne_2024}, others, such as the 1996 German reform, yielded results as soon as three years after the official start of the reform~\cite{eger_investigating_2010}. This study aims to determine the time required for the adoption of language reforms in Norway.
+
+We conduct a computational analysis of five 20th-century Norwegian language reforms, operationalizing reform adoption as the prevalence of a new word form relative to its corresponding old form across a newly compiled corpus of 32,375 newspaper issues (1900–1999, 320 titles). For each reform, we compile word pairs of old and new forms and measure their adoption using a smoothed, uncertainty-aware estimator adapted from Amato et al.~\cite{amato_dynamics_2018}. Combined with Kaplan-Meier survival analysis, this yields, for the first time for Norwegian newspapers, a single time-to-adoption estimate per reform: adoption times range from roughly 10 to over 40 years across the five reforms studied, showing that written adoption is rarely synchronous with legal enactment. We illustrate this aggregate pattern with a small set of representative adoption curves, chosen to span the range of shapes observed rather than to survey the corpus exhaustively.
+
+Section~\ref{sec:intro_details} reviews prior computational work on institutional and
+organic language change. Section~\ref{sec:dataset} describes the corpus and key design
+choices. Section~\ref{sec:curvedefinition} defines the adoption-curve measure. Section
+\ref{sec:experiments} reports adoption-time results across the five reforms
+(\ref{sec:adoptiontime}) before illustrating the underlying curve shapes with examples
+(\ref{sec:examples}). Section~\ref{sec:conclusion} presents our conclusion; Section
+\ref{sec:limitations} discusses limitations and future work.
+
+\section{Related work} \label{sec:intro_details}
+
+Different adoption patterns in language change have been studied from cultural-evolutionary and corpus-based perspectives. Amato et al.~\cite{amato_dynamics_2018} model norm change under both institutional and organic conditions, distinguishing top-down from bottom-up dynamics; their analysis covers English and Spanish literary corpora, whereas this study measures adoption speed in 20th-century Norwegian newspapers. Newberry et al.~\cite{newberry_detecting_2017} introduced the Frequency Increment Test to differentiate stochastic drift from selection in language change. Karjus et al.~\cite{karjus_communicative_2020} model word competition directly, close in spirit to our operationalization of adoption as one form’s share of usage relative to its competitor; we differ in examining whether institutional reforms produce measurable, dated shifts in that share, using adoption curves and uncertainty intervals rather than a significance test for selection. Petersen et al.~\cite{petersen_statistical_2012} found a characteristic 40-year peak in word growth-rate fluctuations across English, Spanish, and Hebrew, providing an external timescale against which the adoption times we measure for Norwegian reforms can be contextualized. The novelty of this study lies in treating reform adoption as a continuous, dated temporal process rather than a binary outcome, and in quantifying the delay between institutional intervention and changes in written usage across a single, bounded newspaper corpus.
+
+
+\section{Data and methodology}\label{sec:dataset}
+%\subsection{Journals and issues}
+To analyze our research questions, we constructed a diachronic reference corpus of 32,375 newspaper issues covering the full 20th century (1900-1999 included) without time gaps. 
+
+The National Library of Norway makes over 2 million newspapers accessible through its website \texttt{\url{https://www.nb.no}}.
+We downloaded 38,264 newspaper issues in text format as an informed, non-random sample. 
+We downsampled the downloaded files to match the per-year distribution of the National Library's newspaper archive, resulting in a study corpus of 32,375 issues.
+The resulting corpus contains 320 distinct titles rather than a single publication, emphasizing source diversity. 
+This diversity of titles but also of authors within one title allows us to separate genuine language shifts from changes in one outlet's editorial style.
+We present these statistical data in Table~\ref{tab:corpus-decade}.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Decade & Issues & Titles & Issues/Title \\
+\midrule
+1900s & 2{,}522 & 135 & 18.7 \\
+1910s & 3{,}526 & 155 & 22.7 \\
+1920s & 4{,}432 & 181 & 24.5 \\
+1930s & 4{,}453 & 173 & 25.7 \\
+1940s & 1{,}926 & 105 & 18.3 \\
+1950s & 2{,}900 & 98 & 29.6 \\
+1960s & 3{,}019 & 101 & 29.9 \\
+1970s & 3{,}078 & 95 & 32.4 \\
+1980s & 3{,}233 & 99 & 32.7 \\
+1990s & 3{,}286 & 105 & 31.3 \\
+\midrule
+\textbf{Total} & \textbf{32{,}375} & \textbf{320 distinct} & -- \\
+\bottomrule
+\end{tabular}
+\caption{Corpus composition by decade.}
+\label{tab:corpus-decade}
+\end{table}
+
+Norway has two written standards, Bokmål and Nynorsk, and twentieth-century reforms did not always affect them equally. 
+We therefore use language identification during corpus preprocessing to determine whether reform-related forms occur in the relevant written variety. 
+We classify each newspaper issue into Nynorsk or Bokmål using 
+NB-NORDIC-LID, a Fasttext-based classifier~\cite{delarosa_nbailab_2024}.
+We find that 4.6\% of the corpus (1485 newspaper issues) is classified as Nynorsk, whereas the proportion of Nynorsk users in Norway in 2008 was roughly 8.8\%~\cite{sanden_secondclass_2020}.
+Unfortunately, the National Library of Norway does not generally provide a language classification, making post-hoc sampling corrections difficult.
+We discuss some methodological implications in the next section.
+
+Given the relatively small number of Nynorsk papers, we observe significant noise when estimating reform adoption.
+We combine Bokmål and Nynorsk when tracking adoption, and the resulting plots mostly follow changes in Bokmål.
+However, we also consider a less noisy word-pair example for Nynorsk and show that its adoption mimics that of its Bokmål analog.
+The combined approach benefits analyses of reforms associated with the broader Samnorsk project, which explicitly sought convergence between the two written standards.
+
+The National Library of Norway has digitized large parts of its historical collections and provides OCR-generated text for research purposes~\cite{kummervold_operationalizing_2021}. 
+However, prior work has shown that OCR quality can vary considerably across language varieties and document types. 
+For instance, Enstad et al.~\cite{enstad_comparative_2025} demonstrate that OCR performance for Sámi documents in the library collection is insufficient without language-specific adaptation.
+% We used the original OCR provided by the national archive as the basis for our study. 
+% The original OCR quality, while not yet formally evaluated on our specific corpus, may exhibit some noise artifacts.
+
+We used the Stanza library to transform the raw OCR into .conllu files. We opted to work with .conllu files rather than .txt files, as the added POS tags support disambiguation and allow us to target the correct grammatical category described by the reform.
+
+Word pairs for each reform are drawn from a documented reform-rule table~\cite{vikor_rettskrivingsreformer_1907,vikor_rettskrivingsreforma_1917,vikor_rettskrivingsreforma_1938,vikor_rettskrivingsreforma_1959,vikor_rettskrivingsreforma_1981,haugen_language_1966}. As detailed in Section~\ref{sec:mainform}, we further restrict the quantitative analysis to pairs representing a change from one main form to another, excluding changes in main/side status.
+
+\subsection{Disambiguating words by part of speech features}\label{sec:pos}
+Treating a word as a string of characters, the string could correspond to different parts of speech: noun, verb, different tenses of the verb, etc. These parts of speech could also have different features but be recognized as the same word.
+This creates ambiguity when observing reform-affected word pairs over time.
+While the majority of word pairs are not ambiguous, examples like \textit{grep}, \textit{liva}, \textit{høy}, \textit{nå} are affected by this phenomenon.
+For such pairs, we assign a label consisting of the part of speech and the feature.
+When tracking adoption over time, we consider only instances with the same label to avoid ambiguity.
+Instead of using OCR files containing raw text, we use .conllu files that already include part-of-speech information.
+
+\subsection{Main and side forms}\label{sec:mainform}
+Some reforms altered the normative status of a form by changing it from main to side status rather than replacing one main form with another. Because such changes represent a change in normative status rather than a direct competition between two competing main forms, they are not directly comparable under our adoption measure. We therefore restrict the quantitative analysis exclusively to those word pairs for which the reform changes the designated main form from \textit{o} to \textit{n}, in order to include them in the quantitative adoption analysis. Main-to-side and side-to-main changes are excluded. This restriction ensures that the adoption value consistently represents the competition between an old main form and a newly prescribed main form.
+
+For example, the 1959 reform changed the status of \textit{vera} relative to \textit{vere} rather than simply replacing one main form with another. Such word-pairs are therefore outside the main quantitative analysis.
+
+\subsection{Journalistic versus literary corpora}\label{sec:journalisticdata}
+
+We use newspapers because their regular publication provides substantially finer temporal coverage than literary sources~\cite{poole_lexical_2023}, while their broad thematic and geographic coverage makes them suitable for tracing lexical variation over time~\cite{bhattacharyya_lexical_2025}~\cite{grieve_regional_2016}. Newspaper writing also represents a form of written language situated between institutional and private production~\cite{biber_variation_1988}, making it particularly relevant for studying how formal reforms propagate beyond the institutions that prescribe them.
+
+\subsection{Reform adoption curve definition}\label{sec:curvedefinition}
+
+For a rule with historical (old) spelling $o$ and modern (new) spelling $n$, let $c^o_t$ and $c^n_t$ denote the raw occurrence counts of a given expression in period $t$, where $t \in \{1900, 1900+\Delta t, \dots, 2000-\Delta t\}$. Time runs from January 1, 1900, to December 31, 1999, divided into equal-length periods of $\Delta t = 0.5$ years, so each period $t$ corresponds to one such interval on that timeline.
+We compute the adoption value at time $t$ as:
+\begin{align}
+    a_t = \frac{c_t^n}{c_t^n + c_t^o}.
+\end{align}
+This is the standard adoption value formula, as used in e.g.,~\cite{amato_dynamics_2018}.
+Since $a_t$ can be noisy, we overlay a smoothed analog, computed via an exponentially weighted moving average:
+\begin{align}
+    \tilde{a}_t &= \frac{A_t}{A_t+B_t}.
+\end{align}
+$A_t, B_t$ are the smoothed word counts computed as:
+\begin{align}
+    A_t &= c_t^n + \rho A_{t-\Delta t},\\
+    B_t &= c_t^o + \rho B_{t-\Delta t},
+\end{align}
+where $\rho = 1 - \alpha$ is the decay with $\alpha = \frac{2}{s+1}$ and $s > 0$ is the span.
+A higher span results in greater smoothing of the adoption curve, thus providing a longer timescale view of reform adoption.
+We used span $s = 5$ in all experiments, which was sufficient to mute short-term fluctuations and observe broader adoption trends.
+In principle, noise reduction is less crucial for larger corpora, so span could be reduced in future studies.
+At initialization, we set $A_{t_0} = c_{t_0}^n, B_{t_0} = c_{t_0}^o$ where $t_0$ is January 1, 1900.
+
+In the moving-average version of the adoption value, we thus add the raw count of each period with full weight, then carry that total forward with decay.
+These running totals can also be written directly, without recursion, as exponentially decayed sums over all past periods.
+
+$$A_t = \sum_{k} \rho^{(t-k)/\Delta t}c^n_k, \qquad B_t = \sum_{k} \rho^{(t-k)/\Delta t}c^o_k, \qquad k \in \{1900,\dots,t\}$$
+
+This means that a period with little data barely moves the running total and mostly reflects the trend built up so far, while a period with a lot of data pulls the total more strongly toward its own ratio.
+
+\section{Experiments and results}\label{sec:experiments}
+
+We first report aggregate adoption times across the five reforms, then illustrate the
+adoption-curve shapes underlying those numbers with a small set of representative word
+pairs. Given the scope of a short paper, these examples are chosen to be illustrative of
+the range of curve shapes we observe, not an exhaustive survey of all word pairs in the
+corpus.
+% We used span $s = 5$ in all experiments
+% \textcolor{red}{TODO: state how the span choice $s = 5$ affected each experiment. What about $s\in\{10,20, 100...\}$. Visualize it in a notebook and state. Can put visualizations in the appendix. Essentially, span is meant to smooth.}
+
+\subsection{Reform adoption time summary}\label{sec:adoptiontime}
+For a word pair $(u, v)$ changed by a reform in year $t_0$, the \emph{time to adoption}
+$\tau_{uv}(\alpha)$ is the number of years after $t_0$ that it took for the new spelling $v$
+to reach a target adoption level $\alpha$ (e.g.\ 90\%), measured on the smoothed (EWMA)
+adoption curve to reduce noise:
+\begin{align}
+    \tau_{uv}(\alpha) = (\text{first year adoption reaches } \alpha) - t_0.
+\end{align}
+Some word pairs never reach $\alpha$ in our data because the change is still in progress. We mark
+these as \emph{censored} rather than dropping them, since discarding slow adopters would
+make adoption appear artificially fast.
+
+To obtain one estimate per reform, we combine its word pairs with Kaplan-Meier survival analysis, which uses pairs that reached $\alpha$ while still counting censored pairs for as long as they are observed. This provides each reform's time to adoption, $\tau(\alpha)$, along with a bootstrap confidence interval over its word pairs. The number of word pairs available per reform is uneven, ranging from 10 pairs for the 1917 reform to 22 pairs for the 1907 reform (1907: 22, 1917: 10, 1938: 14, 1959: 13, 1981: 21), which the bootstrap confidence interval accounts for when comparing reforms.
+This approach was sufficient to qualitatively show differences in adoption times between reforms, although a stricter treatment could be achieved through intricate stochastic process modeling or by investigating the spread of Wilson score intervals~\cite{wilson_probable_1927}.
+% We visualize the resulting curves for different adoption targets in Figure~\ref{fig:adoption-times}.
+In Figure~\ref{fig:adoption-times}, we show that time to reach a given adoption threshold varies by close to a factor of four across the five reforms.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{images/time-to-adoption.pdf}
+    \caption{Adoption time for each reform at different adoption thresholds. Adoption levels computed using combined Bokmål and Nynorsk issues. Shaded areas represent 95\% bootstrap percentile confidence intervals for adoption times, based on 2000 bootstrap iterations. Narrower intervals correspond to greater confidence in the adoption time estimate.}
+    \label{fig:adoption-times}
+\end{figure}
+
+At the 90\% threshold, the two fastest reforms are 1981 (10.2 years) and 1959 (21.9 years); the two slowest are 1907 (40.6 years) and 1917 (31.0 years); the 1938 reform falls near the sample median (24.5 years). 
+As time progressed, the reforms became increasingly adopted in writing, and the process was evidently nonlinear.
+Some curves exhibit jump-like discontinuities, such as the 1959 and 1917 adoption curves around the 0.65 target rate.
+Such discontinuities mean that a substantially greater amount of time was necessary to go from 0.60 to 0.65 adoption than, e.g., from 0.55 to 0.60 adoption.
+To understand these complex dynamics, we now further investigate adoption curves for select individual word pairs within key reforms.
+
+\subsection{Example adoption curves}\label{sec:examples}
+
+We selected the word pairs in Figure~\ref{fig:examples} to illustrate the four qualitatively distinct curve shapes observed in the corpus: abrupt shift, contested resurgence, reversal, and monotonic convergence. In the plots, solid and dashed lines denote smoothed (EWMA) adoption curves, while transparent lines denote raw adoption values.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{images/paired-adoption-grid.pdf}
+    \caption{(a) Adoption of \textit{mellom} with respect to \textit{millom} for Nynorsk and \textit{mellem} for Bokmål. The two word pairs were affected by the 1938 reform.
+    (b) Adoption of three word pairs affected by the 1907 reform.
+    (c) Adoption of \textit{frem} with respect to \textit{fram}. The word pair was affected by two reforms in 1938 and 1981.
+    (d) Adoption of \textit{greide} with respect to \textit{greidde}. The word pair was affected by reforms in 1938 and 1959. We exclude data before 1920, due to infrequent occurrences.
+    Transparent curves are not smoothed; opaque curves utilize EWMA smoothing with span $s=5$.}
+    \label{fig:examples}
+\end{figure}
+
+The pair (\textit{millom/mellem}, \textit{mellom}) in Figure~\ref{fig:examples}a, affected by the 1938 reform, shows an abrupt shift in usage within a few years of policy implementation.
+The pair (\textit{frem}, \textit{fram}) in Figure~\ref{fig:examples}c was affected by two reforms: the 1938 reform made \textit{fram} the only accepted form, followed by a period of declining usage and a partial resurgence of \textit{frem}, before the 1981 reform reinstated \textit{frem} as equal in status. \textit{Frem} never regained its former popular usage rate.
+The pair (\textit{greide}, \textit{greidde}) in Figure~\ref{fig:examples}d shows results of limited adoption.
+The 1938 reform slightly increased the adoption of \textit{greidde}, as it became the only accepted form in both standards.
+The 1959 reform, which transformed the 1938 obligatory form into an optional form, is followed by a decline back towards \textit{greide}.
+The pairs (\textit{sag}, \textit{sak}), (\textit{heste}, \textit{hester}), and (\textit{bog}, \textit{bok}) in Figure~\ref{fig:examples}b, affected by the 1907 reform, show monotonic adoption without reversal, converging to near-total dominance over several decades and without the resurgence seen for (\textit{fram}, \textit{frem}).
+
+Taken together, these four cases span the range of adoption dynamics captured by our measure: from single-step, abrupt convergence through contested and reversed trajectories to slow, monotonic convergence. Section~\ref{sec:limitations} discusses what a broader, unfiltered survey of word pairs across all five reforms would add beyond these illustrative cases.
+
+\section{Conclusion}\label{sec:conclusion}
+
+This paper introduced a corpus-based method for measuring the time to adoption of institutionally mandated language reforms in non-institutional written usage, applying it to five 20th-century Norwegian reforms across a newly compiled corpus of 32,375 newspaper issues. Combining a smoothed adoption estimator with Kaplan-Meier survival analysis, we find that adoption time is not uniform across reforms: at a 90\% adoption threshold, measured times range from 10.2 years (1981) to 40.6 years (1907), a difference of roughly a factor of four, and this ordering holds across adoption thresholds
+(Figure~\ref{fig:adoption-times}).
+
+The representative adoption curves in Section~\ref{sec:examples} show that this variation in adoption time corresponds to qualitatively different curve shapes: abrupt single-step convergence, contested trajectories with partial resurgence, outright reversal following a later reform, and slow monotonic convergence without reversal. These examples are illustrative rather than exhaustive; Section~\ref{sec:limitations} discusses what a full survey across all word pairs and reforms would add.
+
+More broadly, this work shows that institutional reforms do not translate uniformly or immediately into private-sector usage, and it provides a general, quantitative framework, which is applicable beyond the Norwegian case, for measuring the temporal gap between normative intervention and dominant word use in any setting where old and new forms can be identified in a diachronic corpus.
+
+\section{Limitations and future work}\label{sec:limitations}
+Two reforms of the 20th century were not considered in this study: the 1901 and 1941 reforms. The corpus starts in 1900, leaving only one pre-reform year, which makes it unrealistic to study the 1901 reform meaningfully. 
+The 1941 reform was enforced by a wartime government, and the changes that were implemented were canceled in 1945. This situation did not allow for a sufficient amount of time to analyze changes after their enforcement.
+
+18.2\% of the raw corpus (6,948 of 38,264 issues) was classified as Danish, concentrated almost entirely before the 1907 and 1917 reforms and falling from roughly 300 issues/year through 1916 to under 50/year by 1926 and near zero by 1930, collapsing in step with the reforms that ``norwegianized'' Bokmål orthography, rather than persisting as genuinely Danish-language content would. These issues also carry lower average classifier confidence than Bokmål issues (mean 0.89 vs. 0.97). Taken together, we treat them as early, pre-reform Bokmål or Nynorsk texts rather than Danish texts and merge them with the Bokmål issues accordingly.
+
+The findings of this study are confined to journalistic language and orthographic conventions of this particular field. Newspapers, national or regional, may encompass a range of writing choices reflecting different regional and sociolinguistic backgrounds, but may not be fully representative of the orthographic and lexical choices made by Norwegian speakers more broadly.
+
+Our result quality depends on OCR quality, and OCR errors might create artifacts that can skew plots in an unexpected way.
+Enstad et al.~\cite{enstad_comparative_2025} quantify the phenomenon for Sámi languages represented in the National Library of Norway archives.
+We mitigate this by filtering out OCR artifacts with regular expressions from .conllu files. Analyzing the transition of one word form from ``main'' to ``optional'', while less straightforward, would be valuable to grasp the impact of suggesting a word form hierarchy in language planning practices. 
+
+\section*{Code availability}
+The code, the list of IDs of newspapers in the corpus, and the reform word-pair table are available at \url{https://github.com/aquilichini/Reform-Adoption-CHR-2027}; the underlying newspaper corpus is subject to the National Library of Norway's access terms.
+
+\section*{Acknowledgments}
+This research was funded by the European Commission through grant 101186647 (AI4DH), the Slovenian Research and Innovation Agency (ARIS) project GC-0002, and the core research programs P6-0411 and P2-0442.
+
+
+\printbibliography
+\clearpage
+
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+
+\section{Word Pairs and Corresponding Reforms}
+\begin{longtable}{llll}
+
+
+\toprule
+\textbf{Reform year} & \textbf{Language} & \textbf{Previous form} & \textbf{New form} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Reform year} & \textbf{Language} & \textbf{Previous form} & \textbf{New form} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\textit{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\addlinespace[0.5em]
+\caption{List of all studied word-pairs per reform. Frequency data for each word-pair is available on the GitHub repository.}
+\label{tab:reform-table} \\
+\endlastfoot
+
+
+1907 & Bokmål & dyb & dyp \\
+1907 & Bokmål & vide & vite \\
+1907 & Bokmål & sag & sak \\
+1907 & Bokmål & heste & hester \\
+1907 & Bokmål & sag & sak \\
+1907 & Bokmål & bog & bok \\
+1907 & Bokmål & fjæder & fjær \\
+1907 & Bokmål & dræbe & dræpe \\
+1907 & Bokmål & aaben & aapen \\
+1907 & Bokmål & ud & ut \\
+1907 & Bokmål & kage & kake \\
+1907 & Bokmål & greb & grep \\
+1907 & Bokmål & hob & hopp \\
+1907 & Bokmål & had & hatt \\
+1907 & Bokmål & bug & bukk \\
+1907 & Bokmål & kastede & kastet \\
+1907 & Bokmål & fiskede & fisket \\
+1907 & Bokmål & svarede & svarte \\
+1907 & Bokmål & levede & levde \\
+1907 & Bokmål & eiede & eide \\
+1907 & Bokmål & boede & bodde \\
+1907 & Bokmål & naaede & naadde \\
+1907 & Bokmål & heldigt & heldig \\
+1907 & Bokmål & ærligt & ærlig \\
+\addlinespace
+1917 & Bokmål & længe & lenge \\
+1917 & Bokmål & chokolade & sjokolade \\
+1917 & Bokmål & draabe & dråpe \\
+1917 & Bokmål & rig & rik \\
+1917 & Nynorsk & båtarne & båtane \\
+1917 & Nynorsk & bygderne & bygdene \\
+1917 & Nynorsk & breid & brei \\
+1917 & Nynorsk & styvel & støvel \\
+1917 & Nynorsk & burt & bort \\
+1917 & Nynorsk & liva & leva \\
+\addlinespace
+1938 & Bokmål & høi & høy \\
+1938 & Bokmål & mig & meg \\
+1938 & Bokmål & dig & deg \\
+1938 & Bokmål & frem & fram \\
+1938 & Bokmål & hvad & hva \\
+1938 & Bokmål & greide & greidde \\
+1938 & Bokmål & gjennem & gjennom \\
+1938 & Bokmål & mellem & mellom \\
+1938 & Bokmål & sne & snø \\
+1938 & Bokmål & sprog & språk \\
+1938 & Bokmål & efter & etter \\
+1938 & Bokmål & nu & nå \\
+1938 & Nynorsk & millom & mellom \\
+1938 & Nynorsk & myrk & mørk \\
+1938 & Nynorsk & boki & boka \\
+1938 & Nynorsk & husi & husa \\
+\addlinespace
+1959 & Bokmål & grøste & grøsset \\
+1959 & Bokmål & stønte & stønnet \\
+1959 & Bokmål & danste & danset \\
+1959 & Bokmål & greidde & greide \\
+1959 & Bokmål & greitt & greit \\
+1959 & Bokmål & hvalp & valp \\
+1959 & Bokmål & hverken & verken \\
+1959 & Bokmål & hvirvel & virvel \\
+1959 & Nynorsk & kvilde & kvilte \\
+1959 & Nynorsk & førde & førte \\
+1959 & Nynorsk & lærde & lærte \\
+1959 & Nynorsk & drope & dråpe \\
+1959 & Nynorsk & tole & tåle \\
+\addlinespace
+1981 & Bokmål & bana & banet \\
+1981 & Bokmål & bante & banet \\
+1981 & Bokmål & drypte & dryppet \\
+1981 & Bokmål & hånte & hånet \\
+1981 & Bokmål & stanste & stanset \\
+1981 & Bokmål & svaide & svaiet \\
+1981 & Bokmål & bøydde & bøyde \\
+1981 & Bokmål & fjøl & fjel \\
+1981 & Bokmål & fram & frem \\
+1981 & Bokmål & krage & krave \\
+1981 & Bokmål & molte & multe \\
+1981 & Bokmål & sør & syd \\
+1981 & Bokmål & bru & bro \\
+1981 & Bokmål & dokke & dukke \\
+1981 & Bokmål & graut & grøt \\
+1981 & Bokmål & golv & gulv \\
+1981 & Bokmål & mage & mave \\
+1981 & Bokmål & mjøl & mel \\
+1981 & Bokmål & mold & muld \\
+1981 & Bokmål & rein & ren \\
+1981 & Bokmål & sein & sen \\
+\end{longtable}
+
+\clearpage
+\Needspace{10\baselineskip}
+\section{Example Sentences Illustrating the Reforms}
+
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{tabularx}{\textwidth}{
+    >{\raggedright\arraybackslash}p{0.65cm}
+    >{\raggedright\arraybackslash}p{1.15cm}
+    >{\raggedright\arraybackslash}p{2.8cm}
+    X
+    X
+}
+\toprule
+Reform & Language & Change & Sentence before & Sentence after \\
+\midrule
+
+1901 & Nynorsk &
+visorna $\rightarrow$ visorne &
+Dei sang dei gamle \emph{visorna}. &
+Dei sang dei gamle \emph{visorne}. \\
+
+1907 & Bokmål &
+bog $\rightarrow$ bok; sag $\rightarrow$ sak &
+Han leste en \emph{bog} om en \emph{sag}. &
+Han leste en \emph{bok} om en \emph{sak}. \\
+
+1917 & Bokmål &
+rig $\rightarrow$ rik; længe $\rightarrow$ lenge &
+Han var \emph{rig} og ventet \emph{længe}. &
+Han var \emph{rik} og ventet \emph{lenge}. \\
+
+1938 & Bokmål &
+mellem $\rightarrow$ mellom; sne $\rightarrow$ snø; frem $\rightarrow$ fram &
+Det lå \emph{sne} \emph{mellem} husene. Han gikk \emph{frem} til døra. &
+Det lå \emph{snø} \emph{mellom} husene. Han gikk \emph{fram} til døra. \\
+
+1959 & Bokmål &
+greidde $\rightarrow$ greide &
+Han \emph{greidde} oppgaven. &
+Han \emph{greide} oppgaven. \\
+
+1981 & Bokmål &
+fram / frem (became equal forms) &
+Han gikk \emph{fram} til døra. &
+Han gikk \emph{fram} eller \emph{frem} til døra. \\
+
+\bottomrule
+\end{tabularx}
+
+\caption{Example sentences illustrating the orthographic changes of each of the studied Norwegian spelling reforms.}
+\label{tab:reform-examples}
+\end{table}
+\end{document}

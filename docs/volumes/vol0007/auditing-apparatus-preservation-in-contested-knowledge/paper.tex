@@ -1,0 +1,343 @@
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\title{Auditing Apparatus Preservation in Contested-Knowledge Retrieval:
+A Typed-Contestation Layer over the Factoid Model and a Coverage Metric}
+
+\author[1,2]{Ricardo Ledan}[
+  orcid=0009-0004-3041-7656
+]
+
+\affiliation{1}{studio1804, New York, USA}
+\affiliation{2}{MA Program in Digital Humanities, The Graduate Center, City University of New York, New York, USA}
+
+\keywords[eng]{contested knowledge, archival silence, benchmark construction,
+annotation agreement, factoid model, coverage metrics,
+Haitian history, digital humanities}
+
+% Leave publication metadata at defaults for submission
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1201}
+\pageend{1216}
+\paperorder{58}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/WBZ86mGgoFWl}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+\setcounter{biburlnumpenalty}{9000}
+\AtEveryBibitem{\clearfield{isbn}}
+
+% pandoc writes \tightlist in lists
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Retrieval ranked by topical relevance alone can strip away who disputed a historical claim and on what grounds. To preserve that record, I extend the factoid prosopography model with a typed-contestation layer. This layer separates a claim's evidential support from its dispute status and classifies each recorded disagreement as interpretive, evidential, factual, or methodological. Labels alone cannot show whether a ranking still draws from distinct kinds of source. I therefore introduce the Contestation Coverage Rate (CCR), whose primary measure asks whether top-ranked passages for a contested query span multiple registered source-authority classes. I test the model and metric on a multilingual knowledge graph of Haitian revolutionary history. Compared against my corrected reference, an independent human annotator reaches Cohen's $\kappa = 0.696$; the majority vote of three language models, a subset chosen after the fact, reaches $\kappa = 0.602$, and $0.546$ once items whose summaries revealed the label are excluded. Across 53 contested queries in one graph configuration, adding a cross-encoder reranker improves recall and mean reciprocal rank even as registered source-authority coverage nearly halves. A source-labeling fault limits the interpretation of this decline, and a later rerun on a different corpus state showed no drop.
+\end{abstract}
+
+\section{The Historiographical Retrieval Problem}\label{sec:intro}
+
+In the historiography of the Haitian Revolution, accounts of the August 1791 uprising in Saint-Domingue center on Bois Caïman (Haitian Kreyòl: Bwa Kayiman), the Vodou ceremony at which enslaved organizers bound themselves by oath in the days before the revolt \autocite[100]{dubois2004avengers}. In Haitian memory, it is both a council of war and a sacred pact. The only documents from 1791, the interrogations of a few captured conspirators, describe a political meeting at Morne-Rouge, which Carolyn Fick distinguishes from the ceremony, and say nothing of a sacred gathering \autocite[93--94]{fick1990making}. The ceremony entered print decades later, first through a hostile account by Antoine Dalmas, a surgeon on the Gallifet plantation, written in the 1790s and printed in 1814 \autocites{dalmas1814histoire}[100]{dubois2004avengers}. Then Hérard Dumesle's 1824 narrative included French verse and a Kreyòl footnote giving the earliest version of the prayer later attributed to Boukman: ``listen to the voice of liberty that speaks in the hearts of all of us'' \autocites{dumesle1824voyage}[100--101]{dubois2004avengers}[89]{geggus2002haitian}. Later accounts added the recollections of a man who had taken part, apparently the formerly enslaved soldier Paul Ali, recorded by Céligny Ardouin in 1841, and a family tradition set down by Étienne Charlier identifying the priestess Cécile Fatiman \autocites[82]{geggus2002haitian}[99--101]{dubois2004avengers}[93]{fick1990making}. Working from these sources, historians divide over when the gathering occurred \autocites[93--94]{fick1990making}[100]{dubois2004avengers}; over its importance, which Fick grounds in Vodou's direct contribution to the revolt \autocite[94]{fick1990making} and David Geggus judges overstated beside the preceding political meeting \autocite[92]{geggus2002haitian}; and over whether it took place at all, which Léon-François Hoffmann doubts and Geggus affirms \autocites{hoffmann1990histoire}[81--82]{geggus2002haitian}.
+
+Retrieval is usually evaluated with recall and reciprocal rank, which score a query like this on topical relevance. A single passage narrating the ceremony counts as a hit, even though a researcher studying the dispute learns nothing from it about who doubts the ceremony or why. A critical edition prints variant readings and disputed attributions at the foot of the page. I call the equivalent for a retrieved claim its apparatus: who disputes it, and on what grounds.
+
+As \textcite[26]{trouillot1995silencing} argues, power enters historical production across four moments: the making of sources, the assembly of archives, the retrieval of facts into narratives, and retrospective significance. In Black Atlantic history, those moments leave competing positions backed by sources of unequal evidentiary weight, from planter memoirs and military dispatches to oral traditions. Standard prosopographical models \autocite{bradley2005texts,pasin2015factoid} record that individual sources make assertions, yet lack a typed vocabulary for how those assertions contest one another. Ad hoc retrieval benchmarks reward query-document similarity, and diversity metrics reward broad topical facets without checking whether attributed scholarly disputes survive.
+
+I add a typed-contestation layer to the factoid prosopography model. The schema keeps a claim's evidential support separate from whether it is disputed and classifies each dispute as one of four historiographical modes (interpretive, evidential, factual, methodological). It carries that label onto a retrieval-facing record so a coverage audit can check whether the label survives retrieval. I evaluate this schema through two empirical tests on a knowledge graph of Haitian revolutionary historiography. First, an annotation study tests whether an independent human rater and a panel of language models can apply the four contestation types to fifty contested historical queries, and with what agreement. Second, I introduce the Contestation Coverage Rate (CCR) to audit whether that apparatus survives retrieval. CCR is computed on retrieved outputs after the fact and is never used as a ranking objective.
+
+In a paired comparison in one graph configuration, adding a cross-encoder reranker raised recall at rank 5 on contested queries and cut registered source-authority coverage in the top ten from 0.849 to 0.472. The audit cannot separate that drop from a fault in how passages were joined to the source registry, and a later rerun on a different corpus state showed no drop. CCR checks, through registered source classes and dispute annotations, whether disputes historians have already documented survive retrieval; it cannot recover evidence the corpus lacks.
+
+\section{The Limits of the Factoid Record}\label{sec:models}
+
+The factoid prosopography model \autocite{bradley2005texts,pasin2015factoid} binds a person, a source, and an assertion into a reified statement. Each claim therefore stays attached to the witness who made it. Exchange proposals like IPIF \autocite{vogeler2019dataexchange} adapt this approach for cross-collection exchange, and archival standards like Records in Contexts \autocite{ica2023ric} let a described relation carry its own source and certainty. Provenance-typed graphs in Black Atlantic history, such as the Enslaved.org Hub Knowledge Graph \autocite{shimizu2023wikibase}, show how reified assertions preserve person records across dispersed collections. Factoid models record that source A and source B each assert something. They do not record that B disputes A, or on what grounds. Separating dispute from supporting evidence is not a new modeling principle. CIDOC CRMinf \autocite{doerr2026crminf} separates an actor's belief in a proposition from the argumentation that grounds it, and HiCO \autocite{daquino2015hico} relates interpretive acts through CiTO's agreement and refutation predicates. Neither classifies disagreements by historiographical mode or carries that label onto a retrieval-facing record. CRMinf's belief values hold truth or probability, and HiCO's agreement and refutation relations are coarser than the four-way distinction my schema adds. At CHR, the nearest precedent is Tambuscio and Vogeler's typed-edge network of Maximilian I's court \autocite{tambuscio2025typed}, built on the same factoid lineage through APIS. It classifies relations between persons by kind of interaction, not disputes over claims, and does not evaluate retrieval.
+
+Several recent knowledge-graph projects model how reliable an assertion is as well as what it asserts. \textcite{schimmenti2026atr4ch} show that standard graphs flatten contested interpretations into categorical facts, and propose ATR4CH to keep the ambiguity in the graph. The DEC framework \autocite{vitali2026provenance} types RDF statements into distinct cognitive worlds, while extraction pipelines like that of \textcite{shoilee2026historical} prioritize assertion-to-source traceability during automated ingestion. Other architectures treat contradiction as an anomaly to resolve. In KARMA \autocite{lu2025karma}, a conflict resolution agent labels a new assertion that conflicts with the graph as contradictory, agreeing, or ambiguous, and then discards it, routes it to manual review, or integrates it with caution. Resolving contradictions can correct extraction errors, but it can also erase disagreements that arise from historians' different assessments of the evidence.
+
+Subtopic recall, $\alpha$-nDCG \autocite{clarke2008novelty}, and intent-aware retrieval \autocite{agrawal2009diversifying} reward rankings that cover distinct facets of a topic. In natural language processing, perspective retrieval benchmarks such as BERDS \autocite{chen2025berds} evaluate whether models return varied viewpoints on controversial questions, and report that reranking often trades ranking precision for perspective coverage. These approaches evaluate whether top results contain varied sources or topical stances. None of them tests whether a retrieved assertion keeps its apparatus. A result set can return two opposing positions and still omit the reasons they disagree.
+
+In colonial and Black Atlantic history, silence in the record is something archival power produced \autocite{trouillot1995silencing,klein2013image,wevers2025quantifying}. \S\ref{sec:layer} describes how the schema and the audit handle queries where the record is silent.
+
+\section{The Typed-Contestation Layer}\label{sec:layer}
+
+To preserve apparatus, the system stores each claim as its own record with explicit attribution. The schema extends the factoid prosopography model (\S\ref{sec:models}). Each record anchors an individual claim as a subject--predicate--object triple, carrying its provenance metadata: a unique \texttt{claim\_id}, one or more \texttt{source\_ids}, a \texttt{source\_type} classification (\texttt{primary}, \texttt{secondary}, \texttt{database}, \texttt{oral-history}, \texttt{archival\_silence}, or \texttt{derived}), a \texttt{confidence} rating recording the curator's judgment of evidential support (\texttt{high}, \texttt{medium}, or \texttt{low}), a free-text \texttt{contestation\_note} glossing the dispute where one exists, and a \texttt{claim\_version} integer used for upsert precedence.
+
+To each reified assertion, the typed-contestation layer adds two second-order fields, \texttt{contestation\_type} and \texttt{contested\_by}. When a claim represents an uncontradicted assertion in the literature, \texttt{contestation\_type} remains null. When historians or witnesses dispute the assertion, \texttt{contestation\_type} records the qualitative mode of disagreement across four discrete values, while \texttt{contested\_by} records an array of identifiers for the disputing scholars, rival primary sources, or historiographical traditions. The factoid record says who asserted a claim; these two fields say who disputes it and how (Figure~\ref{fig:record}).
+
+A binary agree/disagree relation would merge a clash over a date with a dispute over archival silence, interpretive weight, or evidentiary standards. I define four contestation types, each with criteria and an example:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{Interpretive:} Scholars draw divergent historical conclusions from a shared documentary record. In Haitian revolutionary historiography, for instance, historians working from the same late accounts of Bois Caïman agree that plantation commandeurs coordinated the revolt at the preceding Morne-Rouge assembly, but divide over whether religious ritual at Bois Caïman contributed directly as an organizational medium and ideological force \autocite[94]{fick1990making} or whether its causal weight has been overstated beside the political meeting it sacralized \autocite[91--92]{geggus2002haitian}.
+\item
+  \textbf{Evidential:} The dispute turns on the presence, thinness, or structural absence of documentary evidence. For most enslaved insurgents, personal names, birthplaces, and motivations appear only in fugitive advertisements or plantation inventories that recorded enslaved people as property. Historians dispute both what can reliably be inferred from such truncated records and what their silences signify \autocite[50--51, 83--84]{trouillot1995silencing}.
+\item
+  \textbf{Factual disagreement:} Sources document incompatible dates, names, headcounts, or casualty figures for the same event. One query in the evaluation benchmark (\S\ref{sec:apply}) concerns apparently conflicting figures for the 1838 indemnity settlement; whether those figures refer to the same accounting quantity remains unverified.
+\item
+  \textbf{Methodological:} Scholars dispute standards of valid evidence and interpretive epistemology. An example is the dispute over whether strict textual positivism applied to colonial administrative archives systematically reproduces colonial perspectives while delegitimizing oral traditions and sacred ritual practices \autocite{trouillot1995silencing,geggus2002haitian}.
+\end{enumerate}
+
+The layer rests on four design choices. First, the schema stores \texttt{confidence}, its rating of evidential support, separately from \texttt{contestation\_type}, so a claim can carry high support while contested among specialists, or low support while uncontested in the literature. If contestation were stored as low confidence, a well-evidenced claim that specialists dispute would look like bad data. When I cross-tabulated the two fields in the corpus as built (175 claims: 57 uncontested and 118 contested), however, they correlated empirically: 88\% (50 of 57) of uncontested claims carry \texttt{high} confidence against 23\% (12 of 52) of hand-curated contested claims. Across all 118 contested claims (including the 66 machine-extracted claims, all assigned a constant \texttt{medium}), that share falls to 10\% (12 of 118). Interpretive disputes are rated \texttt{medium} more often than any other class. The correlation probably comes from curation: my own ratings, plus the constant \texttt{medium} the extraction pass assigned. The schema lets the two fields vary independently, but this corpus does not yet show that they do. A blind re-rating of the contested claims, scored for support without sight of their contestation status, would test this (\S\ref{sec:discussion}).
+
+Second, following \textcite{trouillot1995silencing}, the schema reserves \texttt{archival\_silence} as an explicit \texttt{source\_type}. In the evaluated corpus, this type is unpopulated: no positive assertion in the claims layer takes a silence as its evidenced object. The audit therefore excludes the two contested queries in the \texttt{archival\_silence} topical category from the denominator of CCR\_B, its apparatus-preservation measure (\S\ref{sec:measures}). Demanding a \texttt{contested\_by} citation where colonial archives erased testimony would push annotators to invent disputes.
+
+Third, curated assertions take precedence over automated extractions. By design, hand-verified records receive higher \texttt{claim\_version} numbers when a claim is re-extracted, so that curated claims supersede machine outputs in graph upserts. Every record in the v1 snapshot carries \texttt{claim\_version} 1, so the rule has not yet been exercised.
+
+Fourth, the schema reserves \texttt{source\_type="derived"} for contestations a language model proposes from discursive cues, so that unverified candidate leads do not count as apparatus in the coverage audit (\S\ref{sec:measures}) until a curator confirms them. Checking the stored claims against this rule, I found the safeguard had not operated as designed. Sixty-six machine-extracted contestations, added in an earlier pass to close a coverage gap, were written to the claims layer as \texttt{source\_type="secondary"} (the type given to curated secondary scholarship) instead of \texttt{derived}; no claim in the corpus is in fact stored as \texttt{derived}. These 66 claims make up 56\% of all contested claims; because their \texttt{source\_type} is not \texttt{derived}, they count as apparatus, and where a query returns no other qualifying claim its coverage rests on them (\S\ref{sec:measures}). The fault is in the pipeline, which did not enforce the schema's distinction. A future build should assign \texttt{source\_type="derived"} at ingestion, before claims enter the claims layer that other measures read.
+
+\begin{figure}[t]
+\centering
+\begin{verbatim}
+{
+  "claim_id": "bois-caiman-ritual-catalyst",
+  "subject": "bois-caiman-ceremony",
+  "predicate": "contributed_directly_to",
+  "object": "the August 1791 uprising",
+  "source_ids": ["fick1990making"],
+  "source_type": "secondary",
+  "confidence": "medium",
+  "claim_version": 1,
+  "contestation_type": "interpretive",
+  "contested_by": ["geggus2002haitian"],
+  "contestation_note":
+    "Geggus 2002 judges the ceremony's weight
+     overstated beside the Morne-Rouge meeting
+     of plantation commandeurs that preceded it."
+}
+\end{verbatim}
+\caption{An illustrative claim record, using the stored schema's field names and value types, after \textcite[94]{fick1990making} and \textcite[91--92]{geggus2002haitian}.}
+\label{fig:record}
+\end{figure}
+
+\section{The Operationalizability Test}\label{sec:apply}
+
+To test whether the typed-contestation schema can be applied by someone other than its author, I evaluate it against a knowledge graph and retrieval pipeline built for Black Atlantic history, centered on the Haitian Revolution. The underlying corpus spans colonial administrative records from Gallica and the Digital Library of the Caribbean, Caribbean newspaper runs, structured demographic datasets including SlaveVoyages and the CNRS 1825 indemnity registers, and secondary scholarship in French, English, Haitian Kreyòl, and Spanish. Documents are chunked into 512--1024-token passages, split at paragraph boundaries where possible with a 128-token overlap, so that qualifying clauses tend to stay attached to the claims they modify. Passages are embedded with BGE-M3 \autocite{chen2024m3}, chosen for its claimed cross-lingual alignment. Zero-shot named entity recognition via GLiNER \autocite{zaratiana2024gliner} and a relationship-extraction pipeline generate candidate entities and assertions. At the time of evaluation, the active graph contained 3,228,539 entities and 708,366 relationships.
+
+Query execution is designed to run three retrievers in parallel: dense vector search, lexical full-text search scored by query-token overlap, and graph traversal. In the evaluated configuration, graph traversal returned zero candidates for every query in both arms. Reported results therefore reflect dense and lexical retrieval fused by Reciprocal Rank Fusion \autocite{cormack2009reciprocal} with $k = 20$, weighted by a multiplier that encodes publication tier and archival provenance and penalizes short, mixed-language, and OCR-damaged passages. A cross-encoder reranker optionally scores the fused candidate list. Claims are retrieved along a parallel path, matching entity slugs found in top passages with a query-text fallback, and are returned alongside their stored \texttt{contestation\_type} and \texttt{contested\_by} apparatus.
+
+\subsection{The Evaluation Benchmark}
+
+The golden set comprises 235 queries: 90 factual queries, 53 historiographically contested queries, 32 cross-lingual queries (including English queries targeting French sources), and 60 queries of five further types (quote retrieval, negative, conceptual, disambiguation, and synthesis; Table~\ref{tab:counts}).
+
+A fully annotated contested query includes the natural-language question, expected source identifiers, expected historiographical perspectives, and a descriptive ground-truth summary of the disagreement. Recall at $k$ and reciprocal rank are scored at the source level against these identifiers, matching either a passage's book slug or its parent collection. Each query also carries a topical category, assigned independently of its query type. Three contested queries, all in the cross-lingual topical category, lack ground-truth summaries and expected-perspective lists. They remain in the retrieval evaluation and in CCR\_A, the audit's source-authority coverage measure (\S\ref{sec:measures}; $n = 53$), but are excluded from the agreement study, leaving 50 fully annotated contested queries. Of the 53 contested queries, 64.2\% (34 queries) represent interpretive disagreement, 20.8\% (11 queries) evidential disagreement, 7.5\% (4 queries) methodological disagreement, and 7.5\% (4 queries) factual disagreement. Only 1 of those 4 factual-disagreement queries falls within the 50-item annotated subset (Table~\ref{tab:agreement}); the other 3 are the unannotated queries above and carry type labels that were never reviewed. For that sole annotated factual-disagreement item, q165, agreement does not validate the unverified indemnity dispute.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrp{7cm}}
+\toprule
+Set & $n$ & Definition \\
+\midrule
+All queries & 235 & Full evaluation golden set \\
+\quad factual & 90 & Single determinate answer \\
+\quad contested & 53 & Authoritative answer requires surfacing dispute \\
+\quad cross-lingual & 32 & Includes English-to-French retrieval \\
+\quad quote retrieval & 20 & Verbatim historical quotation matching \\
+\quad negative & 15 & Queries testing unevidenced or refuted assertions \\
+\quad conceptual & 15 & Thematic or ideological historical inquiries \\
+\quad disambiguation & 8 & Entities sharing historical names or titles \\
+\quad synthesis & 2 & Complex multi-source narrative integration \\
+\midrule
+Contested queries by type & & \\
+\quad interpretive & 34 & Competing interpretations of shared evidence \\
+\quad evidential & 11 & Disagreements turning on record adequacy or silence \\
+\quad factual disagreement & 4 & Conflicting factual assertions across sources \\
+\quad methodological & 4 & Competing epistemological or evidential standards \\
+\midrule
+Evaluation denominators & & \\
+\quad CCR\_A denominator & 53 & All contested queries \\
+\quad CCR\_B denominator & 51 & Excludes 2 queries in the archival-silence topical category \\
+\quad Agreement study ($n$) & 50 & Excludes 3 cross-lingual contested queries lacking summaries \\
+\quad Graded CCR denominator & 48 & Excludes both silence and unannotated queries \\
+\bottomrule
+\end{tabular}
+\caption{Query set distribution by query type and audit denominators across evaluation stages.}
+\label{tab:counts}
+\end{table}
+
+\subsection{Operationalizability and Agreement Protocol}
+
+To test whether the four contestation categories can be reliably distinguished, I designed a blind annotation protocol. Annotators receive the query text and narrative ground-truth description, with the author's reference label and category metadata withheld.
+
+The most common boundary challenge arises between interpretive and evidential categories. Annotators resolve this through a priority rule: when scholars debate what a surviving document means, the query is classified as interpretive; when the debate turns on whether surviving documents are structurally adequate or whether archival absences distort historical understanding, it is classified as evidential. Following \textcite{aroyo2015truth} and \textcite{plank2022problem}, I read annotator disagreement on interpretive tasks as a sign that an item is ambiguous. I set the threshold at Cohen's $\kappa \geq 0.6$ \autocite{cohen1960coefficient}, the boundary between the conventional bands for moderate and substantial agreement \autocite{landis1977measurement}. Above it, I take the decision rules to be usable by an independent rater.
+
+To benchmark rubric clarity, I first deployed a panel of four large language models from three developers: Fable and Opus 4.8 (Anthropic), DeepSeek, and Codex (OpenAI). Exact model versions were not logged. Six of the initial 50 items inadvertently contained contestation-type terms within their descriptive summaries. Because annotators could pattern-match those terms instead of applying the decision rules, I report agreement on the 44 cue-free items. On these items, the model panel achieved Fleiss' $\kappa = 0.742$ \autocite{fleiss1971measuring} with 38 of 44 unanimous assignments (and $\kappa = 0.805$ on the full 50 items). On the cue-free items, pairwise agreement is highest between the two Anthropic models (Cohen's $\kappa = 0.85$), against $0.80$ for DeepSeek and Codex, so these scores cannot rule out shared training data as a source of agreement.
+
+Reviewing panel classifications revealed an error in my initial dataset: an automated ingestion rule had mapped nine queries to \texttt{factual\_disagreement} from each query's topical category alone. Re-evaluating these against the decision rules showed that eight of the nine were mislabeled: five were interpretive disputes and three evidential. Against the corrected reference, the majority label of three panel models (Opus 4.8, DeepSeek, and Codex) reached Cohen's $\kappa = 0.602$ across all 50 items and $\kappa = 0.546$ on the 44 cue-free items, the latter below the 0.6 gate (Table~\ref{tab:agreement}). I set the fourth model, Fable, aside after the fact. The four-model vote splits two against two on two items, and its $\kappa$ then depends on how the ties are broken: $0.566$ or $0.639$ on all 50 items, $0.502$ or $0.593$ on the 44. The three-model majority has no ties on these items, though the subset was not fixed in advance.
+
+I then conducted an independent human annotation study with a clinical practitioner experienced in differential diagnostic classification but with no background in Caribbean historiography. I chose this profile to test whether the rubric could be applied outside the field. An early usability pilot uncovered two structural defects: presenting all fifty items on a single webpage caused rater fatigue, and an on-screen glossary leaked lexical cues. I discarded that pilot and redesigned the instrument as a single-item interface with persistent rubric definitions, fixed random presentation, and scrubbed terminology.
+
+On the corrected instrument, this annotator saw all 50 items with contestation-type cues scrubbed (the model panel had seen the original summaries). The annotator achieved Cohen's $\kappa = 0.696$ across all 50 items (43 of 50 matching, 95\% CI $[0.490, 0.878]$ via 10,000 bootstrap resamples). On the 44-item cue-free subset shared with the model panel, the same annotator reached $\kappa = 0.611$ (38 of 44 matching, 95\% CI $[0.324, 0.847]$; the point estimate clears the 0.6 gate). Agreement varied across the three multi-item classes: 33 of 34 interpretive items, 8 of 11 evidential items, and 1 of 4 methodological queries matched. With one rater and four methodological items, I draw no conclusion from this split; \S\ref{sec:discussion} returns to it.
+
+The panel result compares models with each other and with my labels; the human result compares one outside rater with my labels. A multi-annotator study with historians has not been run. Before the human study, I had already revised the reference, correcting the eight mislabeled queries noted above after the panel's disagreement exposed the error. The human comparison therefore uses a reference informed by model disagreement; it was not fixed in advance. CCR\_B checks only that a typed and attributed claim is present, so disagreement over which type is assigned does not change the binary score. Its interpretation is nevertheless limited by the unverified machine-extracted claims (\S\ref{sec:measures}).
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llrrrl}
+\toprule
+Comparison & Metric & $n$ & Agreed & $\kappa$ & 95\% CI \\
+\midrule
+Model panel (4 raters) & Fleiss & 50 & 43 & 0.805 & \\
+Model panel (4 raters) & Fleiss & 44 & 38 & 0.742 & \\
+Reference vs.\ 3-model majority & Cohen & 50 & 41 & 0.602 & \\
+Reference vs.\ 3-model majority & Cohen & 44 & 37 & 0.546 & \\
+Reference vs.\ human annotator & Cohen & 50 & 43 & 0.696 & [0.490, 0.878] \\
+Reference vs.\ human annotator & Cohen & 44 & 38 & 0.611 & [0.324, 0.847] \\
+\midrule
+\multicolumn{6}{l}{Human agreement by reference class ($n = 50$)} \\
+\quad Interpretive & & 34 & 33 & & \\
+\quad Evidential & & 11 & 8 & & \\
+\quad Methodological & & 4 & 1 & & \\
+\quad Factual disagreement & & 1 & 1 & & \\
+\bottomrule
+\end{tabular}
+\caption{Inter-annotator agreement across model panel and independent human passes.}
+\label{tab:agreement}
+\end{table}
+
+\subsection{Entity Linking and Archival Calibration}
+
+Entity linking is hard for historical names \autocite{ehrmann2020hipe,ehrmann2022hipe}, and most person entities in this graph could not be linked to Wikidata. In a random sample of 200 person entities from the active graph (22 proved OCR noise), querying Wikidata for the remaining 178 returned a NIL rate of 86.5\% (154 of 178), replicated at 86.4\% on a second sample (171 of 198); manual inspection of 30 NIL entities found one false NIL. My impression from that inspection, not a recorded count, is that most unlinked names belong to mid-level officers, local administrators, and enslaved laborers absent from international gazetteers. Across 167 individual-name queries tested (11 composite or fragmentary strings from the 178 were not queried), Enslaved.org's Wikibase \autocite{shimizu2023wikibase} returned no surface-name matches, which most likely reflects disjoint source collections. For the enslaved people among these unlinked records, I follow \textcite{hartman2008venus} in reading the NIL rate as an artifact of archival violence rather than a defect to engineer away; the minor colonial officials missing from modern gazetteers are a different matter.
+
+\section{The Three Audit Measures}\label{sec:measures}
+
+To check whether retrieval preserves apparatus, I evaluate the top ten passages ($k = 10$) returned for each contested query. A ranking can order its results well and still omit a second kind of source, or omit who disputes a claim and how. I therefore measure coverage, and I report the measures separately because a combined score would not show which one fell (Table~\ref{tab:measures}).
+
+\subsection{Defining the Three Measures}
+
+The first measure, \textbf{CCR\_A (provenance coverage)}, audits whether top-10 results draw on more than one source-authority class. For each contested query, the evaluation harness extracts source-authority labels from retrieved passages. Five of the registry's nine source-authority classes appear in the evaluated top-10 pools (\texttt{haitian\_govt}, \texttt{colonial\_admin}, \texttt{scholarly\_analysis}, \texttt{haitian\_intellectual}, and \texttt{foreign\_observer}); the other four are \texttt{colonial\_planter}, \texttt{enslaved\_mediated}, \texttt{oral\_tradition}, and \texttt{curated\_synthesis}. A query is covered under CCR\_A if the top-10 passages span at least two distinct labels:
+
+\[\text{CCR\_A} = \frac{\text{contested queries with} \geq 2 \text{ distinct source-authority labels in top-}10}{53}\]
+
+CCR\_A inspects passage-level provenance metadata only, and its denominator covers all 53 contested queries. Two historians on opposite sides of the same dispute can both carry \texttt{scholarly\_analysis}, so a query can register as covered once a second source-authority class appears while the top-10 returns only one side of the scholarly argument. CCR\_A therefore measures source-class diversity rather than scholar-level perspective diversity. I use CCR\_A as the primary measure because it directly tests whether distinct source classes reach the top ranks. It can count only sources the registry labels.
+
+The second measure, \textbf{CCR\_B (apparatus preservation)}, tests whether retrieved claims retain their scholarly apparatus. A claim is apparatus-covered if its \texttt{contestation\_type} is non-null, it has at least one entry in \texttt{contested\_by}, and its \texttt{source\_type} is not \texttt{derived}. A query is covered under CCR\_B if at least one apparatus-covered claim appears in its result set:
+
+\[\text{CCR\_B} = \frac{\text{contested queries with} \geq 1 \text{ apparatus-covered claim}}{51}\]
+
+CCR\_B excludes the two queries in the \texttt{archival\_silence} topical category (denominator 51), because \texttt{source\_type="archival\_silence"} is unpopulated in the claims layer and requiring a \texttt{contested\_by} attribution where colonial records are silent would penalize faithful silence. On the evaluated baseline, binary CCR\_B reached 1.0 (51 of 51). A score of 1.0 shows only that every eligible contested query has at least one typed claim the pipeline can find. It does not show that retrieval found the full range of disputed positions. Of the 118 contested claims, 66 (56\%) are the machine-extracted claims described in \S\ref{sec:layer}, originally generated from synthesis notes to close a 33-of-51 query coverage gap in CCR\_B. Where one of these is the only apparatus-covered claim behind a query's result, coverage rests on an unverified machine attribution. I have not counted these dependencies; the saved outputs omit per-query claim identities needed to identify queries covered solely by machine-extracted claims.
+
+The third measure, \textbf{Graded CCR}, is the per-query fraction of annotated contesting positions matched in retrieved results with apparatus. The positions come from each query's \texttt{expected\_perspectives} list. Graded CCR is evaluated across the 48 contested queries that remain after excluding the two \texttt{archival\_silence} queries and the three unannotated cross-lingual queries:
+
+\[\text{Graded CCR} = \frac{1}{|Q_{48}|} \sum_{q \in Q_{48}} \frac{|\text{retrieved positions with apparatus}|}{|\text{expected positions}|}\]
+
+On the baseline run, Graded CCR scored 0.413 (95\% CI $[0.354, 0.474]$; 10,000 bootstrap resamples) across 227 expected positions on the 48 queries. Those positions divide into 138 coarse source-authority labels (counted as retrieved when the label appears in the top-10 passages and CCR\_B is met) and 89 scholar-position labels (39\%, matched against retrieved \texttt{contested\_by} entries). This fine matching accepts exact matches, prefixes, or a shared first hyphen-separated token; it tests scholar attribution rather than position recovery. When restricted to the 138 coarse provenance categories, coverage rises to 0.471 ($[0.389, 0.552]$).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lp{3.0cm}p{2.6cm}rp{3.5cm}}
+\toprule
+Measure & Reads & Covered when & Denom. & Boundary / Depends on \\
+\midrule
+CCR\_A & Passage authority labels in top-10 & $\geq 2$ distinct authority labels & 53 & Ignores claim apparatus; bounded by registry completeness \\
+CCR\_B & Typed claims joined to top results & $\geq 1$ claim with type and attribution & 51 & Binary presence floor; entity-slug + query-text match \\
+Graded CCR & Annotated expected positions & Proportion of positions surfaced & 48 & Ignores unannotated positions; bounded by position granularity \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of the three audit measures across inputs, coverage conditions, denominators, and dependencies.}
+\label{tab:measures}
+\end{table}
+
+\subsection{Relation to Diversity Information Retrieval}
+
+CCR differs from subtopic recall, $\alpha$-nDCG, and intent-aware retrieval. Those frameworks reward documents covering distinct topical facets. In historical search, topical diversity can occur without apparatus preservation: a search for colonial sugar production might return documents from four distinct archives discussing shipping tonnages without touching any historiographical dispute. CCR\_A borrows the idea of coverage from subtopic recall but applies a binary criterion to source-authority classes: a query is covered when its top ten results contain at least two registered classes. CCR\_B and Graded CCR additionally require retrieved claims to carry typed contestation metadata.
+
+\subsection{The Held-Out Split}
+
+To assess whether authoring bias explained CCR\_B's baseline saturation, I evaluated a blind held-out split of 14 contested queries authored after the claims layer was frozen. The split was run on an earlier graph state than the baseline reported in \S\ref{sec:audit}, so the two are not directly comparable. On this split, binary CCR\_B scored 0.857 (12 of 14 queries covered). The drop from 1.0 suggests CCR\_B still discriminates on queries authored independently of the knowledge base, though with only 14 queries and a different graph state the result remains tentative. I do not report a Graded CCR figure for this split: an earlier value could not be reproduced from the saved run files, and a later rerun on a different graph state gave a different number, so neither is reportable as a stable result.
+
+\section{The Reranking Audit}\label{sec:audit}
+
+To evaluate how registered source-authority coverage responds to reranking, I compared two retrieval configurations in a paired test, run in August 2026, on the same knowledge-graph snapshot and 235-query golden set. In the reported \texttt{expand} graph mode (where the graph supplies query-expansion terms), the baseline configuration fuses dense vector search and lexical full-text retrieval. The experimental configuration adds a cross-encoder reranker (\texttt{bge-reranker-v2-m3}) to re-score the top 25 fused candidates. Its final score weights the normalized cross-encoder score at $\alpha = 0.7$ and the normalized fusion score at $0.3$.
+
+\subsection{Recall and Source-Class Coverage Diverge}
+
+Across the full 235-query benchmark, the cross-encoder changes the metrics slightly, and every bootstrap interval crosses zero (Table~\ref{tab:results}). Overall recall moves from $0.292$ to $0.316$ at rank 5 ($\Delta = +0.024$, 95\% bootstrap CI $[-0.015, +0.064]$) and from $0.439$ to $0.458$ at rank 10 ($\Delta = +0.019$, $[-0.015, +0.054]$).
+
+On the 53 contested queries in \texttt{expand} mode, recall and mean reciprocal rank rose while CCR\_A fell. The reranker raises contested recall at rank 5 (R@5) from $0.148$ to $0.209$ ($+0.061$, $[+0.005, +0.124]$) and mean reciprocal rank (MRR) from $0.181$ to $0.293$ ($+0.113$, $[+0.053, +0.180]$). In the other two graph modes tested, \texttt{off} and \texttt{direct}, the R@5 and R@10 intervals cross zero, while MRR excludes zero in all three modes. Over those same rankings, CCR\_A falls from 0.849 to 0.472 (45 of 53 queries covered, down to 25). The paired difference is $-0.377$ (95\% bootstrap CI $[-0.509, -0.245]$), and the interval excludes zero in all three graph modes. Graded CCR moves from $0.413$ ($[0.354, 0.474]$) to $0.323$ ($[0.264, 0.383]$), with its coarse provenance component falling from $0.471$ to $0.333$. Those two intervals overlap, and because per-query graded values were not saved, I could not compute a paired interval for the difference. In \texttt{expand} mode, 20 queries lost coverage and none gained it. Of those 20, 16 fell to a single registered source-authority label; the remaining 4 (q156, q173, q181, q182) kept no labeled passage at all.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\toprule
+Evaluation Dimension & No reranker & Reranker & $\Delta$ & 95\% Bootstrap Interval \\
+\midrule
+\multicolumn{5}{l}{All queries ($n = 235$)} \\
+\quad R@5 & 0.292 & 0.316 & $+0.024$ & $[-0.015, +0.064]$ \\
+\quad R@10 & 0.439 & 0.458 & $+0.019$ & $[-0.015, +0.054]$ \\
+\quad MRR & 0.324 & 0.331 & $+0.008$ & $[-0.028, +0.042]$ \\
+\midrule
+\multicolumn{5}{l}{Contested queries ($n = 53$)} \\
+\quad R@5 & 0.148 & 0.209 & $+0.061$ & $[+0.005, +0.124]$ \\
+\quad R@10 & 0.247 & 0.311 & $+0.064$ & $[+0.011, +0.118]$ \\
+\quad MRR & 0.181 & 0.293 & $+0.113$ & $[+0.053, +0.180]$ \\
+\quad CCR\_A (provenance coverage) & 45/53 & 25/53 & $-0.377$ & $[-0.509, -0.245]$ \\
+\quad Labeled top-10 slots & 223/530 & 129/530 & & \\
+\quad CCR\_B (apparatus preservation) & 51/51 & 51/51 & $0$ & \\
+\quad Graded CCR ($n = 48$) & 0.413 & 0.323 & $-0.090$ & \\
+\midrule
+\multicolumn{5}{l}{CCR\_A under alternative unlabeled slot codings ($n = 53$)} \\
+\quad Omitted (primary evaluation) & 45/53 & 25/53 & $-0.377$ & $[-0.509, -0.245]$ \\
+\quad Pooled as a single category & 52/53 & 41/53 & $-0.208$ & $[-0.321, -0.113]$ \\
+\quad Each treated as distinct & 53/53 & 53/53 & $0$ & \\
+\bottomrule
+\end{tabular}
+\caption{Retrieval performance and apparatus audit across paired configurations in \texttt{expand} mode (bge-reranker-v2-m3, 20,000 bootstrap resamples, seed 1804). Differences are computed from unrounded values.}
+\label{tab:results}
+\end{table}
+
+Query q182 asks whether petit marronage, enslaved people's temporary absences from plantations, served as a channel for revolutionary communication or whether that connection is largely inferred. The registered dispute sets Fick's organizational reading against Geggus's evidentiary caution. Query q182 is one of six whose ground-truth summaries once leaked type cues into the annotation study (\S\ref{sec:apply}); retrieval never reads those summaries. For this query, recall at 10 rose from 0.50 to 0.75 (three of the four expected sources, now including Diouf's study of maroons in the United States \autocite{diouf2014slaverys} alongside Fick and Geggus), and reciprocal rank doubled. On q182's rankings, CCR\_A dropped from covered (two source-authority labels, \texttt{scholarly\_analysis} and \texttt{colonial\_admin}, in the top ten) to zero passages carrying an audit-readable label.
+
+I cannot separate the cause of this drop from a fault in how retrieved passages were joined to the authority registry. The source-authority label lookup was keyed by category rather than by indexed source, leaving 86 of the 126 configured sources without a label. Those 86 include Fick, Geggus, and Dubois, three historians whose accounts of Bois Caïman open this paper (\S\ref{sec:intro}). On q182, the promoted passages came from monographs outside the labeled set, and they displaced the directly keyed passages that had carried the baseline's two labels. A passage from an unlabeled source is invisible to CCR\_A regardless of what the reranker did to it (\S\ref{sec:measures}). Cross-encoders tend to reward dense lexical and semantic overlap with the query, so promoting passages that share the query's dominant vocabulary over passages that contest the claim is a plausible mechanism for the drop. The August run cannot isolate that effect from the registry fault, so the mechanism is untested. Someone reading only the standard retrieval metrics in Table~\ref{tab:results} would see a modest recall gain and miss that provenance coverage, as this audit measures it, had fallen by nearly half.
+
+\subsection{Registry Dependency and Confound Analysis}
+
+CCR\_A can count only passages that resolve to a label in the authority registry. When a retrieved passage receives no label (whether from the category-key lookup fault above or from a source without a registry entry), it cannot contribute to the provenance count. In the reported evaluation run, the number of labeled passages in the top-10 ranks fell from 223/530 to 129/530 under reranking.
+
+To test how sensitive the observed drop is to unlabeled passages, Table~\ref{tab:results} evaluates three codings of unlabeled slots. If unlabeled passages are pooled into a single residual category, CCR\_A still registers a drop of $-0.208$ ($[-0.321, -0.113]$), an interval that excludes zero. Of the three codings, only the assumption that every unlabeled passage comes from a distinct source-authority class brings the change to zero.
+
+A September 2026 rerun on a larger graph (719,831 relationships) tested whether this dependency holds on a different corpus state. Labeled top-10 slots rose to 364/513 without reranking and 372/521 with it (fewer than 530 total slots because some queries returned fewer than 10 passages after restricted books were excluded), and CCR\_A showed no detectable drop under reranking ($0.943 \rightarrow 0.962$, $\Delta = +0.019$, $[0.000, +0.057]$). Recall showed no detectable change on the full 235-query set or on the 53 contested queries in any of the three graph modes tested: every interval crossed zero (contested R@5 $0.063 \rightarrow 0.057$ in \texttt{expand} mode, against $0.148$ in August). CCR\_B held at 40/51 in both arms. September ran on a different graph state and does not correct August; the comparison is weaker than it looks. Between the two runs, 72 in-copyright books, including works by Fick, Trouillot, Geggus, and Dubois, were classed as restricted and filtered from the retrieval pool. In September, 41 of the 43 sources expected but missing from contested-query results appear nowhere else in the 235-query set either. Outside the pool, those books could not be promoted or demoted, so September's stability suggests that reranking did not disturb registered coverage among the remaining sources; it cannot show that the August effect was an artifact of the registry. Resolving this requires rerunning both arms with the source-label lookup corrected and restricted sources kept in the pool (bounding the served text after reranking without changing what the evaluator reads). That rerun has not been done.
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Auditing Versus Optimizing}
+
+The Contestation Coverage Rate is meant to detect when an optimization or indexing change removes apparatus already present in the corpus. It should not be used as a ranking objective. As \S\ref{sec:measures} explains, binary CCR\_B reaching 1.0 establishes only that the claim-lookup path (entity-slug match plus query-text fallback) attaches at least one typed claim to every eligible query. CCR\_A separately audits source-class coverage in the ranked passages.
+
+Recall measures the proportion of expected sources retrieved, and reciprocal rank is the reciprocal of the rank of the first relevant result. Neither checks whether the returned passages preserve the documented disagreement. For a contested question, a useful answer lays out the competing positions and the evidence behind each. The CCR measures check two things relevance scoring does not: whether the top passages include more than one registered source class, and whether the claims retrieved with them carry a dispute type and an attribution.
+
+\subsection{Where Annotators Disagreed}
+
+In the annotation study, 4 of 6 disagreements among model raters fell on the boundary between interpretive and evidential categories. For the human annotator, 5 of 7 disagreements involved boundaries with methodological contestation, with interpretive items matching on 33 of 34 cases and evidential items on 8 of 11. With a single human rater and seven disagreements, this pattern cannot be told apart from annotator error or rubric noise. I read it as consistent with a feature of colonial historiography: in Black Atlantic archives, what surviving records mean is hard to separate from what the archive permitted to be known.
+
+Bois Caïman is the clearest case. The dispute is evidential, methodological, and interpretive, and a single label has to drop two of the three. A later version of the schema could allow a secondary type for such cases.
+
+\subsection{Corpus Reach}
+
+The schema and audit were built from one historiography. I defined the four dispute types from disputes among historians of the Haitian Revolution, and the benchmark's contested queries are questions those historians argue over. The corpus limits what the audit can find. It indexes mainly published institutional historiography, administrative records, and demographic datasets. It omits vernacular Haitian Kreyòl scholarship, oral traditions, and the wider range of subaltern and print counter-narratives analyzed by \textcite{casimir2020haitians} and \textcite{daut2015tropics}, and no retrieval system can return what the archive never recorded \autocite{hartman2008venus}.
+
+Applying the four types and the agreement protocol to another contested field, such as labor history or the history of medicine, would test whether they transfer. A second, narrower step stays inside this corpus. A blind re-rating of its contested claims, scored for support without reference to contestation status, would test whether the correlation reported in \S\ref{sec:layer} reflects curation habit or how the claims were sourced.
+
+\section{Conclusion}\label{sec:conclusion}
+
+Recall does not show whether retrieval preserves the apparatus a reader needs to understand a historical dispute. This paper added two fields to the factoid prosopography model, recording the mode of a documented dispute and the scholars, sources, or traditions contesting the claim. Its audit, the Contestation Coverage Rate (CCR), measures source-class coverage separately from the presence of those dispute annotations in retrieved claims. Against my corrected reference, a single outside rater reached $\kappa = 0.696$; the majority vote of three language models, a subset chosen after the fact, reached $\kappa = 0.602$, and $0.546$ on the 44 cue-free items.
+
+On the 53 contested queries in the graph-expansion configuration, a cross-encoder reranker improved recall and mean reciprocal rank (MRR), and CCR\_A fell from 0.849 to 0.472. A registry fault left 86 of 126 sources unable to receive a label, so the audit cannot determine whether the decline reflects reduced source-class diversity or the promotion of passages whose sources could not be labeled. A September rerun on a different corpus state, with 72 restricted books filtered from the retrieval pool, showed no drop (0.943 to 0.962) and does not settle the question. Resolving it requires a paired rerun with the source-label lookup corrected and restricted sources kept in the pool.
+
+\textbf{Data Availability.} The schema, query taxonomy, decision rules, and evaluation formulas are documented here. Release of the claims layer, the 235-query benchmark and 14-query held-out split, the source-authority registry, the agreement-study labels, the August and September evaluation run outputs, and the evaluation harness is planned at \url{https://github.com/Ricoledan/contested-knowledge-retrieval}. The repository is not yet publicly accessible.
+
+\textbf{Acknowledgements.} I thank Zach Muhlbauer (Advising Fellow, Digital Humanities and Data Visualization) and Zach Lloyd, both of the CUNY Graduate Center, for feedback on earlier drafts of this paper, and the independent human annotator who completed the agreement study reported in \S\ref{sec:apply}, who asked not to be named here.
+
+\printbibliography
+
+\end{document}

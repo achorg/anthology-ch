@@ -1,0 +1,479 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\PassOptionsToPackage{bidi=default}{babel}
+
+\documentclass[final]{anthology-ch} % for the final version
+% \documentclass[final]{anthology-ch}         % for the submission
+
+
+\babelprovide[import]{arabic}
+\babelfont[arabic]{rm}[
+  Script=Arabic,
+  Path=fonts/Amiri/,
+  Extension=.ttf,
+  UprightFont=*-Regular,
+  BoldFont=*-Bold,
+  ItalicFont=*-Italic,
+  BoldItalicFont=*-BoldItalic
+]{Amiri}
+
+
+\newcommand{\arabictext}[1]{%
+  \foreignlanguage{arabic}{#1}%
+}
+
+\newcommand{\arabiccell}[1]{%
+  \begin{minipage}[t]{\linewidth}
+    \begin{otherlanguage*}{arabic}
+      \raggedleft
+      #1
+    \end{otherlanguage*}
+  \end{minipage}%
+}
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{multirow}
+\usepackage{array}
+% TITLE OF THE SUBMISSION
+\title{Automatic Annotation of Translation Phenomena in Arabic Shakespeare}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Tariq Yousef}[
+  orcid=0000-0001-6136-3970
+]
+
+\author[2]{Eid Mohamed}[
+  orcid=0000-0002-5781-5564
+]
+
+\author[2]{Fatima Al-Abdulla}[
+  orcid=
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Department of Mathematics and Computer Science, University of Southern Denmark, Odense, Denmark}
+\affiliation{2}{Department of English Literature and Linguistics, Qatar University, Doha, Qatar}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{literary translation, arabic Shakespeare, comparative literary analysis, parallel corpora, interpretive variation}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1098}
+\pageend{1108}
+\paperorder{52}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/16dgQ0g8drkB}
+\customhead{}  
+
+\DeclareLanguageMapping{arabic}{english}
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The computational study of literary translation increasingly relies on structured annotations that capture how translators reformulate source texts across linguistic, stylistic, and interpretive dimensions. However, producing such annotations manually requires substantial expert knowledge and annotation effort. This paper investigates whether expert-defined translation phenomena can be identified automatically in aligned literary texts. Using manually annotated English–Arabic passage pairs from eight Arabic translations of Shakespeare's \textit{Hamlet}, we formulate the task as cross-lingual multi-label classification and compare supervised transformer encoders with prompt-based large language models. The results show that reproducing fine-grained expert annotations remains challenging, with supervised models substantially outperforming zero-shot prompting. Additional task-relevant information can improve performance, but its effect varies considerably across models and annotation categories. Bilingual source–translation input benefits some supervised models, while in-context demonstrations with rationales substantially improve selected LLMs. Category-level analysis further reveals complementary behavior across models, and combining two supervised encoders yields additional performance gains. These findings highlight the difficulty of automatically producing interpretive annotations and the potential of bilingual context, in-context supervision, and complementary modeling strategies for supporting the computational analysis of literary translation.
+\end{abstract}
+
+
+\section{Introduction} 
+Computational Humanities frequently represents interpretive phenomena as structured categories to enable the computational investigation of literary and cultural materials at scale \cite{gerstorfer2023working}. Manually annotated corpora provide a bridge between qualitative scholarly interpretation and computational analysis, allowing such categories to inform corpus exploration, quantitative analysis, and supervised modeling. Their construction, however, remains resource-intensive, particularly when annotation requires domain knowledge and contextual interpretation \cite{reiter2019shared}.
+
+Literary translation provides a demanding setting for such annotation because translation involves choices extending beyond lexical correspondence to stylistic, contextual, and interpretive dimensions \cite{house2014translation, baker2026other}. 
+Computational analysis therefore requires more than identifying properties of the translated text. Many relevant categories emerge from the relationship between source and translation and can only be assessed comparatively, as demonstrated by corpus-based approaches that annotate translation shifts between aligned source and target texts \cite{cyrus-2006-building}. This comparative perspective is important for literary texts where translation involves discourse-level context and stylistic consistency that extend beyond sentence-level equivalence \cite{thai2022exploring}.
+
+This study examines whether expert-defined translation phenomena can be identified automatically in aligned English–Arabic literary texts. We formulate the problem as a cross-lingual multi-label classification task and evaluate supervised transformer encoders alongside prompt-based LLMs. The experimental design examines overall annotation performance, differences between modeling paradigms, and the effects of bilingual input and few-shot demonstrations.
+\noindent Specifically, we address the following research questions:
+
+\noindent \textbf{RQ1.} To what extent can language models reproduce manually assigned labels in aligned bilingual literary texts?
+
+\noindent \textbf{RQ2.} How do supervised Arabic-specific and multilingual transformers compare with prompt-based LLMs?
+
+\noindent \textbf{RQ3.} How does annotation performance change when models are provided with additional context, either through bilingual input or few-shot demonstrations?
+
+We evaluate these questions using manually annotated English–Arabic passage pairs drawn from eight Arabic translations of Shakespeare's \textit{Hamlet} in the \textsc{Arabizing Shakespeare} corpus \cite{alabdullah2026context}. 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Related Work}
+Computational approaches to translation analysis have long used parallel corpora to represent differences between source and target texts. For example, \textcite{cyrus-2006-building} introduced an aligned English–German corpus in which translation shifts are explicitly annotated, demonstrating how source–target correspondences can be represented systematically for computational analysis. More broadly, corpus-based translation studies have used aligned texts to investigate linguistic features and stylistic variation in translated texts \cite{huang2014style, laviosa2021corpus, palladino2022using}. These studies establish the value of structured source–target comparison, but generally focus on linguistic translation shifts rather than the broader interpretive categories considered in the present work.
+
+Recent computational research has increasingly addressed the specific challenges of literary translation. \textcite{karpinska-iyyer-2023-large} demonstrate the importance of document-level context for literary machine translation and show that reliable evaluation requires substantial expert effort. More recent LLM-based approaches have sought to evaluate dimensions beyond conventional translation accuracy. LiTransProQA \cite{zhang-etal-2025-litransproqa}, for instance, incorporates professional translator knowledge to assess literary devices, cultural understanding, and authorial voice. Such work demonstrates growing interest in computationally modeling literary aspects of translation, although its primary focus is translation generation or quality evaluation rather than automatic annotation of human translators' interpretive choices.
+
+Arabic translations and adaptations of Shakespeare have attracted considerable scholarly attention, particularly regarding how his works have been reinterpreted across linguistic, cultural, and political contexts \cite{hennessey2022shakespeare}. Studies of Arabic \textit{Hamlet}, in particular, have traced the play's translation, adaptation, and appropriation across different historical periods and Arab contexts \cite{litvin2011hamlet}. The present study complements this scholarship by shifting attention toward systematic comparison across multiple Arabic translations of the same source text and investigating whether expert-defined interpretive differences can be identified automatically.
+
+Automatic annotation has traditionally relied on supervised models trained on manually labeled data \cite{yousef2023enhancing}. More recently, LLMs have been used as text annotators using zero- and few-shot prompting, offering an alternative that does not necessarily require task-specific model training \cite{gilardi2023chatgpt,zhang-etal-2023-llmaaa}. Studies across different annotation tasks have demonstrated the potential of LLM-based annotation \cite{gilardi2023chatgpt}, while broader evaluations have also identified substantial variation across tasks and limitations in reproducing human judgments consistently \cite{ziems-etal-2024-large, calderon-etal-2025-alternative}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Corpus and Annotation Task}
+\paragraph{\textbf{Corpus.}}
+The \textsc{Arabizing Shakespeare} corpus is being developed as part of an ongoing project on the computational study of Arabic Shakespeare translation. Corpus construction is ongoing and will incorporate additional Shakespeare plays and Arabic translations. This paper focuses on eight Arabic translations of \textit{Hamlet}, published between 1965 and 2009. These translations provide multiple independent renderings of the same play across different historical periods. Their alignment to a common English source text enables systematic comparison of how individual passages have been translated and reinterpreted.
+
+The corpus is aligned at the passage level using the dramatic structure of the play, including acts, scenes, speakers, and passage order. This level of alignment preserves complete dramatic utterances and retains the context needed to compare translation choices across versions. The \textit{Hamlet} corpus contains 1,203 English source passages, each aligned with up to eight Arabic renderings; some translations omit individual source passages. Each available English--Arabic passage pair constitutes a separate annotation instance.
+
+\paragraph{\textbf{Annotation Schema.}}
+Each aligned English--Arabic pair is annotated using a multi-label schema designed to capture interpretive differences observed between the source passage and its translation. The schema identifies how the source has been reformulated, adapted, or reinterpreted in translation.
+The annotation framework was developed within the \textsc{Arabizing Shakespeare} project for the comparative analysis of Arabic Shakespeare translations. It comprises twelve categories, three of which do not occur in the current \textit{Hamlet} data. Therefore, this study  considers the nine categories shown in Table \ref{tab:annotation_schema}, covering lexical, stylistic, ideological, rhetorical, religious, political, and interpersonal dimensions.
+
+Because several forms of reformulation may occur simultaneously, the task is inherently multi-label. For example, a translation may preserve a classical register while also modernizing vocabulary or softening ideological expressions.
+
+The annotation schema and guidelines were developed by a domain expert specializing in literary and translation studies. Before annotation began, two annotators received detailed guidelines defining each category, its decision criteria, and representative examples, supported by preparatory meetings on the theoretical framework and annotation procedure. The corpus was divided between the two annotators, who annotated separate subsets. Regular meetings were held throughout the process to discuss difficult cases and maintain a consistent interpretation of the guidelines. The domain expert supervised the annotation by answering questions, reviewing annotated samples, and providing feedback on annotator performance.
+%
+Figure \ref{fig:labels_distribution} shows the distribution of positive instances across the nine categories in the training set. The distribution is strongly imbalanced, with some categories occurring substantially more frequently than others.
+
+%%%%%%%%%%% TABLE LABELS START %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{table}[ht]
+\small
+\centering
+
+\begin{tabular}{lll}
+\hline
+\textbf{Code} & \textbf{Description} & \textbf{Translation Aspect} \\
+\hline
+\textsc{LEXI-MOD}   & Lexical modernization or simplification                & Lexical \\
+\textsc{REG-CLASS}  & Use or preservation of elevated classical register     & Stylistic \\
+\textsc{REG-RHET}   & Rhetorical intensification or stylistic reformulation  & Stylistic \\
+\textsc{AUTH-CONS}  & Authoritative or conservative reformulation            & Stylistic \\
+\textsc{IDEO-SOFT } & Ideological softening or mitigation                    & Ideological \\
+\textsc{IDEO-AMP}   & Ideological amplification                              & Ideological \\
+\textsc{POLI-FRAM}  & Political reframing                                    & Political/Ideological \\
+
+\textsc{REL-ADAP}   & Religious adaptation or reframing                      & Religious/Cultural \\
+\textsc{SUBJ-SHI}   & Shifts in subjectivity or interpersonal positioning    & Interpersonal \\
+
+\hline
+
+\end{tabular}
+\caption{Annotation schema for literary translation phenomena.}
+\label{tab:annotation_schema}
+\end{table}
+
+%%%%%%%%%%% TABLE LABELS END %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.80\linewidth]{images/labels_distribution.png}
+    \caption{Distribution of positive instances for the nine literary translation phenomena in the training set.}
+    \label{fig:labels_distribution}    
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Methodology}
+We formulate the task as cross-lingual multi-label classification. Each instance consists of an English source passage paired with one of its Arabic translations, and the model predicts which of the nine annotation categories apply to the source--translation pair. Since multiple categories may apply simultaneously, predictions are represented as independent binary decisions for each category.
+
+\subsection{Models} 
+We compare three modeling settings: supervised Arabic-specific encoders, supervised multilingual encoders, and prompt-based LLMs.
+%
+For the Arabic-specific setting, we fine-tuned {AraBERT}~\cite{antoun2020arabert} and {CAMeLBERT}~\cite{inoue-etal-2021-interplay}. Both models were evaluated with Arabic-only input and with bilingual input formed by concatenating the English source passage and its Arabic translation. The Arabic-only condition serves as a comparison for assessing whether explicit access to the source passage improves prediction.
+Additionally, we fine-tuned four multilingual encoders: {XLM-RoBERTa}~\cite{XLMR}, {multilingual BERT}~\cite{mBERT}, {multilingual DeBERTa-v3}~\cite{he2021debertav3}, and {RemBERT}~\cite{REMBERT}. These models were evaluated using bilingual input directly representing the source--translation pair.
+
+For prompt-based annotation, we evaluated the following open-weight instruction-tuned models {Gemma3-4B}~\cite{gemmateam2025gemma3technicalreport}, {Aya-Expanse-8B}~\cite{dang2024ayaexpansecombiningresearch}, {Qwen3-4B}, and {Qwen3-14B}~\cite{qwen3technicalreport} under zero-shot prompting. {Qwen3-14B} was additionally evaluated with a curated fifteen-shot prompt containing manually annotated demonstrations spanning all nine categories, each accompanied by a brief rationale explaining the assigned labels. Finally, {GPT-5.5}~\cite{singh2026openaigpt5card} was evaluated under the same zero-shot and fifteen-shot prompting protocols, allowing comparison between open-weight and proprietary LLMs under equivalent prompting conditions.
+Additional experiments examining model scale and rationale-augmented prompting are reported in Appendix~\ref{app:openweight}.
+
+\subsection{Experimental Setup}
+
+\paragraph{\textbf{Dataset Partitioning}.}
+The corpus was partitioned at the English source-passage level, ensuring that all Arabic translations aligned with the same source passage were assigned to the same partition. This prevents information leakage across translations of the same source passage. The data were divided into training, validation, and test sets using a 70\%-15\%-15\% split. 
+All experiments use the same fixed partition.
+
+
+\paragraph{\textbf{Supervised Model Training}.}
+All transformer encoders were fine-tuned as multi-label classifiers using binary cross-entropy loss and identical optimization settings.\footnote{A learning rate of $2 \times 10^{-5}$, a maximum sequence length of 512 tokens, and an effective batch size of 16. Models were trained for up to 15 epochs with early stopping using mixed-precision training.} Model selection used validation Macro F1. Given the substantial class imbalance, label-specific decision thresholds were optimized on the validation set and applied unchanged to the test set.
+
+\paragraph{\textbf{Prompt-based Evaluation}.}
+Prompt-based models were evaluated without parameter updates using a structured multi-label prediction prompt containing the annotation instructions, category definitions, and a required JSON output format. All models received the same zero-shot prompt and were evaluated on the held-out test set. To examine the effect of in-context supervision, selected models were additionally evaluated using fifteen manually annotated passages (demonstrations) spanning all nine categories, each accompanied by a brief rationale explaining the assigned labels. The demonstrations and rationales were fixed and supplied unchanged for every test instance. Table~\ref{tab:fewshot_demo} shows two representative examples of the rationale-augmented demonstrations used in the prompt.
+%
+Additional experiments examining model scale and the contribution of demonstrations and rationales are reported in Appendix~\ref{app:openweight}.
+
+%%%%%%%%%%%%%%%%%%%%% TABLE DATASET EXAMPLE START %%%%%%%%%%%%%%%
+
+\begin{table*}[t]
+\centering
+
+
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+
+\begin{tabular}{
+@{}
+>{\raggedright\arraybackslash}p{0.22\textwidth}
+p{0.20\textwidth}
+>{\raggedright\arraybackslash}p{0.13\textwidth}
+>{\raggedright\arraybackslash}p{
+  \dimexpr0.45\textwidth-6\tabcolsep\relax
+}
+@{}
+}
+\toprule
+
+\textbf{English source} &
+\textbf{Arabic translation} &
+\textbf{Labels} &
+\textbf{Rationale} \\
+
+\midrule
+
+\textit{``Of that I shall have also cause to speak,
+And from his mouth whose voice will draw on more;
+But let this same be presently perform'd,
+Even while men's minds are wild; lest more mischance
+On plots and errors, happen.''}
+&
+\arabiccell{
+لدي عن هذا الأمر أيضا ما يجب أن أقوله ... سمعته من فمه الذي لن ينطق بعد ... لكن ليتم ما أشرت به على الفور، وإن كانت نفوس القوم ما زالت في ثورتها، حتى لا يقع مكروه جديد، عن عمد أو خطأ.
+}
+&
+REG-CLASS,\newline
+LEXI-MOD,\newline
+AUTH-CONS
+&
+The translator captures Horatio's urgent, calming civic register
+attempting to contain public panic (\textbf{REG-CLASS}).
+Through \textbf{LEXI-MOD}, he clarifies
+\textit{``voice will draw on more''} into the tragic physical
+reality of Hamlet's death (\arabictext{لن ينطق بعد}).
+Under \textbf{AUTH-CONS}, he preserves the structural tension
+of \textit{``plots and errors''} as
+(\arabictext{عن عمد أو خطأ}), securing the text's final
+political stakes.
+\\
+
+\midrule
+
+\textit{``What art thou that usurp'st this time of night,
+ Together with that fair and warlike form
+ In which the majesty of buried Denmark
+ Did sometimes march? by heaven I charge thee, speak!.''}
+&
+\arabiccell{
+من أنت أيها القادم في هذه الساعة من الليل قدوم الغاصب متشبها بزي ذاك الملك النبيل المقدام، الذي تمثلت فيه عظمة الدانمرك زمناً ثم دفنت بدفنه؟ ألا باسم السماء أدعوك إلى التكلم، أجب}
+&
+POLI-FRAM,
+IDEO-AMP,
+REG-RHET
+&
+The translator highlights contemporary political anxieties by changing "usurp'st" into a clear noun for an illegal occupier, (\arabictext{قدوم الغاصب}), pointing directly to illegitimate control (\textbf{POLI-FRAM}). Through \textbf{IDEO-AMP}, he strengthens the image of the lost ruler by building up "warlike form" into a noble, brave leader (\arabictext{بزي ذاك الملك النبيل المقدام}). Under \textbf{REG-RHET}, he increases the dramatic energy of the scene by adding the final urgent command (\arabictext{أجب}).
+\\
+
+
+\bottomrule
+\end{tabular}
+\caption{Representative demonstrations used for rationale-augmented 
+few-shot prompting.}
+\label{tab:fewshot_demo}
+\end{table*}
+%%%%%%%%%%%%%%%%%%%%% TABLE DATASET EXAMPLE END%%%%%%%%%%%%%%%
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Results}
+
+%%%%%%%%%%%%%%%%%% TABLE RESULTS START %%%%%%%%%%%%%%%%%%%
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Approach} & \textbf{Model} & \textbf{Macro F1} & \textbf{$\Delta$} & \textbf{Macro P} & \textbf{Macro R} \\
+\midrule
+
+\multirow{4}{*}{\begin{tabular}[c]{@{}l@{}}
+Arabic-specific
+\end{tabular}}
+& CAMeLBERT (Ar)~\cite{inoue-etal-2021-interplay}   & 0.223 & --      & 0.147 & 0.541 \\
+& \textbf{CAMeLBERT (En--Ar)} & \textbf{0.256} & +0.033 & 0.182 & 0.507 \\
+
+& AraBERT (Ar) ~\cite{antoun2020arabert}     & 0.204 & --      & 0.160 & 0.388 \\
+& AraBERT (En--Ar)   & 0.211 & +0.007  & 0.140 & 0.560 \\
+
+
+\midrule
+
+\multirow{3}{*}{Multilingual}
+& RemBERT~\cite{REMBERT}       & 0.255& --      & 0.213 & 0.387 \\
+& mBERT~\cite{mBERT}       & 0.217 & --      & 0.144 & \textbf{0.603} \\
+& mDeBERTa~\cite{he2021debertav3}    & 0.208 & --      & 0.156 & 0.447 \\
+& XLM-R~\cite{XLMR}       & 0.193 & --      & 0.128 & 0.544 \\
+
+\midrule
+
+\multirow{5}{*}{\shortstack[l]{Prompt-based\\(Open-weight)}}
+& Aya-Expanse-8B (Zero-shot)~\cite{dang2024ayaexpansecombiningresearch}       & 0.082 & -- & 0.059 & 0.271\\
+& Gemma3-4B (Zero-shot)~\cite{gemmateam2025gemma3technicalreport}          & 0.040 & -- & 0.056 & 0.046 \\
+& Qwen3-4B (Zero-shot)~\cite{qwen3technicalreport}          & 0.040 & -- & 0.024 & 0.120 \\
+& Qwen3-14B (Zero-shot)~\cite{qwen3technicalreport}           & 0.073 & -- & 0.093 & 0.120 \\
+& Qwen3-14B (Few-shot)~\cite{qwen3technicalreport}           & 0.190 & +0.117 & \textbf{0.241} & 0.253  \\\midrule
+\multirow{2}{*}{\shortstack[l]{Prompt-based\\
+(Proprietary)}}
+& GPT-5.5 (Zero-shot)~\cite{singh2026openaigpt5card}          & 0.142 & -- & 0.094 & 0.443 \\
+& GPT-5.5 (Few-shot)~\cite{singh2026openaigpt5card}   & 0.153 & +0.011 & 0.128 & 0.235 \\
+\bottomrule
+\end{tabular}
+
+\caption{Performance of the main model configurations. Macro F1 is the primary evaluation metric. Few-shot results use fifteen manually annotated demonstrations with accompanying rationales. $\Delta$ denotes the change relative to the corresponding baseline setting.}
+\label{tab:overall_results}
+\end{table}
+%%%%%%%%%%%%%%%%%% TABLE RESULTS END %%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%% TABLE BESTMODEL START %%%%%%%%%%%%%%%
+\begin{table}[t]
+\centering
+
+
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Category} & \textbf{Support} &
+\textbf{CAMeL} & \textbf{CAMeL} &
+\textbf{AraBERT} & \textbf{AraBERT} &
+\textbf{RemBERT} & \textbf{Qwen} \\
+& &
+\textbf{Ar} & \textbf{En--Ar} &
+\textbf{Ar} & \textbf{En--Ar} &
+& \textbf{FS} \\
+\midrule
+LEXI-MOD  & 84 & 0.421 & \textbf{0.468} & 0.392 & 0.454 & 0.428 & 0.344 \\
+REG-CLASS & 61 & 0.385 & 0.400 & 0.381 & 0.364 & \textbf{0.432} & 0.326 \\
+IDEO-SOFT & 37 & 0.208 & 0.321 & 0.118 & 0.302 & 0.290 & \textbf{0.442} \\
+REL-ADAP  & 33 & 0.276 & \textbf{0.367} & 0.323 & 0.286 & 0.319 & 0.000 \\
+POLI-FRAM & 21 & 0.202 & 0.186 & 0.191 & 0.151 & \textbf{0.294} & 0.077 \\
+IDEO-AMP  & 17 & 0.184 & \textbf{0.281} & 0.255 & 0.146 & 0.278 & 0.000 \\
+REG-RHET  & 16 & 0.149 & 0.121 & 0.063 & 0.095 & \textbf{0.196} & 0.000 \\
+AUTH-CONS & 14 & \textbf{0.182} & 0.160 & 0.118 & 0.103 & 0.062 & 0.119 \\
+SUBJ-SHI  & 4  & 0.000 & 0.000 & 0.000 & 0.000 & 0.000 & \textbf{0.400} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Category-wise F1 scores for representative model configurations. Support denotes the number of positive instances in the test set.
+}
+\label{tab:category_results}
+\end{table}
+%%%%%%%%%%%%%%%%%% TABLE BESTMODEL END %%%%%%%%%%%%%%%
+
+Table~\ref{tab:overall_results} reports the performance of the main model configurations. Overall performance remains modest across all approaches, with the best Macro F1 scores reaching approximately 0.256. The strongest results are obtained by supervised transformer encoders. CAMeLBERT with bilingual English--Arabic input achieves the highest Macro F1 (0.256), closely followed by RemBERT (0.255). AraBERT with bilingual input reaches 0.211, while the remaining multilingual encoders range from 0.193 to 0.217. These results indicate that reproducing the manual annotations remains challenging even with supervised fine-tuning.
+
+\noindent The effect of bilingual input differs between the two Arabic-specific models. Providing the English source passage alongside the Arabic translation improves CAMeLBERT from 0.223 to 0.256 Macro F1 ($\Delta=+0.033$), whereas AraBERT shows only a small increase from 0.204 to 0.211 ($\Delta=+0.007$). This suggests that explicit source-text information can improve prediction, but the benefit is model-dependent.
+
+Zero-shot prompting performs substantially below supervised fine-tuning. Among the open-weight LLMs, Aya-Expanse-8B obtains the highest zero-shot Macro F1 (0.082), followed by Qwen3-14B (0.073), while Gemma3-4B and Qwen3-4B both achieve 0.04. GPT-5.5 performs better than the evaluated open-weight models in the zero-shot setting, reaching 0.142 Macro F1, but remains below the supervised encoders.
+
+Few-shot prompting has different effects across the two models evaluated in the main comparison. Providing fifteen manually annotated demonstrations with accompanying rationales increases Qwen3-14B from 0.073 to 0.190 Macro F1 ($\Delta=+0.117$), bringing its performance considerably closer to the supervised models. In contrast, GPT-5.5 improves only slightly, from 0.142 to 0.153 ($\Delta=+0.011$). The effect of in-context supervision is therefore substantial for Qwen3-14B but limited for GPT-5.5, indicating that the benefit of few-shot prompting depends strongly on the model.
+
+Table~\ref{tab:category_results} shows substantial variation across annotation categories and further qualifies the aggregate results. LEXI-MOD and REG-CLASS are among the more consistently identified categories across the supervised models, with F1 scores reaching 0.468 and 0.432, respectively. However, performance does not follow a simple distinction between lexical or stylistic categories and more interpretive ones. IDEO-SOFT, for example, reaches the highest reported category-level score for few-shot Qwen3-14B (0.442), while bilingual CAMeLBERT reaches 0.367 on REL-ADAP.
+%
+The category-level results further reveal that additional context does not affect all categories equally. Although bilingual input produces only a small overall improvement for AraBERT, its F1 on IDEO-SOFT increases substantially compared with the Arabic-only configuration. A similar category-specific effect is observed for CAMeLBERT, for which bilingual input improves several categories while providing little or no benefit for others. Few-shot Qwen3-14B is similarly uneven: it performs competitively on IDEO-SOFT, LEXI-MOD, and REG-CLASS, but fails to identify positive instances of several other categories. 
+
+The category-level results also reveal complementary behavior between CAMeLBERT and RemBERT. CAMeLBERT performs better on LEXI-MOD, REL-ADAP, IDEO-AMP, and AUTH-CONS, whereas RemBERT achieves higher F1 scores on REG-CLASS, POLI-FRAM, and REG-RHET. This observation motivated a follow-up experiment combining the predicted probabilities of the two models. We evaluated a weighted soft-voting ensemble, with the interpolation weight and label-specific decision thresholds selected exclusively on the validation set and subsequently applied unchanged to the test set. The selected weighting assigns 0.35 to CAMeLBERT and 0.65 to RemBERT. The resulting ensemble achieves a Macro F1 of 0.273, improving over both individual models, while also obtaining the highest Micro F1 (0.361) and Macro Precision (0.225).
+
+\begin{table}[t]
+\centering
+
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Model} & \textbf{Macro F1} & \textbf{Micro F1} &
+\textbf{Macro P} & \textbf{Macro R} \\
+\midrule
+CAMeLBERT (En--Ar) & 0.256 & 0.321 & 0.182 & \textbf{0.507} \\
+RemBERT            & 0.255 & 0.356 & 0.213 & 0.387 \\
+CAMeLBERT + RemBERT & \textbf{0.273} & \textbf{0.361} &
+\textbf{0.225} & 0.449 \\
+\bottomrule
+\end{tabular}
+\caption{Performance of the CAMeLBERT--RemBERT ensemble compared with its individual components on the test set.}
+\label{tab:ensemble_results}
+\end{table}
+
+Overall, the results provide a differentiated answer to the three research questions. Automatic annotation remains difficult (RQ1), with supervised encoders achieving the strongest overall performance and zero-shot LLMs performing substantially worse (RQ2). Additional task context can improve performance, but its effect is not uniform: bilingual input yields a clear gain for CAMeLBERT but only a small gain for AraBERT, while few-shot demonstrations with rationales strongly improve Qwen3-14B but have limited effect on GPT-5.5 (RQ3).
+
+
+\section{Conclusion}
+This study investigated the automatic annotation of expert-defined translation phenomena in aligned English--Arabic literary texts using eight Arabic translations of Shakespeare's \textit{Hamlet} as a case study. By formulating the task as cross-lingual multi-label classification, we compared supervised Arabic-specific and multilingual transformer encoders with prompt-based LLMs and examined how different forms of task-relevant context affect their performance. Overall, the results show that reproducing fine-grained expert annotations automatically remains challenging. Supervised encoders achieved the strongest performance, while zero-shot prompting performed substantially worse across the evaluated LLMs.
+%
+The findings indicate that automatic annotation of literary translation phenomena cannot be reduced to a single modeling strategy. Different models capture different aspects of the annotation framework, while the usefulness of bilingual context and in-context supervision varies across models and phenomena. 
+
+This study represents an early stage of the ongoing \textsc{Arabizing Shakespeare} project, which began only recently and is continuing to expand its corpus and annotation resources. While the experiments reported here focus on \textit{Hamlet}, additional Shakespeare plays and Arabic translations are currently being collected, aligned, and annotated. The resulting data will enable us to examine whether the patterns observed here generalize across plays, translators, historical periods, and translation contexts, and will provide a broader empirical basis for subsequent modeling experiments. As the corpus grows, we plan to investigate additional modeling strategies, combinations of complementary models, and human-in-the-loop workflows in which computational predictions support expert annotation. 
+
+\printbibliography
+
+\appendix
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% APPENDIX START %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Additional Prompting Experiments} \label{app:openweight}
+\subsection{Model Scale and Prompting Strategy}
+To examine how prompt-based performance varies with model scale and the form of in-context supervision, we conducted additional experiments with the Aya-Expanse and Qwen3 model families. Table~\ref{tab:additional_prompting} 
+compares three prompting conditions where supported: zero-shot (ZS), 
+fifteen-shot prompting without rationales (FS), and fifteen-shot prompting with rationales (FS+R).
+
+For Aya-Expanse, increasing model size from 8B to 32B did not improve zero-shot performance, with Macro F1 decreasing from 0.082 to 0.071. 
+The full fifteen-shot prompt could not be evaluated with Aya-Expanse-8B because of its context-length limitation. For Aya-Expanse-32B, few-shot demonstrations without rationales reduced Macro F1 to 0.050, whereas adding rationales increased it to 0.096, exceeding both its few-shot and zero-shot configurations. This suggests that, for Aya-Expanse, the effect of in-context examples depends not only on their presence but also on the information provided with them.
+
+The Qwen3 family exhibits a different and more consistent pattern. 
+Zero-shot performance increases across the evaluated model sizes, from 0.040 for Qwen3-4B to 0.073 for Qwen3-14B and 0.113 for Qwen3-32B. Few-shot demonstrations improve all three models, with particularly large gains for Qwen3-14B (0.073 to 0.162) and Qwen3-32B (0.113 to 0.183). 
+Rationales provide an additional improvement for Qwen3-4B (0.083 to 
+0.117) and Qwen3-14B (0.162 to 0.190), but produce virtually no change for Qwen3-32B (0.183 to 0.183). Overall, these experiments show that model scale, demonstrations, and rationales contribute differently across model families and sizes; additional model capacity or prompting information does not by itself guarantee improved annotation performance.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Configuration} &
+\textbf{Macro F1} &
+\textbf{Macro P} &
+\textbf{Macro R} \\
+\midrule
+
+Aya-Expanse-8B (ZS)     & 0.082 & 0.059 & \textbf{0.271} \\
+Aya-Expanse-8B (FS)$^{*}$ & -- & -- & -- \\ \addlinespace
+Aya-Expanse-32B (ZS)    & 0.071 & 0.064 & 0.102 \\
+Aya-Expanse-32B (FS)    & 0.050 & 0.053 & 0.108 \\
+Aya-Expanse-32B (FS+R)  & \textbf{0.096} & \textbf{0.180} & 0.170 \\
+\midrule
+
+Qwen3-4B (ZS)           & 0.040 & 0.024 & 0.120 \\
+Qwen3-4B (FS)           & 0.083 & 0.099 & 0.088 \\
+Qwen3-4B (FS+R)         & 0.117 & 0.161 & 0.169 \\
+\addlinespace
+Qwen3-14B (ZS)          & 0.073 & 0.093 & 0.121 \\
+Qwen3-14B (FS)          & 0.162 & 0.149 & 0.255 \\
+Qwen3-14B (FS+R)        & \textbf{0.190} & \textbf{0.241} & 0.253 \\
+\addlinespace
+Qwen3-32B (ZS)          & 0.113 & 0.108 & 0.261 \\
+Qwen3-32B (FS)          & 0.183 & 0.152 & 0.342 \\
+Qwen3-32B (FS+R)        & 0.183 & 0.158 & \textbf{0.343} \\
+
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+\parbox{0.95\linewidth}{\footnotesize
+$^{*}$Aya-Expanse-8B could not accommodate the full fifteen-shot prompt
+because of its context-length limitation.}
+\caption{Additional prompting experiments with Aya-Expanse and Qwen3.
+}
+\label{tab:additional_prompting}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% APPENDIX End %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\end{document}

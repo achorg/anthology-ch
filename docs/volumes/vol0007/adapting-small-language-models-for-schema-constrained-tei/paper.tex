@@ -1,0 +1,1119 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+\usepackage{siunitx}
+\usepackage{multirow}
+\usepackage{threeparttable}
+\usepackage{tcolorbox}
+\usepackage{enumitem}
+
+\newtcolorbox{promptbox}{
+    colback=gray!5,
+    colframe=gray!40,
+    boxrule=0.5pt,
+    arc=2pt,
+    left=6pt,
+    right=6pt,
+    top=6pt,
+    bottom=6pt,
+    fontupper=\small\ttfamily
+}
+
+
+
+\usepackage{float}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Adapting Small Language Models for Schema-Constrained TEI Document Encoding}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Nicolas Angleraud}[
+  orcid=0009-0008-9076-7630
+]
+\author[1]{Juliette Janès}[
+  orcid=0000-0002-8971-6173
+]
+\author[1]{Lucence Ing}[
+  orcid=0000-0002-8742-3000
+]
+
+\author[1]{Antonia Karamolegkou}[
+  orcid=0000-0002-6458-0986
+]
+
+\author[1]{Maïna Laurent}[
+  orcid=0009-0001-6479-2401
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[1]{Benoît Sagot}[
+  orcid=0000-0002-0107-8526
+]
+\author[1]{Thibault Clérice}[
+  orcid=0000-0003-1852-9204
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Inria, Paris, France}
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{language models, TEI, humanities proceedings}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{646}
+\pageend{668}
+\paperorder{31}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/u7BLnWQyBlE1}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The Text Encoding Initiative (TEI) is widely used for scholarly digital editions,
+yet converting OCR-derived text into valid TEI remains labor-intensive and
+requires specialised editorial knowledge. We formulate TEI encoding as a
+schema-constrained document generation task, introduce a reusable pipeline for
+deriving aligned text--TEI supervision from existing collections, and evaluate
+two open-source small language models across two structurally distinct domains:
+French literary editions and Ancient Greek critical editions. Supervised
+adaptation raises validity from 9.0\% and 23.7\% zero-shot to 97.3\% and
+99.3\%, with adapted 0.6B models matching or exceeding much larger untuned
+models. Separating well-formedness from schema validity shows that untuned
+models often produce syntactically valid XML without satisfying corpus-specific
+TEI constraints; adaptation largely closes this gap. To provide a finer-grained 
+assessment of structural accuracy, we introduce F1-Node, a node-level metric 
+that evaluates the correspondence between predicted and reference 
+XML structures. Additional in-distribution
+data provide limited further gains in the more homogeneous corpus, while
+synthetically augmented supervision is most useful when combined with examples derived synthetically from existing documents in the
+broader one. In-distribution errors are concentrated in a small tail of
+degenerate generations, but transfer across collections is substantially weaker:
+textual fidelity is largely retained while structural accuracy declines. These
+results suggest that small adapted models can support TEI encoding within a
+learned editorial tradition, while cross-collection generalization remains an
+open question involving model scale, adaptation, and diversity of encoding
+practice.
+\end{abstract}
+
+
+\section{Introduction} \label{sec:introduction}
+
+The Text Encoding Initiative (TEI) \cite{tei2024guidelines} has become the de facto standard for representing scholarly digital editions across a wide range of disciplines, including literary studies, historical documents, and classical philology \cite{Burnard2014WhatTEI}. By explicitly encoding a document's logical structure, editorial interventions, and referential relationships, TEI supports long-term preservation, interoperability, and computational analysis.
+
+Although recent advances in optical character recognition (OCR) and vision-language models have substantially improved the transcription of historical documents~\cite{semnani-etal-2025-churro}, transforming OCR-derived plain text into semantically meaningful, schema-valid TEI remains largely a manual process requiring specialized editorial knowledge~\cite{clerice2017outils}. As a result, TEI encoding constitutes one of the most time-consuming stages in the construction of open scholarly corpora and is rarely supported by shared annotations or reproducible tooling. This transformation extends far beyond XML formatting: it requires recovering document structure, identifying editorial semantics, reconstructing hierarchical organization, and encoding complex referential relationships while satisfying the constraints imposed by a formal XML schema.\footnote{We distinguish here between the production of a critical edition (which involves deep scholarly interpretation) and the technical task of encoding pre-existing editions—a process that remains significantly labor-intensive.}
+
+Recent language models have demonstrated increasing capabilities for structured text generation across machine-readable formats \cite{yang2026structevalbenchmarkingllmscapabilities, Liu2024AreLLMsStructured}, while grammar-constrained decoding methods further improve the reliability of outputs under formal constraints \cite{geng2024grammarconstraineddecodingstructurednlp}. However, the generation of complex schema-constrained XML documents remains largely unexplored. Scholarly TEI encoding presents a particularly demanding setting, as it requires simultaneously recovering long-range document structure, satisfying strict schema validity constraints, and adhering to domain-specific editorial conventions. These challenges are especially relevant for small language models, which offer an attractive deployment target for libraries, archives, and digital humanities projects operating under limited computational resources or requiring on-premise inference.
+
+In this work, we formulate TEI encoding as a schema-constrained document generation task. Given OCR-derived plain text, the objective is to generate a schema-valid TEI document that faithfully reconstructs the structural and referential information required for scholarly editing. We study this problem in two complementary editorial domains with markedly different structural characteristics: French literary editions, characterized by relatively shallow document hierarchies, dense running prose or genre-specific markup, and Ancient Greek critical editions, which exhibit deep structural nesting used by scholars to refer to specific passages. To support supervised adaptation, we introduce reusable pipelines that automatically derive aligned text--TEI training pairs from existing TEI collections. The scope of the encoding considered here remains primarily structural: we recover the general organization and document-level structure expressed in the source editions, rather than introducing additional semantic enrichment or scholarly interpretation, which typically requires domain-specific editorial expertise.
+
+While recent vision-language systems have demonstrated that document transcription and structural recovery can be learned jointly from page images \cite{lightonocr, paddleocr, angleraud2026structureawaretextrecognitionancient}, we instead study a complementary, decoupled setting in which OCR has already produced plain text. We ask whether small text-only language models can recover the structural and referential information required for scholarly TEI encoding without access to the original document images.
+
+Our study focuses on two recent open-source small language models selected because they represent the current state of the art in this model class while remaining practical for local deployment. Evaluating the same set of experiments across both models allows us to distinguish observations that are model-specific from those that generalize across contemporary small language models.
+
+To better understand the capabilities and limitations of small language models for schema-constrained TEI encoding, we investigate the following research questions:
+
+\begin{itemize}
+
+\item[\textbf{RQ1}]
+\textbf{How can small language models be adapted for schema-constrained TEI
+encoding, and what does supervision contribute across diverse document genres and historical or low-resource languages?}
+% \begin{itemize}
+%   \item[\textbf{RQ1.1}] What does supervised adaptation supply that scale and
+%   general pretraining do not, across editorial domains differing in structural
+%   depth and in the idiosyncrasy of their encoding conventions?
+%   \item[\textbf{RQ1.2}] How much supervision is required, and does
+%   parameter-efficient adaptation suffice at this scale?
+% \end{itemize}
+
+\item[\textbf{RQ2}]
+\textbf{To what extent do adapted small language models generalize beyond their
+training conditions?}
+% \begin{itemize}
+%   \item[\textbf{RQ2.1}] Does joint adaptation transfer uniformly across genres
+%   within an editorial domain, or are some structural conventions
+%   systematically harder to acquire?
+%   \item[\textbf{RQ2.2}] How far does adaptation transfer to out-of-distribution
+%   OCR-derived material, and do structural and textual fidelity degrade
+%   together?
+% \end{itemize}
+
+\end{itemize}
+
+
+Together, these two research questions provide a systematic characterization of small language models for schema-constrained TEI encoding. RQ1 investigates how effectively small language models can be adapted across diverse editorial domains, examining adaptation strategies and data efficiency. RQ2 evaluates the extent to which adapted models generalize beyond their training conditions, considering cross-genre transfer and transfer to real out-of-distribution OCR-derived collections. Experiments are conducted on one or both editorial domains according to the phenomenon being investigated. All experiments are evaluated consistently across the two selected language models.
+
+Our contributions are as follows:
+
+\begin{enumerate}
+
+\item We develop a reusable pipeline for automatically constructing aligned text--TEI training data from existing TEI collections, enabling supervised adaptation without requiring additional manual annotation.
+
+\item We present a systematic evaluation of the factors affecting successful adaptation for TEI encoding from OCR-derived text, including training data quantity, finetuning regime (full finetuning vs. LoRA), cross-genre generalization, and transfer to out-of-distribution OCR-derived data, across two structurally distinct editorial domains.
+
+\item We introduce Node F1 Score (NS), a structure-aware evaluation metric for TEI generation that jointly captures node-level structural correctness and textual fidelity through similarity-based node matching and optimal one-to-one assignment.
+
+\item Code, data, and models are made available to support reproducible research on small language models for scholarly document encoding.\footnote{Code: \url{https://gitlab.inria.fr/almanach/cllg/llm4tei}. Models: \url{https://huggingface.co/CLLG/l4t}. Data: \url{https://doi.org/10.5281/zenodo.22098096} \& \url{https://github.com/DEFI-COLaF/TEILLM_corpus}.}
+
+\end{enumerate}
+
+
+\section{Related Work}
+
+\subsection{Structure-aware OCR and Document Understanding}
+
+Recent advances in document understanding increasingly treat text recognition and document structuring as a single end-to-end problem. Vision-language models such as \textit{Nougat} \cite{blecher2023nougatneuralopticalunderstanding} generate structured markdown directly from document images, demonstrating that OCR and document reconstruction can be learned jointly. More recent work has shown that general-purpose vision-language models can be effectively adapted to specific document domains and languages. For example, \textit{Baseer} \cite{hennara2025baseervisionlanguagemodelarabic} fine-tunes a Qwen-based vision-language model for Arabic document OCR, achieving state-of-the-art performance on document-to-Markdown transcription. Similarly, structure-aware recognition has been investigated for historical scholarly documents with complex layouts, including Ancient Greek critical editions, where dedicated vision-language models must recover deeply nested editorial structures and notes directly from scanned pages \cite{angleraud2026structureawaretextrecognitionancient}.
+
+These approaches demonstrate the effectiveness of end-to-end visual document understanding, but they tightly couple structural reconstruction with image recognition. In contrast, we study a decoupled setting in which OCR has already produced plain text and the objective is to recover schema-valid TEI using a text-only language model. This setting is particularly relevant for existing digitization workflows that already rely on mature OCR systems and require lightweight downstream processing rather than large vision--language models.
+
+\subsection{Language Models for Scholarly Document Processing}
+
+The use of transformer models and large language models for scholarly editing and digital humanities has grown rapidly in recent years. Early work focused on predicting individual TEI labels from unstructured text, for example by classifying structural elements in Dutch dramatic texts using transformer encoders \cite{debaene2025dutchdracor} with scores ranging between 81.3\% for paragraphs to 99.7\% for lines. Rule-based systems have also been proposed for automatically producing schema-valid EpiDoc/TEI editions from curated epigraphic databases \cite{tamrazyan2026autoeipidoc}. More recently, large language models have been explored for TEI encoding itself, including the automatic encoding of archival correspondence \cite{decristofaro2025xmltei}, the semantic annotation of digital scholarly editions \cite{Galka2025Annotating}, and the development of evaluation frameworks for assessing TEI generation quality \cite{strutz2026evaluation,strutz2025towards}. Practical studies have further demonstrated that modern LLMs can assist with XML authoring, schema translation, and markup insertion across a range of editorial tasks \cite{DeRose2024CanLLMsHelpXML}.
+
+Particularly relevant to our work is the line of research by Pollin et al., who investigated the use of GPT for converting unstructured text into TEI XML in the context of scholarly correspondence \cite{pollin_tei}. This work subsequently led to the development of \textit{teiCrafter}, an experimental tool that transforms plaintext into TEI XML according to explicit mapping rules, and \textit{teiModeler}, which assists users in identifying textual phenomena and mapping them to TEI elements and attributes \cite{pollin2023teicrafter, pollin2023teimodeler}. Together, these tools illustrate an interactive, human-in-the-loop approach in which language models support TEI modeling and encoding through explicit instructions, contextual information, and subsequent validation. While demonstrating the feasibility of LLM-assisted TEI generation, this line of work primarily considers general-purpose GPT models and interactive encoding workflows.
+
+Our work complements these efforts by treating TEI encoding as a supervised schema-constrained document generation problem rather than an interactive prompting task. We provide, to our knowledge, the first systematic evaluation focused specifically on small language models for TEI generation across multiple adaptation strategies, document genres, and editorial traditions. We further investigate data efficiency and cross-genre transfer. In contrast to approaches aimed at richer semantic annotation, our setting focuses on the reconstruction of document-level and structural TEI encoding from OCR-derived text, leaving domain-specific semantic enrichment and scholarly interpretation to human editors.
+
+
+
+\section{Datasets and Tasks}
+
+\subsection{French Literary Corpus}
+
+The French literary corpus is developed within the COLaF project (\emph{Corpus et Outils pour les Langues de France}) \cite{sagot-etal-2025-colaf} and combines several pre-existing XML-TEI collections of French literary texts ---ELTeC (European Literary Text Collection) \cite{schoch_creating_2021}, Théâtre Classique \cite{theatre_classique}, and corpus Malherbe \cite{renault2018malherbe}---, the Bibliothèque Numérique Romande corpus\footnote{Available here \url{https://ebooks-bnr.com/}, accessed on 31st of July} available in HTML and converted into XML-TEI and two XML-TEI corpora covering languages of France other than French: Corpus Molyé \cite{dent-etal-2024-molye} and Concours Picard \cite{concourspicard}. Each of these collections was first preprocessed into clean, complete documents ---resolving inconsistencies in encoding and unifying the structure of the multiple sources--- before being segmented into the chunk-level units described in Section~3.3. A test set was also built separately from OCR-derived text from the PICARTEXT corpus \cite{eloy:hal-01292724}, which was manually annotated into gold TEI by human experts, providing the Level~0 evaluation data described in Section~3.4. This corpus spans multiple literary genres ---poetry, prose, and theater--- each associated with a distinct subset of the structural elements introduced in Section~3.1 (chapters' division \texttt{div}, \texttt{lg}/\texttt{l} for poetry, \texttt{sp}/\texttt{speaker}/\texttt{stage} for theatre), which we exploit directly in our genre-transfer analysis (RQ2.1).
+
+\subsection{Ancient Greek Critical Editions}
+
+The Ancient Greek corpus is built from existing structured XML editions drawn from First1KGreek, the Perseus Digital Library, and the Thesaurus Linguae Graecae (TLG). Since these source editions consist of digital XML rather than scanned page images, OCR-like input is obtained from the CLLG dataset \cite{angleraud2026structureawaretextrecognitionancient}, which provides page-level alignments between rendered page images and their corresponding structured representations. In this dataset, the original XML editions are first typeset and rendered into PDF pages designed to approximate the appearance of printed critical editions; the resulting pages are then aligned with their structured counterparts. This alignment provides paired page-level OCR-like input and structured gold output for model training and evaluation. In addition to the synthetically rendered pages, we evaluate generalization on a test set derived from real printed critical editions. We use an existing manually annotated dataset \cite{angleraud2026structureawaretextrecognitionancient} that provides aligned page images and line-level structured annotations. We remove the structural markup from these annotations while preserving the corrected textual content, obtaining line-by-line transcriptions that serve as corrected OCR-like input. The original structural annotations are retained as the corresponding structured gold output.
+
+\subsection{Task Definition}
+
+The task we study is schema-constrained document structuring with generative language models: given an OCR-derived segment of text, the model should produce a well-structured TEI document that captures the same content organized into its proper structure (such as chapters, paragraphs, headings, verse lines and speaker turns) and capturing the references and annotations information.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/img3.png}
+\caption{Illustration of the task: an OCR-derived text segment is transformed into a schema-valid TEI document capturing document structure and referential annotations.}
+\label{fig:task-illustration}
+\end{figure}
+
+The nature of an input segment depends on the corpus. For the Ancient Greek critical editions (CLLG), we work with page-level segments. For the French literary corpus (COLaF), we instead work on chunks that may contain page transitions or have no page information.
+
+The model output has to meet two conditions. First, it must be well-formed XML ---properly opened and closed tags, no malformed markup. Second, it must be valid TEI, meaning it has to pass validation against the standard TEI schema (\texttt{tei\_all.rng}). This second condition is stricter than simple well-formedness: it checks that the elements used, their nesting, and their attributes actually conform to what the TEI Guidelines allow.
+
+While validation is always performed against the full TEI schema, in practice we do not expect ---or ask--- the model to produce the full range of elements that TEI allows. For each corpus, we target a small, deliberately restricted set of elements, chosen to cover what actually occurs in that domain's editorial practice. Importantly, this target set is not the same for both corpora: French literary editions and Ancient Greek critical editions rely on different conventions, so the elements we consider central to each are different, even though both are checked against the same underlying schema. Broadly, these target elements fall into two categories:
+
+\begin{itemize}
+    \item \textbf{Structural elements}, which describe how a document is organized: divisions, paragraphs, and headings (\texttt{div}, \texttt{p}, \texttt{head}/\texttt{label:head}) are common to both corpora, while genre-specific elements appear mainly in the French corpus, such as verse lines for poetry (\texttt{lg}/\texttt{l}) or speaker turns and stage directions for theater (\texttt{sp}/\texttt{speaker}/\texttt{stage}).
+    \item \textbf{Referential elements}, which encode scholarly annotations and non-hierarchical relationships within the text, including milestones and explanatory notes (\texttt{milestone}, \texttt{note}). These elements capture information that cannot be recovered from document structure alone, such as divisions marked within running text or references to additional editorial information.
+\end{itemize}
+
+\subsection{Data Construction Levels and Generation Pipeline}
+\label{sec:data-levels}
+
+Our data have three different layers, which differ in the way they are produced and in the role they play in our experiments. Regardless of layer, every segment included in the dataset must pass the same two checks described in Section~3.3: it must be well-formed XML, and it must validate against the TEI schema. Segments that fail either check are discarded rather than corrected by hand, so inclusion in the dataset is itself a guarantee of basic well-formedness and schema validity, at every level.
+
+\textbf{Level 0 (Gold)} consists of TEI segments that have been manually annotated and validated by human experts.
+
+\textbf{Level 1 (Synthetically Derived)} is obtained by converting existing structured collections --- originally encoded in XML or pseudo-Markdown --- into our shared TEI profile through a set of automatic, rule-based transformations. From each resulting TEI segment, we derive an OCR-like plain-text representation by removing structural markup and retaining only the information that would typically be available after OCR transcription. To better approximate OCR-derived input, the conversion introduces coarse page-layout cues, including variable line widths and wrapper-like text boundaries, as well as OCR-style hyphenation across line breaks. It also introduces controlled variations in the surface presentation of structural markers, such as section identifiers. Each training example therefore consists of a degraded but reproducible text representation paired with its corresponding gold TEI encoding. Although this conversion is not manually verified, it originates from already structured sources and provides the main source of supervised adaptation data.
+
+\textbf{Level 2 (Synthetically Augmented)} extends Level 1 for low-resource settings. From each Level 1 segment, we keep only its structural \emph{skeleton} ---the bare hierarchy of tags, elements, and attributes, with all text content removed. We then perturb this skeleton (e.g., varying depth or element arrangement), use a text diffusion model \footnote{We used the model diffusiongemma-26B-A4B-it from Google.} to generate new text content on top of it, and re-check well-formedness and schema validity before the resulting segment is accepted into the dataset. This process does not necessarily require existing collections: the initial skeletons can also be drawn from a controlled pool of predefined structural patterns. This makes it possible to generate synthetic examples even when no suitable source collection is available.
+
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{images/img1.png}
+\caption{Overview of the data construction pipeline. Level~0 consists of manually annotated TEI segments created from OCR-like text. Level~1 consists of TEI segments automatically converted into aligned OCR-like text. Level~2 extends Level~1 through synthetic augmentation by altering TEI skeletons and generating new content before conversion to OCR-like text.}
+\label{fig:data-pipeline}
+\end{figure}
+
+\subsection{Dataset Statistics}
+
+Table~\ref{tab:dataset-stats} reports, for each corpus, the number of source documents, the number of segments, and the resulting train/development/test split sizes. For COLaF, we additionally report these statistics per genre (poetry, prose, theater), since the genre-specific vs.\ all-genre comparison in RQ2.1 is only meaningful once the relative size of each genre subset is made transparent.
+
+% \begin{table}[H]
+% \centering
+% \small
+% \begin{tabular}{lrrr}
+% \toprule
+% \textbf{Split} & \textbf{\# Docs} & \textbf{\# Segments} & \textbf{Train / Dev / Test} \\
+% \midrule
+% COLaF -- Poetry  & [\,] & [\,] & [\,] \\
+% COLaF -- Prose   & [\,] & [\,] & [\,] \\
+% COLaF -- Theatre & [\,] & [\,] & [\,] \\
+% COLaF -- All     & [\,] & [\,] & [\,] \\
+% CLLG             & [\,] & [\,] & [\,] \\
+% \bottomrule
+% \end{tabular}
+% \caption{Dataset statistics by corpus and, for COLaF, by genre. [Values to be filled in with final corpus statistics.]}
+% \label{tab:dataset-stats}
+% \end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Level} & \textbf{Corpus -- Genre} & \textbf{\# Docs} & \textbf{\# Segments} & \textbf{Train / Dev / Test} \\
+\midrule
+0 & COLaF & 27 & 27 & 0 / 0 / 27 \\
+0 & CLLG  & 37 & 90 & 0 / 0 / 90 \\
+\midrule
+1 & COLaF -- Poetry  & 599 & 1\,036 & 832 / 104 / 100 \\
+2 & COLaF -- Poetry  & {--} & 2\,140 & 2\,140 / 0 / 0 \\
+1 & COLaF -- Prose   & 393 & 1\,018 & 816 / 102 / 100 \\
+2 & COLaF -- Prose   & {--} & 1\,998 & 1\,998 / 0 / 0 \\
+1 & COLaF -- Theatre & 1\,518 & 1\,465 & 1\,214 / 151 / 100 \\
+2 & COLaF -- Theatre & {--} & 3\,281 & 3\,281 / 0 / 0 \\
+%1/2 & COLaF -- All     & [\,] & [\,] & [\,] \\
+1 & CLLG     & 5\,390 & 185\,106 & 184\,507 / 460 / 139 \\
+\bottomrule
+\end{tabular}
+\caption{Dataset statistics by data construction level, corpus and, for COLaF, by genre.}
+\label{tab:dataset-stats}
+\end{table}
+
+\section{Methodology}
+
+\subsection{Models} 
+
+Our study focuses on two recently released open-weight small language models that are representative of the current generation of models with fewer than 1 billion parameters: \emph{Qwen/Qwen3-0.6B} and \emph{google/gemma-3-270m-it}. These models were selected because they provide strong instruction-following and structured generation capabilities while remaining suitable for deployment on commodity hardware, making them attractive candidates for digital humanities applications. To contextualize the performance of small models, we additionally evaluate larger models from the same model families under zero-shot setting only: \emph{Qwen/Qwen3.6-27B} and \emph{google/gemma-4-31B-it}. These larger models are not included in the adaptation experiments, but provide an indication of the performance gap between small models adapted to the task and substantially larger models relying only on prompting. We focus on smaller models and exclude models above 27B parameters, that cannot be run on local “affordable” hardware, and for which no API costs are required. All models are evaluated with reasoning (thinking) mode disabled. Table~\ref{tab:tokenizer} reports tokenizer fertility and markup overhead per
+corpus.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Tokenizer fertility and TEI markup overhead, measured on the training
+data. \textit{tok/char} is tokens per character (lower is more efficient);
+\textit{markup} is the share of reference tokens spent on tags rather than text;
+\textit{expansion} is reference tokens per input token; \textit{trunc.} is the
+share of examples exceeding the 8{,}192-token training limit.}
+\label{tab:tokenizer}
+\begin{tabular}{ll S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.2] S[table-format=5.0] S[table-format=1.3]}
+\toprule
+& & \multicolumn{2}{c}{tok/char} & & & & \\
+\cmidrule(lr){3-4}
+{Corpus} & {Tokenizer} & {input} & {ref.} & {markup} & {expansion} & {mean tok.} & {trunc.} \\
+\midrule
+CLLG & Gemma3-270m & 0.468 & 0.451 & 0.159 & 1.12 & 1917 & 0.000 \\
+CLLG & Qwen3-0.6B & 0.715 & 0.664 & 0.089 & 1.08 & 2872 & 0.014 \\
+COLAF & Gemma3-270m & 0.320 & 0.325 & 0.392 & 1.43 & 2586 & 0.042 \\
+COLAF & Qwen3-0.6B & 0.326 & 0.321 & 0.330 & 1.38 & 2584 & 0.041 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Adaptation Regimes}
+
+Both models are evaluated under a common set of adaptation regimes. We first establish prompting-only baselines using zero-shot prompting. We then investigate two supervised adaptation strategies, parameter-efficient fine-tuning using LoRA and full fine-tuning, to quantify the gains obtained through task-specific adaptation. For each adaptation regime, learning rate and batch size were selected through a lightweight validation-based procedure: among the configurations considered during preliminary training runs, we retained settings yielding the most favorable development-set loss. The resulting hyperparameter and schedule choices are reported in Appendices~\ref{appdx:train} (Tables \ref{tab:train-hparams} \& \ref{tab:train-schedule}).
+
+
+
+\subsection{Inference}
+
+All experiments use standard autoregressive decoding with greedy decoding (no sampling) and without structural constraints. We additionally explored grammar-constrained decoding with XGrammar \cite{xgrammar}, which compiles the TEI schema into a decoding-time grammar to enforce valid XML structures, including permissible elements, nesting relationships, and required attributes, while leaving textual content and attribute values unconstrained. In our current experiments, however, constrained decoding did not yield sufficiently informative results to support a meaningful comparison with unconstrained decoding. We therefore restrict the main analysis to unconstrained decoding and leave a more systematic investigation of inference-time structural constraints to future work.
+
+The system prompts specify the permitted TEI elements and their brief descriptions to guide encoding; complete prompt templates are provided in Appendices~\ref{appdx:prompts}. Input text must be preserved exactly, with output restricted to valid TEI-XML.
+
+To characterise deployment on commodity hardware, we additionally timed the
+adapted 0.6B model on a single NVIDIA T4 (16\,GB, fp16, batch size 1, greedy
+decoding) over 47 page-sized documents: median 62.1\,s per document at 19.1 tokens/s, for
+a median generated length of 1{,}185 tokens. This is a deliberately
+unoptimised setting---unbatched generation through the standard
+\texttt{transformers} loop, without an inference runtime such as vLLM or a
+quantised build---and therefore an upper bound on latency rather than a
+representative throughput figure.
+
+\subsection{Evaluation Metrics}
+
+We assess generated output with four primary metrics: \emph{TEI validity}, \emph{tree edit distance}, \emph{text edit distance}, and the \emph{Node F1 score}, which we introduce as a unified measure capturing node-level correctness across structural and textual dimensions.
+
+\subsubsection{TEI Validity}
+\textbf{TEI validity} provides a fundamental correctness check. We report two increasingly strict validity assessments. First, \emph{XML well-formedness} (\texttt{wf}) verifies that the output is syntactically valid XML with properly opened and closed tags and no malformed markup. Second, \emph{TEI validity} (\texttt{tei}) checks the well-formed output against the full TEI schema (\texttt{tei\_all.rng}), ensuring conformance to the standard encoding framework.
+For this check, the generated text element is
+embedded in a minimal TEI document containing the required \texttt{TEI} root
+and basic \texttt{teiHeader}, after which the resulting document is validated
+against the schema.
+
+\subsubsection{Tree Edit Distance}
+
+\textbf{Tree edit distance} (\texttt{tree-edit}) captures the minimum number of edit operations (insertions, deletions, substitutions) required to transform the predicted XML tree into the gold tree, providing a concrete measure of structural divergence independent of leaf-level text content. We use the Zhang--Shasha algorithm for ordered labelled trees \cite{zhang1989simple}, which preserves both sibling order and ancestor relations and is therefore appropriate for XML, where document order is meaningful.\footnote{Computed with the \texttt{zss} library.} Scores are normalised by the larger of the two node counts and lie in $[0,2]$: since a mapping must preserve ancestor relations, mismatched shapes cannot always be relabelled and require both deletion and insertion. Predictions that cannot be parsed receive $1.0$, the cost of deleting every reference node, so that values above $1.0$ denote structure that is worse than no output at all.
+
+\subsubsection{Text Edit Distance}
+
+\textbf{Text edit distance} (\texttt{text-edit}) complements this by comparing the leaf-level textual content of predicted and gold segments, capturing how faithfully the source text is reproduced. This is especially critical in the humanities, where scholarly editions require exact preservation of source text and any hallucinated, omitted, or altered content compromises the reliability of the encoded document. As all markup is discarded before comparison, the measure is independent of whether the prediction is well-formed, and every prediction receives a score in $[0,1]$. A model that reproduces the source text faithfully but omits markup is therefore assessed on its transcription rather than penalised for its encoding, while an empty prediction scores $1.0$ (0 is perfect). 
+
+\subsubsection{Node F1 Score}
+
+We define the \textbf{Node Score (NS)}, a unified evaluation metric that serves as a comprehensive proxy for validity, structural correctness, and content accuracy by capturing node-level XML validity and textual fidelity.\footnote{NS can incorporate attributes; we evaluate them separately here because \texttt{@n} on $\langle milestone\rangle$ carries the canonical reference system of the Ancient Greek editions and warrants its own measurement}. Malformed predictions are recovered where possible, so that encodings which are substantially correct but imperfectly formed are still scored on the structure they retain. Where recovery fails, every reference node is counted as a false negative and precision, recall, and $F_1$ are $0$. Failures are thus scored as complete misses rather than excluded, so that all metrics are averaged over the same set of documents.
+
+\paragraph{Scoring Methodology}
+We define a true positive in NS as a match between a serialized, space-normalized XML node in the model output and one in the ground truth, subject to two criteria:
+\begin{enumerate}
+    \item \textbf{Tag match.} Tag names must match exactly, with one exception: \texttt{<label type="head">} and \texttt{<head>} are merged into a single equivalence class, since their usage varies across training files.
+    \item \textbf{Content match.} The normalized string edit distance between the serialized ground-truth node and the corresponding output node must fall below a threshold $\tau$, with $\tau = 0.1$ by default.
+\end{enumerate}
+
+Candidate pairs satisfying both criteria are treated as eligible matches. Final node correspondence is then resolved via the Hungarian algorithm\cite{kuhn1955hungarian}, which computes the optimal one-to-one assignment between output and ground-truth nodes over this filtered candidate set. Precision, recall, and F1 are computed from the resulting matched, unmatched-output (false positive), and unmatched-ground-truth (false negative) node counts.
+
+\paragraph{Micro and Macro F1}
+\texttt{NS-micro} pools matched and unmatched nodes over all node types
+$t \in T$ and all documents $i \in \{1,\dots,N\}$ before computing a single
+score:
+\[
+\texttt{NS-micro}
+=
+\frac{2\sum_{i}\sum_{t}\mathrm{TP}_{i,t}}
+{2\sum_{i}\sum_{t}\mathrm{TP}_{i,t}
++\sum_{i}\sum_{t}\mathrm{FP}_{i,t}
++\sum_{i}\sum_{t}\mathrm{FN}_{i,t}},
+\]
+where $\mathrm{TP}_{i,t}$, $\mathrm{FP}_{i,t}$ and $\mathrm{FN}_{i,t}$ are the
+true positives, false positives and false negatives for node type $t$ in
+document $i$. Because counts are pooled, each node contributes equally and the
+score is dominated by the most frequent node types.
+
+\texttt{NS-macro} averages instead over documents, giving each document equal
+weight irrespective of its length:
+\[
+\texttt{NS-macro} = \frac{1}{N}\sum_{i=1}^{N} F_{1,i},
+\qquad
+F_{1,i} =
+\frac{2\,\mathrm{TP}_{i}}{2\,\mathrm{TP}_{i}+\mathrm{FP}_{i}+\mathrm{FN}_{i}},
+\]
+with $\mathrm{TP}_{i}=\sum_{t}\mathrm{TP}_{i,t}$ and similarly for
+$\mathrm{FP}_{i}$ and $\mathrm{FN}_{i}$. Reporting both separates overall node
+recovery from consistency across documents: a large gap indicates that
+performance is uneven, with a minority of documents accounting for most errors.
+
+% \paragraph{NS@0.3 Variant}
+% Because a node is serialized together with its full descendant subtree, the edit distance between a ground-truth node and its candidate match is sensitive not only to errors local to the node itself, but also to errors in its children. Under the default threshold ($\tau = 0.1$), this leaves little room for tag-level errors within the subtree, effectively penalizing structural mistakes in children almost as strongly as in the node's textual content itself.
+
+% To account for this, we report in Appendix \ref{appdx:res} a relaxed variant, \textbf{NS F1@0.3}, which raises the threshold to $\tau = 0.3$. This allows greater freedom for descendant nodes to diverge from the ground truth (e.g., due to wrong tags or reordering deeper in the subtree) without disqualifying the parent-level match, better isolating node-level correctness from cascading errors introduced by more distant descendants.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Experimental Setup}
+
+\textbf{Research Question protocol}
+The experimental protocol is organized around two complementary research questions addressing the adaptation and generalization of small language models for schema-constrained TEI encoding. Each research question is investigated through a set of targeted experiments designed to examine complementary aspects of the problem. Detailed training configurations are provided in Appendices~\ref{appdx:train}.
+
+\begin{itemize}
+
+\item[\textbf{RQ1}]
+\textbf{How can small language models be adapted for schema-constrained TEI
+encoding, and what does supervision contribute across diverse document genres and historical or low-resource languages?}
+
+This research question is investigated through two complementary experiments:
+
+\begin{itemize}
+    \item[\textbf{RQ1.1}] \textbf{Adaptation performance across editorial domains.} We evaluate the two selected small language models under zero-shot prompting, LoRA adaptation, and full fine-tuning across the French literary and Ancient Greek editorial corpora. To contextualize their performance, we additionally compare against larger open-source language models evaluated under zero-shot prompting. This experiment establishes the overall effectiveness of adapting small language models for schema-constrained TEI encoding.
+
+    \item[\textbf{RQ1.2}] \textbf{Data efficiency of supervised adaptation.} We investigate the supervision requirements of LoRA adaptation and full fine-tuning through two complementary analyses. On the Ancient Greek corpus, we restrict the automatically derived training data to two fixed sizes, 10K and 50K examples, to assess how adaptation performance changes with the amount of available supervision. On the French literary corpus, we compare adaptation using only Level~1 or Level~2 annotations with adaptation using the combined Level~1 and Level~2 annotations, evaluating whether richer supervision improves adaptation performance and assessing the quality of the synthetic augmentation process.
+
+\end{itemize}
+
+Together, these experiments quantify the effectiveness of different adaptation strategies and the supervision required for successful adaptation to schema-constrained TEI generation.
+
+\item[\textbf{RQ2}]
+\textbf{To what extent do adapted small language models generalize beyond their training conditions?}
+
+This research question is investigated through two complementary experiments:
+
+\begin{itemize}
+    \item[\textbf{RQ2.1}] \textbf{Cross-genre generalization.} Within the French literary corpus, we evaluate models jointly adapted on poetry, prose, and theater by measuring their performance separately on each genre. This analysis examines how well a jointly adapted model generalizes across different literary genres and how performance varies by genre.
+
+    \item[\textbf{RQ2.2}] \textbf{Transfer to real out-of-distribution OCR data.} We evaluate the models on a manually annotated OCR-derived collection drawn from a distribution distinct from that of the training data. Without further adaptation, we assess whether the learned TEI encoding capabilities transfer to data with different OCR characteristics and document properties, providing a direct measure of robustness to distribution shift.
+\end{itemize}
+
+Together, these experiments characterize the ability of adapted models to generalize across genres, and transfer to previously unseen editorial collections.
+
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Results}
+
+\subsection{RQ1: Adaptation of Small Language Models for Schema-Constrained TEI Encoding}
+
+
+\subsubsection{Adaptation Performance Across Editorial Domains}\label{sec:rq1-1}
+
+Untuned small models perform poorly on schema validity (Table~\ref{tab:main-results}):
+Gemma3-270m produces no valid output on either corpus, while Qwen3-0.6B reaches
+9.0\% on COLAF and 23.7\% on CLLG. Adaptation raises Qwen3-0.6B to 97.3\% and
+99.3\% in the configuration performing best in and out of distribution, and Gemma3-270m to 82.3\% and 95.0\%.
+The improvement holds across all configurations.
+
+Separating well-formedness from schema validity shows what adaptation adds.
+Untuned Qwen3-0.6B produces well-formed XML for 81.0\% of COLAF inputs but
+schema-valid TEI for only 9.0\%; on CLLG, untuned larger models reach 100\%
+well-formedness against 38.1\% and 54.0\% validity. After adaptation, the gap falls to 0.7–6.6 points for adapted Qwen3-0.6B on COLAF (0.7–14.4 across all adapted configurations) and to zero on CLLG. The models therefore handle XML syntax substantially better than the corpus-specific encoding
+conventions.
+
+For the untuned 27–31B models, the size of this gap differs sharply between corpora: 3.0--5.7 points on COLAF versus 46.0--61.9 on CLLG. The ordering reverses for untuned Qwen3-0.6B (72.0 versus 50.4 points), whose COLAF well-formedness far outstrips its validity; the CLLG deficit is nonetheless the harder one to close, since it persists in models an order of magnitude larger. COLAF uses a broader inventory of roughly 24
+conventional TEI elements, whereas CLLG uses fewer elements but in more
+specialised ways, notably \texttt{<milestone>} for its canonical reference
+system. A narrower schema is therefore not necessarily easier when its usage
+is less represented in pretraining.
+
+Model capacity is the most consistent discriminator among the configurations
+tested. With identical data and training recipes, Qwen3-0.6B reaches
+94.3--98.3\% validity and 0.018--0.051 tree-edit on COLAF when level-1
+supervision is included, compared with 62.3–82.3\% and 0.228–0.403 for Gemma3-270m.
+
+Aggregate means also conceal the distribution of errors
+(Table~\ref{tab:best-variation}). For the best configuration on each corpus, the in-distribution medians for both tree-edit and text-edit are $0.000$; means are $0.018$ and $0.005$ on COLAF and $0.023$ and $0.002$ on CLLG, with document-level Node Score at $0.985$ (sd $0.054$) and $0.987$ (sd $0.054$) respectively. More than half of documents are structurally exact and
+character-perfect, with the mean driven by a small tail of degenerate
+generations, predominantly repetition loops. Figure~\ref{fig:tag-leaderboard}
+shows that this competence extends beyond the document skeleton to
+content-bearing elements.
+
+Because Node Score ignores attribute values in our setup, we evaluate
+\texttt{@n} on \texttt{<milestone>} separately (Table~\ref{tab:milestone-n}).
+In distribution, 94.1\% of documents contain the exact expected sequence;
+under shift this falls to 47.1\%, with 120 of 192 expected milestones emitted.
+Precision remains 0.900 versus recall of 0.562, indicating that omissions
+rather than spurious milestones dominate the errors.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{images/img2.pdf}
+\caption{Node Score F1 per TEI element, pooled across both corpora and test
+conditions for the best adapted configuration on each corpus. Scores are
+micro-averaged over raw node counts; annotations give the number of reference
+nodes and, where an element occurs in more than one condition, the per-condition
+F1. Elements marked in red were never recovered. Outermost containers
+($\langle text\rangle$, $\langle body\rangle$) are excluded from scoring by
+construction. $\langle item\rangle$ is not part of the element inventory specified in the
+prompt.}
+\label{fig:tag-leaderboard}
+\end{figure}
+
+% ============================================================
+% Table 1 — Adaptation across editorial domains (in-distribution)
+% ============================================================
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Adaptation performance across editorial domains, in-distribution test data. \textit{wf} = XML well-formedness; \textit{tei} = TEI schema validity, both computed over all outputs with unparseable predictions counted invalid. \textit{tree-edit}/\textit{text-edit} = normalised edit distances ($\downarrow$); tree-edit lies in $[0,2]$, unparseable predictions receiving $1.0$. \textit{NS-micro} pools matches over all nodes; \textit{NS-macro} averages F1 over documents. All metrics share one document set; no document is excluded. Bold = best, underlined = second best. CLLG $n=139$; COLAF $n=300$.}
+\label{tab:main-results}
+\begin{tabular}{ll S[table-format=3.1] S[table-format=3.1] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+\toprule
+& & \multicolumn{2}{c}{Validity (\%)} & \multicolumn{2}{c}{Edit distance ($\downarrow$)} & \multicolumn{2}{c}{Node Score ($\uparrow$)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+{Corpus} & {Model (supervision)} & {wf} & {tei} & {tree-edit} & {text-edit} & {NS-micro} & {NS-macro} \\
+\midrule
+\multirow{16}{*}{COLAF}
+  & Gemma3-270m (0-shot)           & 2.7 & 0.0 & 1.064 & 0.651 & 0.000 & 0.000 \\
+  & Qwen3-0.6B (0-shot)            & 81.0 & 9.0 & 0.875 & 0.189 & 0.049 & 0.104 \\
+  & Gemma3-270m (full-ft lvl1)     & 73.3 & 70.3 & 0.287 & 0.136 & 0.691 & 0.715 \\
+  & Gemma3-270m (full-ft lvl2)     & 57.3 & 56.0 & 0.610 & 0.182 & 0.240 & 0.372 \\
+  & Gemma3-270m (full-ft lvl1+2)   & 83.3 & 82.3 & 0.328 & 0.124 & 0.613 & 0.668 \\
+  & Gemma3-270m (lora-ft lvl1)     & 74.7 & 66.0 & 0.403 & 0.127 & 0.538 & 0.583 \\
+  & Gemma3-270m (lora-ft lvl2)     & 60.0 & 55.0 & 0.559 & 0.172 & 0.440 & 0.417 \\
+  & Gemma3-270m (lora-ft lvl1+2)   & 76.7 & 62.3 & 0.228 & 0.135 & 0.776 & 0.771 \\
+  & Qwen3-0.6B (full-ft lvl1)      & 99.0 & 96.3 & 0.051 & 0.007 & 0.942 & 0.953 \\
+  & Qwen3-0.6B (full-ft lvl2)      & 92.3 & 86.0 & 0.136 & 0.016 & 0.807 & 0.861 \\
+  & Qwen3-0.6B (full-ft lvl1+2)    & 98.3 & 94.3 & 0.037 & 0.008 & 0.942 & 0.965 \\
+  & Qwen3-0.6B (lora-ft lvl1)      & 99.0 & \textbf{98.3} & \underline{0.023} & 0.008 & \underline{0.956} & \underline{0.982} \\
+  & Qwen3-0.6B (lora-ft lvl2)      & 90.3 & 83.7 & 0.163 & 0.048 & 0.547 & 0.837 \\
+  & Qwen3-0.6B (lora-ft lvl1+2)    & 98.3 & \underline{97.3} & \textbf{0.018} & 0.005 & \textbf{0.977} & \textbf{0.985} \\
+  & Gemma4-31B (0-shot)            & 100.0 & 94.3 & 0.129 & \underline{0.004} & 0.909 & 0.891 \\
+  & Qwen3.6-27B (0-shot)           & 100.0 & 97.0 & 0.122 & \textbf{0.004} & 0.911 & 0.900 \\
+\midrule
+\multirow{12}{*}{CLLG}
+  & Gemma3-270m (0-shot)           & 1.4 & 0.0 & 1.002 & 0.831 & 0.000 & 0.000 \\
+  & Qwen3-0.6B (0-shot)            & 74.1 & 23.7 & 0.745 & 0.286 & 0.076 & 0.065 \\
+  & Gemma3-270m (full-ft 10k)      & 91.4 & 91.4 & 0.128 & 0.061 & 0.863 & 0.879 \\
+  & Gemma3-270m (full-ft 50k)      & 95.0 & \underline{95.0} & 0.120 & 0.046 & 0.895 & 0.901 \\
+  & Gemma3-270m (lora-ft 10k)      & 87.0 & 87.0 & 0.203 & 0.112 & 0.855 & 0.828 \\
+  & Gemma3-270m (lora-ft 50k)      & 88.5 & 88.5 & 0.170 & 0.108 & 0.871 & 0.838 \\
+  & Qwen3-0.6B (full-ft 10k)       & 99.3 & \textbf{99.3} & 0.028 & 0.002 & 0.979 & 0.982 \\
+  & Qwen3-0.6B (full-ft 50k)       & 99.3 & \textbf{99.3} & 0.025 & \underline{0.001} & 0.981 & 0.986 \\
+  & Qwen3-0.6B (lora-ft 10k)       & 99.3 & \textbf{99.3} & \underline{0.023} & 0.002 & \underline{0.985} & \underline{0.987} \\
+  & Qwen3-0.6B (lora-ft 50k)       & 99.3 & \textbf{99.3} & \textbf{0.020} & \textbf{0.001} & \textbf{0.991} & \textbf{0.993} \\
+  & Gemma4-31B (0-shot)            & 100.0 & 38.1 & 0.297 & 0.008 & 0.785 & 0.742 \\
+  & Qwen3.6-27B (0-shot)           & 100.0 & 54.0 & 0.321 & 0.014 & 0.753 & 0.741 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+% ============================================================
+% Table A — Best configuration: error distribution and transfer
+% ============================================================
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Error distribution and transfer for the configuration performing best
+consistently in and out of distribution on each corpus, with the untuned base
+model and the strongest untuned large model as references. The deficit
+supervision closes is the difference between the \textit{wf} and \textit{tei}
+columns. Means are given with medians and standard deviations because the
+distributions are strongly right-skewed: in-distribution medians of $0.000$ show
+that most documents are exactly correct, so means reflect a minority tail. For
+CLLG, out-of-distribution denotes real rather than synthetic data from the same
+collection; for COLAF, a distinct collection.}
+\label{tab:best-variation}
+\begin{tabular}{l S[table-format=3.1] S[table-format=2.1] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+\toprule
+& \multicolumn{2}{c}{Validity (\%)} & \multicolumn{2}{c}{tree-edit ($\downarrow$)} & \multicolumn{2}{c}{text-edit ($\downarrow$)} & \multicolumn{2}{c}{doc. NS ($\uparrow$)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+{Model} & {wf} & {tei} & {mean} & {med.} & {mean} & {med.} & {mean} & {sd} \\
+\midrule
+\multicolumn{9}{l}{\textit{COLAF, in-distribution}} \\
+\quad Qwen3-0.6B (0-shot)        & 81.0 & 9.0 & 0.875 & 0.976 & 0.189 & 0.030 & 0.104 & 0.215 \\
+\quad Qwen3-0.6B (lora lvl1+2)   & 98.3 & 97.3 & 0.018 & 0.000 & 0.005 & 0.000 & 0.985 & 0.054 \\
+\addlinespace
+\multicolumn{9}{l}{\textit{COLAF, out-of-distribution}} \\
+\quad Qwen3-0.6B (lora lvl1+2)   & 85.2 & 74.1 & 0.446 & 0.400 & 0.024 & 0.000 & 0.491 & 0.314 \\
+\quad Gemma4-31B (0-shot)       & 100.0 & 63.0 & 0.324 & 0.271 & 0.017 & 0.000 & 0.633 & 0.337 \\
+\addlinespace
+\multicolumn{9}{l}{\textit{CLLG, in-distribution}} \\
+\quad Qwen3-0.6B (0-shot)        & 74.1 & 23.7 & 0.745 & 0.800 & 0.286 & 0.187 & 0.065 & 0.148 \\
+\quad Qwen3-0.6B (lora 10k)      & 99.3 & 99.3 & 0.023 & 0.000 & 0.002 & 0.000 & 0.987 & 0.054 \\
+\addlinespace
+\multicolumn{9}{l}{\textit{CLLG, out-of-distribution}} \\
+\quad Qwen3-0.6B (lora 10k)      & 96.7 & 95.6 & 0.217 & 0.200 & 0.009 & 0.006 & 0.802 & 0.188 \\
+\quad Gemma4-31B (0-shot)        & 100.0 & 30.0 & 0.498 & 0.517 & 0.007 & 0.004 & 0.634 & 0.234 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Accuracy of the \texttt{@n} attribute on $\langle milestone\rangle$,
+which the Node Score does not evaluate in our setup. \textit{count} = proportion of documents
+emitting the correct number of elements; \textit{pos.} = proportion of
+index-aligned elements carrying the correct value; \textit{P}/\textit{R} =
+order-free precision and recall over values; \textit{seq.} = proportion of
+documents whose full ordered sequence is exactly right; \textit{sd} = standard
+deviation of per-document positional accuracy. Documents whose reference
+contains no $\langle milestone\rangle$ are excluded (38 and 20 respectively).}
+\label{tab:milestone-n}
+\begin{tabular}{l S[table-format=3.0] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+\toprule
+{Test set} & {$n$} & {count} & {pos.} & {P} & {R} & {seq.} & {sd} \\
+\midrule
+In-distribution & 101 & 0.941 & 0.944 & 0.986 & 0.977 & 0.941 & 0.208 \\
+OOD       &  70 & 0.514 & 0.505 & 0.900 & 0.562 & 0.471 & 0.466 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+
+\subsubsection{Data Efficiency of Supervised Adaptation}\label{sec:rq1-2}
+
+On CLLG, increasing the dataset from 10k examples trained for three epochs to
+50k trained for one leaves Qwen3-0.6B validity unchanged at 99.3\%, while
+tree-edit improves only from 0.028 to 0.025 under full fine-tuning. Gemma3-270m
+improves from 91.4\% to 95.0\%. Because dataset size and epoch count vary
+together, this is not a clean scaling comparison; it instead indicates that
+additional unique examples provide little measurable benefit once the
+relatively homogeneous CLLG conventions have been learned.
+
+COLAF behaves differently. Level-2 supervision alone is consistently weaker
+than level-1 under full fine-tuning of Qwen3-0.6B (86.0\% versus 96.3\%) and
+Gemma3-270m (56.0\% versus 70.3\%). Combining both levels gives the best
+structural result overall (tree-edit 0.018 with LoRA), suggesting that
+augmentation complements rather than replaces real supervision when the
+element inventory is broader.
+
+At 0.6B, LoRA matches full fine-tuning in validity (99.3\% for both) and is
+slightly better structurally at 10k examples (tree-edit 0.023 versus 0.028);
+at 270m it trails by 4.4--6.5 points on CLLG, and by up to 20.0 points on COLAF (82.3\% versus 62.3\% with both supervision levels). Without systematic hyperparameter search, these results
+show only that LoRA is sufficient at 0.6B under the tested settings.
+
+
+
+\subsection{RQ2: Generalization Beyond the Training Distribution}
+
+\subsubsection{Genre-Specific Behaviour} \label{sec:rq2-1}
+
+Genre effects are pronounced at 270m but largely disappear at 0.6B
+(Table~\ref{tab:rq2-1}). Gemma3-270m ranges from 93.0\% validity and 0.053
+tree-edit on prose to 72.0\% and 0.281 on poetry and 22.0\% and 0.351 on
+theatre. Adapted Qwen3-0.6B remains within 94.0--100.0\% validity and
+0.006--0.033 tree-edit across all three genres.
+
+The difficulty ordering also differs by model class. Untuned Gemma4-31B finds
+poetry easiest (tree-edit 0.044) and prose hardest (0.218), whereas adapted
+small models show the opposite pattern. For Gemma3-270m, the poetry deficit is
+also textual: text-edit remains 0.174--0.197 across COLAF configurations,
+indicating difficulty reproducing the verse text itself rather than only its
+markup.
+% ============================================================
+% Table 3 — Per-genre results (COLAF, joint training)
+% ============================================================
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Per-genre performance on the French literary corpus (COLAF), $n=100$ per genre. Within each block the first two rows are the untuned 0-shot baselines, the middle rows the models fine-tuned jointly on all three genres, and the last two rows more recent 0-shot models as a comparison reference. Metrics as in Table~\ref{tab:main-results}.}
+\label{tab:rq2-1}
+\begin{tabular}{ll S[table-format=3.1] S[table-format=3.1] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+\toprule
+& & \multicolumn{2}{c}{Validity (\%)} & \multicolumn{2}{c}{Edit distance ($\downarrow$)} & \multicolumn{2}{c}{Node Score ($\uparrow$)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+{Model} & {Setting} & {wf} & {tei} & {tree-edit} & {text-edit} & {NS-micro} & {NS-macro} \\
+\midrule
+\multicolumn{8}{l}{\textit{Poetry}} \\
+Gemma3-270m  & 0-shot          & 0.0 & 0.0 & 1.057 & 0.738 & 0.000 & 0.000 \\
+Qwen3-0.6B   & 0-shot          & 88.0 & 13.0 & 1.006 & 0.131 & 0.003 & 0.003 \\
+Gemma3-270m  & lora-ft lvl1+2  & 73.0 & 72.0 & 0.281 & 0.197 & 0.791 & 0.729 \\
+Qwen3-0.6B   & lora-ft lvl1+2  & 97.0 & \underline{94.0} & \textbf{0.033} & 0.015 & \underline{0.969} & \textbf{0.980} \\
+Gemma4-31B   & 0-shot          & 100.0 & 91.0 & \underline{0.044} & \textbf{0.001} & \textbf{0.974} & \underline{0.972} \\
+Qwen3.6-27B  & 0-shot          & 100.0 & \textbf{97.0} & 0.094 & \underline{0.001} & 0.946 & 0.948 \\
+\midrule
+\multicolumn{8}{l}{\textit{Prose}} \\
+Gemma3-270m  & 0-shot          & 3.0 & 0.0 & 1.088 & 0.598 & 0.000 & 0.000 \\
+Qwen3-0.6B   & 0-shot          & 83.0 & 10.0 & 0.670 & 0.109 & 0.148 & 0.234 \\
+Gemma3-270m  & lora-ft lvl1+2  & 93.0 & 93.0 & \underline{0.053} & 0.047 & \underline{0.951} & \underline{0.949} \\
+Qwen3-0.6B   & lora-ft lvl1+2  & 100.0 & \textbf{100.0} & \textbf{0.006} & \textbf{0.001} & \textbf{0.989} & \textbf{0.990} \\
+Gemma4-31B   & 0-shot          & 100.0 & \underline{96.0} & 0.218 & \underline{0.006} & 0.768 & 0.817 \\
+Qwen3.6-27B  & 0-shot          & 100.0 & 95.0 & 0.159 & 0.008 & 0.762 & 0.853 \\
+\midrule
+\multicolumn{8}{l}{\textit{Theatre}} \\
+Gemma3-270m  & 0-shot          & 5.0 & 0.0 & 1.046 & 0.618 & 0.000 & 0.000 \\
+Qwen3-0.6B   & 0-shot          & 72.0 & 4.0 & 0.949 & 0.326 & 0.052 & 0.076 \\
+Gemma3-270m  & lora-ft lvl1+2  & 64.0 & 22.0 & 0.351 & 0.161 & 0.728 & 0.634 \\
+Qwen3-0.6B   & lora-ft lvl1+2  & 98.0 & \underline{98.0} & \textbf{0.016} & \textbf{0.001} & \textbf{0.983} & \textbf{0.986} \\
+Gemma4-31B   & 0-shot          & 100.0 & 96.0 & 0.125 & 0.006 & 0.874 & 0.882 \\
+Qwen3.6-27B  & 0-shot          & 100.0 & \textbf{99.0} & \underline{0.114} & \underline{0.004} & \underline{0.904} & \underline{0.900} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Generalization to Out-of-Distribution OCR-Derived Data}\label{sec:rq2-2}
+
+The two out-of-distribution settings test different forms of shift
+(Table~\ref{tab:ood-results}). CLLG keeps the schema fixed while replacing
+synthetic training examples with real OCR-derived pages. Transfer is robust:
+adapted Qwen3-0.6B retains 95.6\% validity, compared with 30.0\% for
+zero-shot Gemma4-31B. COLAF instead changes the collection; here the same
+configuration reaches 74.1\% validity, but the strongest untuned baseline (Gemma4-31B) performs better structurally (tree-edit 0.324 versus 0.446; Node Score 0.633 versus 0.491).
+
+The two metrics degrade at markedly different rates under collection shift
+(Table~\ref{tab:best-variation}). On COLAF, the best configuration loses roughly
+fivefold in text-edit but twenty-five-fold in tree-edit; the tree-edit median
+rises from 0.000 to 0.400 while the text-edit median remains 0.000. The
+well-formedness--validity gap also widens from 0.7–6.6 points in distribution to 7.4–18.5 points out of distribution. For Gemma3-270m, adaptation raises validity from 0.0\% to 48.1--70.4\%, but structural transfer
+remains weak, with tree-edit of 0.687--0.770, only modestly better than the
+untuned Qwen3-0.6B baseline (0.838).
+
+% ============================================================
+% Table 4 — Transfer to OOD data
+% ============================================================
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{Generalisation to out-of-distribution OCR-derived collections. Adapted models are evaluated without further adaptation (zero-transfer). Metrics as in Table~\ref{tab:main-results}. For CLLG, ``OOD'' denotes real rather than synthetic data from the same collection ($n=90$); for COLAF it denotes a distinct collection ($n=27$). No emphasis is given in the COLAF block: at $n=27$ a single document is 3.7 points and interval estimates overlap across the whole range.}
+\label{tab:ood-results}
+\begin{tabular}{ll S[table-format=3.1] S[table-format=3.1] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+\toprule
+& & \multicolumn{2}{c}{Validity (\%)} & \multicolumn{2}{c}{Edit distance ($\downarrow$)} & \multicolumn{2}{c}{Node Score ($\uparrow$)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+{Corpus} & {Model (supervision)} & {wf} & {tei} & {tree-edit} & {text-edit} & {NS-micro} & {NS-macro} \\
+\midrule
+\multirow{16}{*}{\shortstack[l]{COLAF\\OOD}}
+  & Gemma3-270m (0-shot)           & 7.4 & 0.0 & 1.003 & 0.899 & 0.000 & 0.000 \\
+  & Qwen3-0.6B (0-shot)            & 88.9 & 11.1 & 0.838 & 0.144 & 0.092 & 0.112 \\
+  & Gemma3-270m (full-ft lvl1)     & 59.3 & 51.9 & 0.706 & 0.096 & 0.168 & 0.226 \\
+  & Gemma3-270m (full-ft lvl2)     & 48.1 & 48.1 & 0.770 & 0.195 & 0.103 & 0.148 \\
+  & Gemma3-270m (full-ft lvl1+2)   & 55.6 & 51.9 & 0.753 & 0.178 & 0.033 & 0.115 \\
+  & Gemma3-270m (lora-ft lvl1)     & 66.7 & 66.7 & 0.693 & 0.084 & 0.134 & 0.250 \\
+  & Gemma3-270m (lora-ft lvl2)     & 55.6 & 55.6 & 0.687 & 0.093 & 0.202 & 0.247 \\
+  & Gemma3-270m (lora-ft lvl1+2)   & 77.8 & 70.4 & 0.705 & 0.018 & 0.134 & 0.199 \\
+  & Qwen3-0.6B (full-ft lvl1)      & 96.3 & 77.8 & 0.470 & 0.011 & 0.567 & 0.502 \\
+  & Qwen3-0.6B (full-ft lvl2)      & 74.1 & 66.7 & 0.489 & 0.129 & 0.205 & 0.466 \\
+  & Qwen3-0.6B (full-ft lvl1+2)    & 85.2 & 66.7 & 0.487 & 0.052 & 0.337 & 0.472 \\
+  & Qwen3-0.6B (lora-ft lvl1)      & 70.4 & 63.0 & 0.594 & 0.122 & 0.138 & 0.355 \\
+  & Qwen3-0.6B (lora-ft lvl2)      & 70.4 & 55.6 & 0.537 & 0.175 & 0.168 & 0.431 \\
+  & Qwen3-0.6B (lora-ft lvl1+2)    & 85.2 & 74.1 & 0.446 & 0.024 & 0.620 & 0.491 \\
+  & Gemma4-31B (0-shot)            & 100.0 & 63.0 & 0.324 & 0.016 & 0.690 & 0.633 \\
+  & Qwen3.6-27B (0-shot)           & 100.0 & 66.7 & 0.348 & 0.016 & 0.757 & 0.611 \\
+\midrule
+\multirow{12}{*}{\shortstack[l]{CLLG\\OOD}}
+  & Gemma3-270m (0-shot)           & 3.3 & 0.0 & 1.003 & 0.874 & 0.000 & 0.000 \\
+  & Qwen3-0.6B (0-shot)            & 70.0 & 8.9 & 0.801 & 0.223 & 0.045 & 0.042 \\
+  & Gemma3-270m (full-ft 10k)      & 90.0 & 90.0 & 0.289 & 0.044 & 0.751 & 0.750 \\
+  & Gemma3-270m (full-ft 50k)      & 87.8 & 87.8 & 0.317 & 0.053 & 0.748 & 0.749 \\
+  & Gemma3-270m (lora-ft 10k)      & 88.9 & 87.8 & 0.330 & 0.047 & 0.739 & 0.746 \\
+  & Gemma3-270m (lora-ft 50k)      & 96.7 & \textbf{96.7} & 0.309 & 0.012 & 0.767 & 0.775 \\
+  & Qwen3-0.6B (full-ft 10k)       & 96.7 & \textbf{96.7} & 0.250 & 0.009 & \underline{0.785} & \underline{0.799} \\
+  & Qwen3-0.6B (full-ft 50k)       & 95.6 & \underline{95.6} & 0.266 & 0.025 & 0.478 & 0.798 \\
+  & Qwen3-0.6B (lora-ft 10k)       & 96.7 & \underline{95.6} & \textbf{0.217} & \underline{0.009} & \textbf{0.793} & \textbf{0.802} \\
+  & Qwen3-0.6B (lora-ft 50k)       & 95.6 & \underline{95.6} & \underline{0.227} & 0.010 & 0.766 & 0.778 \\
+  & Gemma4-31B (0-shot)            & 100.0 & 30.0 & 0.498 & \textbf{0.007} & 0.639 & 0.634 \\
+  & Qwen3.6-27B (0-shot)           & 97.8 & 28.9 & 0.504 & 0.009 & 0.635 & 0.632 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Error Analysis}\label{sec:error-analysis}
+
+Qualitative inspection of out-of-distribution generations shows that errors are
+generally concentrated in markup, while transcription remains comparatively
+stable. For COLAF, we compare one of the best-performing Qwen3-0.6B model (full
+fine-tuning, level-1 supervision) with manual encodings for 27 unseen PICARTEXT
+extracts \cite{eloy:hal-01292724} and four extracts from a
+late-eighteenth-century French text. For CLLG, we inspect out-of-distribution
+outputs from the Qwen3-0.6B LoRA model trained on 10k examples.
+
+In COLAF, errors include alternative tag choices, omitted or merged elements,
+and occasional misplaced structure. Some alternatives are compatible with
+editorial interpretation, such as \texttt{<head>} versus \texttt{<fw>}, while
+others are clearly incorrect, such as encoding verse lines with
+\texttt{<p>} rather than \texttt{<l>}. These errors are generally local.
+Textual modifications are less frequent: the model trained with synthetic data
+produces 6 on the Picard extracts and 10 on the French extracts.
+
+In CLLG, the main errors concern finer-grained markup whose distribution differs
+from training. The document scaffolding is consistently recovered, while
+\texttt{milestone} and \texttt{note} are under-produced: 122 of 192 reference
+milestones and 11 of 58 notes are predicted. Milestones are usually retained
+at coarse chapter boundaries but are often omitted at finer reference levels.
+Notes are relatively rare in training and are frequently absorbed into
+surrounding text in the out-of-distribution material.
+
+A small number of generations also exhibit loop degeneration, with repeated
+tags near the end of the output. These cases can lead to unclosed tags and
+validation failures but are readily detectable. Overall, the errors are
+concentrated in local tag choices and collection-specific markup rather than
+transcription. Human-in-the-loop correction, supplemented where useful by
+lightweight text alignment to detect textual deviations, therefore offers a
+practical way to address the remaining errors.
+
+%inference_qwen3-ft-colaf-all_test-real_0shot.jsonl
+
+%% presentation of the data : PICARTEXT
+% The qualitative analysis is led on the production of the encoding by the best model on out-of-distribution data, qwen3-full-ft lvl1, for 27 extracts of PICARTEXT \cite{eloy:hal-01292724}, a Picard-written corpus, and for four of one text written in French at the end of the 18th century, both data never seen during training. We compare the automatic encoding produced by the model with a manual encoding.
+
+% Several types of error can be observed : 
+% \begin{enumerate}
+
+%     \item the production of wrong tags to encode the text (\texttt{head} instead of \texttt{fw}, \texttt{p} instead of \texttt{l}, etc.)
+%     \item problems with the structure of the encoding, which present different aspects: i) absence of tag (e.g. the number of the page is encoded at the end of a paragraph, like it would belong to it, and not in an individual \texttt{fw} tag); ii) insufficient number of tags (elements of text are encoded in one single tag, whereas several would be needed: one paragraph is generated instead of seven); iii) misplaced markups producing error in the general structure of the data (misplaced \texttt{div}, which encapsulated textual elements that belong to the previous \texttt{div}); iv) addition of wrong markup (for instance, an additional markup is added, corresponding to a supplementary level, which doesn't correspond to the real structure of the document);
+%     \item modification, omission or addition of textual element (``suie'' $\to$ ``suee''); 
+%     \item loop (generation of several identical tags at the end of the document);
+%     \item problems of generation leading to an error for XML validation (the loop problem can produce a validation problem: the tags are never closed).
+% \end{enumerate}
+
+% The first category of phenomena, despite the fact that they happen very often ---none of the extract is perfectly encoded---, represent a weak issue, as it can be easy to correct these wrong tag names, but the other categories can be very problematic in the context of a real application of automatic encoding. Indeed, generating a false structure, in the different cases presented in 2, can produce documents that are not exploitable.
+
+% The types 4 and 5, generating an aberrant structure or a non-valid document, could be the worst, but are easy to detect and thus to correct.
+% The main problem for humanists for whom the quality of the source they work on is primordial is the type 3, when the text itself is corrupted in the generated output. 
+% Fortunately, this type of error is not frequent : for the model trained with synthetic data, we find 6 textual modifications for the Picard data and 10 for the French data; for the model trained without synthetic data, 1 and 4.
+
+% %6 mod. picard DS
+% %10 mod. fr DS
+% %1 mod. picard SDS
+% %4 mod. fr SDS
+
+
+% About wrong tagging, some errors are understandable. For instance, the following text :
+% %DS 19
+% \begin{quote}
+% \small
+% Ville de MARLY\\
+% 14 MARS 1971\\
+% ELECTIONS MUNICIPALES
+% \end{quote}
+
+% can be encoded with \texttt{p} or \texttt{head}. The choice of encoding here depends on the interpretation of the source.
+
+% However, sometimes, the automatic encoding is strictly wrong, for instance when the following verses are encoded with \texttt{p} elements :
+% %%SDS 0
+% \begin{quote}
+% \small
+% Batisse est in ménache\\
+% Mais cha n'va nin fort ben\\
+% Ch'n'est foq' in bertonnache\\
+% Qui-attind soir et matin.
+% \end{quote}
+
+
+
+
+
+%%22 DS
+%<p ptext="puche">
+%instead of 
+%<lg rend="continued">
+%        <l>puche</l>
+%      </lg>
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Conclusion} \label{sec:conclusion}
+
+We formulated scholarly TEI encoding as a schema-constrained generation task,
+evaluated open-source small language models across two editorial domains, and
+introduced a reusable pipeline for deriving aligned text--TEI supervision from
+existing collections.
+
+Supervised adaptation is decisive: validity rises from 9.0\% and 23.7\%
+zero-shot to 97.3\% and 99.3\% in the configuration performing best in and out of distribution, with adapted 0.6B models matching or exceeding
+27--31B models prompted zero-shot. The gap between well-formedness and schema
+validity indicates that the models largely handle XML syntax but require
+supervision for editorial conventions. This requirement is stronger for the
+Greek corpus, despite its smaller element inventory: its zero-shot validity
+deficit is 46.0--61.9 points, compared with 3.0--5.7 for the French corpus.
+The relevant difficulty is therefore not schema breadth alone, but
+collection-specific usage.
+
+Additional in-distribution data show diminishing returns on the ancient Greek corpus:
+moving from 10k examples trained for three epochs to 50k trained for one produces
+no measurable validity gain for the stronger model. On the
+French corpus, synthetically augmented supervision is weakest alone but improves structural
+performance when combined with examples derived from real structured collections. Errors are concentrated in a
+small tail of degenerate generations, while the median document is structurally
+exact and character-perfect, supporting targeted rather than uniform review.
+
+Generalization is strong across data conditions but weaker across collections.
+Keeping the schema fixed while moving from synthetic training pairs to real
+OCR-derived pages preserves 95.6\% validity; changing collections instead causes tree-edit to rise roughly twenty-five-fold (0.018 to 0.446) and document-level Node Score to halve (0.985 to 0.491) while transcription fidelity remains comparatively stable. Untuned larger models again become
+competitive on structure. Adapted small models are therefore effective within an
+editorial tradition, but cross-collection transfer remains limited.
+
+These findings are bounded by single training runs without systematic
+hyperparameter search and by a structural rather than interpretative scope.
+They also leave open how model scale, adaptation, and diversity of encoding
+practice interact in improving cross-collection generalization.
+
+
+
+\section*{Acknowledgments}
+
+The project ``Corpus Liberatum Linguae Graecae'' was supported by the French National Research Agency (ANR) under the France 2030 grant reference number ``ANR-24-RRII-0002'' operated by the Inria Quadrant Program and by the DÉFI COLaF project.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+
+% \section{Elements}
+
+% \subsection{Tables}
+
+% Tables can also be added to the document using the standard LaTeX table
+% format. Each table needs a unique label and caption. Below (in the source code)
+% is an example of the code to create a table, along with a brief caption.
+
+% \begin{table}[h]
+%   \centering 
+%   \begin{tabular}{cc}
+%     \toprule
+%     Column Name 1 & Column Name 2\\
+%     \midrule
+%     d1 & d2 \\
+%     d1 & d2 \\
+%     d1 & d2 \\
+%     \bottomrule
+%   \end{tabular}
+%   \caption{Example table and table caption.}
+%   \label{tab:example}
+% \end{table}
+
+% The table can be referenced as Table~\ref{tab:example}.
+
+% \subsection{Figures}
+
+% Figures can also be added to the document. As with tables, each figure needs
+% a unique label and caption. The format is shown in the lines below
+% (in the source code). Figure files themselves should be included along with the
+% submission.
+
+% \begin{figure}[t!]
+%   \centering
+%   \includegraphics[width=0.4\linewidth]{640x480.png}
+%   \caption{Example figure and figure caption.}
+%   \label{fig:example}
+% \end{figure}
+
+% A figure can be cited as Figure~\ref{fig:example}.
+
+% \subsection{Equations}
+
+% We can include mathematical notations using LaTeX mathematical formatting,
+% such as:
+% \begin{align}
+% f(y) &= x^2. \label{fig:squared}
+% \end{align}
+
+% The line number of the equation can be cited as Equation~\ref{fig:squared}.
+
+% \subsection{Other References}
+
+% Finally, you can also cite other sections or subsections of your paper using
+% the tags that you have used at the end of each of the section titles:
+% Section~\ref{sec:intro_details}.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Training Configurations}\label{appdx:train}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Training hyperparameters. Settings below the rule are shared by both
+adaptation regimes. Loss is computed on completion tokens only; prompt tokens
+are masked.}
+\label{tab:train-hparams}
+\begin{tabular}{lll}
+\toprule
+& {Full fine-tuning} & {LoRA} \\
+\midrule
+Learning rate         & $2\times10^{-5}$ & $2\times10^{-4}$ \\
+LoRA rank $r$         & {--} & 32 \\
+LoRA $\alpha$         & {--} & 64 \\
+LoRA dropout          & {--} & 0.05 \\
+Target modules        & {--} & auto-detected (PEFT) \\
+\midrule
+Optimiser             & \multicolumn{2}{l}{AdamW} \\
+LR schedule           & \multicolumn{2}{l}{cosine, 10 warmup steps} \\
+Weight decay          & \multicolumn{2}{l}{0.01} \\
+%Batch size per device & \multicolumn{2}{l}{2} \\
+%Gradient accumulation & \multicolumn{2}{l}{8} \\
+Effective batch size  & \multicolumn{2}{l}{16} \\
+Max sequence length   & \multicolumn{2}{l}{8{,}192} \\
+Precision             & \multicolumn{2}{l}{bf16} \\
+Seed                  & \multicolumn{2}{l}{42 (single run per configuration)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Training schedule per corpus. The two CLLG settings trade repeated
+exposure to fewer examples against single exposure to more, rather than
+isolating dataset size alone.}
+\label{tab:train-schedule}
+\begin{tabular}{lll}
+\toprule
+{Corpus} & {Supervision} & {Epochs} \\
+\midrule
+\multirow{3}{*}{COLAF} & level 1   & 2 \\
+                       & level 2   & 2 \\
+                       & level 1+2 & 2 \\
+\midrule
+\multirow{2}{*}{CLLG}  & 10k       & 3 \\
+                       & 50k       & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Use of AI} \label{appdx:ai}
+
+AI tools were used in the preparation of this manuscript to refine the text, enhance the presentation of ideas, generate figure images and their textual content, and assist with literature review. All scientific content, experimental design, analyses, and conclusions were developed and validated by all authors, who take full responsibility for the accuracy and integrity of the final manuscript.
+
+
+\section{Prompt Templates}
+\label{appdx:prompts}
+
+\subsection{CLLG}
+
+\begin{promptbox}
+You are a TEI-XML encoder for the CLLG schema.
+
+Encode the input as valid TEI-XML while preserving the text exactly.
+
+Use only the following TEI elements unless required for XML validity:
+
+\begin{itemize}[nosep]
+    \item \texttt{text}: root element containing the encoded text.
+    \item \texttt{body}: main textual content.
+    \item \texttt{label}: heading or title of a section.
+    \item \texttt{p}: prose paragraph.
+    \item \texttt{milestone}: structural marker
+          (e.g., section or reference number).
+    \item \texttt{note}: editorial or explanatory note.
+\end{itemize}
+
+Output only valid TEI-XML with properly closed tags.
+\end{promptbox}
+
+\subsection{COLAF}
+
+\begin{promptbox}
+You are a TEI-XML encoder for the COLAF schema.
+
+Encode the input as valid TEI-XML while preserving the text exactly.
+
+Use only the following TEI elements unless required for XML validity:
+
+\begin{itemize}[nosep]
+    \item \texttt{text}: root element containing the complete work.
+    \item \texttt{body}: main textual content.
+    \item \texttt{div}: structural division.
+    \item \texttt{head}: heading or title of a section.
+    \item \texttt{p}: prose paragraph.
+    \item \texttt{ab}: anonymous or generic text block.
+    \item \texttt{lg}: group of verse lines.
+    \item \texttt{l}: individual verse line.
+    \item \texttt{bibl}: bibliographic reference.
+    \item \texttt{cit}: structured citation (quotation and source).
+    \item \texttt{quote}: quoted or extracted text.
+    \item \texttt{epigraph}: introductory quotation.
+    \item \texttt{opener}: opening material.
+    \item \texttt{closer}: closing material.
+    \item \texttt{dateline}: date and/or place statement.
+    \item \texttt{signed}: signature or attribution.
+    \item \texttt{note}: editorial or explanatory note.
+    \item \texttt{ref}: cross-reference or pointer.
+    \item \texttt{fw}: running header or footer.
+    \item \texttt{pb}: page break.
+    \item \texttt{lb}: line break.
+    \item \texttt{sp}: dramatic speech.
+    \item \texttt{speaker}: speaker identifier.
+    \item \texttt{stage}: stage direction.
+    \item \texttt{foreign}: foreign-language text.
+\end{itemize}
+
+Output only valid TEI-XML with properly closed tags.
+\end{promptbox}
+\end{document}

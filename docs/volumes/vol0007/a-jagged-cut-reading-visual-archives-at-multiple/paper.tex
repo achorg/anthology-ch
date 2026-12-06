@@ -1,0 +1,716 @@
+
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{rotating}
+\usepackage{hyperref}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+\title{A Jagged Cut: Reading Visual Archives at Multiple Resolutions with HDBSCAN}
+
+% AUTHOR AND AFFILIATION INFORMATION
+\author[1]{Thomas Smits}[
+  orcid=0000-0001-8579-824X
+]
+
+\affiliation{1}{Amsterdam Computational History Lab, University of Amsterdam, Amsterdam, The Netherlands}
+
+% KEYWORDS
+\keywords[eng]{multimodal AI, HDBSCAN, clustering, distant viewing, street photography, visual history}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{83}
+\pageend{98}
+\paperorder{4}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/rMfdsMKfRqXm}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\graphicspath{{images/}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Clustering AI embeddings has become a standard way of finding large-scale
+patterns in digitised visual collections. Because it derives the number of
+clusters from the data, identifies noise, and finds clusters at multiple density
+levels, HDBSCAN has increasingly become the go-to algorithm for this task. Most
+applications and tools, however, report only its flat cluster output, discarding
+both the hierarchy that produced it and the images that reached no cluster at
+all. Because each branch settles at a different density, its output is not a
+horizontal slice through that hierarchy but a jagged cut across it. This paper
+argues that HDBSCAN's hierarchy provides a powerful interpretive lens that can
+help us to understand visual collections at multiple resolutions. We present a
+method for producing a clear dendrogram from HDBSCAN's condensed tree, showing
+what lies on either side of that cut: the structure above the selected clusters,
+the finer distinctions the algorithm found within them but did not report, and
+the points at which unclustered photographs left the tree. Three measures follow:
+\textit{specificity}, the density at which a cluster becomes distinguishable;
+\textit{load-bearing splits}, the divisions that organise the collection as a
+whole; and \textit{attachment}, which locates each noise image in the hierarchy
+and so distinguishes near misses from photographs around which no group of
+similar images ever formed. Applied to 9,021 photographs by the Catalan
+street photographer Martí Massafont (1918--2012), the approach brings into view
+a visual grammar that suggests a shared understanding between the photographer and his customers about which social occasions were worth commemorating and how those occasions should be visually framed.
+\end{abstract}
+
+\section{Introduction}
+
+Computer vision, multimodal machine learning and vision-language models have
+enabled new kinds of distant viewing of large visual archives and collections \cite{arnoldTilton2023,smitsWevers2023}. Next to exploration, these models also promise new
+modes of analysis. In the computational humanities and social sciences, unsupervised clustering has become the most widely used method: grouping sparsely labelled images by visual and conceptual similarity in order
+to reveal large-scale patterns \cite{zhang_image_2024}. The promise of clustering is that it shows patterns of presence as well as patterns of absence:
+only by identifying recurring scenes can we find the silences in visual archives \cite{smitsYEAR}.
+
+Scholars have combined AI models and clustering techniques in several ways.
+Following the rapid development of computer vision in the 2010s, distance in the
+embedding space was used to identify groups of visually similar images in large
+collections \cite{weversSmits}. Following the widely used PixPlot, several
+popular tools collapse the embedding space with UMAP, allowing researchers to
+discover groups of similar images from a visualisation \cite{pixplot}. More
+recently, scholars have applied algorithms to identify clusters quantitatively. Smits applied multimodal embeddings and $K$-means to 72,000
+early-twentieth-century colour photographs \cite{smitsYEAR}. Arnold and Tilton
+took a different route, using a vision-language model to generate textual
+captions that were then clustered to produce themes in 15,000 environmental
+photographs from the DOCUMERICA collection \cite{arnoldTilton2024}, an approach
+arrived at independently in computational social science \cite{arminio_leveraging_2026}.
+Most recently, Buccalon et al. used multimodal embeddings and DBSCAN to find
+small clusters of highly similar photographs among 1.5 million pictures
+extracted from historic American newspapers \cite{buccalon2026}. 
+
+These approaches share two challenges. First, identifying clusters algorithmically always involves interpretation. Different choices --- the embedding model, the dimensionality reduction, the parameters of
+the clustering algorithm --- produce different sets of clusters, and those
+choices rest on theories of visual culture. Research that applies clustering thus always needs to acknowledge, and balance, the interaction between qualitative and quantitative approaches and conclusions. Second, the cultural and historical biases of AI models are embedded in any clustering of a visual collection \cite{birhane}. Models trained on web-scraped images encode the associations of that corpus. As a result, a clustering of embeddings never only reflects the patterns in a collection but also what the training data taught the model to see as similar. As
+Impett and Offert put it, `looking at data with multimodal models means looking at multimodal
+models with data' \cite{impettOffert2024}.
+
+These challenges do not, however, preclude sound methodological practice. 
+Taking the archive of the Catalan commercial street photographer Martí Massafont
+(1918--2012) as a case study, this paper argues that HDBSCAN (Hierarchical
+Density-Based Spatial Clustering of Applications with Noise) is particularly
+well suited to clustering multimodal embeddings in interpretive
+research. Three properties recommend it. First, in contrast to other algorithms such as K-means, it does not require the researcher to fix the number of clusters in advance; that number follows from the structure of the data. Second, it does not force every
+image into a cluster, and so does not impose unwarranted structure on heterogeneous
+collections. Third, and most importantly for what follows, HDBSCAN does not assume a single density for the clusters it selects.
+
+This last property deserves elaboration. Visual cultural data is rarely uniform:
+in high-dimensional embedding spaces some groups of images cohere at a strict
+density while others require a looser one \cite{ruth_clusters_2023}. HDBSCAN accommodates both by building a hierarchy that records how images would group at every density from the
+strictest to the most permissive, and where small dense clusters merge into
+larger ones. The result is a tree of dense branches converging into looser ones.
+Branch by branch, the algorithm weighs whether a group of images holds together
+better as a single cluster or as the separate groups beneath it, keeping
+whichever is more stable. Because each branch settles the question at a different
+density, HDBSCAN's final output is not a horizontal slice through the tree but a
+jagged cut across it.
+
+The central argument of this paper is that we should not only interpret the
+jagged cut but the entire tree that produced it. Discarded by most tools and
+papers, HDBSCAN's hierarchy provides a powerful interpretive lens that can help
+us to understand visual collections at multiple resolutions. We present a method for producing a clear dendrogram from HDBSCAN's condensed tree. It shows not only the density at which each of the final clusters was selected, but also the structure above and below them: the nodes that gather clusters into progressively larger groupings, and the finer distinctions the algorithm drew inside a cluster but did not select. In addition, it also clearly shows where noise points left the tree without ever reaching a cluster. The dendrogram thus allows us to
+inspect HDBSCAN's full hierarchy: how a fine-grained cluster relates to its
+neighbours, to the coarser groupings above it, to the distinctions within it, and
+to the noise that came close to joining it. 
+
+We further introduce three measures
+that substantiate interpretations of the dendrogram. \textit{Specificity} is the
+density at which a cluster becomes distinguishable from what surrounds it.
+\textit{Load-bearing splits} identify the nodes at which the collection is
+divided into substantial parts. \textit{Attachment} turns to the photographs that
+reach no cluster at all (noise). Each of them left the tree at a particular point, and
+that point records how close it came to belonging: a photograph shed just above a
+single cluster is a near miss, while one shed near the root found no group of
+similar images anywhere in the collection. Read this way, the discarded quarter of a collection
+becomes evidence of where its patterns end.
+
+After sections on historical background, data, and methods, this paper argues
+that analysing the hierarchical structure of HDBSCAN's clustering enables a
+multi-resolution overview of a visual collection. In this case study, the dendrogram and the three measures help us to identify patterns in the mid-twentieth-century street photography of Martí Massafont. The clustering brings into view a commercial visual grammar. We understand this
+grammar not as a property of the collection alone, but as a pattern that emerges
+from the interaction between the photographs and the categories encoded in the
+model. Read in this way, it suggests a shared understanding between Massafont and his customers about which social
+occasions were worth commemorating and how those occasions should be visually
+framed --- and, in the photographs that fall outside it, where that grammar ran
+out.
+
+\section{Historical Background} \label{sec:background}
+
+Martí Massafont Costals (1918--2012) was a commercial street photographer who
+worked in the Catalan city of Girona in the mid-twentieth century. Before
+personal camera ownership became widespread in the 1950s, dozens of commercial
+photographers would sell pictures on the streets of any major city in the world \cite{brett}. After staking out a territory, they would `basically photograph everyone who
+walked by' \cite{batchen2009}. The photographer would hand the subject a ticket with a number corresponding to a negative. The ticket could be used to retrieve a print at the office of the
+photographer.
+
+In Girona, commercial street photographers were known as \textit{leiquros}: from
+the small-format Leica cameras that most of them carried \cite{iglesiasNavarrete}. The development of photographic technology determined where and at what times they could work. As
+cameras became lighter and flash technology evolved, they could turn up at unexpected moments to capture spontaneous
+social interactions. Think of a group of friends caught mid-laugh on an evening
+stroll, or a family emerging from the swimming pool.
+After he bought a Leica and a portable flash in 1951, Massafont did not just roam
+the streets but also moved indoors to cover baptisms, communions, weddings, and
+even hospitals \cite{iglesiasNavarrete}.
+
+Batchen estimates that many millions of pictures were taken by commercial photographers
+in the period between 1920 and 1950 \cite{batchen2009}. Just like other types of `vernacular
+photography', these pictures were never meant to be preserved in an archive \cite{batchen_each_2002}. As a result, the negatives of commercial street photography were rarely
+retained, the prints dispersed into private hands, and the photographers
+themselves left almost no archives. Massafont seems to be an exception,
+entrusting almost 35,000 negatives, taken between 1947 and 1997, to the Centre
+for Image Research and Dissemination (CRDI) of Girona City Council.
+
+Street photographers like Massafont can be seen as commercial intermediaries in
+what Bourdieu famously described as the `social function' of photography \cite{bourdieu1990}. His pictures were not meant to be admired as art but to affirm or strengthen a social bond or group identity. Massafont's archive constitutes a record of the moments that he and his fellow
+inhabitants of Girona considered worth commemorating and paying for in the mid-twentieth
+century. A joint social and commercial logic is likely to have shaped what he
+photographed, and the clustering below offers one way of tracing it.
+
+\section{Data} \label{sec:data}
+
+Of the 35,000 negatives in Massafont's archive, 9,021 have been digitised and
+made publicly available through \textit{Europeana} by the CRDI. It is not known whether
+this subset is representative of the full archive, as the criteria used to select
+negatives for digitisation are not documented. Each record includes a title in
+English and Catalan, a description in Catalan, the creator (always listed as
+Martí Massafont Costals), a date, and one or more place names
+(Figure~\ref{fig:data}). Although the collection spans fifty years, from 1947 to
+1997, it is heavily concentrated in the 1950s (Figure~\ref{fig:peryear}). This
+pattern is consistent with what we know about his biography and with the broader
+history of commercial street photography described in
+Section~\ref{sec:background}. Any pattern of absence identified below is
+therefore an absence from the structure found in the digitised subset, not
+necessarily from the archive as a whole.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_data_example_clip.png}
+  \caption{A photograph from the digitised collection: \textit{Retrat de tres
+  nens jugant a cowboys al carrer Canonge Dorca. A primer terme, el fill del
+  fotògraf, Lluís Massafont. Girona.} (`Portrait of three children playing
+  cowboys in Carrer Canonge Dorca. In the foreground, the photographer's son,
+  Lluís Massafont. Girona.') Girona (Gironès, el); Catalunya; Carrers ---
+  Canonge Dorca, 14 January 1951. Martí Massafont Costals, CRDI, Ajuntament de
+  Girona.}
+  \label{fig:data}
+\end{figure*}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig2_massafont_photos_per_year.png}
+  \caption{Number of digitised photographs per year in the digitised Massafont
+  collection, 1947--1997.}
+  \label{fig:peryear}
+\end{figure}
+
+\section{Methods} \label{sec:methods}
+
+The method consists of four steps: extracting embeddings, reducing their
+dimensionality, clustering them with HDBSCAN, and recovering the hierarchy in
+order to draw a dendrogram and compute the three
+measures.\footnote{Code, data and an interactive version of the dendrogram are
+available at \url{https://github.com/tpsmi/jaggedcut}.}
+
+Each of the 9,021 photographs is represented as an embedding: a vector of 768
+numbers in which images the model considers similar sit close together. We use
+OpenCLIP ViT-L/14 (LAION-2B), a multimodal model trained on over two billion
+image--text pairs scraped from the internet \cite{cherti2023}. Because this contrastive model learns to connect images to text and text to
+images, its embeddings capture both visual and conceptual similarity.
+
+Clustering algorithms struggle to find density structures in spaces of this many
+dimensions. As dimensionality grows, distances between points become increasingly
+uniform and the density contrasts HDBSCAN relies on disappear. We therefore
+reduce the embeddings with UMAP \cite{mcinnes2018}. Two UMAP settings affect the clustering: how many dimensions to reduce to, and how many neighbouring images UMAP considers when building its representation of
+the data. Applying HDBSCAN adds two more parameters. \texttt{Min\_cluster\_size}
+sets the minimum number of photographs that must group together before the
+algorithm recognises them as a pattern; \texttt{min\_samples} controls how dense a
+local concentration must be before it is treated as a cluster core, with higher
+values producing fewer, tighter clusters and, as a result, more noise.
+
+We ran a grid of the four configurations mentioned above and scored each one with
+the Density-Based Clustering Validation index (DBCV) \cite{moulavi2014}. Conventional measures of cluster quality, such as the silhouette coefficient,
+assume that clusters are round and evenly sized, and so penalise exactly the irregular
+shapes that HDBSCAN is designed to find. DBCV asks a density question instead:
+for each cluster, it finds the weakest link holding that cluster together and
+compares it against the cluster's strongest connection to anything outside. A
+cluster scores well when even its weakest internal link is stronger than its best
+route out. The clearest effect in the sweep was \texttt{min\_samples}: every
+configuration in which it equalled \texttt{min\_cluster\_size} outperformed every
+configuration in which it was lower. Both were therefore set to 20, roughly 0.2\%
+of the collection. The best-scoring configuration reduced the embeddings to 25
+dimensions with a neighbourhood size of 30 (DBCV 0.629), producing 72 clusters
+and classifying 27\% of the photographs as noise.
+
+How does HDBSCAN arrive at these 72 clusters? It begins by adjusting the
+distances between photographs, pushing two images apart if either sits in a
+sparse part of the space, judged by the distance to a photograph's twentieth
+nearest neighbour (our \texttt{min\_samples}). The algorithm then connects all
+9,021 photographs into a single network using the shortest set of adjusted
+distances that links them, and removes those connections one at a time, longest
+first. Because the longest connections go first, the groups that survive are
+progressively tighter: the process runs from a single group containing every
+photograph, through smaller and denser ones, down to individual images. HDBSCAN
+measures this tightening not as distance but as its inverse ($\lambda$). A high
+$\lambda$ means a short distance and thus a dense grouping. Every event in what
+follows --- a group forming, an image dropping out as noise, a cluster merging into
+another --- is recorded at the $\lambda$ at which it happened. Most removals
+detach only a handful of images. When a fragment falls below
+\texttt{min\_cluster\_size}, it is not treated as a new group but as images
+dropping out of an existing one. This is called shedding. Only when both sides of
+a break are large enough does the algorithm record a split. HDBSCAN keeps a
+record of this shedding and splitting, which is called the condensed tree.
+
+How does HDBSCAN select the final clusters? Here it uses a measure called
+stability: a group is stable when many images remain with it across a wide span
+of densities. The stability of each group is compared with that of the groups
+beneath it. A group is selected as the final cluster of a branch if its own
+stability exceeds the combined stability of all the groups below it. If it does
+not, the next comparison is against the accumulated stability of all groups still
+surviving below. Because each branch resolves this comparison at a different
+density level, HDBSCAN's output is not a horizontal slice through the tree but a
+jagged cut across it, with unreported structure both above and below.
+
+We can recover that structure from the condensed tree. We start by matching each
+cluster with the node containing precisely the photographs in that cluster and no
+others. From those nodes we retain two things. Upward, we keep the merge events:
+a record of which groups of photographs join which others, and at what density.
+Downward, we keep the splits HDBSCAN recorded within each cluster but did not
+report. Because shedding also leaves single-child chains below a cluster, we
+descend through them to the next genuine two-way split. A split is only recorded
+when both sides reach \texttt{min\_cluster\_size}, so a cluster whose photographs
+simply shed away as the density tightens has no sub-structure.
+
+We plot the structure we derive from the condensed tree as a dendrogram. The
+vertical axis shows $\lambda$, so the single node containing the whole collection
+sits at the very top and the strictest groupings at the bottom. Filled circles mark
+the clusters HDBSCAN selected, each placed at the density at which it was born
+and sized by the number of photographs it contains. Each node above them is a
+merge: the density at which two branches join. Below them, small open circles
+mark the groupings the algorithm found within a cluster but did not report. Red
+ticks on the nodes mark where photographs left the tree as noise. In a standard
+dendrogram the horizontal axis carries no information, as the branches beneath
+any node can be drawn in any order without changing what the tree means. We use
+that freedom to order the branches by similarity in the embedding space, so that
+the most similar clusters are placed next to one another at the seams between
+sibling groups. Horizontal distance still has no quantitative meaning, but
+adjacency becomes readable: two clusters drawn side by side are similar wherever
+the branching structure allowed them to be placed together.
+
+Three measures help to substantiate an interpretation of the dendrogram.
+\textit{Specificity} is the $\lambda$ at which a cluster first appears in the
+tree: the density at which it becomes distinguishable from the group it emerges
+out of. High values mean a scene type that separates from its nearest neighbours
+at a strict threshold; a low value denotes a group that only becomes visible once
+the density has been considerably relaxed. \textit{Load-bearing splits} are
+computed over all internal nodes of the hierarchy. For each node we count the
+photographs beneath each of its branches and score the node by the size of its
+smaller branch. A node therefore ranks highly only when a substantial body of
+photographs lies on each side. The third measure concerns photographs that reach
+no cluster at all, which HDBSCAN reports as a single undifferentiated noise category.
+\textit{Attachment} recovers where in the tree each noise photograph sheds. Every
+unclustered photograph fell out at one node, at a known $\lambda$, with a known
+set of clusters beneath it, and these two quantities describe how close it came
+to being clustered. A photograph that sheds low in the tree, just above one or
+two clusters, is a near miss. A photograph that sheds near the root, before the
+collection has divided into clusters, had no group of similar images forming
+around it at any density. The same quantity can be scored on a node rather than
+on a photograph, giving the proportion of the images arriving at a junction that
+were lost there rather than passed on: a low proportion marks a region of the
+collection that resolved cleanly into clusters, a high one a region the algorithm
+could barely organise.
+
+Interpreting HDBSCAN's hierarchical structure means moving constantly between the
+figure, the measures, and the photographs themselves. We generated an interactive
+version of the dendrogram as a self-contained HTML file to accommodate this
+interpretation.\footnote{Available at \url{https://github.com/tpsmi/jaggedcut}.} Every
+element can be inspected: a selected cluster, a merge point above the cut, an
+unreported grouping below it, or a shed tick. Clicking one displays a sample of
+up to 20 thumbnails together with the number of images it represents and the
+density at which it forms. Readers may find it useful to open the explorer
+alongside the results that follow: it allows all of the clusters and nodes to be inspected in context.
+The descriptive labels we give to clusters, nodes and branches in what follows
+are our own interpretations, arrived at by inspecting the photographs beneath
+each element in the explorer. They were not generated automatically and should
+be read as interpretive summaries rather than as ground truth.
+
+\section{Results} \label{sec:results}
+
+Using the methods described above, Figure~\ref{fig:dendrogram} shows a dendrogram
+of the 72 clusters into which HDBSCAN divided the Massafont collection. Visually
+inspecting the figure already tells us a good deal. Some clusters form at a
+strict $\lambda$, meaning that the algorithm separates them from their nearest
+neighbours while the density is tight, while others appear close to the top of
+the tree, indicating that they only become distinguishable once the density has
+been considerably loosened. Reading the clusters left to right we see the jagged
+cut that HDBSCAN makes. We also see distinct groups of branches. After some more
+isolated clusters on the left side of the dendrogram, we can discern two large
+groups of branches, or, taking a slightly different perspective, five or seven.
+The three measures described above allow us to support this kind of intuitive
+reading with an analysis of the individual clusters, the dendrogram's structure,
+and the noise.
+
+\begin{sidewaysfigure*}[p]
+  \centering
+  \includegraphics[width=\textheight]{fig01_dendrogram_clip.png}
+  \caption{The hierarchical structure above and below the 72 clusters HDBSCAN
+selected from the Massafont collection (OpenCLIP ViT-L/14 embeddings reduced to
+25 dimensions, neighbourhood size 30; \texttt{min\_cluster\_size} $=$
+\texttt{min\_samples} $=20$). Filled circles are the selected clusters, placed at
+the density ($\lambda$) at which each was born and sized by the number of
+photographs; small open circles below them are groupings the algorithm found
+within a cluster but did not report; diamonds above them are merge points. Red
+ticks mark the 64 junctions at which photographs left the tree without reaching
+any cluster, 2,422 in total, their length proportional to the number lost at each.
+Clusters are ordered left to right by similarity in the embedding space.}
+  \label{fig:dendrogram}
+\end{sidewaysfigure*}
+
+\subsection{Specificity} \label{sec:specificity}
+
+We start with specificity, which ranks clusters according to the $\lambda$ at
+which they are born (Table~\ref{tab:specificity}). Clusters 6 and 7 are the most
+specific. Because they are born at exactly the same $\lambda$, they are a sibling
+pair: a single dense group that HDBSCAN divided in two at the strictest threshold
+at which it selected anything. That makes the division between them the finest
+distinction the algorithm reports in the entire collection. The 38 photographs of
+cluster 6 show portraits of matadors, while the 49 images of cluster 7 show
+people being photographed with them (Figure~\ref{fig:matadors}). The difference
+is subtle, but it suggests two different customers: the images in cluster 6
+were likely made for the bullfighters themselves, those in cluster 7 for the
+people photographed alongside them.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{rrrl}
+    \toprule
+    Cluster & Images & $\lambda$ at birth & Subject \\
+    \midrule
+    \multicolumn{4}{l}{\textit{Most specific}} \\
+    \phantom{0}6 & \phantom{0}38 & 7.68 & Portraits of matadors \\
+    \phantom{0}7 & \phantom{0}49 & 7.68 & People posing with matadors \\
+    53 & \phantom{0}50 & 6.86 & Babies \\
+    52 & \phantom{0}38 & 6.86 & Toddlers \\
+    \addlinespace
+    \multicolumn{4}{l}{\textit{Least specific}} \\
+    \phantom{0}3 & \phantom{0}98 & 0.47 & (motor)bikes \\
+    \phantom{0}2 & 278 & 0.37 & Sports \\
+    \phantom{0}1 & 236 & 0.29 & Hospital \\
+    \phantom{0}0 & 208 & 0.29 & Swimming pool \\
+    \bottomrule
+  \end{tabular}
+  \caption{The four most and four least specific clusters, ranked by the
+  $\lambda$ at which they are born. Clusters 6 and 7, and 53 and 52, are sibling
+  pairs born at identical densities.}
+  \label{tab:specificity}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig02_matadors_clip.png}
+  \caption{The most specific division in the collection. Both clusters are born
+  at $\lambda = 7.68$, the strictest threshold at which HDBSCAN selected
+  anything. Eight photographs sampled at random from each of the 38 and 49 images in
+  the two clusters.}
+  \label{fig:matadors}
+\end{figure*}
+
+The least specific clusters split off from the rest of the collection near the
+root of the tree. The 208 pictures in cluster 0 show people at the pool: climbing
+out of it, diving into it, swimming, sunbathing and posing with friends. Cluster
+1 contains 236 images of people in hospital, some of them visibly ill, others
+sitting upright and posing with family. Cluster 2 contains photographs made
+during various sports: football and roller hockey (\textit{hoquei sobre
+patins}) teams, referees, and players posing with each other
+(Figure~\ref{fig:nearroot}). These clusters emerge only at a permissive density:
+they are held together by a setting rather than a composition. As we will see
+below, Massafont made most of his pictures on the streets of Girona. The three
+least specific clusters show him working outside that setting, consistent with
+the expanding range made possible by new photographic technology.
+
+The substructure we recovered from HDBSCAN's condensed tree lets us look inside
+these clusters. All
+three divide further into recognisable formulas. Cluster 0 contains a sub-cluster
+of 26 images showing men climbing out of the pool.
+Cluster 1 divides along gender lines, into male and female patients
+(Figure~\ref{fig:hospital}). Cluster 2 has two sub-clusters on roller hockey, one
+on football, and one showing individual players. A low specificity therefore does
+not mean that Massafont worked loosely at the pool. It means that his pool
+photographs were unlike the rest of the collection long before they were like one
+another, and that within that setting he chose specific scenes and repeated them
+closely.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig03_nearroot_clip.png}
+  \caption{The three least specific clusters, each separating from the rest of
+  the collection near the root of the tree. What holds them together is a setting
+  rather than a composition. Eight photographs sampled at random from each.}
+  \label{fig:nearroot}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_hospital_subclusters_clip.png}
+  \caption{The two groupings HDBSCAN found inside cluster 1 but did not report.
+  The cluster is held together by a setting --- people photographed in hospital
+  --- yet the algorithm divides it along gender lines at a density far stricter
+  than the one at which the cluster itself was selected. Eight photographs
+  sampled at random from each.}
+  \label{fig:hospital}
+\end{figure*}
+
+
+Table~\ref{tab:specificity} might suggest that specificity is related to cluster
+size, since the least specific groupings are also among the largest. Across the
+collection as a whole, however, the two are uncorrelated (Spearman $\rho =
+-0.08$, $p = 0.51$, $n = 72$): a slight negative association disappears once the
+four near-root clusters are excluded and reflects only the position of those
+four. This is worth expanding on, because it cuts against an intuitive account of
+Massafont's commercial incentive. One might expect a photographer who depended on
+sales to have converted a single successful formula into a high number of
+photographs. The hierarchy shows no such relationship. The finest distinctions in
+the archive are not drawn among its most frequent subjects: how sharply a scene
+type separates from its neighbours and how often Massafont photographed that
+occasion appear to be independent features of his practice.
+
+\subsection{Load-Bearing Splits} \label{sec:loadbearing}
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Node & $\lambda$ & Photographs & Split & Division \\
+    \midrule
+    9051 & 1.73 & 5,309 & 2,964 / 2,345 & Outdoor sociability vs.\ everything else \\
+    9113 & 2.68 & 1,924 & 1,005 / \phantom{0,}919 & Female/domestic vs.\ male/civic \\
+    9062 & 2.30 & 2,168 & 1,565 / \phantom{0,}603 & People-free scenes vs.\ interiors with people \\
+    \bottomrule
+  \end{tabular}
+  \caption{The three most load-bearing splits, scored by the number of
+  photographs in the smaller of the two branches beneath each node. The splits
+  are nested: 9113 subdivides the larger branch of 9051, and 9062 its smaller
+  branch.}
+  \label{tab:loadbearing}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_splits_top4_clip.png}
+  \caption{The three most load-bearing divisions in the hierarchy, each panel
+  colouring the two sides of one split. The splits are nested, so the second and
+  third panels subdivide branches coloured in the first. The dashed circle marks
+  the node at which each division occurs.}
+  \label{fig:splits}
+\end{figure*}
+
+Specificity looks at each cluster in isolation. The hierarchy in which HDBSCAN
+nests them, however, tells us something about the entire collection. We
+can support a reading of this nesting with the load-bearing split measure. Every
+node in the tree marks a division, but not all divisions are equally
+consequential. We therefore score each node by the number of photographs in its
+smallest subdivision, so that a split counts as load-bearing only when both
+branches are substantial (Table~\ref{tab:loadbearing}).
+Figure~\ref{fig:splits} shows the three highest-scoring splits visualised in the
+dendrogram. The first divides almost 80\% of the clustered photographs into two
+nearly equal groups. One side (amber) gathers portraits and groups of people
+outdoors in the streets of Girona; the other (blue) combines interior scenes with
+images from which people are largely absent --- an opposition between public
+outdoor sociability and everything else. The second split subdivides the outdoor
+branch into a female and domestic grouping (red), containing images of women and
+families, and a male civic one (green), containing portraits of men and
+processions (Figure~\ref{fig:gender}). The third separates the remaining branch
+into people-free scenes (orange) and interiors with people (violet).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_gender_split_clip.png}
+  \caption{The two sides of the second load-bearing split (node 9113, $\lambda =
+  2.68$). One branch gathers women, families and domestic scenes; the other men,
+  soldiers and processions. Eight photographs sampled at random from each branch.}
+  \label{fig:gender}
+\end{figure*}
+
+The load-bearing splits show that a handful of binaries govern how HDBSCAN
+divides the Massafont collection: streets and everything else, people and no
+people, outside and inside, male and female, young and old. Where do these
+oppositions come from? This is a difficult problem. A division that HDBSCAN
+presents as structural may originate in the collection, in the data the model was
+trained on, or in a combination of both. The way gender is clustered offers a way
+into the question. Climbing the tree from cluster 56 (87 individual portraits of
+women taken outdoors), we reach a node that gathers not only group portraits of
+women (61) but also outdoor family scenes (59, 60, 62, 63)
+(Figure~\ref{fig:branch}). Climbing from cluster 71 (individual portraits of
+men), we find its sibling in men-only group portraits (70), and higher up a
+merger with soldiers (57, 58) and processions (64--67). In short, pictures of
+families sit on the female side of a division that otherwise separates men from
+women. How can we explain this? One possibility is that the photographic
+conventions of the period placed women with children more often than men, so that
+the family scenes are simply female-dominated. Coding cluster 59 by hand shows
+that this is not the case: 79 of its 95 photographs show a man, a woman and
+children together, 8 show only men with children, and 8 only women with children.
+The family scenes are overwhelmingly mixed, and the model nevertheless files them
+with the women. The asymmetry lies in the sorting, not in the photographs.
+Birhane notes that captions give gendered meanings to images, and that these image--text
+relationships specific to the internet make multimodal models biased \cite{birhane}. Although it
+is beyond the scope of this paper to test it, we might hypothesise that portraits
+of women are described as mothers more readily than images of men are described
+as fathers.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_climb_cluster56_clip.png}
+  \caption{Climbing the tree from cluster 56, individual portraits of women taken
+  outdoors. Read from the bottom up: each band samples the photographs beneath
+  one node, moving one level higher in the hierarchy at each step, with $\lambda$
+  falling as the groupings loosen. Group portraits of women appear first, then
+  outdoor family scenes, so that families sit on the female side of a division
+  that otherwise separates men from women. Eight photographs sampled at random
+  from each level.}
+  \label{fig:branch}
+\end{figure*}
+
+The representation of children pulls these possibilities apart more cleanly. They
+occupy an entirely separate branch, organised by age rather than by gender:
+babies (53), toddlers (52), pairs and groups of young children (44), and first
+communion portraits (32). This separation from male and female adults is partly a
+genuine property of the photographs: babies and toddlers of the period were
+dressed alike, so the visual markers on which gender recognition depends are
+absent. But the branch extends well past the age at which dress begins to
+differentiate. Even the first communion portraits (32), where boys and girls are
+visually distinct, remain together rather than dividing along the lines the model
+applies so readily to adults. Again, the biased nature of the model provides a
+more likely explanation. In the caption data these models learn from, adults
+might be more readily described by gender while children are described by age.
+The embedding reproduces a bias in the training data in which gender becomes a
+salient attribute of a person only once they reach a certain age.
+
+\subsection{Attachment} \label{sec:attachment}
+
+Finally, we turn to the 27\% of photographs that reach no cluster at all. Read as
+a flat category, these 2,422 images are often discarded as `noise'. Our third
+measure, attachment, shows that this is an unfortunate designation for humanities and social sciences research questions. It asks where each of the noise points left the tree, and how
+much of the collection had already been clustered by that point. A photograph
+that sheds at a junction sitting directly above one or two clusters is a near
+miss: it travelled all the way into a specific region and failed, at the last, to
+join the scene type it had arrived alongside. A photograph shed near the root of
+the tree had no group of similar images forming around it at any density the
+algorithm considered. Measured this way, the noise in this collection is
+overwhelmingly of the first kind (Table~\ref{tab:attachment}). Two thirds of the
+unclustered photographs (67.5\%) left at a junction with ten clusters or fewer
+beneath it, and 14.2\% at a junction above only one or two. Only 4.0\% of the
+noise --- 1.1\% of the collection --- fell out near the root.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Clusters beneath & Photographs & \% & Cum.\ \% & Junctions & Median $\lambda$ \\
+    \midrule
+    1--2   & 345 & 14.2 & 14.2  & 16 & 5.01 \\
+    3--5   & 808 & 33.4 & 47.6  & 19 & 3.58 \\
+    6--10  & 481 & 19.9 & 67.5  & 12 & 3.10 \\
+    11--20 & 233 & \phantom{0}9.6  & 77.1  & \phantom{0}6  & 2.78 \\
+    21--40 & 449 & 18.5 & 95.6  & \phantom{0}9  & 1.75 \\
+    41--72 & 106 & \phantom{0}4.4  & 100.0 & \phantom{0}2  & 0.84 \\
+    \midrule
+    All    & 2,422 & 100.0 & & 64 & 2.86 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Attachment of the 2,422 unclustered photographs, by the number of
+  clusters lying beneath the junction at which each left the tree. Percentages
+  are of the noise; cumulative percentages run from the most attached downward.
+  Of the 106 photographs in the bottom band, 96 left at a single junction above
+  64 of the 72 clusters.}
+  \label{tab:attachment}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_noise_root_clip.png}
+  \caption{Photographs shed at node 9031, the highest point at which any
+  substantial body of images leaves the tree, with 64 of the 72 clusters still
+  below it. Eight photographs sampled at random from the 96.}
+  \label{fig:rootnoise}
+\end{figure*}
+
+Attachment also allows easy inspection of the groups of noise points that shed
+from the tree at different points. Node 9031 is the highest point at which any
+substantial body of images leaves: ninety-six fall away at $\lambda = 0.84$, with
+64 of the 72 clusters still below (Figure~\ref{fig:rootnoise}). The eight already
+separated are the near-root clusters discussed above, so almost the whole
+collection was still undivided at this point. The photographs that shed here show
+many different kinds of scene, but we can still see structure in them. If we look at all of them we see four images of trains, three of musicians, and two of outdoor
+religious services. That they shed this close to the root does not mean they are
+unlike anything else in the collection --- they are not true outliers --- but
+simply that no group of similar images formed around them at any density the
+algorithm considered. 
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_noise_children_clip.png}
+  \caption{Photographs shed at node 9115, immediately above the four clusters of
+  young children. Eight photographs sampled at random
+  from the 71.}
+  \label{fig:children}
+\end{figure*}
+
+The other end is more numerous and more interesting. Node 9115 sheds 71
+photographs at $\lambda = 3.58$, against 251 clustered beneath it in the four
+clusters of young children (44, 51, 52, 53) discussed above. The 71 pictures show
+young children holding dogs and cats, petting sheep, riding toy horses, playing
+with dolls (Figure~\ref{fig:children}); one is a young magician; another, my
+personal favourite, shows three boys playing cowboys in the street
+(Figure~\ref{fig:data}). For me, the presence of
+this single picture points to a pattern of absence that only the noise reveals.
+The Massafont collection contains a great many arranged and posed pictures of
+children: portraits of babies, toddlers, groups of children, and first
+communions, which were made to be sold to their parents. Only a small
+number show children being children, and those appear here, as noise. It came
+as no surprise, then, to read in the record that one of the cowboys is
+Massafont's own son, Lluís. The photograph escapes the commercial logic of the
+archive because it was never meant to be sold. The example shows how analysis and
+interpretation can interact: by using HDBSCAN to identify patterns, we can zoom in on the cases that escape them.
+
+
+\section{Discussion} \label{sec:discussion}
+
+Clustering a visual collection is usually treated as a problem with an optimal answer. The question becomes which embedding model, which dimensionality reduction, and which parameters produce the right groups — and the answer is reported as a list of them. This paper has argued that the process that produced the flat list matters just as much as the list itself. Presenting a method for visualising and interpreting HDBSCAN's hierarchy, we have seen how fine-grained clusters relate to coarser groupings, what distinctions the algorithm drew inside clusters and declined to report, and where the photographs that reached no cluster left the tree.
+
+The three measures substantiate this kind of interpretation. Specificity warns against reading a flat cluster list as though its entries were comparable. Cluster 6 was selected at the strictest threshold in the Massafont archive and cluster 0 near the root; in a list they look alike, and specificity shows they are cut from different cloth. Load-bearing splits locate the divisions that organise the clustering of a collection, and help us ask where a division originates. Families sit on the female side of a split that otherwise separates men from women; children are grouped by age rather than gender. When a division admits both a collection-based and a model-based explanation, the procedure is to look for an adjacent division where the two come apart. Attachment shows that we need to pay more attention to noise. The noise HDBSCAN identified in the Massafont collection was overwhelmingly attached, which means a noise rate reported on its own tells us little about how heterogeneous a collection is: twenty-seven per cent may describe a collection full of unclusterable images, or one whose patterns are approached without being conformed to. The measure also gives a reason not to reassign noise to its nearest cluster, as is common practice. Reassignment would have folded the cowboys photograph into the children's clusters, recording as conforming to a pattern the one picture that most clearly escapes it. Images that fall just outside a cluster give it shape and meaning. We should surface that structure in HDBSCAN's hierarchy rather than destroy it.
+
+This returns us to the challenges set out at the start. Methods should not hide the fact that interpretation and analysis interact at every stage of a clustering. In that sense, visualising and reading the hierarchy does not add interpretation to an otherwise quantitative result. Rather, it makes visible the interpretation that was already there, at each of the points where it entered. The effects of biased models become legible in the same way. We do not remove them, but our method can make them locatable. This paper has not presented a better clustering method, but a better way of reading one. Making the points where interpretation enters visible is what gives us a fuller account of the visual collections we seek to understand.
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+\section*{Data and code availability}
+
+The OpenCLIP embeddings, the code that produces every figure and measure in this
+paper, and a self-contained interactive version of
+Figure~\ref{fig:dendrogram} are available at
+\url{https://github.com/tpsmi/jaggedcut}. The photographs
+themselves are held by the CRDI of Girona City Council and are publicly
+available through Europeana under a CC BY-NC-ND 4.0 licence.
+
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\end{document}

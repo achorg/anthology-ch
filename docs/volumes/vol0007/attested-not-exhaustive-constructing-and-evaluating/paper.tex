@@ -1,0 +1,1090 @@
+% CHR 2027 paper in the ACH (Anthology of Computers and the Humanities) template (single-file source).
+% Build with XeLaTeX + biber (make, or latexmk -xelatex paper.tex); anthology-ch.cls,
+% fonts/ and orcid.png sit next to this file. The class sets the fonts (Tinos,
+% which covers Cyrillic), page geometry, hyperref, xcolor, amsmath, graphicx,
+% booktabs, babel and biblatex (numeric style).
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+\usepackage{array,float}
+\usepackage{microtype}
+\setmonofont{DejaVuSansMono.ttf}[Scale=MatchLowercase]  % monospace (model names)
+% The section files use natbib's \citep/\citet; map them to biblatex.
+\newcommand{\citep}{\parencite}
+\newcommand{\citet}{\textcite}
+% Two lists (Sources, References), numbered in the order they are printed.
+\ExecuteBibliographyOptions{defernumbers=true}
+% The class sets the "editor" string to "edited by", which turns editor-only
+% books into "X, edited by."; restore "editor(s)" there ("edited by X" after a
+% title is unaffected) and invert editor names as the class does for authors.
+\DefineBibliographyStrings{english}{editor = {editor}, editors = {editors}}
+\DeclareNameAlias{editor}{author}
+\appto{\bibsetup}{\sloppy}  % long Cyrillic titles: avoid overfull lines
+
+\title{Attested, Not Exhaustive: Constructing and Evaluating Benchmarks for
+Literary Intertextuality Detection}
+
+\author[1]{Maria Levchenko}[
+  orcid=0009-0008-2649-0729
+]
+\affiliation{1}{University of Bologna, Italy}
+
+\keywords[eng]{intertextuality detection, benchmark construction, evaluation methodology, scholarly commentary, text reuse, computational literary studies}
+
+% Publication metadata: filled in by the editors for the final version.
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1486}
+\pageend{1507}
+\paperorder{73}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/dOiHTouz9H9X}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+\begin{document}
+\setlength{\emergencystretch}{3em}% the class sets 2em; one §5 line needs more
+\maketitle
+
+\begin{abstract}
+
+Scholarly commentaries document intertextual relations, but never exhaust them. When computational benchmarks treat these records as closed ground truth, unattested retrievals become false positives, confusing scholarly silence with the absence of a literary relation. We argue that commentary-derived benchmarks should instead treat their gold as a versioned pool of scholarly attestations: evaluation measures recovery of documented relations, while new candidates require separate philological assessment.
+
+We derive five principles and apply them to Russian poetry (286 attested relations, 158 evaluable against 45,452 poems), biblical references in Dostoevsky's \emph{Crime and Punishment} (48 relations), and Dante--Duecento citations (478 relations). A comparison of forty commentaries on Manzoni demonstrates the selectivity of scholarly attestation.
+
+Retrieval experiments show that the textual evidence of literary correspondences is heterogeneous. Repetition, inflection, reordering, and the transformation of imagery pose different challenges for retrieval methods, while relations with little shared wording remain largely inaccessible. Conversely, shared idioms produce strong textual matches without necessarily indicating intertextuality. Restricting the search by historical metadata improves recovery, but size-matched controls reveal stronger candidate competition within texts of the same period. In the Dostoevsky case, the results depend on which version of the New Testament is searched and on whether a reference spread over several sentences is counted once. On the Dante--Duecento citations, lexical methods outperform dense ones in the open search space, but most attested relations share little wording with the cited verses, and two thirds cite Cavalcanti.
+
+We release the provenance-bearing datasets and a reproducible evaluation framework. The approach measures computational recovery against scholarly attestation and leaves the assessment of new candidates to philologists.
+\end{abstract}
+
+\section{Introduction}
+
+Critical commentary is a longstanding practice of literary scholarship, 
+recording intertextual relations through the accumulated findings of earlier scholars 
+and the interpretive judgment of each commentator.
+It takes over connections noticed by predecessors, passes over others, silently drops parallels the scholar rejects, 
+and absorbs monographs, articles, seminars, even private conversations (the ``thanks to N.\ for this note'' familiar to every scholar). 
+The work rests on expertise---textual knowledge and contextual
+understanding---so that a connection seems to surface from memory
+unbidden, by a kind of magic. Before asking whether computation can reproduce that intuition, we need to establish how to document and evaluate attempts to do so.
+ Commentary is the natural starting point: it records that intuition, gold already mined and sifted. A benchmark built on it inherits the
+genre's rules of evidence, which define the status of a recorded pair
+(fact or claim) and of a missing one (negative or unknown), and with them
+what a system score can measure.
+
+
+Intertextuality benchmarks usually score systems as if such gold were
+complete, fixed, and graded along one axis of difficulty, from verbatim
+quotation to faint echo. Yet a commentary records only what particular scholars in 
+particular editions chose to attest, leaving the status of unrecorded relations unresolved. 
+Each recorded pair reflects a scholarly interpretation that may be contested or revised. 
+As scholarship adds new identifications, the benchmark evolves even when the primary text and 
+system outputs remain unchanged. Retrieval difficulty also depends on several factors: 
+surface matching may retrieve a shared idiom as readily as an attested close parallel, 
+while narrowing the set of candidate texts a system searches can make even a faint echo easier to find. 
+Knowledge of the author or period helps by restricting that set (\S\ref{sec:experiments}). These are properties of the scholarly record and of the literary tradition, and a benchmark has to model them.
+
+
+
+Prior benchmark construction for text reuse has turned philological
+knowledge into evaluation data along two main routes. Some studies compile
+parallels directly from existing critical commentaries and scholarly
+studies, as in benchmarks for Latin epic \citep{coffee2013,Burns_etal_2021}
+or Shakespearean quotation \citep{LieblBurghardt2020}. Others construct
+evaluation datasets through targeted annotation, often on top of
+scholarly indices: delineating query spans around editors' biblical
+pointers in \emph{BiblIndex} \citep{Manjavacas_etal_2019}, tagging
+patristic biblical references by lexical similarity
+\citep{Caffagni_etal_2025}, or curating and re-annotating composite Latin
+benchmarks across genres \citep{schelb-etal-2026-loci}. Much of this work operates within 
+relatively bounded source corpora---classical epic, patristic literature, biblical texts, 
+or the works of canonical authors---whereas intertextuality detection in vernacular poetry 
+often requires searching across a much broader and less clearly delimited literary tradition.
+
+
+In such an open setting, a system is useful to the extent that it surfaces relations no
+commentator has yet recorded. Earlier studies have treated the incompleteness of the gold as a defect.
+The Tesserae benchmark for Lucan and Vergil supplements the commentaries
+with graded parallels that no commentator records
+\citep{Coffee_etal_2012,coffee2013,Forstall_etal_2015}.
+\citet{schelb-etal-2026-loci} make attestation the de facto criterion 
+for inclusion without explicitly accounting for it in evaluation: 
+nearly all their references are documented in existing scholarship, 
+the sole newly identified relation is reserved for a separate philological publication, 
+and references disputed by annotators are excluded \citep[p.~25902]{schelb-etal-2026-loci}. They
+concede that the gold cannot be exhaustive and that precision on it is a
+lower bound \citep[pp.~25908, 25923]{schelb-etal-2026-loci}, yet score
+against it as closed. \citet{WernerReiter2025} leave precision unevaluated
+because existing scholarship can confirm a detected reference but not
+refute it. \citet{Wang_etal_2026} go furthest, motivating automated
+detection by the limits of manual coverage, but they locate those limits
+in scarce expert attention and close the gold again by adjudicating the
+candidates their systems return. In each case the open part is either acknowledged as
+a limitation or closed; none treats the openness itself as something the
+benchmark should represent. Scored against a closed gold, a system that
+finds an unrecorded relation is penalized for doing what the task exists for. 
+We treat the openness of scholarly attestation as a property to be modeled and carry it from construction to evaluation. Our contributions are:
+
+
+\begin{itemize}
+\item \textbf{An evaluation framework grounded in literary theory and
+philological practice (\S\S\ref{sec:grounding}, \ref{sec:principles}):}
+five principles derived from how
+intertextuality is theorized and how commentaries record it---selectively,
+plurally, cumulatively. The gold becomes a versioned pool of
+scholarly attestations: systems are scored on recovering what scholars
+attested, and unattested outputs go to expert adjudication instead of
+being counted as errors.
+\item \textbf{A multilingual suite of commentary-derived golds
+(\S\ref{sec:suite}):} Russian poetry, \emph{Crime and Punishment} against
+the New Testament Dostoevsky owned, and Dante against the Duecento, each
+relation recorded with its scholar and edition; released
+with the retrieval pipeline and reproduction scripts.
+\item \textbf{An empirical study of detectability along philologically
+motivated dimensions (\S\S\ref{sec:experiments}--\ref{sec:transfer}):}
+experiments that separate textual signal, competition from the shared
+language of a tradition, and query context, extended to a closed canonical
+source and to a second language, with a first pilot of discovery
+(\S\ref{sec:implications}): machine-proposed candidates absent from the commentary.
+\end{itemize}
+
+
+\section{Grounding: from theory to measurable claims}
+\label{sec:grounding}
+
+
+In its broadest conception, intertextuality is a condition of textuality as such---the text as a ``mosaic of quotations'' \citep{Kristeva1969}---for which no finite set of pairwise relations exists. Operational traditions \citep{Genette1982,BroichPfister1985} instead isolate relations that can be identified and discussed one by one. Whereas corpus-level studies model latent relatedness across whole works \citep{Barre2024}, a retrieval benchmark requires discrete, localizable units, though without the assumption that the resulting set is exhaustive: we take individual scholar-attested relations as our units and leave the field open.
+
+Commentary-derived benchmarks need not resolve whether intertextual relations arise from authorial intention, 
+properties of the textual system \citep{Conte1986,Segre1984}, or recognition by readers and critics \citep{Riffaterre1978,Martindale1993}.
+They record historically situated scholarly judgments, or \emph{scholarly attestations}, 
+in which a particular commentator, in a particular edition, identifies a relation between two texts. 
+The gold standard therefore consists of a pool of such attestations, leaving unrecorded relations open to further investigation (\S\ref{sec:principles}).
+
+Because commentary is inherently selective, scholarly attestations are shaped by both editorial conventions and intellectual traditions. 
+Commentary notes are tralaticious, handed down and filtered from one edition to the next according to conventions governing 
+which parallels merit recording \citep{Kraus2002}. 
+
+Finally, evaluation needs a measurable account of textual evidence. Pfister's heuristic criteria of intensity \citep{BroichPfister1985} 
+and Ben-Porat's allusion \emph{marker} \citep{BenPorat1976} both describe how one text becomes recognizable in another. 
+Our closeness bands, derived from verified spans (\S\ref{sec:suite}), measure the recoverable textual signal without classifying relations as quotations, allusions, or echoes. 
+As classicists' debates over criteria for allusion 
+emphasize \citep{Pasquali1942,Thomas1986,Hinds1998}, verbal resemblance alone neither establishes a relation nor determines how hard it is 
+to isolate against a shared poetic tradition---motivating our separation of textual signal from candidate competition and historical priors.
+
+Literary scholarship identifies relations through traces of earlier texts
+that may be repeated, inflected, displaced, or turned against their
+source. Retrieval methods capture different aspects of these traces, from consecutive wording and ordered lemmas 
+to rare words and the meaning of a line, and their failures show the limits of each representation as well as its retrieval performance.
+
+
+\section{The suite and how it was built}
+\label{sec:suite}
+
+To study commentary-derived benchmarking across languages, philological
+traditions, and retrieval regimes, we built and harmonized three retrieval datasets and one cross-commentary comparison
+(Table~\ref{tab:suite}; sources and editions in Appendix~\ref{app:sources},
+construction details in Appendix~\ref{app:construction}). Throughout, an
+\emph{attestation} is a commentator's assertion of a \emph{relation} between a
+locus in the commented text and a referent text. Relations are the unit we
+count, one row of the gold each, however many attestations or loci a relation
+carries.
+
+The \textbf{Russian poetry} set poses the open-corpus problem. Its source is
+the scholarly commentary of seven critical editions, on Mandelstam, Pasternak,
+Fet, Apukhtin, Zhukovsky, Blok, and Akhmatova (Appendix~\ref{app:sources}). 
+These editions reflect different scholarly traditions: Mets’s commentary on Mandelstam, 
+for example, draws on the Russian \emph{podtekst} school associated with \citet{Taranovsky1976} and \citet{Ronen1973}. 
+Each relation was either proposed by an LLM (Claude Opus 4.8) and verified by
+the author against the printed edition, or entered by hand from print, as for
+Blok and Akhmatova. A row records the commentator's wording, the referent category,
+and two span layers: the snippet the scholar quotes and, where the commentary
+abbreviates or does not quote a passage, the analyst's span. Of the
+286 relations, 158 point to the text of an identifiable Russian poem; the
+others point to other referents or to no specific poem and are set aside
+(Table~\ref{tab:distribution}). The 158 are evaluated against \textsc{Poetree}
+\citep{Plechac_etal_2025}, our frozen reference corpus, supplemented with missing referent poems (45,452 poems in total). 
+We measure textual closeness using normalized character-level similarity 
+between verified spans, assigning relations to verbatim, close, and loose bands where 
+spans are available on both sides. Relations without paired spans remain outside these bands.
+
+
+The \textbf{Dostoevsky} set is the closed-canonical regime. 
+Biblical references are central to the novel's symbolic structure, 
+most visibly in Sonya's reading of the raising of Lazarus, which 
+anticipates Raskolnikov's spiritual renewal \citep[p.~294]{Tikhomirov2005}. 
+We examine 48 commentary-attested New Testament relations in \emph{Crime and Punishment} 
+against the 7,952 verses of the 1823 Russian New Testament. The copy
+given to Dostoevsky in Tobolsk in January 1850, with his marginal marks,
+survives in the Russian State Library \citep{NT1823}, so the reference corpus is
+part of the historical claim. Because some quotations use wording absent from
+this edition, we add the Church Slavonic New Testament as a second reference
+text (\S\ref{sec:cnp}). The gold combines two commentary layers: Fridlender
+and Kogan's commentary in the 15-volume Nauka edition
+\citep{FridlenderKogan1989} and the 31 relations that only Tikhomirov's book-length
+commentary records \citep{Tikhomirov2005}. Of the 48, 28 are classed, from the notes, as quotation or
+verbal allusion and are eligible for text retrieval; 20 are thematic or
+metatextual.
+
+The \textbf{Dante} set derives from the expert-annotated citation network
+of DanteSources \citep{Bartalesi_etal_2015}, with the texts of the cited poems
+from Biblioteca Italiana. We built the gold with one relation per citing note: the words of Dante's text that
+the note comments on (its anchor), the cited poem, and the verses the note numbers or
+quotes. After the exclusions of Table~\ref{tab:distribution}, 478 relations
+link anchors, most of them in the \emph{Vita nuova}, to verses of 122 poems by
+13 poets of the Duecento and early Trecento; 60 of these poems, whose cited
+chunks were verified first, form the closed \emph{60-poem subset} of 431 chunks. The search space is 904 poems from Biblioteca Italiana, cut into 8,959
+four-line chunks.
+
+\textbf{Cross-commentary comparison (Manzoni).} To test the approach on another
+philological tradition and to measure how selectively commentators record
+parallels, the author compiled by hand the references in Piero Nardi's
+commentary on the Introduction and Chapter~1 of \emph{I promessi sposi}
+\citep{Nardi1940} and aligned those loci against the 39 further commentaries of the \emph{Leggo Manzoni}
+corpus \citep{LeggoManzoni2023}.
+
+
+
+% ---------------------------------------------------------------- Table 1 (tab:suite)
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}llrll@{}}
+\toprule
+instantiation & regime & attested & evaluable & search space \\
+\midrule
+Russian poetry & open corpus & 286 & 158 & 45,452 poems \\
+\emph{C\&P} $\rightarrow$ NT 1823 & closed canonical & 48 & 28 & 7,952 verses \\
+Dante $\rightarrow$ Duecento & intermediate & 478 & 478 & 8,959 chunks \\
+\bottomrule
+\end{tabular}
+\caption{The suite: three instantiations, three retrieval regimes.
+\emph{Attested}: relations the commentaries record (the Russian and \emph{C\&P} ones checked by the author against print).
+\emph{Evaluable}: relations eligible for the retrieval task and present in the
+reference corpus; the Dante headline query exists for 430 of the 478
+(\S\ref{sec:transfer}). Sources are listed in Appendix~\ref{app:sources}.}
+\label{tab:suite}
+\end{table}
+
+% ---------------------------------------------------------------- Table 2 (tab:distribution)
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Russian & Dante \\
+\midrule
+recorded & 286 & 786 \\
+relation not to a poem's text in the reference corpus & $-118$ & $-234$ \\
+no specific poem named & $-10$ & \\
+cited verses not found in the poem's text & & $-43$ \\
+duplicate citations merged & & $-31$ \\
+\midrule
+evaluated & 158 & 478 \\
+\bottomrule
+\end{tabular}
+\caption{What falls outside the automation frontier (P3). Russian: referents that are foreign-language texts,
+prose, scripture, myth and folklore, characters and places, or non-textual
+works; notes that point to a poet's manner, a collection or an untitled translation, not a poem. Dante,
+counted in DanteSources citations of Italian vernacular texts: prose or poems
+without a text in Biblioteca Italiana, and three poems lost in extraction;
+citations that cannot be placed in the poem's text
+(Appendix~\ref{app:construction}).}
+\label{tab:distribution}
+\end{table}
+
+\section{The principles}
+\label{sec:principles}
+
+Intertextuality is an open field: no finite list exhausts the relations of a text, and readers may legitimately identify different ones. Commentary, in turn, is a selective genre. 
+Each commentary records one
+scholar's choices, mixes sources with comparisons, reception and rejected
+models, and describes a relation only as precisely as the note required. And
+because poets write within a common stock of diction, metre and topoi,
+\emph{literary language} is shared, and resemblance is neither necessary nor
+sufficient for a relation. From these properties we derive five principles.
+
+\textbf{P1. The gold is not a closed truth set.}
+No commentary enumerates ``the'' intertexts of a text: each records what one scholar chose to attest, 
+and the scholarly record is never finished. Commentary-derived gold is therefore a pool of attestations, open in three ways. 
+It is selective: of the forty Manzoni commentaries, twenty-three gloss don Abbondio’s «testimonio consolante della coscienza»; 
+two identify an allusion to a tercet from Dante’s \emph{Commedia}, and a third quotes the same passage in a note at an adjacent anchor. 
+A benchmark based on any of the thirty-seven commentaries that omit the Dante reference would score its retrieval as a false positive. 
+It is \emph{plural}: at «точно гроб» (``like a coffin'') in \emph{Crime and Punishment}, 
+Tikhomirov reports Altman's reading of Raskolnikov's room as the tomb of Lazarus and adds that the comparison ``also'' 
+likens him to the Gadarene demoniac, who lived among the tombs. It is \emph{cumulative}: that reading gives two of the 
+31 rows that only the later commentary records, added to a novel that had not changed. In our golds every row records its scholar, edition and note, and Tikhomirov's readings stand beside Fridlender and Kogan's without replacing them.
+
+\textbf{P2. Absence from the gold is not a negative.} Commentators rarely state explicitly that two passages are unrelated. 
+An unattested retrieval may therefore be wrong or correct but unrecorded, so precision cannot be computed from the attestation pool alone. 
+The setting resembles positive--unlabeled data, though attestation is strongly selection-dependent, 
+and we do not attempt to infer a complete gold standard. For ranked retrieval, we use \emph{attested R@k}: 
+the proportion of attested relations whose referent a system ranks among its first $k$ candidates. This measure is 
+conditional on the pool: because commentators choose what to attest, attested R@k is neither an estimate nor a lower bound of 
+recall over all relations a text has, and that larger set has no agreed definition to begin with. The TREC tradition of 
+incomplete judgments is the nearest lineage \citep{Voorhees2002}, but bpref-style measures presuppose judged negatives, which 
+commentary does not supply \citep{BuckleyVoorhees2004}. We therefore evaluate recovery only. Precision requires expert judgment of the retrieved candidates, as for the Tesserae benchmark \citep{Forstall_etal_2015} and in \citet{Wang_etal_2026}, 
+whose two experts accepted 55\% and 99\% of the same candidates, producing very different precision estimates but similar system rankings.
+
+\textbf{P3. A relation must be evaluable.}
+Although intertextuality extends beyond text reuse, computational retrieval 
+requires an identifiable textual anchor. A commentary may identify a quoted line, a whole poem, 
+a thematic parallel, a poet's style, or even a painting. Evaluating such records requires 
+decisions about \emph{membership}, \emph{grain}, and \emph{unit}.
+\emph{Membership}: to be evaluable 
+by text retrieval, a note must assert an eligible role (a verbal source rather 
+than a thematic parallel, reception echo, or rejected model) and
+point to an identifiable text in the reference corpus. In the Russian set, 
+118 of the 286 attested relations point to something other than the text of a Russian poem, and ten more 
+name a poet's manner, a collection or an untitled translation, with no 
+specific poem (Table~\ref{tab:distribution}). 
+We call this boundary---between what scholars attest and what text retrieval can currently be asked to find---the \emph{automation frontier}. The record also sets the \emph{grain}.
+ Some relations are localized by a quoted span, others only as one whole poem answering another. 
+ Finer boundaries than the commentary gives are hard to fix consistently (\citet{Manjavacas_etal_2019} 
+ report $\kappa\approx0.22$ for span-overlap agreement) and are not needed: a quoted fragment widened to its 
+ stanza retains three quarters of a local-alignment retriever's recovery (\S\ref{sec:experiments}). Finally, 
+ it determines the \emph{unit}. The commentary annotates the verses from the Gospel of John that Sonya reads in four notes, 
+ while the novel spreads them over 39 sentences; scored sentence by sentence, each attested relation would be 
+ counted several times (\S\ref{sec:cnp}). We score only relations inside the frontier, at the grain the commentary gives and once each; the rest are reported as coverage exclusions (Table~\ref{tab:distribution}) and never count as misses.
+
+\textbf{P4. Distinguish textual evidence from literary interpretation.}
+Scholarship distinguishes quotation, allusion, echo, reminiscence, and many finer variants; \citet{Orr2003} 
+catalogues more than a thousand terms. The categories are interpretive claims with contested boundaries, 
+and an evaluation stratified by them inherits the dispute. We describe each relation by observables instead: 
+its verified loci, the closeness of its wording measured from the quoted spans, and its level of localization. 
+We preserve the commentator's terminology as part of the attestation and determine eligibility from the asserted role of the relation (P3). 
+Where the commentator abbreviates a quoted passage or names a relation without quoting it, 
+the scholar's marking and the analyst's span are kept as separate layers, so that what the scholar quoted stays distinguishable from what the analyst added.
+
+\textbf{P5. Separate textual signal from candidate competition.}
+Because literary diction is shared, retrieval difficulty depends on both textual similarity and competition from other texts, which the verbatim-to-echo spectrum does not distinguish. The first is \emph{textual signal}: 
+how much of the referent's wording survives in the locus, which we measure as closeness bands (P4). 
+The second is \emph{candidate competition}: how many other texts in the search space 
+resemble the locus as well. A nearly verbatim line still competes with every poem that shares its idiom 
+or the stock phrases of its period, and a faint echo becomes tractable once the candidates 
+are few. \S\ref{sec:experiments} varies each with the other held fixed: it reports results by closeness band, states the size of each search space, and compares every metadata restriction with a random candidate set of the same size.
+
+
+
+\section{Textual evidence and the recoverability of literary relations}
+\label{sec:experiments}
+
+Using these datasets and evaluation principles, we examine how five established retrieval methods---surface n-grams, 
+local alignment, BM25, collocation matching, and dense embeddings---recover scholarly attestations through different 
+representations of textual similarity. We begin with Russian poetry, testing which kinds of textual evidence 
+each method can detect, how shared poetic language complicates retrieval, and how candidate restriction and query context affect recovery.
+
+The task is to retrieve the poem that a scholarly commentary identifies as the source 
+of a given passage. The query is the passage as the commentary
+quotes it or as the analyst located it. In the basic setting, with no author, title or date, each
+of the five \emph{probes} (Table~\ref{tab:systems}) ranks all 45,451 candidate
+poems: surface, BM25 and collocation score the whole poem, alignment its
+best-matching passage, and the dense probe its best-matching line. A relation is recovered at rank $k$ when its
+attested referent is among the first $k$ (for the five relations with several
+referents, the best-ranked counts). For example, the commentary
+on Apukhtin's «Пловцы» notes that the line «Придет желанная пора» comes from
+Pushkin's «Во глубине сибирских руд». The query is that one line; BM25
+ranks Pushkin's poem first, and the relation is recovered at rank one. The probes are analyzed separately; 
+the LLM \emph{reranker} (Claude Opus 4.8)
+reorders a fused ten-candidate shortlist.
+
+\begin{table}[t]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+probe & representation & prior work & may overlook \\
+\midrule
+surface & consecutive word forms (bigrams), idf-weighted & runs of consecutive
+shared words \citep{Schropp_etal_2024} & inflection, substitution, reordering \\
+\addlinespace
+alignment & ordered lemma sequence with gaps (Smith--Waterman), scored locally
+& Passim \citep{Smith_etal_2015}; Fīlum \citep{Dexter_etal_2024} & relations
+sharing fewer than two lemmas \\
+\addlinespace
+BM25 & word forms weighted by rarity, over the whole query &
+\citet{Kovacs_etal_2026}; \citet{schelb-etal-2026-loci} & inflected or
+substituted words; dilutes as the query grows \\
+\addlinespace
+collocation & rare unordered lemma pairs within a four-word window & Tesserae
+\citep{Coffee_etal_2012,Forstall_etal_2015}; \citet{Schropp_etal_2024} & shared
+words that stand apart; pairs common in the corpus \\
+\addlinespace
+dense & a verse line as a vector; a poem scores by its best line pair &
+\citet{Riemenschneider_Frank_2023};
+\citet{schelb-etal-2026-loci}; \citet{Mambelli_etal_2026};
+\citet{Kovacs_etal_2026} & exact or rare shared words, which carry no extra
+weight in a line vector \\
+\midrule
+reranker (LLM, second stage) & a three-line excerpt of each candidate, with
+author and title, read by Claude Opus 4.8 & \citet{Umphrey_etal_2024}; \citet{Cameron_2026} & referents
+outside its ten-candidate shortlist \\
+\bottomrule
+\end{tabular}
+\caption{The probes, each one implementation of a method family used in prior
+work, and the reranker. Dense: \texttt{paraphrase-multilingual-MiniLM-L12-v2},
+with \texttt{multilingual-e5-base} as a variant. Lemmas: Mystem; settings in
+Appendix~\ref{app:construction}. Representation and scoring unit (poem, passage,
+line) differ together; in the Dante set all probes rank the same four-line
+chunks, and the lexical probes still lead (\S\ref{sec:transfer}). The reranker reorders the
+ten-candidate shortlist of a fusion by reciprocal rank over alignment, BM25,
+collocation, MiniLM and two line-level lemma scorers (rare-lemma overlap,
+idf-weighted containment). A character 4-gram variant of the surface probe is a
+robustness check in the Russian set (Table~\ref{tab:invariance}) and is
+reported as a probe in \S\ref{sec:transfer}.}
+\label{tab:systems}
+\end{table}
+
+Each analysis uses a subset of the 158 scored Russian relations, fixed without
+reference to system performance and stated where the analysis is introduced. All
+results are attested R@k (P2), with 95\% bootstrap intervals resampled over queries.
+
+We first examine recovery by textual signal (Table~\ref{tab:profile}), using 150 relations: 
+100 with spans on both sides, assigned to closeness bands (\S\ref{sec:suite}), and 50 localized only as whole poems. 
+Since the bands are defined by character similarity, a surface probe is expected to perform better on closer pairs. 
+Yet the decline from verbatim to loose relations varies across methods: the surface probe retrieves all verbatim relations 
+in its top ten but almost none of the loose ones, while local alignment over lemmas loses less. 
+For every lexical probe, the verbatim and loose intervals are disjoint. The best probe recovers only a 
+quarter of the loose relations. Relations localized only as whole poems are recovered less often 
+than banded relations by every textual probe, although this is an observational comparison (see the query-context analysis below).
+
+The reranker is compared with the fusion on the identical shortlist, so the
+difference is one of ordering alone. It raises rank-one recovery in every band
+(the last two rows of Table~\ref{tab:profile}), within what the shortlist allows. On the 89 banded relations whose referent is dated in \textsc{Poetree},
+the full pipeline places the referent first for 42\%, about as often as BM25
+restricted to the referent's true author (39\%). The gain may partly reflect 
+literary-historical knowledge acquired during training: the reranker sees candidate authors 
+and titles and may favor historically plausible connections even without recognizing the specific intertextual relation.
+
+The probes recover partly different sets of relations (Figure~\ref{fig:relations}): alignment performs best individually, 
+placing 43 of the 100 relations in its top ten, while the probes collectively recover 65. 
+Their union represents an oracle that knows which probe to trust; the fusion recovers 54. MiniLM performs below the lexical probes in every band, 
+consistent with findings for allusive reuse \citep{Manjavacas_etal_2019}; E5 recovers more but remains below alignment. 
+The gap between lexical and dense probes thus depends on the encoder; \citet{Kovacs_etal_2026} find their best dense models ahead of BM25 on allusions.
+
+The examples in Table~\ref{tab:examples} illustrate what each representation captures (ranks in Table~\ref{tab:ranks}). 
+Fet repeats Pushkin's «смесь одежд и лиц» word for word, and the surface, alignment, and collocation probes rank Pushkin's poem first. 
+Blok keeps Pushkin's image of lazily drifting clouds but shares only «облака» and the stem of «лениво» 
+(the line is close by the character measure, which also reflects span length): MiniLM ranks the ballad first, while the lexical probes rank 
+it far lower or fail to score it. Mandelstam keeps two words from each source in new grammatical forms and transforms the image: 
+Annensky's giant on a rock becomes a giant pinned to the earth by the rock, and Mayakovsky's playing on his own spine becomes 
+a wave playing with an invisible spine. Alignment and collocation, which match lemmas, place both sources in their top three; 
+the encoders, which compare the meaning of whole lines, rank them thousands of places lower. No probe recovers all four relations, 
+and none retrieves Tyutchev's «Silentium» as a source for Mandelstam's poem of the same title. The experiment excludes titles from the queries, 
+although the shared title would provide an obvious clue to the relation.
+
+The greatest difficulty arises when little wording survives. Of the 100 relations, 26 share at most one content word and no two consecutive 
+words (Appendix~\ref{app:distance}). MiniLM retrieves only one in its top ten; the other probes, fusion, and reranker recover none. 
+Pasternak's «Мне снилась осень в полусвете стекол» 
+shares only «снилась» with Lermontov's «И снилась ей долина Дагестана», echoing it through the same construction, a dative experiencer («мне», «ей») with «снилась» placed before its subject, which none of the probes explicitly models.
+
+\begin{table}[t]\centering\footnotesize
+\newcommand{\gloss}[1]{\textit{#1}}
+\newcommand{\poem}[1]{\textcolor{gray}{#1}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{6.3cm}l@{}}
+\toprule
+text & referenced text & band \\
+\midrule
+«\textbf{Смесь одежд и лиц}»\newline
+\gloss{`a medley of garb and faces'}\newline
+\poem{Fet, «Хандра»} &
+«Какая \textbf{смесь одежд и лиц}»\newline
+\gloss{`what a medley of garb and faces'}\newline
+\poem{Pushkin, «Братья разбойники»} &
+verbatim \\
+\addlinespace
+«\textbf{Лениво и} тяжко плыв\textbf{ут облака}»\newline
+\gloss{`lazily and heavily the clouds drift'}\newline
+\poem{Blok, «Лениво и тяжко плывут облака...»} &
+«\textbf{Лениво}й грядою \textbf{и}д\textbf{ут облака}»\newline
+\gloss{`in a lazy bank the clouds move on'}\newline
+\poem{Pushkin, «Сраженный рыцарь»} &
+close \\
+\addlinespace
+«\textbf{Гигант}а, что \textbf{скал}ою целой\newline
+К земле беспомощно прижат!»\newline
+\gloss{`of the giant who by a whole rock}\newline
+\gloss{is helplessly pinned to the earth!'}\newline
+\poem{Mandelstam, «На площадь выбежав, свободен...»} &
+«В темных лаврах \textbf{гигант} на \textbf{скал}е...»\newline
+\gloss{`a giant in dark laurels on a rock'}\newline
+\poem{Annensky, «Петербург»} &
+loose \\
+\addlinespace
+«И невидимым \textbf{игра}ет\newline
+\textbf{Позвоночник}ом волна.»\newline
+\gloss{`and with an invisible}\newline
+\gloss{spine the wave plays.'}\newline
+\poem{Mandelstam, «Век»} &
+«Я сегодня буду \textbf{игра}ть на флейте.\newline
+На собственном \textbf{позвоночник}е.»\newline
+\gloss{`Today I shall play the flute.}\newline
+\gloss{On my own spine.'}\newline
+\poem{Mayakovsky, «Флейта-позвоночник»} &
+loose \\
+\bottomrule
+\end{tabular}
+\caption{Four attested relations of the Russian set with their closeness band.
+The band measures the character similarity of the two quoted spans as wholes
+(Table~\ref{tab:profile}), so it also reflects their length and word forms: the
+last three pairs each share two content words (\emph{reworked} in
+Appendix~\ref{app:distance}), but only Blok's short, similarly built lines reach
+the close band. Bold: runs of two or more characters that the measure matches.
+In the last row the commentary quotes neither side, and both spans are the
+analyst's. Each cell gives the quotation, our gloss
+(\emph{italic}), and the poet and poem (grey). Table~\ref{tab:ranks} ranks them
+under each probe.}
+\label{tab:examples}
+\end{table}
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & verbatim & close & loose & whole poem \\
+\midrule
+surface & 1.00 & .52 & .10 & .04 \\
+alignment & .91 & .58 & .26 & .08 \\
+BM25 & .82 & .61 & .16 & .20 \\
+collocation & .82 & .58 & .21 & .04 \\
+MiniLM & .55 & .32 & .07 & .02 \\
+E5 & .73 & .52 & .16 & .02 \\
+\midrule
+fusion & .91 & .74 & .36 & .14 \\
+fusion ($R@1$) & .64 & .48 & .12 & .00 \\
+reranker ($R@1$) & .82 & .61 & .28 & --- \\
+\bottomrule
+\end{tabular}
+\caption{Attested $R@10$ by probe and closeness band. The bands divide the
+character similarity of the two spans (Python's difflib ratio, twice the matched
+characters over their total, after lowercasing and removing punctuation and
+stress marks) at thresholds set before any retrieval
+run: verbatim $\geq 0.85$ ($n=11$), close $\geq 0.50$ ($n=31$), loose below
+($n=58$); whole poem $n=50$. The last two rows give
+$R@1$ before and after reranking the same shortlist; the reranker was run only on
+relations with a quoted fragment, so whole-poem relations have no reranked score (---). The eight relations with a
+span on one side only are left out, too few to interpret. Half-widths of the 95\% intervals (queries resampled) are up to .27 in the verbatim band, about .16 in the close band and .03--.12 elsewhere. E5 recovers 18 relations that
+MiniLM misses and misses 5 that MiniLM recovers (exact McNemar $p=.011$).}
+\label{tab:profile}
+\end{table}
+
+\begin{table}[t]\centering\footnotesize
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{surface} & & & & \multicolumn{2}{c}{dense} \\
+\cmidrule(lr){2-3}\cmidrule(l){7-8}
+relation (band) & word & char & align. & BM25 & colloc. & MiniLM & E5 \\
+\midrule
+Fet $\leftarrow$ Pushkin (verbatim) & \textbf{1} & \textbf{3} & \textbf{1} & 170 & \textbf{1} & 1,989 & \textbf{4} \\
+Blok $\leftarrow$ Pushkin (close) & --- & 387 & --- & 1,156 & --- & \textbf{1} & 23 \\
+Mandelstam $\leftarrow$ Annensky (loose) & --- & 160 & \textbf{1} & 1,105 & \textbf{3} & 7,687 & 3,372 \\
+Mandelstam $\leftarrow$ Mayakovsky (loose) & --- & 363 & \textbf{1} & --- & \textbf{1} & 38,876 & 14,101 \\
+Mandelstam $\leftarrow$ Tyutchev (whole poem) & --- & 31,325 & --- & 39,876 & --- & 8,364 & 9,740 \\
+\bottomrule
+\end{tabular}
+\caption{Rank of the attested referent among 45,451 candidates under each
+probe, for the four relations of Table~\ref{tab:examples} and Mandelstam's
+«Silentium», which varies the theme of Tyutchev's poem of the same name and is
+localized only as whole poems. ---: the probe gives the referent no score.
+Ranks within the top ten in bold.}
+\label{tab:ranks}
+\end{table}
+
+Conversely, shared wording can arise without a literary relation
+(\S\ref{sec:grounding}). Queried with verse lines that contain one of 216
+Wiktionary idioms (Appendix~\ref{app:idioms}), the surface, alignment and collocation probes retrieve
+another poem with the same idiom, for idioms found in two or three poems, about
+as often as they recover attested close relations; BM25 and the dense probes do
+so far less often, although BM25 recovers close relations as well as any probe.
+The probes thus differ in their sensitivity to conventional recurrence.
+
+We next examine how candidate competition affects recovery (Figure~\ref{fig:context}, left). 
+For the $n=146$ relations whose referent is dated, we restrict BM25's candidate set to ever narrower windows
+around the referent's date and finally to its author's \oe uvre in the corpus
+(median 507 poems), keeping queries and scores fixed. $R@10$ more than doubles overall and quadruples for loose relations.
+
+A smaller set helps whatever it contains. To separate its size from its
+composition, we compare each restricted set with the exact expected recovery
+of a random set of the same size that also contains the referent. The period
+windows fall 0.05--0.07 below this expectation: at the median they retain about a quarter more of the poems that outrank the referent than chance would. The
+author's \oe uvre shows little such effect. Poems of the same decades thus
+compete more strongly on wording than poems drawn at random, as one would
+expect of a shared poetic idiom; the experiment measures this competition under
+BM25 and does not show which conventions produce it.
+
+A further experiment varies the amount of query context (Figure~\ref{fig:context}, right). 
+The 98 banded relations whose fragment resolves to corpus lines with a
+recoverable stanza are queried as the quoted fragment, a $\pm2$-line
+window, the enclosing stanza, and the whole poem, under BM25 and local
+alignment. Widening a fragment to its stanza costs alignment a quarter of its
+recovery, so the coarse localization of P3 is workable for local matching. Widening it to the whole poem halves alignment and cuts BM25
+sixfold. The longer query may therefore explain part of the low recovery of
+relations localized only as whole poems, though these may also rest on other
+kinds of correspondence.
+
+Finally, we check the robustness of the results (Table~\ref{tab:invariance}). 
+The ordering of the closeness bands persists across alternative configurations: changing the 
+encoder in the fusion or combining four to six methods produces differences within resampling uncertainty. 
+Excluding the 23 relations that carry an analyst span also leaves the gradient unchanged.
+
+
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/fig1_relations.pdf}
+\caption{Which relations each probe retrieves: the 100 relations with a span on
+both sides, one column each, grouped by closeness band. A cell is filled when
+the probe ranks the attested referent among its first ten candidates; the
+bottom row is the rank fusion.}
+\label{fig:relations}
+\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/fig2_restriction_context.pdf}
+\caption{Left: restricting the candidate set by period and author (second
+line: median set size), against random sets of the same size that contain
+the referent (dashed: exact expectation for all relations). Informed
+restriction (solid) yields large monotone gains; the random sets do slightly
+better: period windows retain more strong competitors than chance, in 92--104 of
+the 127 queries where any poem outranks the referent (sign test, $p<10^{-6}$);
+the author's \oe uvre does so in 69 ($p=0.37$). Right:
+recovery as the query widens from the quoted fragment to the whole poem
+($n=98$; the same relations at every level). BM25 collapses sixfold from
+fragment to poem; local alignment degrades twofold, and falls by a quarter at the stanza. The experiment varies the amount of query context, not the placement of
+span boundaries. Whiskers: 95\% intervals, queries resampled.}
+\label{fig:context}
+\end{figure}
+
+
+% ---------------------------------------------------------------- Table 7 (tab:invariance)
+\begin{table}[t]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllccc@{}}
+\toprule
+variant & system & settings & verbatim & close & loose \\
+\midrule
+encoder & fusion & MiniLM / E5 & .91 / 1.00 & .74 / .68 & .36 / .34 \\
+fusion depth & fusion & 4 / 5 / 6 methods & .91 / .91 / .91 & .65 / .68 / .74 & .31 / .36 / .36 \\
+gram type & surface probe & word 2-grams / char 4-grams & 1.00 / .64 & .52 / .19 & .10 / .05 \\
+\bottomrule
+\end{tabular}
+\caption{Attested $R@10$ under variant configurations. With 11 verbatim
+relations, one relation is .09. The gram-type difference in the close band has
+exact McNemar $p=.013$.}
+\label{tab:invariance}
+\end{table}
+
+\section{A closed-canonical regime: \emph{Crime and Punishment} against the 1823 New Testament}
+\label{sec:cnp}
+
+Moving from an open poetic corpus to a known biblical source introduces different problems: textual variation, competition among parallel passages, and references spanning several sentences. We query the novel's sentences and 
+clauses against the 7,952 verses of Dostoevsky's 1823 New Testament. The attested relations come 
+from the commentaries of Fridlender and Kogan and Tikhomirov, while the Church Slavonic 
+New Testament provides a second reference text (\S\ref{sec:suite}).
+
+The choice of reference text matters because the novel does not always reproduce the wording 
+of the 1823 New Testament that Dostoevsky owned, read, and annotated. Sonya's reading departs 
+from this edition in 11 of the 24 verses it quotes, following the Synodal revision of the late 1850s 
+(«грядущий в мир» for «Которому надлежало притти в мир», John~11:27). Dostoevsky drafted the scene from his 1823 copy; the quotations were later brought into 
+line with the revised text of the early 1860s editions, although about a dozen 1823 readings were left unchanged \citep[pp.~288--289]{Tikhomirov2005}. 
+Word overlap hardly registers these differences: in the four passages annotated by the commentary, 91--100\% of the quoted 
+words occur in the corresponding 1823 verses, compared with about half in the Church Slavonic text.
+
+Marmeladov's «Се человек!» (\emph{Ecce homo}, John~19:5), however, matches the Church Slavonic «се, Человек», 
+which the Synodal text also adopts, whereas the 1823 translation reads «вот человек». The contrast between 
+Sonya's biblical reading and Marmeladov's Church Slavonic formula may carry literary significance, 
+although the editorial history of Sonya's quotations leaves Dostoevsky's role in their revision uncertain. 
+For retrieval, the choice of textual version is consequential: surface matching recovers «Се человек» only when 
+the Church Slavonic New Testament is added as a second reference text.
+
+Twenty of the 48 relations are thematic or
+metatextual, outside the automation frontier (P3). Of the 28
+quotations and verbal allusions, a relation is reached when a probe returns one
+of its cited verses for a sentence of the quoted passage
+(Appendix~\ref{app:construction}); since thresholds were adjusted on nine of
+them, we report no $R@k$. Whether a relation is reached depends on its kind (Table~\ref{tab:cnp}):
+some probe reaches all nine quotations but only ten of the 19 allusions, rank
+fusion seven and three, and within each kind, relations held out from threshold tuning are reached about as often as the tuned ones. The commentary layers differ in the same way. All eight verbal relations among Fridlender and Kogan's 17 are reached, and eleven of the 20 among Tikhomirov's 31; with the earlier commentary as gold, these eleven retrievals would have counted as false positives (P2). Most missed relations share only one or two distinctively biblical words with the verse; the Church Slavonic text recovers formulae such as
+«Се человек», not single words such as «пропятие» or «скорби». The limits of verbal 
+matching are apparent in Tikhomirov's identification of an allusion to Mark~9:25. 
+The exorcism formula «дух немый и глухий!» reappears in the panorama Raskolnikov 
+contemplates: «духом немым и глухим полна была для него эта пышная картина». 
+The biblical address to a spirit becomes a description of the landscape, retaining 
+three common words in different grammatical cases, and none of the probes retrieves it.
+
+Retrieval also raises questions about which biblical passage to credit and how 
+many times to count a relation. Parallel passages compete: «Сих есть царствие божие» fits 
+Mark~10:14 and Luke~18:16 equally, and for Porfiry's «ваша воля да будет» Tikhomirov cites Gethsemane 
+(Matthew~26:42, «буди воля Твоя» in 1823) and compares the Lord's Prayer, «да будет воля Твоя» (6:10), which the probes retrieve. 
+Scoring therefore depends on the verse the gold records. The unit is the relation: Sonya's reading spreads four attested 
+relations over 39 sentences (P3), and a single paragraph of Marmeladov's confession contains eight verbal relations.
+
+
+
+% ---------------------------------------------------------------- Table 8 (tab:cnp)
+\begin{table}[t]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+ & $n$ & surface & alignment & BM25 & collocation & dense & cross-encoder & fusion & any \\
+\midrule
+quotations & 9 & 9 & 7 & 5 & 7 & 6 & 7 & 7 & 9 \\
+allusions & 19 & 6 & 2 & 0 & 3 & 3 & 3 & 3 & 10 \\
+\midrule
+all & 28 & 15 & 9 & 5 & 10 & 9 & 10 & 10 & 19 \\
+\bottomrule
+\end{tabular}
+\caption{Verbal \emph{C\&P} relations reached by each probe family; a relation
+counts when any method of the family reaches it (Appendix~\ref{app:construction}).
+Thresholds were adjusted on nine of them: Fridlender and Kogan's eight and
+Mark~9:25. Surface includes character 4-grams; surface and alignment also
+search the Church Slavonic text; the
+cross-encoder is a local reranker (\texttt{bge-reranker-base}), not the LLM.}
+\label{tab:cnp}
+\end{table}
+
+\section{A cross-language transfer test: Dante and the Duecento}
+\label{sec:transfer}
+
+We use the Dante--Duecento set to test whether the findings from Russian poetry extend 
+to another language and scholarly tradition. We retain the Russian probe settings and closeness bands, 
+scaling only the collocation frequency caps to the search space. The lexical probes operate on surface forms, 
+since we have no lemmatizer tested on Duecento verse, and we omit the LLM reranker because of the risk 
+that it already knows these extensively studied relations. For 430 relations, we expand the commentary 
+anchor to its verse line or prose sentence and search against 8,959 four-line chunks. A relation is 
+recovered when a chunk containing the cited verses appears among the first $k$ results.
+
+Without lemmatization, the
+lexical probes outperform the dense ones (alignment leads MiniLM by 0.09,
+interval 0.05--0.13), and every probe recovers close relations more often than
+loose ones (Table~\ref{tab:dante}). With only 18 close relations, this result remains tentative. Nevertheless, the Russian pattern recurs with the same thresholds and probe settings.
+
+Recovery is well below the Russian level,
+and the two sets attest different kinds of relation: 96\% of the Dante
+relations are loose, against 58\% in the Russian set, and 345 of the 430 share
+no two consecutive word forms with the cited verses, a measure that, unlike the
+band, is not bounded by span length. Within a band, word bigrams reach similar
+levels in both settings, so for this probe the composition of the set accounts
+for much of the gap; language, corpus and query length differ as well. The
+commentary cites above all one poet: 68\% of the 478 relations point to
+Cavalcanti. With so few close relations, the set mostly tests the detection of
+relations with little shared wording, where the best probe recovers about one
+loose relation in seven.
+
+As in the Russian set,
+both the precision of the scholarly locus and the extent of the search space
+matter. The anchor alone often contains the reused wording: it raises character
+4-grams from 0.18 to 0.26 and alignment from 0.13 to 0.21 (both gains
+separable), while the whole passage lowers recovery further, most for E5.
+Searching only the 60-poem subset doubles or triples every figure for the
+relations that cite it (Table~\ref{tab:dante}); the dense probes lose most in
+the open space, about two thirds of their recovery, consistent with a lyric
+tradition whose shared themes make topical similarity common.
+E5's advantage over MiniLM is clear in the subset but cannot be distinguished
+statistically in the open space.
+
+The relative performance of lexical methods changes between Russian and Italian.
+In Russian, lemmatized alignment and collocation outperform character 4-grams
+(Tables~\ref{tab:profile} and~\ref{tab:invariance}), while in early Italian, where we lack a tested
+lemmatizer, character 4-grams achieve the highest recovery. Their lead over
+alignment is at the edge of separability (0.04, interval 0.00--0.08) but
+suggests that character n-grams can partly accommodate inflectional and
+orthographic variation. Alignment and collocation lose the most on loose
+relations: their R@10 falls from 0.26 and 0.21 in Russian to 0.11 and 0.07 in
+Italian.
+
+
+
+
+% ---------------------------------------------------------------- Table 9 (tab:dante)
+\begin{table}[t]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{open space, all ($n=430$)} & \multicolumn{2}{c}{by band, $R@10$} & \multicolumn{2}{c}{60-poem subset, $R@10$} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+probe & R@1 & R@5 & R@10 & R@50 & MRR & close & loose & open & closed \\
+\midrule
+surface (word 2-gram) & .04 & .07 & .09 & .17 & .059 & .56 & .07 & .09 & .18 \\
+surface (char 4-gram) & .06 & \textbf{.13} & \textbf{.18} & \textbf{.33} & \textbf{.097} & \textbf{.72} & \textbf{.15} & \textbf{.19} & \textbf{.39} \\
+alignment & .06 & .11 & .13 & .28 & .088 & .67 & .11 & .13 & .32 \\
+BM25 & .04 & .08 & .12 & .23 & .067 & \textbf{.72} & .09 & .12 & .29 \\
+collocation & .04 & .07 & .09 & .17 & .061 & .56 & .07 & .09 & .20 \\
+dense (MiniLM) & .01 & .03 & .05 & .10 & .024 & .11 & .05 & .05 & .16 \\
+dense (E5) & .02 & .04 & .07 & .16 & .037 & .28 & .06 & .08 & .24 \\
+\bottomrule
+\end{tabular}
+\caption{Dante--Duecento transfer test: attested recovery per relation, with the
+anchor widened to its line or sentence as query. The open space is the 8,959
+chunks of 904 poems. The band columns split its $R@10$ into the 18 close and
+412 loose relations. The last two columns give $R@10$ for the relations citing the
+60-poem subset, in the open space and on its 431 chunks alone. Intervals in the text resample the 189 passages behind the 430 relations, 95 of which
+carry several. The character 4-gram variant is numerically highest except at $R@1$;
+alignment and BM25 are not separable.}
+\label{tab:dante}
+\end{table}
+
+\section{Implications and limitations}
+\label{sec:implications}
+
+For philologists, the experiments show where retrieval can support the identification of intertextual relations. 
+The methods recover repeated wording reliably, especially with a precise locus and a candidate set narrowed by author or period (\S\S\ref{sec:experiments}, \ref{sec:transfer}). Transformed wording and shared constructions 
+remain more difficult, while strong textual similarity may come from the common language of a literary tradition. The choice of textual witness also affects which references can be recovered (\S\ref{sec:cnp}).
+
+For benchmark builders, we propose a \emph{versioned attestation pool} (P1), 
+with evaluation divided into two channels: \emph{recovery}, measuring how systems retrieve documented relations, and \emph{discovery}, 
+submitting unattested candidates for expert assessment. Recovery scores depend on the version of the pool, while discovery requires 
+further philological investigation before candidates can enter the scholarly record. Our experiments evaluate recovery; the following 
+pilot explores the second channel.
+
+As a qualitative pilot of discovery, we inspected the five highest-ranked candidates from each probe and their rank fusion, using windows of one, 
+two, and four lines in three Mandelstam poems (1908, 1914, and 1922). The searches excluded poems dated after each 
+query poem and yielded 127 candidates absent from the commentary. The poems were chosen by hand, so this small sample illustrates the second channel and cannot estimate discovery rates or precision.
+
+One candidate recovers a relation left implicit in the commentary. For «Только детские книги читать…», Mets \citep{Mets2009} names three Sologub 
+poems without quoting them and ends ``и др.'', citing \citet{Toddes1994}. For the swing stanza, BM25 ranked Sologub's «Чертовы качели» (1907) 
+second; Toddes names this poem beside the «Качели» mentioned in the commentary.
+
+Two further candidates were absent from the commentary and the sources examined. Merezhkovsky's «Сон» (1884) contains «Под вечным куполом небес», 
+repeated verbatim in Mandelstam's «Encyclica» (1914). Four of the five probes rank Merezhkovsky's poem first, and no other earlier poem in our 
+corpus contains the line. Gippius's «Она» (1905) contains «Ее коленчатая чешуя»; alignment retrieves it through «почуяли» and «коленчатой», 
+while «чешуе» appears ten lines later in Mandelstam's «Ветер нам утешенье принес…» (1922).
+
+We report these as machine-proposed candidates, ``not found in the listed sources as of November 2026'', without claiming them as established relations. A systematic procedure for expert adjudication remains future work.
+
+Similar conditions arise wherever a benchmark draws on scholarly interpretations of sources, influence, motifs or reception: evaluation against the existing record measures recovery, and unrecorded results are left to expert assessment outside it.
+
+\textbf{Limitations.} Each probe represents one implementation of a method family; word-level soft matching
+\citep[cf.][]{Burns_etal_2021} and token-level late interaction, tried in development, lowered recovery and are not
+reported, and we have not tested syntactic patterns. The candidate restriction experiment assumes correct metadata without 
+testing how reliably it can be inferred. The automation frontier is drawn for text retrieval as it stands: thematic, metatextual and non-textual relations lie outside it now but may become retrievable by other methods. Attestation pools reflect particular commentary traditions, and the reliability of 
+our span annotations has not been independently measured. Finally, the retrieval datasets cover only Russian and Italian material.
+
+We release the three golds with provenance and eligibility metadata, the retrieval pipeline and its outputs, and scripts
+that regenerate the reported scores and figures: \url{https://doi.org/10.5281/zenodo.24309021}.
+
+% Editions, commentaries and corpora the suite is built from (keywords = {source}
+% in refs.bib), then the scholarship.
+\printbibliography[keyword=source, title={Sources}]
+\printbibliography[notkeyword=source, title={References}]
+
+\clearpage
+\appendix
+\section{Sources and where to find them}
+\label{app:sources}
+
+Table~\ref{tab:links} lists every text the suite is built from, with the
+edition we used and, where one exists, a public location. Commentaries are the
+source of the gold; reference corpora are what the detectors search.
+
+\begin{table}[H]\centering\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\toprule
+resource & role & edition and location \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Russian poetry}} \\
+Seven critical editions & commentaries, source of 286 relations &
+\citet{Mets2009}; \citet{LebedevaYanushkevich1999}; \citet{Generalova_etal_2002};
+\citet{BaevskyPasternak2003}; \citet{Shatseva1991}; \citet{Blok1997};
+\citet{Koroleva1998} \\
+\textsc{Poetree}, Russian part & reference corpus, 45,442 poems &
+\citet{Plechac_etal_2025}, \url{https://doi.org/10.1163/24523666-bja10044} \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Crime and Punishment}} \\
+Novel text & query side, 3,758 paragraphs &
+\emph{Собрание сочинений в 15 томах}, vol.~5 (Nauka, 1989), as reproduced by
+the Russian Virtual Library, \url{https://rvb.ru/dostoevski/} \\
+Commentary & source of 17 relations & \citet{FridlenderKogan1989}, same volume
+and location \\
+Commentary & source of 31 relations & \citet{Tikhomirov2005} \\
+1823 New Testament & reference corpus, 7,952 verses & \citet{NT1823}; scan of
+Dostoevsky's copy at \url{https://rusneb.ru/catalog/000199_000009_011032884/} \\
+Church Slavonic New Testament & second reference text, 7,824 verses &
+\url{http://holyscripture.ru/bible/?t=slavonic}; Ephesians 2--6 are missing from
+our copy \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Dante and the Duecento}} \\
+DanteSources citation network & source of the citations, the anchors and the
+notes' wording &
+\citet{Bartalesi_etal_2015}, \url{https://dantesources.dantenetwork.it/} \\
+Biblioteca Italiana & texts of the 904 poems of the search space &
+Sapienza Universit\`a di Roma, \url{http://www.bibliotecaitaliana.it/} \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Manzoni}} \\
+Nardi's commentary & source of 41 references & Nardi \citep{Nardi1940}, in the TEI
+encoding of \emph{Leggo Manzoni} \\
+\emph{Leggo Manzoni} & 39 further commentaries on the same chapters &
+\citet{LeggoManzoni2023}, \url{https://projects.dharc.unibo.it/leggomanzoni/} \\
+\bottomrule
+\end{tabular}
+\caption{Sources of the suite, with editions and public locations.}
+\label{tab:links}
+\end{table}
+
+\subsection{Construction details}
+\label{app:construction}
+
+\emph{Russian poetry.} The 158 evaluated relations start from 105 commented
+poems. \textsc{Poetree} contains 45,442 Russian poems by 371 authors; we add the
+10 referent poems it lacks. Each relation the LLM proposed was checked against the
+printed note; relations it failed to propose are not measured, and eligibility
+was judged by the author alone.
+
+\emph{Crime and Punishment.} Of the 48 relations, 17 come from
+\citet{FridlenderKogan1989} and 31 from \citet{Tikhomirov2005}: the relations to the
+New Testament that his notes add to theirs. The 28 eligible relations are
+nine quotations and 19 verbal allusions; the thresholds were adjusted on nine of
+them (Table~\ref{tab:cnp}). Five verse pointers
+were corrected during verification, one of them misassigned in the printed
+apparatus; the gold retains the original pointer of each. Novel and New Testament are
+searched in modern orthography, with the modernized wording checked against the
+scan of Dostoevsky's copy. A sentence counts as part of the quoted passage when
+it lies within three paragraphs of the paragraph the note is attached to; every
+row reached is reached inside its quoted passage. A method returns a verse for
+a sentence when the verse is in its own output for that sentence: at most five
+verses for the ranking methods, of which BM25, character 4-grams and Tesserae
+keep only those above a minimum score or overlap; the best verse, ties kept,
+for word-pair collocation; and every match above a score threshold for
+alignment and surface. The thresholds are in the released scripts.
+
+\emph{Dante.} Of the 43 citations that cannot be placed in their poem
+(Table~\ref{tab:distribution}), 29 give neither a verse number nor a quotation
+that can be found and 14 quote words absent from the poem's text. The 478
+relations come from 196 passages; 369 cite the 60-poem subset and 109 cite 62
+further poems, whose texts we cut into the same four-line chunks. The widened
+query of \S\ref{sec:transfer} exists for 430 of them, from 189 passages; 330 cite
+the subset. Where a note both
+numbers and quotes, the quotation stands at
+the numbered verse in 364 of 371 citations, so the 104 relations that give
+only a number are placed by it. The search space joins the subset (431 chunks) and
+844 further poems, 62 of them cited: 904 poems in 8,959 chunks.
+
+\emph{Manzoni.} Nardi's commentary has 249 notes on the Introduction and
+Chapter~1; 32 of them yield 41 verified references. For the eight referents
+checked by hand, the number of the 39 other commentaries that make the same
+reference is 26, 25, 20, 18, 10, 9, 2 and 2; three referents, Rovani among
+them, appear in no other commentary.
+
+\emph{Probe settings (Russian).} Lemmas are Mystem's. BM25 uses $k_1=1.5$ and
+$b=0.75$. Alignment is Smith--Waterman over lemmas, a match scoring the
+lemma's idf and a mismatch or gap $-0.5$, on the poems that share at least two
+lemmas found in at most 4,000 poems. Collocation counts unordered pairs
+of lemmas within four lemmas, using pairs found in at most 100 poems and
+lemmas found in at most 8,000. The fusion is reciprocal rank with constant 60.
+The reranker sees each candidate's author and title and the line sharing most
+lemmas with the query, with one line on each side; its prompt is in the release.
+
+\section{A scale of verbal distance}
+\label{app:distance}
+
+The scale places a relation by the surviving wording, read from its two spans
+alone. A shared content word is a noun, verb, adjective, adverb or numeral
+of at least three letters, other than «быть», present in both spans, matched
+by lemma or, when both words have five letters or more, by their first five. The
+classes are tested in order (Table~\ref{tab:distance}): \emph{repeated}, a
+continuous run of identical word forms covers 85\% of the shorter span, rounded
+to whole words (three of four), and all its content words are shared; \emph{varied}, all content words of the
+shorter span (at least two) are shared, inflected, reordered or separated;
+\emph{reworked}, a run of three words, or two shared content words, or a run of
+two with one shared content word; otherwise the relation shares at most one
+content word. Measuring against the shorter span makes the class independent of the longer span's length. The closeness band, a ratio over whole spans,
+does not: the longer span has a median of 4 words in the verbatim band and
+10.5 in the loose one. Within the last class we mark the relations whose
+one shared word is rare (in at most 200 of about 45,000 poems; $n=3$).
+Two relations whose shorter span is a single word («омут», «Азраил») are left
+out of the scale.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}lrccccc@{}}
+\toprule
+ & $n$ & surface & alignment & collocation & dense (E5) & fusion \\
+\midrule
+repeated & 11 & 1.00 & .82 & .64 & .73 & .91 \\
+varied & 15 & .20 & .87 & .93 & .53 & 1.00 \\
+reworked & 46 & .41 & .46 & .39 & .35 & .61 \\
+at most one shared word & 26 & .00 & .00 & .00 & .00 & .00 \\
+\bottomrule
+\end{tabular}
+\caption{Attested $R@10$ by verbal distance, the ranks of
+Table~\ref{tab:profile} regrouped. Examples: repeated «печаль моя светла» /
+«печаль моя светла»; varied «выстрел вечерний» / «Вечерний выстрел»; reworked
+«В углу старик, похожий на барана» / «Старик, похожий на Верлэна»; one shared
+word «Разверзлось утреннее око» / «Лазурное око опять потонуло в тумане».}
+\label{tab:distance}
+\end{table}
+
+Of the 58 loose relations, 34 retain part of the wording, and all 21 that the
+fusion recovers are among them; the other 24, together with two close relations, form
+the last class. The probes separate most at the second step. When the same words return
+inflected or reordered, exact word bigrams fall from 1.00 to 0.20, while
+alignment and collocation, which work on lemmas and do not require the order,
+remain at 0.87 and 0.93. Reworked relations are a middle ground for every probe.
+In the last class the zeros of alignment and collocation are partly built in,
+since both need two shared lemmas to score at all; those of E5 and of BM25 (not
+shown) are not, and MiniLM recovers one (\S\ref{sec:experiments}).
+
+Two limits apply. The rule counts words. It does not detect a derivational
+relative or a synonym («Горький хмель» / «горек и хмелен»), nor a kept
+construction («Мне снилась осень» / «И снилась ей долина»), so it places some
+reworkings in the last class: 26 is an upper bound on relations without shared
+wording. And the last class is a residue, not a type. What constitutes the link there (a construction, an image, a situation, a stanza pattern) can be said
+only by a reader.
+
+\section{Shared idioms}
+\label{app:idioms}
+
+We test whether the first-stage probes retrieve poems that share only a piece of common
+language (Table~\ref{tab:idioms}). The idioms come from the category
+«Фразеологизмы/ru» of the Russian Wiktionary (4,819 entries, retrieved 16
+November 2026). We kept entries of three or more words, with at least two
+content words and no capital letter, that occur in 2 to 99 poems of the corpus,
+and merged entries with identical lemmas: 216 idioms. An idiom occurs in a poem
+when its lemmas (Mystem) appear there contiguously and in order. Each of the
+1,501 occurrences gives one query, the verse line containing the idiom (two
+lines in 32 cases). The targets are the other poems with the same idiom
+(31,348 query--target pairs); no relation between the poems is assumed. Probes,
+corpus and settings are those of \S\ref{sec:experiments}, and the query poem is
+excluded from the candidates.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{shared idioms} &\multicolumn{2}{c}{attested relations} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & any target & pairs, idioms in & verbatim & close \\
+ & in top 10 & 2--3 poems & & \\
+ & (1,501 queries) & (394 pairs) & ($n=11$) & ($n=31$) \\
+\midrule
+surface (word 2-gram) & .88 & .61 & 1.00 & .52 \\
+surface (char 4-gram) & .46 & .20 & .64 & .19 \\
+alignment & .64 & .56 & .91 & .58 \\
+BM25 & .70 & .24 & .82 & .61 \\
+collocation & .60 & .63 & .82 & .58 \\
+dense (MiniLM) & .33 & .20 & .55 & .32 \\
+dense (E5-base) & .53 & .31 & .73 & .52 \\
+\bottomrule
+\end{tabular}
+\caption{Shared idioms. First column: share of queries with at least one
+idiom-sharing poem among the first ten. Second column: $R@10$ over
+query--target pairs for the 107 idioms found in two or three poems, where one
+or two targets exist, as for a gold relation. Last two columns: attested
+$R@10$ from \S\ref{sec:experiments}.}
+\label{tab:idioms}
+\end{table}
+
+An example: Akhmatova's line «Туфли на босу ногу надеть,» has as a target
+Lvov's «Нараспашку дух, на босу ногу,» (1796): the word-bigram surface probe
+and alignment rank that poem first and the collocation probe second, BM25 ranks it
+174th, E5 41st and MiniLM 1,478th. When the idiom makes up the whole query line, all
+five lexical probes find a target among their first ten in 19 of 34 cases.
+
+Limits. The list was not reviewed by a reader: it still contains literal uses
+(«войти в дом»), entries that are not idioms («война и мир») and expressions of
+literary or biblical origin, and a poet may use an idiom allusively. Matching by
+lemma misses idioms with an inserted word and pairs occurrences in different
+inflections, which disadvantages the surface probes. An idiom found in many
+poems cannot place all its targets among ten candidates, so the comparison
+with attested relations uses the idioms found in two or three poems. The
+queries are whole lines (median six words), a little longer than the attested
+fragments (median five; four in the verbatim and close bands), which works
+against BM25, whose scores dilute as the query grows
+(Table~\ref{tab:systems}); the surface, alignment and collocation probes
+receive the same lines.
+
+
+\end{document}

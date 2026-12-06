@@ -1,0 +1,923 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{comment}
+\usepackage{xcolor}
+\usepackage{siunitx}
+
+% Internal editing commands
+\definecolor{mygreen}{HTML}{4CC947}
+\newcommand{\todo}[1]{\textcolor{mygreen}{TODO:#1}}
+\newcommand{\sandeep}[1]{\textcolor{red!80}{todo:#1 -sandeep}}
+
+% TITLE OF THE SUBMISSION
+\title{Manner, Not Magnitude: Distance Does Not Predict How Fiction Frames a Journey}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% Keep anonymized for the review version.
+\author[1]{Sandeep Soni}[
+  orcid=0009-0000-0326-4835
+]
+
+\author[2]{Yufei Zhu}[
+  orcid=0000-0003-1166-2133
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Department of Data and Decision Sciences, Emory University}
+\affiliation{2}{Department of Computer Science, George Washington University}
+% KEYWORDS
+\keywords[eng]{computational literary studies, literary geography,
+character movement, event extraction}
+
+% METADATA FOR THE PUBLICATION
+% Keep these defaults for the submission version.
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1024}
+\pageend{1036}
+\paperorder{48}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/BaOEmmgNAJUE}
+
+% Optional running head
+\customhead{Manner, Not Magnitude}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+
+% Uncomment if you need the modular setup
+%\input{sections/abstract}
+
+%\input{sections/intro}
+%\input{sections/related}
+%\input{sections/model}
+%\input{sections/data}
+%\input{sections/method}
+%\input{sections/results}
+%\input{sections/limitations}
+%\input{sections/conclusion}
+%\input{sections/AI}
+%\input{sections/ack}
+
+\begin{abstract}
+Does the way a novel narrates a journey reflect how far the character actually
+traveled? We extract 2,023 character-movement events from a genre- and
+era-stratified sample of 180 works of Project Gutenberg fiction (1594--1950),
+geolocate their endpoints, and rate each event on a four-level scale of
+narrative salience---compressed, neutral, marked, effortful---using a model
+blinded to the place names. Distance does not predict salience: a tenfold
+increase multiplies the odds of higher salience by 0.93 (95\% CI 0.69--1.24), a
+null precise enough to exclude effects far smaller than a transport-history
+account would predict. Route difficulty fares no better, as journeys requiring
+a sea crossing are framed no more heavily than overland journeys of the same
+length. What does predict salience is the manner of travel: holding distance
+constant, journeys on foot sit far higher on the scale than journeys by rail
+(odds ratio 8.70). Which novel a journey appears in explains more of the
+variation than the journey's own geography does. We conclude that narrative
+attention to travel in this period tracks its embodied difficulty rather than
+its measurable extent.
+\end{abstract}
+
+\section{Introduction}
+
+Narrative fiction need not spend words in proportion to the ground its
+characters cover: a novel may cross an ocean in a phrase and devote pages to a
+walk across a moor. Travel therefore offers an unusual opportunity to compare
+narrative attention with an independently measurable property of an event.
+Geographic distance is external to the prose, yet its experienced cost has
+changed dramatically with transportation technology. If narrative framing
+reflects that cost, longer journeys should receive greater narrative salience,
+and this relationship may weaken as rail and steam transport make distance
+cheaper.
+
+\begin{table}[t]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}l p{0.34\textwidth} p{0.40\textwidth}@{}}
+    \toprule
+    Level & Definition & Example \\
+    \midrule
+
+    \textsf{compressed} &
+    The text actively minimises the journey. A quotable cue shortens it or
+    waves it away; travel that is merely undescribed does not qualify. &
+    \emph{These thoughts sent Montriveau flying from Cadiz to Marseilles, and
+    from Marseilles to Paris.}
+    \newline \footnotesize Balzac, \emph{The Thirteen} (1833) \\
+
+    \textsf{neutral} &
+    Bare relocation, including where no journey is described. The movement is
+    reported and nothing is made of it. &
+    \emph{A ship carried them from Tornea to Dantzic.}
+    \newline \footnotesize Reid, \emph{Bruin: The Grand Bear Hunt} (1861) \\
+
+    \textsf{marked} &
+    The journey is given weight---duration, manner, or description---but
+    without hardship or ordeal. &
+    \emph{On the third afternoon they entered the fair city of San Francisco.}
+    \newline \footnotesize Aid\'e, \emph{A Voyage of Discovery} (1892) \\
+
+    \textsf{effortful} &
+    Hardship, endurance, cost, or ordeal. The journey is something survived,
+    not merely undergone. &
+    \emph{In spite of hardship, and exposure, and abstinence, I at last
+    arrived at Oporto.}
+    \newline \footnotesize Brown, \emph{Edgar Huntly} (1799) \\
+
+    \bottomrule
+  \end{tabular}
+  \caption{The four-level salience scale. The distinction between
+    \textsf{marked} and \textsf{effortful} is hardship rather than length: a
+    placidly narrated three-week voyage is \textsf{marked}, a day's ride
+    through a storm is \textsf{effortful}. Examples are quoted verbatim;
+    annotators saw them with place names replaced by \textsc{city\_a} and
+    \textsc{city\_b}, so that no rating could be informed by the distance
+    between the endpoints.}
+  \label{tab:salience-scheme}
+\end{table}
+
+We test this hypothesis on a genre- and era-stratified sample of 180 Project
+Gutenberg works published between 1594 and 1950. From these texts we extract
+2,023 character-movement events, geolocate their endpoints, and annotate journey
+salience on a four-level ordinal scale from \emph{compressed} through
+\emph{neutral} and \emph{marked} to \emph{effortful} (See~\autoref{tab:salience-scheme} for definitions and examples). To prevent geographic
+knowledge from contaminating the outcome, place names are masked during
+annotation. We ask:
+
+\begin{itemize}
+    \item[] \textbf{RQ1} Does journey salience increase with geographic
+    distance, and does this relationship vary by genre or period?
+    \item[] \textbf{RQ2} Does salience instead track route difficulty, including
+    sea crossings, distance, and plausible travel duration?
+    \item[] \textbf{RQ3} Does salience track manner of travel independently of
+    distance?
+\end{itemize}
+
+The questions we pose are not new. Whether fictional space is anchored to
+referential space is a standing concern of literary geography~\cite{moretti1998atlas}, and so is the
+proposition that genres are constituted in part by characteristic
+configurations of space and time~\cite{Bakhtin1981Forms}. The novelty is that
+these questions can now be asked at corpus scale and answered with an
+estimate rather than an illustration. Our era stratification likewise
+operationalizes an existing historical claim---that rail travel
+reorganized the experience of distance---as a testable prediction about
+narrative framing. A null result is informative in this setting: if
+framing does not track geodesic distance, fictional space may be more
+autonomous from referential space than literary-cartographic methods
+typically assume, which bounds what such methods can infer.
+
+\paragraph{Main findings} Across four operationalizations of geographic magnitude, we find no evidence
+that distance predicts journey salience, nor that this relationship varies by
+genre or era. Manner of travel, however, does matter: journeys on foot receive
+greater salience than journeys by rail, sea, or road at comparable distances,
+while substantial residual variation occurs between individual texts. These
+results suggest that fictional travel may encode the experienced or narrative
+significance of movement more strongly than geographic magnitude itself. We
+release the annotations, modeling frame, and annotation instrument to support
+replication.\footnote{https://github.com/sandeepsoni/books\_data}
+
+Though the questions we answer are of literary nature, our operationalizations are deliberately simplistic. We do not claim that the aspects of journey we
+formalize---magnitude, manner, and the lexical marking of effort---are
+vital from a standpoint of a literary critic: what
+makes the Odyssey's journey matter, for example, is its emotional cost, not its geodesic
+length. The justification, however, is \textit{bootstrapping}. Computational access to
+the figurative significance of a journey presupposes the ability to locate
+journeys at all, and to show that such measurements are reliable enough to
+support inference; the logistical layer is the precondition for any more
+meaningful one.
+
+\section{Related work}
+\label{sec:related-work}
+
+\paragraph{Characters, places, and literary geography.}
+Computational literary studies increasingly treat geographic space as a
+measurable property of fictional worlds, from the contrasting geographic
+imaginations of native and foreign-born authors of British
+fiction~\cite{evans2018nation} to the placement of characters within those
+spaces. Soni et al.~\cite{soni2023grounding} formulate character--place
+grounding as spatial relationship classification, linking character mentions to
+locations in narrative time and supporting analyses of mobility and domestic
+space. Wilkens et al.~\cite{wilkens2024small} measure mobility across more than
+13,000 English-language books, finding fictional trajectories geographically
+restricted and highly structured; Guhr et al.~\cite{guhr2025making} model
+domestic space from cues beyond explicit place names. We extend this line from
+\emph{where} characters are located and \emph{how far} they move to how
+individual movements are represented: given two geographically grounded
+endpoints, does the narrative framing of a journey reflect the magnitude of the
+movement in the external world?
+
+\paragraph{Event extraction and narrative framing.}
+Event extraction in fiction poses challenges distinct from domains such as
+news. Sims et al.~\cite{sims2019literary} develop an annotation scheme and
+models for events in novels, accounting for complex narration, mental states,
+and figurative language; Troiano and Vossen~\cite{troiano2024clause} model
+novels as sequences of eventive, subjective, and contextual clauses, and
+demonstrate large language models for scaling such annotation. Beyond
+detection, Otake et al.~\cite{otake2020modeling} operationalize event salience
+through Barthes' distinction between cardinal and non-cardinal functions. Our
+use of salience is not plot-level: we ask how an individual movement is
+framed---from compressed through neutral and marked to effortful---and whether
+that framing covaries with independently measured properties of the journey.
+
+% Statistical models for the journey-salience analysis.
+%
+% Requires: amsmath (align, underbrace), amssymb (\mathcal), mathtools optional.
+% Cross-referenced as eq:clmm, eq:rq1, eq:rq2, eq:rq3.
+
+\section{Model}
+\label{sec:model}
+
+Let $\mathcal{D} = \{(\mathbf{z}_i, Y_i)\}_{i=1}^{n}$ denote the dataset of
+movement events extracted from the corpus, where $\mathbf{z}_i$ collects the
+covariates of event $i$ and $Y_i$ its annotated salience. Let $j(i) \in \{1,\dots,J\}$ for the book from which event $i$ was
+drawn, several events typically arising from the same novel. The response
+$Y_i$ takes values in the ordered set
+%
+\begin{equation*}
+  \mathcal{Y} = \{\,\textsf{compressed} \prec \textsf{neutral}
+    \prec \textsf{marked} \prec \textsf{effortful}\,\},
+  \label{eq:levels}
+\end{equation*}
+%
+which we index $1,\dots,4$. 
+
+All three research questions are addressed with a
+cumulative-logit mixed model.
+%
+\begin{equation}
+  \operatorname{logit} \Pr(Y_i \le k)
+    \;=\; \theta_k - \bigl(\eta_i + u_{j(i)}\bigr),
+  \qquad k = 1,2,3,
+  \qquad u_j \sim \mathcal{N}(0, \sigma^2),
+  \label{eq:clmm}
+\end{equation}
+%
+with cut points $\theta_1 < \theta_2 < \theta_3$ and a book-level random
+intercept $u_j$ absorbing the dependence among events drawn from the same
+novel. Because the linear predictor $\eta_i$ enters with a negative sign,
+positive coefficients correspond to \emph{higher} salience.
+
+Throughout, let $x_i$ denote the distance between the geocoded endpoints of event i, measured as the $log_{10}$ great-circle distance as employed in prior research~\cite[e.g.,][]{liu2022geoparsing,zhou-etal-2024-basreh}. $S_i \in \{0,1\}$ indicates a route
+requiring a sea crossing. Genre, era, and travel mode enter as dummy
+indicators $G_{ig}$, $E_{ie}$, and $M_{im}$ over the respective sets
+%
+\begin{align*}
+  \mathcal{G} &= \{\,\textsf{realist/domestic}^{*},\;
+                    \textsf{adventure},\;
+                    \textsf{gothic/mystery}\,\},\\
+  \mathcal{E} &= \{\,\textsf{pre-1850}^{*},\;
+                    \textsf{1850--1899},\;
+                    \textsf{1900+}\,\},\\
+  \mathcal{M} &= \{\,\textsf{rail}^{*},\;
+                    \textsf{foot},\;
+                    \textsf{horse/carriage},\;
+                    \textsf{sea},\;
+                    \textsf{other}\,\},
+\end{align*}
+%
+where an asterisk marks the reference category and the sums below run over
+the non-reference levels; i.e., $g \in \mathcal{G} \setminus \{\textsf{realist/%
+domestic}\}$ and likewise for $e$ and $m$. 
+%Mode is referenced to\textsf{rail} rather than to an unstated-mode category because a passage that states \emph{how} a character travelled is already attending to the journey; comparing stated modes against silence would partly compare the outcome with itself.
+
+\paragraph{RQ1: distance, and its moderation by genre and period.}
+%
+\begin{equation}
+  \eta_i = \beta_1 x_i
+    + \underbrace{\sum_{g} \gamma_g G_{ig}}_{\text{genre}}
+    + \underbrace{\sum_{e} \delta_e E_{ie}}_{\text{era}}
+    + \underbrace{\sum_{g} \lambda_g\, x_i G_{ig}}_{\text{distance} \,\times\, \text{genre}}
+    + \underbrace{\sum_{e} \mu_e\, x_i E_{ie}}_{\text{distance} \,\times\, \text{era}}
+  \label{eq:rq1}
+\end{equation}
+%
+RQ1 is tested on the whole of $\mathcal{D}$, comprising events for which both endpoints could be geolocated. 
+Evidence for a distance--salience coupling requires $\beta_1$ to be
+positive and its confidence interval to exclude zero. The interaction terms
+carry the moderation: $\lambda_{\textsf{adventure}} > 0$ would indicate a
+steeper coupling in adventure fiction than in realist/domestic fiction,
+and $\mu_{\textsf{1850--1899}}, \mu_{\textsf{1900+}} < 0$ a coupling that
+weakens as transport technology reduces the cost of distance. A null result
+requires all three families to be indistinguishable from zero, since a
+negligible main effect alongside a substantial interaction would indicate a
+coupling present only in some stratum.
+% \sandeep{Since Eq.~\ref{eq:rq1} includes interactions, $\beta_1$ is the
+% distance slope for the reference genre and era rather than an overall distance
+% effect. Should we distinguish this here from the distance-only specification
+% reported as the headline RQ1 test in the Results?}
+
+\paragraph{RQ2: route difficulty.}
+%
+\begin{equation}
+  \eta_i = \beta_1 x_i
+    + \underbrace{\beta_2 S_i}_{\text{sea crossing}}
+    + \underbrace{\beta_3\, x_i S_i}_{\text{distance} \,\times\, \text{sea crossing}}
+  \label{eq:rq2}
+\end{equation}
+%
+RQ2 is tested on $\mathcal{D}_{S} \subset \mathcal{D}$, comprising events whose
+endpoints could both be assigned to a landmass. Here $\beta_2$ tests whether a journey requiring a sea crossing is framed as more salient than an overland journey of the same length, and $\beta_3$ whether the association between distance and salience is stronger
+for sea-crossing journeys. Support for a difficulty account rather
+than a distance account would require $\beta_2 > 0$, $\beta_3 > 0$, or both, with
+intervals excluding zero.
+
+\paragraph{RQ3: manner of travel.}
+%
+\begin{equation}
+  \eta_i = \beta_1 x_i
+    + \underbrace{\sum_{m} \zeta_m M_{im}}_{\text{mode, vs.\ rail}}
+  \label{eq:rq3}
+\end{equation}
+%
+RQ3 is tested on $\mathcal{D}_{M} \subset \mathcal{D}$, a set of events for which the mode of travel can be inferred. Each $\zeta_m$ is
+the difference in log-odds of higher salience between mode $m$ and rail
+travel at the same distance, so $\exp(\zeta_m)$ is directly interpretable as
+an odds ratio against the reference. 
+Retaining $\beta_1$
+in \autoref{eq:rq3} ensures that any mode effect is estimated at constant
+distance, so a positive $\zeta_{\textsf{foot}}$, for example, cannot be an artefact of
+walking journeys being systematically shorter.
+
+\section{Data}
+
+\paragraph{Corpus construction}
+We test all research questions on a sample drawn from the Project Gutenberg catalogue, accessed via the Gutendex API.\footnote{\url{https://gutendex.com/books/}}
+We restrict the catalogue to English-language prose fiction attributed to a single author, using Library of Congress Subject Headings (LCSH) as the filtering criterion. A record is retained if it carries a topical heading with a \texttt{-- Fiction} subdivision or an equivalent fiction-genre form heading. Records indexed as juvenile literature, fairy tales, drama, poetry, or serial publications are excluded, as are multi-author volumes.
+
+\paragraph{Genre assignment}
+A priority-ordered ruleset maps LCSH strings onto broad genre categories, from
+which we retain the three classes --- adventure,
+gothic/mystery, and realist/domestic --- for the present analysis. Priority ordering resolves titles whose
+subject headings are consistent with more than one category.
+\autoref{tab:genre-mapping} in the Appendix summarizes representative LCSH
+signals associated with the genre mapping.
+
+To assess the reliability of this assignment, two annotators independently
+coded a stratified sample of 60 titles while blind to the rule-based label.
+Agreement with the automatic assignment corresponds to approximately 85\%
+precision.
+%, which we take as adequate given that genre enters the model as a stratification factor rather than as a quantity of interest in its own right.
+
+Illustrative works in the resulting sample include \textit{The Pirate} (1822)
+and \textit{Redburn} (1849) in adventure; \textit{Vathek} (1786) and
+\textit{The Mummy's Foot} (1840) in gothic/mystery; and
+\textit{The Attach\'e; or, Sam Slick in England} (1843) and
+\textit{Black Forest Village Stories} (1842) in realist/domestic.
+
+\paragraph{Publication dates and sampling}
+Dates of first publication are recovered from Wikidata in two passes. The primary pass joins the Gutenberg identifier (P2034) to the corresponding work through the edition-of relation (P629) and retrieves the earliest attested publication date (P577). A secondary pass fuzzy matches title and author and applies the constraint that the recovered year fall within the author's attested lifespan. Coverage remains sparse but dates are precise: 24.6\% of candidate titles yield a date. 
+%We therefore restrict the sampling frame to this dated subset rather than imputing years from biographical information, since era is itself a stratification variable and imputation error would propagate directly into the design.
+
+From this frame we draw 180 volumes under a fixed random seed in a balanced $3\times3$ design: three genres crossed with three publication eras (pre-1850, 1850--1899, and 1900+), with 20 books in each cell. We additionally cap contributions at two volumes per author to limit the influence of any single idiolect. The resulting corpus contains 133 unique authors. \autoref{tab:corpus-stats} summarizes the descriptive statistics of the corpus.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lr}
+\hline
+\textbf{Statistic} & \textbf{Value} \\
+\hline
+Books & 180 \\
+Unique authors & 133 \\
+Longest book (words) & 427,246 \\
+Shortest book (words) & 2,556 \\
+Average length (words) & 89,118 \\
+Earliest publication year & 1594 \\
+Latest publication year & 1950 \\
+Median publication year & 1880 \\
+\hline
+\end{tabular}
+\caption{Descriptive statistics for the stratified analysis sample. The sample is balanced across three genres and three publication eras, with 20 books in every genre $\times$ era cell.}
+\label{tab:corpus-stats}
+\end{table}
+
+% Louise note: analysis_sample.tsv does not contain book-length information,
+% and the current local checkout does not include dat/book_texts/ or BookNLP
+% token outputs. Min/mean/max book length can be added once we decide whether
+% length should be measured in words or BookNLP tokens and locate the
+% corresponding files.
+
+% Louise note: genre_rules.csv appears to define additional positive genre
+% buckets beyond the three retained in the analysis. The text above therefore
+% says that the ruleset maps to broad categories "from which we retain three
+% classes." Please confirm that this matches the intended description of the
+% sampling pipeline.
+
+% Method section --- movement events and journey salience
+% Requires: amsmath (for \text), url/hyperref optional. No other dependencies.
+
+\section{Method pipeline}
+\label{sec:method}
+
+\subsection{Event extraction and geocoding}
+\label{subsec:extraction}
+
+Full texts are processed with BookNLP (v1.0.8)\footnote{https://github.com/booknlp/booknlp} to obtain tokenization, named entities, supersense tags, and within-document coreference. Extraction proceeds in three stages: a high-recall symbolic pass to generate candidates; followed by a
+language model assessing events; followed by geographic resolution.
+
+\paragraph{Stage 1: candidate generation.}
+A sentence is flagged as a candidate if it contains a motion trigger---a
+\texttt{verb.motion} supersense, a closed-class arrival or departure predicate,
+or a copular-location construction modified by a temporal adverbial---%
+co-occurring with a \textsc{LOC}, \textsc{GPE} location, or \textsc{FAC} entity in the same or an
+adjacent sentence. Candidates are further filtered to require a person mention (\textsc{PER} entity or \textsc{PROPN} tag) and
+a place name resolvable against a GeoNames \texttt{cities1000} gazetteer
+augmented with English and historical exonyms, subject to a minimum settlement
+population of $10^{4}$. This yields $12{,}367$ candidates. 
+%The stage is deliberately over-generative: precision is deferred to Stage~2, where context is available.
+
+\paragraph{Stage 2: event adjudication.}
+Each candidate is presented to Claude Opus 5 \footnote{Llama3.1-8B model was also evaluated and abandoned because endpoint hallucination was found to affect 41\% of events in a 100-candidate subset} with a symmetric
+three-sentence context window, under a constrained output schema returning a
+binary movement judgment together with the moving character, source and
+destination settlements, the lexical trigger, any framing expression, and
+whether arrival is narrated. The prompt encodes ten explicit decision rules and
+four worked examples drawn from the corpus. Returned settlement names are
+validated against the gazetteer, and unmatched strings are discarded.
+Adjudication retains $2{,}023$ movement events. 
+%, including cases in which schema metadata was returned as a settlement name. We therefore treat schema conformance as insufficient evidence of extraction validity, and report only the larger-model arm.
+The schema and prompt are given in Appendix~\ref{app:stage2}.
+
+\paragraph{Stage 3: toponym resolution.}
+Settlement names are resolved to coordinates by joint disambiguation at the book
+level. Names with a unique gazetteer candidate serve as anchors; ambiguous names
+are resolved to the candidate lying within a fixed radius ($2{,}000$~km) of an
+established anchor, and the procedure iterates to convergence. This corrects a
+systematic failure of population-ranked resolution, under which frequent
+toponyms are assigned to their globally largest referent irrespective of the
+narrative's geographic frame. Of the $2{,}023$ events, $612$ name both endpoints
+and $365$ resolve both endpoints to coordinates.
+% TODO: report resolution accuracy against a manually checked subsample, and
+% sensitivity of the radius parameter. Stage 3 currently has no error estimate.
+% TODO: compare retained vs. dropped events (salience distribution, per-genre
+% yield) to address non-random attrition from 2,023 to 365.
+
+\subsection{Annotation}
+\label{subsec:annotation}
+
+Journey salience is annotated on a four-level ordinal scale
+(\textsc{compressed} $<$ \textsc{neutral} $<$ \textsc{marked} $<$
+\textsc{effortful}) under a frozen coding scheme with three exemplars per level,
+one event per call at temperature $0$. 
+
+\paragraph{The construct.}
+The scale measures how much narrative resource a journey is given---a question
+of narrative \emph{duration} in Genette's sense~\cite{genette1980narrative}, the
+relation between the extent a journey occupies in the story and the extent it
+receives in the telling. \textsc{neutral} corresponds to unmarked summary and
+\textsc{marked} to a movement toward scene. \textsc{compressed} is summary
+that announces its own brevity: we require a quotable minimising cue, so
+ellipsis proper---a journey passed over in silence---does not qualify and is
+not observable in our data. \textsc{effortful} is distinguished by evaluative
+content rather than by extent; placing it above \textsc{marked} treats
+evaluation as a further increment of narrative resource rather than as a
+second dimension, which is an assumption we adopt rather than demonstrate.
+The share of events carrying a journey-framing span rises across the four
+levels ($49$, $78$, $98$ and $100$ per cent), but the upper two levels are at
+ceiling, so this chiefly records that \textsf{compressed} journeys are marked
+by the absence of framing material.
+
+\paragraph{Setup and outcome.} All passages are blinded prior to
+annotation: the source and destination are rewritten as \texttt{CITY\_A} and
+\texttt{CITY\_B}, further settlements as \texttt{CITY\_C} onward, regions as
+\texttt{REGION\_1}. This safeguards annotator guessing the distance if given access to true toponyms and biasing the salience judgments. No bibliographic metadata (title, author, year, genre)
+is supplied. Two independent annotation passes, presented in different orders, yield 86\%
+raw agreement and a linearly weighted $\kappa$ of $0.83$. Diagnostic inspection
+of disagreements shows that 78\% fall on the
+\textsc{compressed}/\textsc{neutral} boundary, with several pairs citing
+identical textual evidence; the scheme was accordingly sharpened to require that
+a \textsc{compressed} label be licensed by a quotable minimising cue. Two human annotators verified the LLM judgments and their linearly weighted $\kappa$ with the LLM was between 0.6 and 0.7, indicating moderate agreement with the LLM judgments.
+% TODO: two passes of one model measure order-invariance, not validity. Add a
+% human-annotated subsample (100-150 events) and report human-model weighted
+% kappa alongside. State whether 0.83 is pre- or post-revision of the scheme.
+
+
+% Results for the journey-salience analysis.
+%
+% Requires: amsmath, booktabs, siunitx (S columns), amssymb.
+% Depends on the notation and equation labels defined in model.tex.
+%
+% All figures below are transcribed from a single fitted run; see
+% R/framing_models.R in the accompanying repository. Coefficients are on the
+% latent log-odds scale of Eq. (2), where POSITIVE values indicate higher
+% salience.
+
+\section{Results}
+
+Of the $n = 350$ events in $\mathcal{D}$, journey salience is distributed
+\textsf{compressed} $22.0\%$ ($77$), \textsf{neutral} $50.6\%$ ($177$),
+\textsf{marked} $22.3\%$ ($78$) and \textsf{effortful} $5.1\%$ ($18$). Median
+distance is $447$\,km (mean $\log_{10} d = 2.65$, s.d.\ $0.79$). The events
+come from $77$ novels, and the book-level variance is substantial throughout:
+$\hat{\sigma}^2 = 0.63$ in the distance-only specification. A likelihood-ratio test against a model with
+no book effect gives $\chi^2 = 18.0$, $p = 1.1\times10^{-5}$ (boundary-%
+corrected as a $50{:}50$ mixture of $\chi^2_0$ and $\chi^2_1$): which novel a journey comes from matters more than how far the character went.
+
+\subsection{RQ1: Distance does not predict journey salience}
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lS[table-format=-1.3]S[table-format=1.3]S[table-format=1.3]}
+    \toprule
+    Term & {Estimate} & {SE} & {$p$} \\
+    \midrule
+    $\beta_1$ \quad $\log_{10} d$ (centred)      & -0.054 & 0.358 & 0.881 \\
+    \addlinespace
+    $\gamma$ \quad adventure                      &  0.755 & 0.379 & 0.047 \\
+    $\gamma$ \quad gothic/mystery                 & -0.258 & 0.369 & 0.483 \\
+    $\delta$ \quad 1850--1899                     &  0.788 & 0.353 & 0.025 \\
+    $\delta$ \quad 1900+                          &  0.297 & 0.399 & 0.457 \\
+    \addlinespace
+    $\lambda$ \quad $\log_{10} d \times$ adventure      & -0.340 & 0.404 & 0.400 \\
+    $\lambda$ \quad $\log_{10} d \times$ gothic/mystery &  0.117 & 0.378 & 0.757 \\
+    $\mu$ \quad $\log_{10} d \times$ 1850--1899         & -0.283 & 0.335 & 0.399 \\
+    $\mu$ \quad $\log_{10} d \times$ 1900+              &  0.700 & 0.475 & 0.141 \\
+    \midrule
+    \multicolumn{4}{l}{\footnotesize $n = 350$ events, $77$ books;
+      $\hat{\sigma}^2_{\text{book}} = 0.51$} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Cumulative-logit mixed model for RQ1, Eq.~\eqref{eq:rq1}.
+    References: \textsf{realist/domestic}, \textsf{pre-1850}. Positive
+    coefficients indicate higher salience. The $p$-values are nominal and
+    uncorrected across the nine terms.}
+  \label{tab:rq1}
+\end{table}
+
+Distance carries no detectable association with journey salience. In the
+distance-only specification the estimate is $\hat{\beta}_1 = -0.075$
+(SE $0.148$, $p = 0.61$), an odds ratio of $0.93$ per tenfold increase in
+distance with a $95\%$ confidence interval of $[0.69, 1.24]$. 
+%Adding the moderators (Table~\ref{tab:rq1}) leaves the picture unchanged. 
+%This is a precise null rather than an inconclusive one: the interval excludes any effect above $1.24$, whereas a coupling of the magnitude implied by the transport-history account---an odds ratio near $4.6$, corresponding to $\beta_1 \approx 1.53$---would have been detected with near certainty at this standard error.
+
+Neither moderator qualifies that conclusion (See~\autoref{tab:rq1}). No genre interaction approaches
+significance, so we find no evidence that adventure fiction couples framing to
+distance more tightly than realist and domestic fiction. Nor do the era
+interactions behave as the technological account predicts: the coefficient for
+1850--1899 is negative but far from significant, and the 1900+ coefficient is
+\emph{positive}, the opposite of the predicted direction. Because a negligible
+main effect alongside a large interaction would indicate a coupling confined
+to one stratum rather than no coupling at all, we note explicitly that all
+three families---$\beta_1$, $\lambda$ and $\mu$---are individually
+indistinguishable from zero.
+%The two \emph{main} effects are a different matter, and we report them as an observation rather than as an answer to RQ1. At the mean distance, journeys in adventure fiction sit higher on the salience scale than journeys in realist and domestic fiction ($\hat{\gamma} = 0.755$, OR $2.13$, $95\%$ CI $[1.01, 4.47]$), and journeys published in 1850--1899 sit higher than those published before 1850 ($\hat{\delta} = 0.788$, OR $2.20$, $[1.10, 4.39]$). Neither estimate survives correction for multiple comparisons, and both contrast properties of books rather than of journeys. Three considerations qualify them. First, both intervals barely exclude one: the lower bound is $1.01$ for genre and $1.10$ for period, so the data are also consistent with effects small enough to be of no interpretive interest. Second, the $p$-values are nominal and uncorrected. Eq.~\eqref{eq:rq1} estimates nine coefficients, and neither of these two survives a Holm correction across that family, which would require $p < 0.006$ of the smaller. Third, genre and period are properties of the \emph{book} rather than of the journey. The book-level variance under Eq.~\eqref{eq:rq1} is $\hat{\sigma}^2 = 0.51$, and these two contrasts are therefore supported by something closer to the $77$ novels than to the $350$ events; the model's random intercept accounts for this in the standard errors, but the effective sample is small enough that a handful of unusual novels could move either estimate.
+
+%What they license is the observation that \emph{what kind of novel a journey appears in} predicts its framing better than \emph{how far the character travelled}--- which is the shape of our overall result, not a finding about genre we would defend on this evidence alone.
+
+\paragraph{Robustness.} The null survives every variation we attempted
+(See \autoref{tab:robust}). 
+%Restricting to the $316$ events whose salience label was identical across two independent annotation passes gives $\hat{\beta}_1 = -0.039$; excluding the $18$ passages that state a distance in words, and so hand the predictor to the annotator despite blinding, gives $-0.091$; randomly capping each novel's contribution at ten events, so that no travel-heavy book can drive the result, gives $-0.093$. Stratifying by how the source city was established gives $-0.197$ where the focal sentence names it explicitly ($n = 179$) and $0.004$ where it was recovered from surrounding context ($n = 167$). Restricting to the $95$ events whose endpoints were both geocoded without recourse to book context---the subset least exposed to place-name ambiguity---gives $-0.319$, the largest deviation observed and still not significant. 
+%Finally, Eq.~\eqref{eq:rq1} excludes travel mode, which belongs to RQ3 and whose \textsf{unstated} level is partly circular with the outcome; refitting with it as a covariate moves the distance coefficient from $-0.054$ (SE $0.358$) to $-0.084$ (SE $0.371$), so nothing in the RQ1 result turns on that exclusion.
+We also checked the proportional-odds assumption that licenses reporting a
+single $\beta_1$, by fitting separate binary mixed models at each cut point.
+The slopes are $0.000$ for $\Pr(Y \ge \textsf{neutral})$, $-0.159$ for
+$\Pr(Y \ge \textsf{marked})$ and $0.192$ for $\Pr(Y \ge \textsf{effortful})$,
+showing no trend across thresholds. We note that this check is weakly
+informative under a null predictor, since near-zero slopes at every cut are
+consistent with proportional odds but do not demonstrate it.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lS[table-format=-1.3]S[table-format=3.0]}
+    \toprule
+    Specification & {$\hat{\beta}_1$} & {$n$} \\
+    \midrule
+    Full sample                                  & -0.075 & 350 \\
+    Annotation-stable events only                & -0.039 & 316 \\
+    Excluding explicit distance statements       & -0.091 & 332 \\
+    Capped at ten events per novel               & -0.093 & 296 \\
+    Source stated in the focal sentence          & -0.197 & 179 \\
+    Source recovered from context                &  0.004 & 167 \\
+    Unambiguous geocoding only                   & -0.319 &  95 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Robustness of the distance coefficient. No specification yields a
+    coefficient distinguishable from zero.}
+  \label{tab:robust}
+\end{table}
+
+\subsection{RQ2: Route difficulty does not account for salience either}
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lS[table-format=-1.3]S[table-format=1.3]S[table-format=1.3]}
+    \toprule
+    Term & {Estimate} & {SE} & {$p$} \\
+    \midrule
+    $\beta_1$ \quad $\log_{10} d$ (centred)          & -0.010 & 0.237 & 0.966 \\
+    $\beta_2$ \quad sea crossing                      & -0.349 & 0.392 & 0.373 \\
+    $\beta_3$ \quad $\log_{10} d \times$ sea crossing &  0.176 & 0.419 & 0.674 \\
+    \midrule
+    \multicolumn{4}{l}{\footnotesize $n = 341$ events, $76$ books;
+      $\hat{\sigma}^2_{\text{book}} = 0.60$} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Cumulative-logit mixed model for RQ2, Eq.~\eqref{eq:rq2}. Of the
+    $341$ classifiable events, $246$ are overland and $95$ require a sea
+    crossing.}
+  \label{tab:rq2}
+\end{table}
+
+Recasting magnitude as difficulty does not rescue the account. A journey
+requiring a sea crossing is not framed as more salient than an overland
+journey of comparable length ($\hat{\beta}_2 = -0.349$, $p = 0.37$), and the
+same kilometres do not weigh more heavily at sea
+($\hat{\beta}_3 = 0.176$, $p = 0.67$). The descriptive pattern runs mildly
+against the hypothesis: $3.2\%$ of sea-crossing events are rated
+\textsf{effortful} against $6.1\%$ of overland events.
+
+An alternative operationalisation gives the same answer. Substituting an
+expected-duration index---distance divided by an era- and route-specific
+speed, so that a sailing packet outpaces a coach before the railways and is
+overtaken by rail afterwards---yields $\hat{\beta} = -0.162$ ($p = 0.31$). 
+%We emphasise that a duration index whose speed varies only with era is algebraically redundant with $\log_{10} d$ plus era indicators, since in logs it differs from distance by a per-era constant that the era dummies absorb entirely; only route-varying speed adds information, which is why the sea crossing enters separately.
+
+%\paragraph{Interpretive caution.} Unlike RQ1, this null is imprecise rather than informative. With $95$ sea-crossing events containing three \textsf{effortful} ratings between them, the confidence interval on $\hat{\beta}_3$ admits odds ratios up to $2.7$. We therefore report RQ2 as leaving the difficulty account untested rather than as refuting it.
+
+\subsection{RQ3: Salience tracks the manner of travel}
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lS[table-format=-1.3]S[table-format=1.3]S[table-format=1.2]S[table-format=1.3]}
+    \toprule
+    Term & {Estimate} & {SE} & {OR} & {$p$} \\
+    \midrule
+    $\beta_1$ \quad $\log_{10} d$ (centred) & -0.181 & 0.268 & 0.83 & 0.501 \\
+    \addlinespace
+    $\zeta$ \quad foot                       &  2.163 & 0.732 & 8.70 & 0.003 \\
+    $\zeta$ \quad horse/carriage             & -0.699 & 0.588 & 0.50 & 0.234 \\
+    $\zeta$ \quad sea                        & -0.466 & 0.474 & 0.63 & 0.326 \\
+    $\zeta$ \quad other                      & -0.592 & 0.909 & 0.55 & 0.515 \\
+    \midrule
+    \multicolumn{5}{l}{\footnotesize $n = 161$ events, $47$ books;
+      $\hat{\sigma}^2_{\text{book}} = 1.89$} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Cumulative-logit mixed model for RQ3, Eq.~\eqref{eq:rq3}, fitted on
+    events stating a mode of travel. Reference category \textsf{rail}. Modes
+    with fewer than eight events are pooled into \textsf{other}.}
+  \label{tab:rq3}
+\end{table}
+
+Manner does what magnitude does not. Journeys made on foot are markedly more
+salient than rail journeys covering the same distance
+($\hat{\zeta}_{\textsf{foot}} = 2.163$, SE $0.732$, $p = 0.003$; odds ratio
+$8.70$, $95\%$ CI $[2.07, 36.5]$). No other mode is distinguishable from rail:
+horse-drawn travel, sea travel and the pooled residual category all return
+coefficients within one standard error of zero and in the same direction, so
+the mechanised, animal and maritime modes are effectively interchangeable and
+only pedestrian travel stands apart. Distance remains null within this subset
+($\hat{\beta}_1 = -0.181$, $p = 0.50$), confirming that the mode effect is not
+distance operating through a correlated channel. The estimate rests on $14$ events, which is why we report the interval rather than
+the point estimate.
+
+%Two features of the design bear on how much weight this coefficient can take. The reference category is \textsf{rail} rather than an unstated-mode class: because a passage that states \emph{how} a character travelled is already attending to the journey, comparing stated modes against silence would partly compare the outcome with itself. Against an unstated-mode reference every mode appears strongly positive; against rail, only \textsf{foot} does.  And the estimate rests on $14$ events, which is why we report the interval rather than  the point estimate.
+
+\paragraph{Robustness.} Those $14$ events are distributed across $12$ distinct
+novels, so the effect is not one author's idiosyncrasy surviving a random
+intercept---a concentrated effect would largely have been absorbed by the
+book-level variance, which is substantial in this subset
+($\hat{\sigma}^2 = 1.89$, ICC $37\%$). A blinded human review of every
+\textsf{foot} event confirmed the model's assignment in $86\%$ of cases
+(12/14; Wilson $95\%$ CI $[60\%, 96\%]$).%
+% TODO: insert the matching precision for the rail reference category once the
+% review of those events is scored; errors in the reference shift every mode
+% contrast, so the foot figure alone is not sufficient.
+%\ Because misclassification of a categorical predictor attenuates its coefficient under non-differential error, the reported contrast is conservative with respect to that source of noise.
+
+\subsection{Summary}
+
+Across four operationalisations of geographic magnitude---distance, its
+moderation by genre and period, sea crossing, and expected duration---no
+coefficient is distinguishable from zero, and the distance interval is narrow
+enough to exclude the effect the transport-history account predicts. The one
+robust association we find concerns manner rather than magnitude: journeys on
+foot are given markedly more narrative weight than journeys by any other
+means, at equal distance. A further $16\%$ of the variance in salience is
+attributable to the individual novel, exceeding every fixed effect in
+Table~\ref{tab:rq1}.
+
+\section{Limitations}
+\label{sec:limitations}
+
+Two limitations bear on our claims. First, selection: only 612 of 2,023
+extracted events name both endpoints and 365 geocode, so the distance analyses
+favor passages naming recognizable places. As our
+headline result is a null, this matters if the excluded events are those in
+which framing and distance covary. Second, the dependent variable is
+model-produced. Two blinded annotators agree with it at linearly weighted
+$\kappa$ of $0.60$ and $0.70$, but rated different samples, so we cannot report
+agreement between them. Residual annotation error attenuates ordinal
+coefficients toward zero, working in the direction of our null.
+
+Further caveats: Project Gutenberg reflects canonisation, not representative
+sampling; the Wikidata date filter (24.6\%) favors prominent works; the corpus
+is English-only and ends in 1950; genre is assigned automatically at 85\%
+precision; toponym resolution is unvalidated; distance is great-circle rather
+than route; and the walking result rests on 14 events in 12 novels.
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+We show that the narrative salience of a journey in nineteenth- and early
+twentieth-century fiction is uncoupled from its geographic magnitude, and
+tracks instead the manner of travel: journeys on foot are framed far more
+heavily than journeys by rail of the same length. A plausible reading is that
+mode is a proxy rather than a cause. Walking indexes a character's social
+circumstance, and it may be poverty, dependence, or vulnerability that draws
+narrative attention rather than locomotion as such. Disentangling the two requires annotating the social position of the moving character alongside the journey, which we leave to future work.
+
+Our methodological pipeline is only partly language-portable:
+the entity and coreference layer is English-only and the motion-trigger
+inventory would require re-derivation. A multilingual
+replication, also left for future work, would establish whether the manner-over-magnitude result is a
+property of narrative or of one tradition.
+
+\section{Use of AI}
+\label{sec:use-of-ai}
+This paper benefited from the use of AI in implementing the code for extraction of movement events, running ordinal regression models, and improving the exposition of the paper. We submit that all the ideas in the paper are original and we took steps to ensure the soundness of claims such as writing test cases to validate the code.
+
+\section{Acknowledgments}
+We thank the anonymous reviewers for their constructive feedback. This paper benefited from discussions with Rosie Larson, Lauren Klein and Matthew Wilkens.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+\section{Genre Mapping}
+\label{appdx:genre-mapping}
+
+Table~\ref{tab:genre-mapping} summarizes representative LCSH patterns used by
+the priority-ordered genre mapping. 
+%The complete ruleset contains additional patterns and intermediate genre categories; the present analysis retains adventure, gothic/mystery, and realist/domestic.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.20\textwidth} p{0.70\textwidth}}
+\hline
+\textbf{Genre} & \textbf{Representative LCSH signals} \\
+\hline
+Adventure &
+Adventure stories; sea stories; western stories; pirates; voyages and travels;
+treasure; castaways; shipwreck; frontier and pioneer life \\
+
+Gothic/mystery &
+Detective and mystery stories; gothic fiction; ghost stories; horror;
+crime---fiction; murder---fiction; haunted places; supernatural fiction \\
+
+Realist/domestic &
+Domestic fiction; bildungsromans; social life and customs; social classes;
+city and town life; country life; families---fiction; marriage and courtship \\
+\hline
+\end{tabular}
+\caption{Representative LCSH signals used by the priority-ordered genre
+mapping. The complete ruleset is released with the accompanying code and data.}
+\label{tab:genre-mapping}
+\end{table}
+
+% Appendix: the Stage-2 extraction schema and prompt.
+%
+% Companion to the "Stage 2: event adjudication" paragraph in the methods
+% section. Requires booktabs. Defines the label app:stage2, which that
+% paragraph should point at.
+%
+% The field glosses are condensed from SCHEMA_FIELDS in src/stage2_common.py,
+% which is the single source of truth: both runners build their response format
+% from it, so the schema below cannot drift from the one the models saw.
+
+\section{Stage-2 extraction schema and prompt}
+\label{app:stage2}
+
+\subsection{Prompt structure}
+
+Every candidate is adjudicated with the same prompt, assembled from four
+blocks. Three are fixed across the corpus---a task definition, ten decision
+rules, and four worked examples---and constitute the system half of the
+request, which is therefore cacheable and identical for every item. The fourth
+is the candidate itself: the focal sentence, the three sentences either side of
+it under the headings \textsf{BEFORE} and \textsf{AFTER}, and nothing else. The task definition, rules and examples are shared verbatim between the two
+model arms, which differ only in output scaffolding. 
+%The API arm constrains the reply server-side through a JSON schema and so omits any formatting instructions; the local arm has the schema restated inline in the prompt together with an instruction to reply with a single JSON object, because nothing else constrains its output. Holding the task definition constant was deliberate: it makes the two output files a comparison between \emph{models} rather than between prompts.
+
+\subsection{Output schema}
+
+The models return a single JSON object with the fourteen fields in
+Table~\ref{tab:stage2-schema}.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{llp{0.52\textwidth}}
+    \toprule
+    Field & Type & Content \\
+    \midrule
+    \texttt{is\_movement}      & bool   & A character is genuinely travelling between settlements \\
+    \texttt{character}         & string & The mover; a pronoun where no name is recoverable \\
+    \texttt{source\_city}      & string & Settlement departed from \\
+    \texttt{source\_evidence}  & enum   & \textsf{explicit} $\mid$ \textsf{prior\_context} $\mid$ \textsf{none} \\
+    \texttt{destination\_city} & string & Settlement arrived at \\
+    \texttt{trigger}           & string & Verbatim span of the focal sentence expressing the movement \\
+    \texttt{framing}           & string & Span framing the journey---manner, hardship, circumstance \\
+    \texttt{arrival\_narrated} & bool   & The passage shows the character reaching the destination \\
+    \texttt{realis}            & bool   & The journey happened in the story world \\
+    \texttt{mode}              & string & Means of travel, where stated \\
+    \texttt{duration}          & string & Stated duration or elapsed time \\
+    \texttt{group}             & bool   & Several people travel together \\
+    \texttt{confidence}        & enum   & \textsf{low} $\mid$ \textsf{medium} $\mid$ \textsf{high} \\
+    \texttt{notes}             & string & One clause of justification \\
+    \bottomrule
+  \end{tabular}
+  \caption{The Stage-2 output schema. \texttt{arrival\_narrated} and
+    \texttt{realis} are recorded rather than used to reject events, so that
+    filtering decisions are made downstream and remain revisable.}
+  \label{tab:stage2-schema}
+\end{table}
+
+\texttt{source\_evidence} records \emph{how} the
+source settlement was recovered, because the source is frequently absent from
+the focal sentence and must be read out of the preceding context. An earlier
+version of the schema offered a fourth value, \textsf{inferred}. A
+twenty-candidate pilot showed it was licensing precisely the guessing it was
+meant to document: four of seven positives used it, every hallucinated source
+arrived under that label, and none used \textsf{explicit}. The option was
+removed, leaving \textsf{none} as the only honest answer when the source cannot
+be pointed at in the passage. Separately, \texttt{arrival\_narrated} is kept
+distinct from \texttt{is\_movement} so that a journey narrated as under way but
+never shown reaching its destination is recorded as an event rather than
+discarded at extraction time.
+
+\subsection{Decision rules and examples}
+
+The ten rules delimit what counts as an event. They exclude metaphorical and
+mental movement, fictive motion in which a road or a gaze travels, movement
+within a single settlement, and movement to an unnamed destination; they
+require the event to be narrated in the focal sentence rather than merely
+adjacent to it, with the trigger copied verbatim from that sentence; they
+require the journey to be under way rather than intended, planned, refused or
+hypothetical, and to be recounted rather than merely alluded to in a question
+or a bare confirmation---while admitting journeys recounted in dialogue,
+letters and framed narration, which is where much of the travel in these novels
+is told; and they require both endpoints to be named settlements, excluding
+buildings, streets, gates, regions and countries.
+
+The four worked examples are real passages from the corpus, presented in
+exactly the form the pipeline produces, OCR noise and run-on sentences
+included, on the grounds that invented examples would be cleaner than anything
+encountered at inference. They cover a positive whose source is recoverable
+only from the preceding context; a negative combining a motion verb, a named
+city and a named person with nobody travelling; an arrival asserted but
+counterfactual, which is the one configuration giving \texttt{is\_movement}
+true with \texttt{realis} false; and a within-settlement movement whose nearby
+city belongs to a different character. Their book and sentence identifiers are
+recorded so that the four candidates can be excluded from any evaluation
+sample. The short illustrations embedded in the rules themselves are invented
+rather than drawn from the corpus, for the same reason: quoting a real
+candidate in the prompt would turn it into a training item and make later
+scoring on a sample containing it circular.
+
+\subsection{Post-hoc validation}
+
+Two checks are applied to every returned record. The first enforces the
+invariants that the schema cannot express: when \texttt{is\_movement} is false,
+the event fields must be empty and \texttt{realis}, \texttt{arrival\_narrated}
+and \texttt{group} false. Violations are corrected and counted rather than
+silently repaired, so the rate at which a model contradicts itself remains
+measurable. The second validates returned settlement names against the
+gazetteer; unmatched strings are discarded rather than carried forward as
+unresolvable place names.
+
+%\input{sections/appendix_genre_mapping}
+%\input{sections/appendix_stage2}
+
+\end{document}
+\section{First Appendix Section} \label{appdx:first}
+
+Optional appendix sections can be included after the references section. 
+
+\end{document}

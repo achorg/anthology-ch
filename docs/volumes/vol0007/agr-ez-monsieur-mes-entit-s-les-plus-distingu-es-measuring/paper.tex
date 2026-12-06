@@ -1,0 +1,1321 @@
+% =========================================================================
+% Navez CHR submission — ACH Anthology template.
+%
+% Build:  xelatex paper && biber paper && xelatex paper && xelatex paper
+%         (or simply: make)
+%
+% Transposed from Navez_CHR_draft (1).docx. Editorial decisions taken during
+% the transposition are marked with  % TODO  or  % NOTE  in the source.
+% =========================================================================
+
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float} % for precise figure placement with [H]
+\usepackage{multirow}
+\usepackage[input-symbols = {−}]{siunitx}
+\usepackage{fvextra} % for line-wrapping verbatim blocks in the appendices
+
+% Guillemets and inline French. \enquote{} follows csquotes, already loaded
+% by the class; \frq/\flq are provided by babel-french.
+\newcommand{\fr}[1]{\textit{#1}}
+
+\graphicspath{{images/}}
+
+% -------------------------------------------------------------------------
+% TITLE
+% -------------------------------------------------------------------------
+% NOTE: "entité" is feminine, so the adjective in the pun should agree:
+%       "mes entités les plus distinguées". The .docx has "distingués".
+%       Corrected here — revert if the masculine form is deliberate.
+\title{Agréez, Monsieur, mes entités les plus distinguées: Measuring Human
+Labour for NER Post-Correction}
+
+% -------------------------------------------------------------------------
+% AUTHORS — TODO: complete names, ORCIDs and affiliations.
+% Derived from the Author Contributions statement (TD, JB, FM).
+% -------------------------------------------------------------------------
+\author[1]{Tess Dejaeghere}[
+  orcid=0000-0002-8472-4457,
+  email=tess.dejaeghere@ugent.be,
+  corresponding=true
+]
+
+\author[1]{Fien Messens}[
+  orcid=0000-0003-3150-5469,
+  email=fien.messens@ugent.be
+]
+
+\author[1,2]{Julie M. Birkholz}[
+  orcid=0000-0003-1193-0847,
+  email=julie.birkholz@ugent.be
+]
+
+\affiliation{1}{Ghent Centre for Digital Humanities, Ghent University, Ghent, Belgium}
+\affiliation{2}{KBR -- Royal Library of Belgium, Brussels, Belgium}
+
+\keywords[eng]{named entity recognition, post-correction, human-in-the-loop,
+historical correspondence, annotation effort, error taxonomy}
+
+% METADATA — filled in at publication; defaults are fine for submission.
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{520}
+\pageend{543}
+\paperorder{25}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/ca4IP4AJ6zYi}
+\customhead{}
+
+% The template ships 78 CHR references in bibliography.bib. None are cited
+% below; keep the line if you intend to cite any, drop it otherwise.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\addbibresource{bibliography.bib}
+
+\begin{document}
+
+\maketitle
+
+% NOTE: the template asks for a one-paragraph abstract; the .docx has three.
+% Kept as three here — merge if the editors enforce it.
+\begin{abstract}
+For historical network analysis, post-correcting the results of information extraction models is not a matter of perfectionist indulgence, but
+rather an absolute necessity to ensure the precision required for valid analysis. Standard metrics such as F1 and recall weigh every error equally, which does not reflect the post-correction cost imposed on the historian. This paper introduces an operational procedure for measuring post-correction labour, with the edit action as a unit. Every event is classified into one of eight types, positioned on three axes (detectability, locality and search scope) which determine whether it can be repaired by a deterministic script or a manual keystroke (mechanical) or requires reading or prosopographical research (cognitive). We calibrate the two cost tiers against \SI{78} hours of logged annotation work on our own corpus: 561 manually corrected 19th-century French letters from the circle of the Belgian painter François-Joseph Navez (1787-1869). Finally, the taxonomy is applied to seven NER systems, reordering them relative to their F1 ranking. Our contributions are fourfold: an assessment of the manual post-correction of the HTR output; an operational and reproducible measure of post-correction effort; a comparative evaluation of one closed-source LLM (Claude Opus 4.8), two open-weight LLMs (Qwen3-VL 30B-A3B, Qwen3-235B-A22B) and two French encoders (CamemBERTaV2, d'AlemBERT) under that measure; and a reusable expert-annotated corpus of 561 letters with NER labels.
+\end{abstract}
+
+% =========================================================================
+\section{Introduction}\label{sec:intro}
+% =========================================================================
+
+Historical research traditionally relies on the deep, contextual analysis of
+limited text collections rather than breadth-based distant reading. While recent
+advances in Information Extraction (IE) push the surge of human-in-the-loop
+(HITL) workflows, where researchers manually correct systems' output
+\cite{boscariol2025evaluation, chun2023explainable, gonzalezgallardo2024leveraging, umphrey2024investigating},
+applying IE to smaller case studies is often met with hesitation. Specifically,
+the cognitive friction of implementing an IE system and post-correcting its
+outputs paradoxically risks increasing, rather than decreasing, the researcher's
+analytical and technical workload when compared to a traditional, manual
+workflow. A central complication is that the evaluation of these systems remains
+firmly entrenched within what statistician Leo Breiman termed the algorithmic
+modelling culture \cite{breiman2001statistical, kapoor2023reforms}, a grounded
+paradigm which prioritizes predictive accuracy and the reliable mapping of
+inputs to outputs based on a gold standard dataset, often forgoing explanatory
+fidelity and practical utility in small-scale historical research.
+
+Traditional IE models are typically evaluated using global metrics such as F1
+and recall, which indicate how closely a machine's output aligns with a
+predefined gold standard. Despite their long-standing tradition and value in
+benchmarking models, these metrics suffer from what could be called benchmark
+casuistry when applied to the humanities \cite{offert2025method}: % TODO(check): shortened for the word limit
+these global metrics do not adequately quantify the actual cognitive labour
+required for an expert to post-correct output for meticulous downstream
+analysis.
+
+% TODO(check): revised for camera-ready (reviews), please check
+This paper introduces a measure of NER post-correction labour, calibrates it
+against a grounded annotation log, and applies it to seven NER systems over a corpus of 561
+manually corrected 19th-century French letters from the correspondence of the
+Belgian neoclassicist painter François-Joseph Navez (1787--1869), with the final aim of
+conducting network analysis on the output. 
+
+% TODO(check): shortened for the word limit
+Since faulty HTR (handwritten text recognition) output is known to harm downstream IE, HTR errors are factored out of the NER comparison; for reference, the human edit cost of our best HTR model (Claude Opus 4.8) is reported separately across the same cognitive-mechanical axes.
+
+Our contributions are thus fourfold: (1) an evaluation of the manual post-correction work of the HTR output; (2) an operational procedure for
+estimating post-correction effort decomposed by the kind of repair (cognitive
+versus mechanical) each error demands, validated in seconds against logged
+annotation work; (3) an evaluation of a closed-source LLM (Claude Opus 4.8), two
+open-weights LLMs (Qwen3-VL 30B-A3B, Qwen3-235B-A22B) and two encoder-only models
+typically used for historical French (CamemBERTaV2 and d'AlemBERT) under both conventional
+metrics enriched with our measure; and (4) the creation of a reusable
+expert-annotated corpus of 561 19th-century French letters with NER labels.
+
+% =========================================================================
+\section{Related work}\label{sec:related}
+% =========================================================================
+% TODO(check): revised for camera-ready (reviews), please check
+Named entity recognition on historical documents has developed into a field of
+its own, shaped by noisy OCR and HTR input, spelling variation and scarce
+annotated data \cite{ehrmann2023survey}. Shared tasks such as HIPE
+\cite{ehrmann2020hipe} have made systems comparable, but score them with the
+same exact and fuzzy F1 used for contemporary text. Two developments complicate
+that picture. First, IE output is increasingly treated as a draft in
+human-in-the-loop workflows, in which researchers accept, reject or edit
+predictions \cite{boscariol2025evaluation, chun2023explainable,
+gonzalezgallardo2024leveraging, umphrey2024investigating}. Second, encoder-based
+sequence labellers and prompted generative models fail in structurally different
+ways: the former mainly omit mentions unseen in training, the latter mislabel
+entities whose colloquial sense conflicts with the guidelines and propose spans
+that are not in the text \cite{latif2026constraint, zhan2026assessment}. In such
+workflows a system whose errors are hard to verify can cost more than a less
+accurate one whose errors are predictable \cite{lee2025impact}, a difference
+global metrics hide \cite{offert2025method}.
+
+Measuring the effort of correcting machine output is established in machine
+translation post-editing, where temporal, technical and cognitive effort have
+long been distinguished \cite{krings2001repairing}, and in grammatical error
+correction \cite{vadehra2025time}. To the knowledge of the authors, no comparable
+measure exists for NER post-correction aimed at downstream historical analysis.
+The mechanical/cognitive distinction introduced in
+Section~\ref{sec:instrument} can be read as a coarse analogue of the
+technical/cognitive split in post-editing research.
+
+% =========================================================================
+\section{Navez' correspondence}\label{sec:corpus}
+% =========================================================================
+% TODO(check): revised for camera-ready (reviews), please check
+The corpus consists of letters from the correspondence of the Belgian
+neoclassicist painter François-Joseph Navez (1787--1869). Trained in Brussels and
+in Paris under Jacques-Louis David, and resident in Rome from 1817 to 1821, Navez
+became, after his return to Brussels in 1822, a person others turned to for
+introductions, advice and access \cite{alvin1870navez, coekelberghs1999navez}. He
+sorted his correspondence himself in his final years; his son-in-law Jean
+Portaels donated it in 1871 to what is today KBR -- Royal Library of
+Belgium.\footnote{KBR, Manuscripts, Ms.\ II 70/1--6; restored in 2023, digitised
+in 2024 and accessible via KBR's OPAC.} The six volumes span 1803 to 1870
+(Figure~\ref{fig:overview-letters}); most letters are handwritten in
+19th-century French, with passages in Italian, German, Latin or Dutch. They
+document the introductions, recommendations, requests and favours through which
+an international artistic network was built and maintained, provided that
+network can first be extracted from the letters. Bibliographic metadata
+(shelfmark, KBR inventory number, sender, receiver, date and place) is kept by a
+domain expert in a Nodegoat database \cite{bree_van_p_nodegoat_2013} and serves
+as the reference for the pipeline.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_overview_letters.png}
+  \caption{Overview of the entire letter collection of Navez across heritage institutions, plotted across time. The majority of these letters are part of the KBR collection.}
+  \label{fig:overview-letters}
+\end{figure}
+
+% =========================================================================
+\section{Methodology}\label{sec:method}
+% =========================================================================
+% TODO(check): revised for camera-ready (reviews), please check
+The methodology covers the creation and HTR post-correction of the corpus
+(Section~\ref{sec:stratification}), the NER annotation and its agreement
+(Section~\ref{sec:iaa}), and the measure of post-correction labour and its
+calibration (Sections~\ref{sec:instrument} and~\ref{sec:calibration}), which are
+then applied to HTR and NER output in Section~\ref{sec:results}.
+
+\subsection{From letters to data: stratification and annotation}
+\label{sec:stratification}
+As shown in Table~\ref{tab:corpus}, 360 letters from the entire collection of 2226 were stratified
+by sender buckets (given that Navez is the sender in only nine letters across the
+entire corpus) and year. These 360 were transcribed through handwritten text recognition (HTR) and subsequently sent to the post-correction and
+named entity recognition (NER) labelling queues. In total, however, 561 letters were
+annotated with NER labels. These additional 201 letters had been part of a
+previous manual transcription effort of the correspondence between Abraham Louis Caillard
+de Beauvoir (1786--1861) and Navez. The distribution of the 561 letters thus
+results in 188 distinct writers with a long tail, common writers being Abraham Louis Caillard de Beauvoir ($n=98$),
+A.~Delavault (unknown, $n=18$) and Alexandre Nestor Nicolas Robert (1817--1890,
+$n=16$ plus one co-authored letter).
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+     & letters & pages & mean & median & max \\
+    \midrule
+    HTR-corrected (Opus)            & 360 & 740   & 2.06 & 2 & 4 \\
+    Hand-transcribed (Beauvoir batch) & 201 & 410 & 2.08 & 2 & 4 \\
+    \midrule
+    all                             & 561 & 1,150 & 2.06 & 2 & 4 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Letters and pages per transcription route, with per-letter page
+  statistics.}
+  \label{tab:corpus}
+\end{table}
+
+The stratified sample of the letters was automatically transcribed with Claude
+Opus 4.8, hand-corrected and then annotated with NER labels in Label Studio by
+four annotators: one domain expert and three trainees with high French
+proficiency, a background in the humanities and a healthy curiosity for digital
+approaches. This annotation project was completed in a two-week span, in close collaboration. Annotators also had access to the bibliographical information collected by the expert; such as the senders and receivers of the letters and a look-up table of validated people with birth and death dates.
+
+% TODO(check): shortened for the word limit
+The corpus is restricted to the collection donated in 1871, for which good-quality
+scans are available; letters preserved elsewhere are being digitised and will be
+added in future iterations of the project.
+
+\subsection{Annotation scheme and inter-annotator agreement}\label{sec:iaa}
+
+A next step is the extraction of entity mentions from the letters. The annotation
+schema covers seven entity types tailored to a 19th-century artist's
+correspondence:
+
+\begin{itemize}
+  \item \texttt{PER}: proper name, an explicit name of a real individual,
+  including a first name, surname, historical figure, or title used together with
+  a name.
+  \item \texttt{PER\_NOM}: person entity described as a nominal/indirect
+  reference. A specific person referred to through kinship, role, profession,
+  social position, or description, but without a proper name.
+  \item \texttt{ART}: the explicit title of a specific artwork, such as a
+  painting, sculpture, literary work, or musical composition.
+  \item \texttt{ART\_NOM}: nominal/indirect reference, a specific physical artwork
+  referred to without using its official title, for example through a
+  description, medium, or possessive form.
+  \item \texttt{EVT}: a specific named or contextually identifiable event, such as
+  a salon, exhibition, competition, ceremony, or historical event.
+  \item \texttt{ORG}: a formal institution, academy, state body, ministry, museum,
+  committee, society, or recognised artistic group.
+  \item \texttt{LOC}: a geographic or georeferenceable place, such as a city,
+  country, region, street, building, museum, or address.
+\end{itemize}
+
+All corrected transcriptions were pre-annotated with GLiNER2 in zero-shot mode
+from the same label descriptions and imported into Label Studio as suggestions,
+which annotators could accept, reject or edit (Figure~\ref{fig:nerinterface});
+the worked guidelines were kept in a Notion instance. 561 unique letters were annotated during the sprint, giving a
+substantial evaluation set and a small training set totaling 12{,}476 entities: \texttt{PER} ($n=4{,}359$), \texttt{PER\_NOM} ($n=2{,}299$), \texttt{ART} ($n=1{,}743$; merging \texttt{ART\_NOM} $n=1{,}585$ and \texttt{ART} $n=158$), \texttt{EVT} ($n=464$), and \texttt{ORG} ($n=941$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_ner_interface.png}
+  \caption{The Label Studio NER annotation interface: letter metadata from the
+  project database with a link to the scan, the corrected transcription with
+  pre-annotated spans, the seven entity labels, and per-span flags for
+  uncertain cases.}
+  \label{fig:nerinterface}
+\end{figure}
+% TODO(check): screenshot added for reviewer 2
+
+For the NER task, we compute inter-annotator agreement for four annotators on a
+dedicated IAA sample of 20 letters stratified by length and sender--receiver pairs
+by calculating Fleiss' $\kappa$ on the BIO-tag sequence next to strict and lenient
+(IoU $>$ \SI{50}{\percent}) F1. We report agreement per label type and overall;
+label definitions with low agreement were iteratively revised. In an intermediary
+stage of the annotation sprint, this revision process was repeated for 10 letters.
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrrrrr}
+    \toprule
+    label & $n$ spans & Fleiss' $\kappa$ & $\Delta\kappa$
+          & strict F1 & $\Delta$ & lenient F1 & $\Delta$ & $\Delta$ bound. \\
+    \midrule
+    \texttt{PER}      & 433   & 0.94 & $+0.13$ & 0.68 & $+0.02$ & 0.94 & $+0.11$ & $+0.27$ \\
+    \texttt{LOC}      & 151   & 0.88 & $+0.05$ & 0.78 & $+0.01$ & 0.90 & $+0.05$ & $+0.13$ \\
+    \texttt{ORG}      & 119   & 0.60 & $+0.04$ & 0.50 & $+0.05$ & 0.69 & $-0.02$ & $+0.18$ \\
+    \texttt{EVT}      & 39\textsuperscript{*}  & 0.46 & $-0.24$ & 0.36 & $\pm0.00$ & 0.58 & $-0.16$ & $+0.22$ \\
+    \texttt{PER\_NOM} & 265   & 0.44 & $-0.12$ & 0.27 & $-0.22$ & 0.52 & $-0.05$ & $+0.25$ \\
+    \texttt{ART\_NOM} & 103   & 0.44 & $-0.07$ & 0.25 & $-0.07$ & 0.49 & $-0.05$ & $+0.24$ \\
+    \texttt{ART}      & 18\textsuperscript{*}  & 0.52 & $+0.28$ & 0.00 & $-0.14$ & 0.47 & $+0.27$ & $+0.47$ \\
+    \midrule
+    overall           & 1,128 & 0.69 & $+0.03$ & 0.53 & $-0.01$ & 0.76 & $+0.07$ & $+0.23$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Inter-annotator agreement across two shared samples annotated by the
+  same four annotators (Round 1: 20 letters, 12,782 tokens; Round 2: 10 letters,
+  3,543 tokens, after guideline refinement); values are Round 2 and $\Delta$ is
+  the change from Round 1. Fleiss' $\kappa$ is token-level (one-vs-rest binary
+  collapse). Strict F1 requires identical start, end and label; lenient F1
+  requires identical label and character IoU $\ge 0.5$ under greedy best-IoU 1:1
+  assignment; both are micro-averaged over the six annotator pairs.
+  Span-detection $\kappa$ (entity vs non-entity, token-level): $0.70 \to 0.71$.
+  \textsuperscript{*}Fewer than 40 pair-summed gold spans; indicative rather than
+  conclusive.}
+  \label{tab:iaa}
+\end{table}
+
+The proper-name categories reach almost-perfect agreement (\texttt{PER}
+$\kappa = 0.94$, \texttt{LOC} $\kappa = 0.88$), though the pre-annotations for
+these categories likely contribute to the convergence. The nominal-reference
+categories sit in the moderate range (\texttt{PER\_NOM} and \texttt{ART\_NOM} both
+$\kappa = 0.44$), as does \texttt{ORG} ($\kappa = 0.60$, lenient F1 $= 0.69$),
+reflecting the harder pragmatic judgement those labels require; residual
+disagreement is driven by metonymy, e.g.\ \fr{le ministre} read either as the
+office or as the person holding it.
+
+Inspecting disagreements of \texttt{ART\_NOM} and \texttt{PER\_NOM} uncovers
+prominent triggers: in genitive constructions such as \fr{le tableau de Papety} or
+\fr{le portrait du roi}, context clues often are not enough for our annotators to
+know whether the portrait is commissioned by the person in question, merely
+features them, or constitutes the official title of the work. Overall, the
+semantic distinction between \texttt{ART\_NOM} and the small \texttt{ART} category
+remained negligible largely because of this confusion, which is why we decided to
+merge them for evaluation. The overall picture is stable across rounds however
+(span-detection from $\kappa = 0.70$ to $\kappa = 0.71$; overall lenient from
+F1 $= 0.69$ to F1 $= 0.76$), confirming that trained annotators converge more or
+less on where entities begin and end.
+
+
+\subsection{Measuring post-correction labour}\label{sec:instrument}
+
+We need an instrument that takes a system's output and returns not merely
+its distance from the gold standard (\textit{how wrong is this system?}), but an estimate of the work required to
+post-correct it.
+
+A single case shows the difference: in a letter of 1854 the annotators marked the
+organisation \fr{Commission directrice}. Claude returned \fr{la Commission
+directrice}, including the article. Standard scoring records two errors here: the
+gold span was not recovered exactly (a false negative) and the predicted span
+matched nothing exactly (a false positive). What a corrector would do in practice
+is dragging the edge of the span three characters, tallying one trivial action. The score counts the discrepancy twice and says nothing about how hard it is to repair. Our unit is therefore the \textbf{edit}: one action performed in
+an annotation interface. Events are derived from a gold standard and a set of
+predictions in three steps, detailed in Appendix A.2.
+
+First, we filter out predicted spans that do not denote a readable
+substring of the letter: offsets that do not resolve to actual text in the letter a human could look at, spans containing no alphabetic
+character, and fragments of three characters or fewer cut from the middle of a
+word (e.g.\ \fr{Wille} and \fr{ms} where the letter reads \fr{Willems}). A span
+quoting the letter correctly survives however wrong it is, and is charged
+below as a spurious mention.
+
+Secondly, we align by matching each gold span to at most one predicted
+span, ignoring labels, by greedy best overlap (intersection over union, IoU). This
+keeps \fr{la Commission directrice} from being charged twice.
+
+Finally, we count the errors. Every gold span not recovered exactly, and
+every predicted span not matched to a gold span, is one edit. Because alignment
+charges an imperfect match once, there are fewer events than
+strict errors, and the difference is exactly the number of matched-but-imperfect
+pairs:
+\begin{align}
+\text{events} + \text{matched imperfect pairs}
+  &= \text{strict FN} + \text{strict FP}. \label{eq:identity}
+\end{align}
+
+Equation~\ref{eq:identity} is asserted at run time for every system, which ties
+the event count to the conventional one. The gap is informative in itself:
+between 1,126 and 4,446 spans per system are charged twice by strict scoring but
+cost the corrector a single fix. The same filter runs before the accuracy scores
+of Section~\ref{sec:nereval}, so that both views of a system are taken over the
+same spans.
+
+Each event is assigned to one of eight classes by its position on three axes.
+\textbf{Detectability} asks whether the error is demonstrably wrong without
+reading the letter (\textit{evident}), visible but judgeable only in context
+(\textit{semi}), or invisible in the correction interface (\textit{silent}).
+\textbf{Locality} asks whether the repair can be made from the span string alone
+(\textit{in-span}), from the letter text (\textit{in-text}), or only by consulting
+the scan, the guidelines or prosopographical reference works
+(\textit{external}). \textbf{Search scope} distinguishes errors triggered by
+something on the screen (\textit{bounded}, where the work grows with the number of
+predictions) from errors that nothing points at (\textit{unbounded}, where the
+corrector must re-read the whole letter and/or other sources to find what is not
+there). In other words, this dimension captures a fundamental UI limitation: while an interface can highlight a hallucinated entity for a human to reject, it cannot highlight an absence, forcing a manual scan of the text. Classes that are evident or semi-detectable and span- or text-local are
+considered \textbf{mechanical}; classes that are silent and/or require external
+resolution are \textbf{cognitive} and place a heavier stewardship burden on the
+post-corrector in a UI such as Label Studio.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{fig_taxonomy_axes.png}
+  \caption{The edit-event taxonomy: three axes (detectability, locality, and search scope) partition NER post-correction edits into eight classes (M1--M4, C1--C4).}
+  \label{fig_taxonomy_axes}
+\end{figure}
+
+
+
+Each class is a decision rule over an aligned pair, applied in fixed priority
+order. The whole procedure is deterministic and reproducible from a gold standard
+plus a set of predictions, and full definitions of each class are given in
+Appendix~\ref{appdx:classes}.
+
+\subsection{Calibrating cost}\label{sec:calibration}
+
+Given that the mechanical/cognitive assignment is a claim about labour, its
+validity must be grounded in practice and not assumed. Indeed, our NER annotation round was inherently
+a post-correction task: every letter was pre-annotated with zero-shot GLiNER2\footnote{\url{https://github.com/fastino-ai/GLiNER2}} and corrected
+in Label Studio, which records lead time on task and, for every span, whether it was
+accepted, edited or hand-drawn, yielding 14,419 classified edits over 651 submitted tasks by four annotators, of which 519 carry the suggestion payload and can be diffed span by span. This totals \SI{78}{\hour} of recorded time on task.
+
+Regressing time on task against our error classes (ordinary least squares linear regression, annotator fixed effects, robust standard errors, adjusted $R^{2}=0.47$, $n=519$) allows us to price them. A mention the system missed costs \SI{11.4}{\second} (\SI{95}{\percent} CI 3.5-19.4) to draw by hand; a cognitive edit costs \SI{50.5}{\second}, though with an interval that crosses zero ($-2.8$ to 103.9, $p=0.06$); and a mechanical edit costs \SI{0.7}{\second} ($-6$ to 8), which is not distinguishable from zero, as is deleting a spurious suggestion. Reading the letter in the UI costs \SI{88}{\second} per 1{,}000 characters. Only the missed-mention price is firmly established, and it is the one the argument of Section~\ref{sec:burden} rests on. This cost is estimated on GLiNER2's error output and transfers to other systems only under the assumption that a repair of a given class costs the same whichever system caused it.
+
+% TODO(check): revised for camera-ready (reviews), please check
+The two parts of the instrument should therefore be read differently. The
+taxonomy, and the event counts derived from it, are deterministic and do not
+depend on the calibration. The prices are a first, task-level estimate that
+indicates the order of magnitude of each class rather than its exact cost.
+Section~\ref{sec:burden} relies on the counts throughout, on the price of a
+missed mention where it quantifies labour, and treats the remaining prices as
+indicative.
+
+
+% NOTE: the .docx read "from F1 = 0.74 to F1 = 0.76". 0.74 is the superseded
+% any-character-overlap lenient metric; under the IoU >= 0.5 definition used in
+% Table~\ref{tab:iaa} Round 1 is 0.69, which is what makes the table's
+% Delta(lenient) of +0.07 consistent. Corrected here.
+
+% =========================================================================
+\section{Results}\label{sec:results}
+% =========================================================================
+
+\subsection{Handwritten Text Recognition (HTR)}\label{sec:htr}
+
+% TODO(check): revised for camera-ready (reviews), please check
+Prompt-based multimodal models, both open-weight (e.g.\ Qwen and Surya OCR
+\cite{paruchuri2025surya}) and proprietary (e.g.\ Claude Opus 4.5 and Gemini 3
+Pro), have made HTR of historical letters considerably easier, with proprietary
+models currently at the upper performance limit \cite{boillet2026metatr}. Unlike
+dedicated pipelines such as Transkribus \cite{transkribus} or TrOCR \cite{trocr},
+they need no per-corpus fine-tuning, at the price of opaque error modes and
+per-letter API cost (\$5 in, \$25 per 1M output tokens).
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    model & mean CER & median CER & mean WER \\
+    \midrule
+    claude-opus-4.8    & \textbf{0.152} & \textbf{0.147} &\textbf{0.272} \\
+    qwen3.5-397b-a17b  & 0.156 & 0.164 & 0.309 \\
+    qwen3.5-35b-a3b    & 0.194 & 0.198 & 0.360 \\
+    qwen3-vl-235b      & 0.221 & 0.195 & 0.368 \\
+    qwen3-vl-32b       & 0.274 & 0.285 & 0.485 \\
+    qwen2.5-vl-72b     & 0.330 & 0.280 & 0.482 \\
+    qwen3.6-35b-a3b    & 0.377 & 0.363 & 0.541 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Zero-shot transcription quality on a pilot of eight manually
+  transcribed letters.}
+  \label{tab:htrmodels}
+\end{table}
+
+Based on initial experiments with a sample set of eight manually transcribed
+letters, zero-shot Claude Opus 4.8's output already rendered superior CER (0.15)
+compared to other models we tested (Table~\ref{tab:htrmodels}). Eyeballing the
+results also showed that the Claude model closely followed the requested
+structures in the prompt by neatly splitting the texts up into
+\texttt{[address]} and \texttt{[marginalia]}, making the results structurally
+predictable and easier to post-process. While preference is usually given to
+open-weights LLMs, our available budget and the post-correction
+presupposition of our pipeline supported the decision for this model for initial
+transcription.
+
+% TODO(check): revised for camera-ready (reviews), please check
+The letters were digitised as colour JPEGs and transcribed via
+OpenRouter\footnote{\url{https://openrouter.ai/}} at temperature $0$, with a prompt
+that preserves original orthography, marks illegible passages and tags
+marginalia, postscripts and addresses (settings in
+Appendix~\ref{appdx:htrsettings}, prompt in Appendix~\ref{appdx:htrprompt}).
+
+\subsubsection{HTR correction interface}
+
+
+Three pre-computed anomaly highlights are overlaid on the read-only HTR text in
+the Label Studio \cite{LabelStudio} correction interface, each in a distinct colour, to draw the
+annotator's eye to the passages most likely in need of a fix: suspicious French
+(spans where the package \texttt{pygrammalecte}\footnote{\url{https://github.com/vpoulailleau/pygrammalecte}} raised a grammatical error),
+person name (spans pre-labelled with GLiNER2) and format anomalies (any character
+outside a curated whitelist of letters, digits, French diacritics, the standard
+punctuation set and the editorial block markers used by the HTR prompt).
+
+Annotators are instructed to (i) repair character-level OCR errors, (ii) flag
+passages that remain illegible after manual inspection, and (iii) preserve the
+labelled-block conventions used by the HTR step so that downstream tools can
+easily re-segment marginalia and addresses.
+
+% TODO: supply the interface screenshot and uncomment.
+% \begin{figure}[t!]
+%   \centering
+%   \includegraphics[width=\linewidth]{htr_interface.png}
+%   \caption{The Label Studio HTR correction interface. Annotators had access to
+%   the letter scans uploaded to a shared cloud folder, and person names,
+%   suspicious French and format anomaly tags were automatically added to support
+%   the correction process.}
+%   \label{fig:interface}
+% \end{figure}
+
+\subsubsection{HTR post-correction assessment}
+
+Annotators spent a mean of 11 and a median of 6.9 minutes per letter correction.
+These timings also varied per annotator: while one annotator's median was 5.3
+minutes per letter and mostly focussed on highlighted spans, another took 8.5.
+
+Character error rate (CER) and word error rate (WER) of the 360 manually
+corrected letters against Claude Opus 4.8's output were calculated
+(Table~\ref{tab:cerwer}), and long edit-distance strings ($>40$ characters) were
+checked for hallucinations.
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+        & median & p75 & p90 & max \\
+    \midrule
+    CER & 0.011 & 0.035 & 0.078 & 1.229 \\
+    WER & 0.028 & 0.057 & 0.104 & 1.220 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Residual transcription error after correction: per-letter CER and WER of Claude Opus 4.8's raw output against the annotator's corrected transcription, on body text only. Percentiles rather than a mean are reported, because the distribution is skewed: nine letters in ten fall below the p90 column.}
+  \label{tab:cerwer}
+\end{table}
+
+Because the corrected letters were subsequently annotated for named entities, we
+can measure transcription error where it matters most downstream. For 357 of them
+we know exactly which character spans a human considered to be a person, place or
+institution. Aligning Claude's raw output to that annotated text, a mention counts
+as an error if any of its characters had to be changed.
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    entity label & mentions & edited & mention error rate & character error rate \\
+    \midrule
+    \texttt{PER}      & 2,753 & 343 & \SI{12.5}{\percent} & \SI{4.4}{\percent} \\
+    \texttt{LOC}      & 1,758 & 107 & \SI{6.1}{\percent}  & \SI{3.2}{\percent} \\
+    \texttt{ORG}      & 584   & 29  & \SI{5.0}{\percent}  & \SI{2.0}{\percent} \\
+    \texttt{ART}      & 1,062 & 72  & \SI{6.8}{\percent}  & \SI{2.3}{\percent} \\
+    \texttt{EVT}      & 259   & 5   & \SI{1.9}{\percent}  & \SI{1.4}{\percent} \\
+    \texttt{PER\_NOM} & 1,205 & 93  & \SI{7.7}{\percent}  & \SI{2.8}{\percent} \\
+    \midrule
+    all proper names  & 5,095 & 479 & \SI{9.4}{\percent}  & \SI{3.6}{\percent} \\
+    non-entity text   & ---   & --- & ---                 & \SI{1.6}{\percent} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Residual transcription error measured on annotated entity mentions.}
+  \label{tab:mentionerror}
+\end{table}
+
+One person name in eight required correction, against \SI{1.6}{\percent} of
+ordinary text at character level. \texttt{PER\_NOM} acts as a control: those
+mentions (e.g.:\ \fr{mon père}, \fr{le ministre}) are common nouns that a human
+marked as referring to a person, and named persons are corrected 1.6 times as
+often as nominal references. The difficulty thus lies in the name itself: % TODO(check): shortened for the word limit
+a mis-transcribed common noun rarely affects the network, whereas a
+wrongly transcribed surname risks silently creating or destroying a node in
+downstream processing.
+
+
+
+% TODO(check): shortened for the word limit
+\SI{94}{\percent} of the correction effort lives in the body text. Error rates
+also follow legibility: the letters of Charles de Brouckère (1796--1860) in particular were prone to
+mistakes ($n = 6$, median CER $= 0.156$), likely in part due to the exceptionally
+faint ink in the images and the cursive handwriting.
+
+A limited tail of failures persists: on one letter (Ms.\ II 70/1/42), Opus emitted a meta-apology
+mid-transcription (``I apologize --- I was producing repeated placeholders in
+error. Here is the correct transcription: \fr{Monsieur, M. Rubin, l'artiste, vient
+de\ldots}''); on another (Ms.\ II 70/4/188), it silently omitted a 200-character
+passage describing the Capitol and Pantheon, and names were sometimes wrongly
+transcribed (\fr{Beauvoir} becomes \fr{Beauvais}).
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=\linewidth]{fig_htr_edit_classes.png}
+  \caption{HTR post-correction edits by class: share of corrections against share
+  of rewritten characters.}
+  \label{fig:htredits}
+\end{figure}
+
+Figure~\ref{fig:htredits} splits the HTR corrections along the cognitive/mechanical axes. Mechanical fixes account for the majority of the
+actions (\SI{53.7}{\percent}) but under a third of the rewritten text
+(\SI{28.9}{\percent}), whereas cognitive interventions are fewer
+(\SI{46.3}{\percent}) yet rewrite \SI{71.1}{\percent} of the text. The largest
+volume of changed text comes from passages the annotators marked illegible or
+uncertain (\texttt{[...]}), \SI{32.1}{\percent} of the characters from only
+\SI{4.2}{\percent} of the edits; in \SI{75.8}{\percent} of these, Claude had
+declined to read a passage and the annotator supplied the reading. At the opposite pole sit
+single-character substitutions, \SI{30.6}{\percent} of the corrections but
+\SI{2.4}{\percent} of the characters, the signature of an error type a keystroke
+resolves. The one class that resists this reading is whitespace and hyphenation
+normalisation, mechanical by any definition, yet responsible for
+\SI{26.0}{\percent} of the changed characters, a reminder that character volume
+measures how much text moved and not how hard it was to decide what should
+replace it.
+
+
+\subsection{NER model evaluation}\label{sec:nereval}
+
+We evaluate seven NER systems on 561 letters from the Navez correspondence,
+deduplicated across four annotators by retaining the expert's annotations for texts used for the IAA-calculations. All figures reported here are computed after
+the validity filter of Section~\ref{sec:instrument}.\footnote{Only two systems are
+materially affected, because \SI{9.3}{\percent} of CamemBERTaV2's predicted spans
+and \SI{2.0}{\percent} of d'AlemBERT's are unreadable, against at most
+\SI{1.2}{\percent} elsewhere: their lenient F1 rises by 0.033 and 0.007, no other
+system moves by more than 0.002, and the ranking is unchanged under both metrics.}
+
+Systems fall into three families: a
+zero-shot generalist NER model (GLiNER2 multilingual) as a baseline; two French
+RoBERTa encoders fine-tuned from base MLM checkpoints (CamemBERTaV2 and d'AlemBERT)\footnote{MLM checkpoints: \url{https://huggingface.co/almanach/camembertav2-base}; \url{https://huggingface.co/pjox/dalembert}.}; and
+three prompted instruct models called via OpenRouter at temperature $= 0$ (Claude
+Opus 4.8 and two open-weights models, Qwen3-VL 30B-A3B and Qwen3-235B-A22B).
+Instruct models receive each letter in a single prompt, given our annotation
+guidelines (Appendix~\ref{appdx:prompts}); encoders use sliding-window chunking
+with letter-level span aggregation (Appendix~\ref{appdx:nersettings}).
+% TODO(check): revised for camera-ready (reviews), please check
+Claude Opus 4.8 was included because it was also the strongest HTR model in our
+pilot (Table~\ref{tab:htrmodels}); the two Qwen models represent open-weight,
+explicitly multilingual alternatives. Other open-weight families, such as
+Mistral, were not tested, and whether they share the low-recall profile of the
+zero-shot Qwen models remains open.
+Evaluation is done through 5-fold cross-validation. Instruct models additionally
+receive three seeds on fold 0 to assess stochastic variance. % TODO(check): shortened for the word limit
+Data contamination of the large instruct models cannot be assessed, since it is unknown whether Navez material was in their pre-training data; regardless of how a model arrived at its prediction, however, the labour required to correct its error profile remains directly comparable.
+The evaluation targets fitness for a downstream network creation pipeline and a test of the error taxonomy rather than benchmark optimisation. % TODO(check): shortened We report strict and lenient (IoU $= \SI{50}{\percent}$) micro-averaged F1
+per fold, per label, with fold-variance \SI{95}{\percent} confidence intervals. 
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig_overall_filtered.pdf}
+  \caption{Micro-averaged strict and lenient F1 by system, means and
+  \SI{95}{\percent} CIs across the five folds, after the validity filter. Bar
+  colour marks the training regime: zero-shot, fine-tuned in-corpus, prompted
+  LLM.}
+  \label{fig:f1}
+\end{figure}
+
+Three observations carry into the post-correction assessment, all visible in
+Figure~\ref{fig:f1}. First, the two labels the network analysis would depend on are where the
+usable systems converge: on lenient \texttt{PER} and \texttt{LOC}, Claude reaches
+0.87 and 0.84, d'AlemBERT 0.84 and 0.81, and fine-tuned GLiNER2 0.77 and 0.76,
+showing us that downstream utility for network analysis would be better than the
+micro-average suggests. Second, the three training regimes separate cleanly:
+zero-shot GLiNER2 and the two prompted Qwen models cluster around 0.38--0.41
+lenient F1, unable to infer corpus-specific label semantics from label names and
+descriptions alone; our fine-tuned systems cluster at 0.59--0.67; and only Claude
+(0.72) closes the schema-fit gap without in-corpus supervision, though its margin
+over d'AlemBERT is 0.051 against CIs of $\pm 0.019$ and $\pm 0.028$. Critically,
+that bottom group is not imprecise, but silent. Its precision (0.53--0.62) sits
+inside the leaders' range, while it recalls only \SIrange{27}{31}{\percent} of
+mentions against their \SIrange{62}{73}{\percent}. Third, the strict/lenient gap
+varies more than fourfold, from 0.042 for zero-shot GLiNER2 to 0.176 for
+CamemBERTaV2: between a tenth and three tenths of each system's lenient score is
+spans that found the mention but missed its edges. A single F1 collapses all of
+this into one number, and Section~\ref{sec:burden} shows the three profiles imply
+very different post-correction work.
+
+\subsection{NER post-correction assessment}\label{sec:burden}
+
+Figure~\ref{fig:burden} recasts the seven systems' output as post-correction work
+over all 561 letters, and Figure~\ref{fig:composition} shows how each system's
+events distribute over the taxonomy's classes. All counts are taken after the
+validity filter (Section~\ref{sec:instrument}), so they describe the work which
+reaches a corrector rather than the raw output. Read as F1, these systems were
+already ranked (Section~\ref{sec:nereval}). However, read as labour across the
+cognitive/mechanical axes, they rank differently.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{fig_taxonomy_burden_filtered.pdf}
+  \caption{Post-correction burden per letter by system, split across mechanical and
+  cognitive events.}
+  \label{fig:burden}
+\end{figure}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=\linewidth]{fig_taxonomy_composition_filtered.pdf}
+  \caption{Composition of each system's edits across the eight taxonomy
+  classes.}
+  \label{fig:composition}
+\end{figure}
+
+Interestingly, the results suggest that the cheapest output to correct is
+not necessarily the most accurate output. Claude Opus 4.8 leads on lenient F1
+(0.72) and produces the smallest total burden: 13.3 events per letter, of which
+9.5 are cognitive. But the two fine-tuned French encoders, trailing it by
+0.05--0.13 F1, leave little more than half of its unbounded burden. Indeed, d'AlemBERT
+leaves $3.30 \pm 0.56$ and CamemBERTaV2 $3.36 \pm 0.38$ mentions per letter
+recoverable only by re-reading, against $5.89 \pm 0.80$ for Claude and
+$14.45 \pm 1.33$ and $15.29 \pm 1.52$ for the two Qwen variants (fold means,
+\SI{95}{\percent} normal-approximation CI); the encoder and Claude intervals do
+not overlap.
+
+Missed mentions are \SI{14.7}{\percent} of CamemBERTaV2's total repair work and
+\SI{19.0}{\percent} of d'AlemBERT's, but \SI{44.1}{\percent} of Claude's and
+\SI{75.9}{\percent} of Qwen3-VL-30B's. With the calibration of
+Section~\ref{sec:calibration}, Claude's 5.89 missed mentions per letter cost
+roughly 70 seconds of annotator time per letter that no interface can reduce,
+because a reviewer can be shown a candidate span and asked to reject it, but
+cannot be shown an absence.
+
+The Qwen variants generate the fewest mechanical events (2.01 and 1.52 per letter,
+against 6.58 for CamemBERTaV2) and would read as the tidiest systems in a
+precision-oriented table. However, they are tidy because they barely predict.
+Missed mentions alone account for \SI{71}{\percent} and \SI{76}{\percent} of their
+correction events, and their mechanical blocks are the thinnest in
+Figure~\ref{fig:composition}. On the identity-critical labels which would feed
+downstream entity clustering steps, they leave 7.97 and 8.09 cognitive events per
+letter, against 2.32 for Claude and 3.48 for d'AlemBERT.
+
+Conversely, we also see that a system can be both noisy and cheap. CamemBERTaV2
+produces the most edits of any system (22.9 per letter) and the largest
+mechanical block of any system (6.58 per letter). Redundant overlapping spans are
+\SI{12}{\percent} of its events, affix drift a further \SI{9}{\percent} and token
+drift \SI{7}{\percent}, none of them work requiring a historian. Its cognitive
+share, \SI{71}{\percent}, is the lowest of the seven, tied with Claude. \SI{39}{\percent} of its events are spurious mentions (i.e.\ well-formed
+spans naming things the gold standard does not), each costing an edit. Zero-shot
+GLiNER2 shows the same effect in another class: \SI{17}{\percent} of its events
+are a single systematic confusion, predicting \texttt{PER\_NOM} where the gold
+label is \texttt{PER} (1,686 of 1,694 flips in one direction), recoverable by a
+capitalisation rule without opening the letter. In summary, for post-correction, a
+model that fails systematically is cheaper to repair than one that fails rarely
+but unpredictably.
+
+Spurious mentions are the class our calibration prices least well. We classify them as cognitive because rejecting a suggestion means reading its context and weighing it against the guidelines, but in the annotation log we could not measure a cost for the act itself, and the coefficient only captures the extra time a spurious span adds on top of reading that is already charged separately. Since such deletions are \SI{38}{\percent} and \SI{39}{\percent} of what d'AlemBERT and CamemBERTaV2 leave behind, against \SI{17}{\percent} for Claude, the cognitive bars of Figure~\ref{fig:burden} rest most heavily, for the encoders, on the class we can say least about. Counted this way, d'AlemBERT leaves 6.4 events per letter in the classes carrying a positive price, against Claude's 7.2. Pricing those events rather than counting them puts Claude back in front, at roughly \SI{133}{\second} per letter against \SI{194}{\second}, because segmentation is the most expensive class we measured and d'AlemBERT produces 1,296 of them against Claude's 368. The two systems are separated by a coefficient estimated on 153 events, only 25 of them segmentation repairs, and we do not think our data can settle the order.
+
+The two model families fail in structurally different ways. The encoders'
+segmentation errors are dominated by splits: d'AlemBERT cuts one gold mention into
+several disjoint predictions 1,095 times against only 97 merges, and CamemBERTaV2
+1,312 against 143, which is the expected behaviour of sliding-window token
+classification with letter-level aggregation. Claude inverts the ratio (169 merges
+against 101 splits; for example, annotators marked \fr{M.} and \fr{Mme Portaels}
+as two referents, and the system returns the single span \fr{M. et Mme Portaels}).
+These are schema decisions rather than a windowing artefact. The distinction
+matters for downstream clustering steps, because a split mention re-forms
+whenever its fragments are themselves words, whereas a merged mention arrives as a
+single string that no clustering step can separate.
+
+Regarding the semantic label confusions, Claude's largest cell is predicting
+\texttt{LOC} where the gold is \texttt{ORG} (82 cases, against 4--24 for every
+other system), the metonymy our annotators also disagreed on (\fr{l'académie de
+Namur} as place or institution), which was also flagged during our IAA
+experiments. That the strongest system reproduces the annotators' own hardest
+judgement is a sign of annotation difficulty, not (only) of the model.
+
+Finally, the taxonomy reframes the strict/lenient gap of
+Section~\ref{sec:nereval}. Between \SI{3}{\percent} and \SI{21}{\percent} of each
+system's events are affix drift (M2): a leading article, honorific or stray
+punctuation, leaving the referential core intact and a further
+\SIrange{1}{7}{\percent} are token drift (M3), leaving the capitalised identity key
+unchanged. These are exactly the disagreements lenient F1 forgives and strict F1
+punishes, and for a downstream step consuming surface strings they will likely
+cost a normalisation script, not a historian. Boundary disagreements that do
+change the identity key are separated out as C4 and remain cognitive: across the
+seven systems 9,544 boundary repairs leave the identity key intact, against 4,206 that alter it, of which 660 are aligned spans where a name token was dropped or absorbed and 3,546 are mentions merged or split.
+
+% =========================================================================
+\section{Conclusion}\label{sec:conclusion}
+% =========================================================================
+
+The choice between NER systems is as much a question of human effort as one of machine performance, and on our corpus the two do not point in the same direction. Claude Opus 4.8 leads on lenient F1 and leaves the least work overall: 13.3 edit events per letter, against 17.4 for d'AlemBERT and 22.9 for CamemBERTaV2. What differs more than the totals, though, is their composition. Almost half of Claude's events are mentions it never proposed (C1), and those can be found only by re-reading the letter, not in the interface itself (\textit{unbounded}): 5.89 per letter, against roughly 3.3 for either encoder. Our fine-tuned encoders fail the other way around. While their output looks messier, the mess is on the screen (\textit{bounded}): a span drawn twice (M1), an honorific left inside it (M2), a name cut in two (C4), or a highlight on something that is not an entity (C2). The corrector can see the whole job and can tell when it is finished.
+
+% TODO(check): revised for camera-ready (reviews), please check
+In practical terms, the results suggest the following:
+\begin{itemize}
+  \item Without in-corpus training data, a strong prompted LLM (here Claude Opus
+  4.8) gives the best accuracy and the fewest edits overall, but almost half of
+  the remaining work consists of missed mentions that require re-reading every
+  letter.
+  \item With a few hundred annotated letters, a fine-tuned historical-French
+  encoder (here d'AlemBERT or CamemBERTaV2) leaves roughly half as many missed
+  mentions; its errors are visible in the interface and partly removable by
+  rule, so correction can be planned and checked for completeness.
+  \item Zero-shot GLiNER2 and the smaller open-weight LLMs tested here look
+  precise but recall under a third of the mentions, which makes them a poor
+  starting point for correction.
+  \item Whatever the system, systematic errors such as a consistent
+  \texttt{PER}/\texttt{PER\_NOM} flip should be repaired by script before human
+  correction begins.
+\end{itemize}
+
+Which of the two profiles is cheaper depends on how the work is priced. Count the cognitive actions we can price (C1, C3 and C4) and d'AlemBERT comes out ahead of Claude; price them with the seconds we measured and Claude comes out ahead, because segmentation repairs are the most expensive class in our model and d'AlemBERT produces more than three times as many. The order thus turns on a single coefficient our data does not firmly resolve. What the instrument settles is not a ranking but the profile of the labour each system demands, which is the more useful thing to know. In small-scale projects where precision is not negotiable and post-correction is ineluctable, the useful measure of a model is not how many disagreements with the gold standard it produces, but which kind, and which of those kinds a project can carry. The real question we should be asking today is perhaps more pragmatic: what will it actually cost a human to bring this output to a usable state?
+
+% =========================================================================
+\section{Limitations and notes}\label{sec:limitations}
+% =========================================================================
+
+\begin{itemize}
+  \item Several of the underlying quantities are individually recoverable from a
+  sufficiently detailed accuracy report. The missed-mention rate is recall in
+  different units and we claim no otherwise. What the instrument adds is that the
+  components can be counted in a common unit, compared against one another, and
+  priced.
+
+  \item The calibration of Section~\ref{sec:calibration} rests on Label Studio's \texttt{lead\_time}, which measures elapsed time with the task open rather than effort. Below 45 minutes it tracks wall-clock almost exactly; above it, the ratio falls sharply, so overnight gaps are excluded but in-task reading and hesitation are not. Varying the discard threshold from 15 to 60 minutes moves the reading term between 49 and \SI{88}{\second} per 1,000 characters and the cognitive edit between 32 and \SI{58}{\second}, while the mechanical edit keeps a confidence interval spanning zero throughout. The cognitive edit reaches conventional significance at every threshold except the 60-minute one we report, which is a reason to treat it as our least secure quantity. Reading is paid identically under every system, so it cancels from the comparisons of Section~\ref{sec:burden}.
+
+  \item Annotators worked alongside the domain expert, which is a double-edged sword: a
+  question put to them mid-task is charged to that task, while help given between
+  tasks is invisible. Annotator style also varies considerably (one annotator's
+  edit log is \SI{87.5}{\percent} mechanical and another's \SI{43.1}{\percent}),
+  which fixed effects absorb but do not explain.
+
+  \item % TODO(check): added for reviewer 3
+  The mechanical/cognitive assignment describes a repair in a given setting
+  rather than an error in itself. It assumes an interface that shows predicted
+  spans over the running text, as Label Studio does, and correctors familiar
+  with the corpus and the guidelines. A corrector new to the corpus may pause
+  over whether \fr{Mme} belongs to a name, while an expert may settle a label
+  confusion at a glance; the spread between annotators noted above points in
+  the same direction. Only the grouping of classes into two cost tiers depends
+  on these conditions; the three axes describe what the corrector has to
+  consult and do not. Other projects can therefore keep the eight classes, move
+  classes between tiers, or re-price them against their own logs; because
+  Figure~\ref{fig:composition} reports every system per class, the comparison
+  can be recomputed under any alternative grouping. A direct validation, in
+  which annotators of different experience correct the output of several
+  systems on the same letters with per-edit timing, is the obvious next step.
+
+  \item Our schema permits nested mentions: an \texttt{ART} span such as
+  \fr{portrait de Charlotte Delavault} properly contains a \texttt{PER} span
+  \fr{Charlotte Delavault}, so a prediction correctly recovering the inner mention
+  necessarily overlaps two gold spans. Segmentation errors are therefore counted
+  only when the gold spans a prediction covers are mutually disjoint; scoring
+  naive overlap instead inflates the merge count roughly fourfold. Any evaluation
+  over a nested schema must make this choice explicit.
+\end{itemize}
+
+\section*{Resources and reproducibility}
+
+The full code base and runnable pipeline created for this project can be found at \url{https://github.com/TessDejaeghere/navez-post-correction}. Focussing on reproducibility of the results, we release the exact parameter settings, prompts, fold runs and markdown files which include detailed numbers across the results. The code was cleaned up using the coding agents available in Visual Studio Code. \\% TODO(check): copyright paragraph shortened for the word limit
+The letters, written by correspondents who died long ago, are in the public
+domain (Directive 2006/116/EC); the HTR transcriptions are faithful renderings
+and the scans faithful reproductions of public-domain material (Directive (EU)
+2019/790), though the dataset as a whole may be protected as a database. Anyone
+wishing to reproduce the originals should approach KBR as custodian of the
+collection. \\ At the time of writing, the Navez Project, centering on Navez's life, is still running, until the end of 2027 — the  relational database will therefore only follow once the project concludes. It will then be released in line with the FAIR principles. % TODO(check): shortened
+
+% =========================================================================
+\section*{Notes on AI use}
+% =========================================================================
+
+Using a coding agent (Claude Opus 4.8 in VS Code) was instrumental to this project. The unprecedented speed of hypothesis testing and data probing allowed a level of detail otherwise impossible within our time constraints. Yet, this velocity is a double-edged sword. While rapid iteration can elevate research quality, it demands an unwavering commitment to methodological integrity - and plausible AI outputs act as a wolf in sheep’s clothing; tempting us to settle for a quick pat-down while humanistic detail requires a thorough full-body search. Ultimately, the Digital Humanities community must grapple with whether to celebrate this superhuman development speed or actively critique it. Regardless, it is our personal conviction that our position on the nexus of technological advances and humanistic critique equips us with an exceptional vantage point from which we can help bring nuance and depth to the wider societal debate.
+
+% =========================================================================
+\section*{Acknowledgments}
+% =========================================================================
+% TODO(check): acknowledgements and author contributions for camera-ready
+The research presented here forms part of Fien Messens' doctoral project within
+the FWO Junior Research Project \enquote{Networking in the Past} (G022023N),
+supervised by Prof.\ Dr.\ Julie M. Birkholz, Prof.\ Dr.\ Marjan Sterckx and
+Prof.\ Dr.\ Christophe Verbruggen.
+
+\section*{Author contributions}
+TD conceived the evaluation scheme, designed and carried out the pipeline, the
+annotation project, the experiments and the analysis, and wrote the paper. FM
+wrote the section on the Navez correspondence and advised throughout on the
+collection and the interpretation of the results. JMB supervised the project and
+took part in its discussion in project meetings.
+
+\printbibliography
+
+\appendix
+
+% =========================================================================
+% APPENDICES — Navez CHR submission.
+%
+% This file is \input{} by paper.tex immediately after \appendix.
+% It does not load any package that paper.tex has not already loaded.
+%
+% Every rule below is transcribed from the code that produced the numbers in
+% the paper, so that the appendix and the implementation cannot drift:
+%   * NER_pipeline/error_taxonomy.py      (classes, alignment, cascade)
+%   * NER_pipeline/apply_validity_filter.py + error_analysis.py (the filter)
+%   * NER_pipeline/entity_schema.py       (label definitions)
+%   * HTR_pipeline/run_htr_opus.py        (transcription prompt)
+% Items still to be supplied by the authors are marked % TODO.
+% =========================================================================
+
+\section{Edit-event class definitions}\label{appdx:classes}
+
+This appendix gives the full decision rule for each of the eight classes in
+Figure~\ref{fig_taxonomy_axes}. The procedure is deterministic: it depends only on a
+gold standard, a set of predictions and the letter text, and reproduces the
+same events on every run.
+
+\subsection{Inputs and notation}
+
+For one letter text, let $t$ be its text, $G$ the set of gold spans and $P$ the set
+of predicted spans, each span a triple $(s, e, \ell)$ of character offsets and
+label. \texttt{ART\_NOM} is merged into \texttt{ART} before anything else runs,
+so $\ell$ ranges over six labels. Offsets are $0$-based and end-exclusive.
+Overlap between two spans is measured by intersection over union,
+\[
+  \mathrm{IoU}(a, b) = \frac{|a \cap b|}{|a \cup b|},
+\]
+where $|a \cup b|$ is taken over the enclosing interval
+$[\min(a_s, b_s), \max(a_e, b_e))$.
+
+\subsection{Step 0: the validity filter}\label{appdx:filter}
+
+Before any event is counted, a predicted span is deleted if it does not denote
+a readable substring of the letter text. Three checks are applied in order; the
+first one that fires gives the reason:
+
+\begin{enumerate}
+  \item \textbf{invalid offsets} --- $s < 0$, or $e \leq s$, or $e > |t|$.
+  \item \textbf{empty content} --- $t[s{:}e]$ contains no alphabetic character.
+  \item \textbf{tiny mid-word} --- $e - s \leq 3$ \emph{and} both edges fall
+        strictly inside a word, i.e.\ $t[s-1]$ and $t[s]$ are both alphabetic
+        \emph{and} $t[e-1]$ and $t[e]$ are both alphabetic.
+\end{enumerate}
+
+A predicted span that is identical to a gold span is never removed, so the
+filter cannot delete a correct answer. The third check is deliberately narrow:
+it removes \fr{ms} cut out of \fr{Willems}, but keeps a short span that begins
+or ends at a word boundary, such as the preposition in a place name.
+
+The filter is a \emph{readability} test, not a plausibility test. A span that
+quotes the letter text correctly survives however wrong it is as an annotation, and
+is charged below as C2. This matters because the systems differ by two orders
+of magnitude in how often they emit unreadable offsets
+(Table~\ref{tab:filterdrops}): scoring the raw output would price a
+token-classification encoder partly by its sub-word tokenisation rather than by
+its entity decisions. Applying the filter to every system before both the
+accuracy scores of Section~\ref{sec:nereval} and the labour scores of
+Section~\ref{sec:burden} keeps the two views over the same spans.
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    system & spans & \multicolumn{1}{c}{removed} & invalid & empty & mid-word \\
+    \midrule
+    CamemBERTaV2      & 18,826 & 1,747 (9.3\%) & 0 &  83 & 1,664 \\
+    d'AlemBERT        & 15,149 &   297 (2.0\%) & 0 & 206 &    91 \\
+    qwen3-vl-30b-a3b  &  8,735 &   101 (1.2\%) & 0 & 101 &     0 \\
+    qwen3-235b-a22b   &  9,905 &    72 (0.7\%) & 0 &  26 &    46 \\
+    GLiNER2 (ft)      & 11,038 &     3 (0.0\%) & 2 &   1 &     0 \\
+    Claude Opus 4.8   & 15,021 &     3 (0.0\%) & 0 &   0 &     3 \\
+    GLiNER2 zero-shot &  7,148 &     2 (0.0\%) & 2 &   0 &     0 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Spans removed by the validity filter of
+  Appendix~\ref{appdx:filter}, by system and by reason, over all 561 letter texts.
+  The two encoders account for almost all removals, and CamemBERTaV2's are
+  overwhelmingly mid-word fragments.}
+  \label{tab:filterdrops}
+\end{table}
+
+\subsection{Step 1: alignment}\label{appdx:align}
+
+Surviving predictions are aligned to gold spans one-to-one and
+\emph{label-agnostically}. All pairs with non-zero overlap are sorted by the
+key
+\[
+  (\text{exact offsets and label},\ \text{exact offsets},\ \text{same label},\ \mathrm{IoU})
+\]
+in descending order, and taken greedily, skipping any pair whose gold or
+predicted span has already been used. Ignoring labels when matching is
+deliberate: a correct span carrying the wrong label is an error we want to
+\emph{see} as one label edit, not as a miss plus a spurious span.
+
+Two auxiliary structures are built from the same spans. The overlap graph
+records, for every gold span, which predictions it overlaps, and conversely.
+On top of it, $\mathrm{maxdisj}(S)$ returns the largest number of pairwise
+non-overlapping spans in a set $S$, computed by the standard
+earliest-deadline-first scan. This is needed because the gold standard permits
+\emph{nested} annotations: an \texttt{ART} span such as \fr{portrait de
+Charlotte Delavault} contains a \texttt{PER} span \fr{Charlotte Delavault}. A
+prediction that correctly recovers the inner mention overlaps two gold spans
+and would otherwise be scored as a merge. Counting only mutually disjoint
+spans restricts C4 to genuine segmentation failures.
+
+\subsection{Step 2: normalisation primitives}\label{appdx:norm}
+
+Two string functions separate a boundary difference that preserves the identity
+of the mention from one that changes it.
+
+\begin{description}
+  \item[\texttt{core}$(x)$] lowercases $x$, strips accents (NFD, dropping
+    combining marks), tokenises on Unicode letter texts, and removes affix tokens
+    from \emph{both ends} until a non-affix token is reached. The affix list
+    holds French articles, contracted articles, prepositions, possessives and
+    demonstratives (\fr{le}, \fr{la}, \fr{les}, \fr{du}, \fr{de}, \fr{au},
+    \fr{aux}, \fr{ce}, \fr{mon}, \fr{votre}, \dots) together with the
+    honorifics and titles of nineteenth-century correspondence (\fr{monsieur},
+    \fr{madame}, \fr{mademoiselle}, \fr{mr}, \fr{mme}, \fr{mlle},
+    \fr{monseigneur}, \fr{docteur}, \fr{général}, \fr{colonel}, \fr{baron},
+    \fr{comte}, \fr{duc}, \fr{prince}, \fr{roi}, \fr{reine}, \fr{saint},
+    \dots). Affixes are only stripped at the edges, so \fr{la rue de
+    l'Hôpital} keeps its internal \fr{de l'}.
+  \item[\texttt{proper}$(x)$] returns the set of capitalised,
+    identity-bearing tokens of $x$: tokens of at least two characters
+    beginning with an uppercase letter, accent-stripped and lowercased, minus
+    any token in the affix list and minus \fr{the} and \fr{of}. This is the
+    key the downstream clustering step consumes, which is why it defines the
+    boundary between a mechanical and a cognitive boundary error.
+\end{description}
+
+\subsection{Step 3: the decision cascade}\label{appdx:cascade}
+
+Each event is one required correction action. Rules are applied in the fixed
+priority order below and the first match wins, so the classes are mutually
+exclusive by construction.
+
+\paragraph{Gold-side rules.} For each gold span $g = (g_s, g_e, g_\ell)$, let
+$p = (p_s, p_e, p_\ell)$ be its aligned prediction:
+
+\begin{enumerate}
+  \item \textbf{C1 --- missed mention.} No prediction is aligned to $g$.
+    Sub-typed as \emph{identity-critical} when $g_\ell \in
+    \{\texttt{PER}, \texttt{LOC}\}$ and \emph{other labels} otherwise.
+  \item \textbf{No event.} $g = p$ exactly, offsets and label. A strict hit
+    needs no action.
+  \item \textbf{C4 (merge).} $\mathrm{maxdisj}$ of the gold spans overlapped by
+    $p$ exceeds one: the prediction swallows several distinct mentions.
+  \item \textbf{C4 (split).} $\mathrm{maxdisj}$ of the predictions overlapping
+    $g$ exceeds one: the mention is cut into several disjoint pieces.
+  \item \textbf{Labels agree} ($g_\ell = p_\ell$), so only the boundary is
+    wrong:
+    \begin{enumerate}
+      \item \textbf{M2 --- affix drift}, if
+        $\texttt{core}(g) = \texttt{core}(p)$. The two strings differ only by
+        edge material that carries no referential identity: an article, an
+        honorific, surrounding punctuation or whitespace.
+      \item \textbf{M3 --- token drift}, if
+        $\texttt{proper}(g) = \texttt{proper}(p)$. The boundary moved over
+        non-capitalised material but every proper-name token is preserved, so
+        the mention still resolves to the same referent.
+      \item \textbf{C4 (identity-altering boundary)}, otherwise. A name token
+        was dropped or absorbed, so the corrector has to decide who or what is
+        denoted before re-cutting the span.
+    \end{enumerate}
+  \item \textbf{Labels disagree} ($g_\ell \neq p_\ell$):
+    \begin{enumerate}
+      \item \textbf{M4 --- decidable label flip}, if the disagreement is
+        exactly $\{\texttt{PER}, \texttt{PER\_NOM}\}$ \emph{and} the
+        capitalisation rule recovers the gold label, i.e.\
+        $\texttt{proper}(g) \neq \emptyset \Leftrightarrow g_\ell =
+        \texttt{PER}$. One keystroke, no reading required beyond the span.
+      \item \textbf{C3 --- semantic label confusion}, otherwise. Typically
+        metonymy: \fr{Bruxelles} as the city (\texttt{LOC}) or as the
+        administration (\texttt{ORG}), an academy as institution or as
+        premises.
+    \end{enumerate}
+\end{enumerate}
+
+\paragraph{Prediction-side rules.} For each surviving prediction not aligned to
+any gold span:
+
+\begin{enumerate}\setcounter{enumi}{6}
+  \item \textbf{M1 --- redundant span}, if it overlaps another prediction
+    carrying the same label. The duplicate is removable by an overlap rule
+    without reading anything.
+  \item \textbf{C2 --- spurious mention}, otherwise: a well-formed span that
+    quotes the letter texts but names no gold entity. Sub-typed identity-critical or
+    other, as for C1. 
+\end{enumerate}
+
+\subsection{Accounting}\label{appdx:accounting}
+
+Every gold span not recovered exactly and every surviving prediction not
+aligned to a gold span yields exactly one event, so the event set covers the
+whole strict error budget. It is smaller than that budget because an
+aligned-but-wrong pair costs one repair while strict scoring charges it twice,
+once as a false negative and once as a false positive. The classes in which one
+event clears an aligned pair are M2, M3, M4, C3 and C4, and
+Equation~\ref{eq:identity} is asserted at run time for every system and every
+fold.
+
+Charging one event per aligned pair has one consequence worth stating. A pair
+that is wrong in \emph{both} its label and its boundary is charged to the label
+class alone, so its boundary repair is not counted. Every such event therefore
+carries a \texttt{hidden\_boundary} field naming the class the uncharged repair
+would have fallen into (M2, M3 or C4). Aggregating that field bounds the
+resulting understatement of mechanical labour rather than leaving it assumed.
+
+\subsection{Summary of repair actions}
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    code & repair action assumed by the cost model \\
+    \midrule
+    M1 & deduplicated by an overlap rule \\
+    M2 & normalised by a strip rule (whitespace, punctuation, article, honorific) \\
+    M3 & one drag of the span handle in Label Studio \\
+    M4 & one keystroke; \texttt{PER}/\texttt{PER\_NOM} recoverable from capitalisation \\
+    \midrule
+    C1 & re-read the letter text (and the scan) to find what is not there \\
+    C2 & read the context and verify against the guidelines \\
+    C3 & resolve metonymy, consult prosopographical reference works \\
+    C4 & decide who or what the mention denotes, then re-cut the span \\
+    \bottomrule
+  \end{tabular}
+  \caption{The repair action each class is taken to require. The mechanical
+  classes are those a script or a single interface gesture can discharge; the
+  cognitive classes require the corrector to read, verify and decide.}
+  \label{tab:repairs}
+\end{table}
+
+\section{Prompts and annotation guidelines}\label{appdx:prompts}
+
+\subsection{Transcription prompt}\label{appdx:htrprompt}
+
+Frozen after the pilot and used unchanged for all 2{,}228 letter texts from the KBR collection. Sent as the
+system message to \texttt{anthropic/claude-opus-4.8} via OpenRouter, with the
+page images attached to the user message.
+
+\begin{quote}\small\ttfamily\noindent
+You are an expert archivist transcribing 19th-century French handwritten
+letter texts from the François-Joseph Navez correspondence (Belgian neo-classicist
+painter, 1787-1869).
+
+\medskip\noindent
+CRITICAL RULES:
+\begin{enumerate}\itemsep0pt
+  \item Preserve the EXACT orthography of the source. Do NOT modernise archaic
+    forms (keep \fr{étoit} as \fr{étoit}, \fr{avoit} as \fr{avoit}, \fr{tems}
+    as \fr{tems}). Do NOT archaize modern forms (do not change \fr{était} to
+    \fr{étoit}). Whatever the writer wrote, copy it.
+  \item Preserve line breaks as in the original.
+  \item Preserve ligatures (œ, æ) and all diacritics.
+  \item Do NOT translate. Do NOT summarise. Do NOT add commentary or notes.
+  \item If a word is illegible, use [\dots] (three dots in brackets). Do not
+    guess.
+  \item Output ONLY the transcription. No preamble, no markdown, no JSON
+    wrapper.
+\end{enumerate}
+
+\noindent
+PHYSICAL LAYOUT (bifolia): These letter texts are typically written on a single
+sheet of paper folded once (a bifolium = 4 written sides, like a small
+booklet). The scan order is NOT necessarily the reading order. In particular:
+\begin{itemize}\itemsep0pt
+  \item An ADDRESS PANEL (mostly blank, with a recipient name and a city,
+    sometimes postal stamps or seals) belongs at the END of the transcription
+    as a block prefixed [Address:]. Do NOT transcribe it as part of the letter
+    body, even if it appears on the first scan.
+  \item A POSTSCRIPT or text written sideways, in a margin, or crossed over
+    earlier text (cross-writing) belongs at the END of the body, prefixed [PS:]
+    or [Margin:]. Do NOT interleave it with the main text.
+  \item The main letter body should be transcribed in the order the writer
+    intended (greeting $\rightarrow$ body $\rightarrow$ closing $\rightarrow$
+    signature), reconstructing reading order across pages even if the scans are
+    out of order.
+  \item If you cannot determine the intended order, transcribe each visible
+    block separately and label them [Page 1], [Page 2], etc.
+\end{itemize}
+
+\noindent
+Output structure: main letter body, in reading order; then [PS: \dots] only if
+there is a postscript; [Margin: \dots] only if there is marginalia or
+cross-writing; [Address: \dots] only if an address panel is visible.
+\end{quote}
+
+\noindent
+The accompanying user message is \enquote{Transcribe the attached letter image
+in full. Output only the transcription.} for a single-page letter, and for a
+multi-page letter states the number of images, that they are in reading order,
+and that all pages are to be transcribed as one continuous text without page
+labels.
+
+\subsection{HTR inference settings}\label{appdx:htrsettings}
+% TODO(check): moved from the main text for reviewer 2
+
+The full dataset of letters was digitised page-by-page as colour JPEGs and
+transcribed via OpenRouter as inference provider. Each page is resized to a maximum dimension of
+2,048\,px (JPEG, $q = 92$), base64-encoded, and sent in a single message with a
+transcription prompt (Appendix~\ref{appdx:prompts}). Generation parameters are set as
+deterministic as possible (temperature $= 0$), and the
+prompt instructs the model to (i) preserve original orthography and punctuation,
+(ii) mark illegible passages with a placeholder token \texttt{[...]}, (iii) tag
+marginalia, postscripts and addresses with labelled blocks (e.g.\
+\texttt{[Margin: \ldots]}, \texttt{[PS: \ldots]}, \texttt{[Address: \ldots]}),
+and (iv) flag uncertain readings using the convention \texttt{[?~mot]}. The
+page-level outputs are concatenated per letter and written to plain-text files.
+
+\subsection{Entity schema}\label{appdx:schema}
+
+The seven labels below are the single source of truth for the annotation
+scheme: they define the Label Studio interface the annotators worked in, and
+they are supplied verbatim as label descriptions to the zero-shot model. They
+are written in English, the language the zero-shot model was trained on, but
+reference French letter conventions and give French anchor examples.
+\texttt{ART} and \texttt{ART\_NOM} are merged at evaluation time.
+
+\begin{description}
+  \item[\texttt{PER}] Proper personal name of a real individual: first name,
+    surname, or a name with a formal title that is capitalised as part of the
+    name. Examples: \fr{François}, \fr{Monsieur David}, \fr{le baron de
+    Stassart}, \fr{Madame Récamier}. Do not tag indirect references such as
+    \fr{mon père} or \fr{le ministre}.
+  \item[\texttt{PER\_NOM}] Nominal or indirect reference to a specific person
+    via kinship, social role, profession or honorific, without giving the
+    proper name. Examples: \fr{ma nièce}, \fr{mon cher maître}, \fr{le
+    ministre}, \fr{l'épouse}, \fr{notre ami}, \fr{son frère}. Do not tag proper
+    names.
+  \item[\texttt{ART}] Explicit title of a named artwork --- painting,
+    sculpture, literary work or musical piece --- usually italicised or
+    capitalised. Examples: \fr{la Tête de Vierge}, \fr{Agar dans le désert},
+    \fr{le Sacre de Napoléon}, \fr{le Serment des Horaces}. Do not tag generic
+    terms such as \fr{tableau} or \fr{portrait} on their own.
+  \item[\texttt{ART\_NOM}] Nominal or indirect reference to a specific physical
+    artwork or creation (a particular painting, sketch, statue, manuscript).
+    Examples: \fr{mon grand tableau}, \fr{la toile}, \fr{ce portrait},
+    \fr{cette esquisse}, \fr{l'ouvrage}. Do not tag generic discussions of art
+    such as \fr{j'aime la peinture}.
+  \item[\texttt{EVT}] A specific named or referenced event: art salon,
+    exhibition, ceremony, public competition or institutional gathering.
+    Examples: \fr{le Salon de 1814}, \fr{l'exposition de Gand}, \fr{la
+    distribution des prix}, \fr{le concours de Rome}.
+  \item[\texttt{ORG}] Formal institution, academy, state body, ministry or
+    recognised artistic faction. Examples: \fr{l'Académie de Bruxelles},
+    \fr{l'Institut}, \fr{l'École des beaux-arts}, \fr{le gouvernement}, \fr{la
+    Société des beaux-arts}.
+  \item[\texttt{LOC}] Geographic location: city, country, region, street,
+    building or any specific place. Examples: \fr{Rome}, \fr{Bruxelles},
+    \fr{la rue de l'Hôpital}, \fr{Paris}, \fr{l'Italie}, \fr{le Louvre}.
+\end{description}
+
+\noindent
+The zero-shot system additionally takes a per-label confidence threshold,
+tuned once on the pilot and then frozen: \num{0.45} for \texttt{PER} and
+\texttt{LOC}, \num{0.50} for \texttt{PER\_NOM}, \texttt{ART}, \texttt{EVT} and
+\texttt{ORG}, and \num{0.55} for \texttt{ART\_NOM}. The two identity-critical
+labels are set lower because recall on them governs what the clustering step
+can subsequently resolve.
+
+\subsection{NER inference settings}\label{appdx:nersettings}
+
+Prompted models receive one letter per request at temperature $0$ and return
+labelled character offsets, which are validated against the letter text by the
+filter of Appendix~\ref{appdx:filter}. Encoders use sliding-window chunking
+with a maximum length of 512 word-piece tokens and a stride of 128, with
+letter-level aggregation of the resulting spans. Folds are assigned by
+stratified $k$-fold with seed 42 and sorted iteration order throughout, so the
+split is reproducible.
+
+\subsection{NER extraction prompt}\label{appdx:nerprompt}
+
+\noindent
+The NER runs use a fixed system prompt and a user-message template (with
+placeholders for the schema block, label list, and letter text):
+
+\begin{quote}
+\begin{Verbatim}[fontsize=\small,breaklines=true,breakanywhere=true]
+SYSTEM_PROMPT = (
+    "You are extracting named entities from 19th-century French letters. "
+    "Follow the schema exactly. Preserve original spelling (do NOT modernise). "
+    "Output ONLY valid JSON — no commentary, no code fences."
+)
+
+USER_TEMPLATE = """Extract every mention that matches one of these labels:
+
+{schema_block}
+
+Return a JSON array of objects with EXACTLY these fields:
+  {{"surface": "<exact substring of the letter, character-perfect, including accents>",
+    "label":   "<one of {label_list}>"}}
+
+Rules:
+- The "surface" MUST be an exact substring copied from the letter (no reformatting, no fixing OCR).
+- If a mention appears multiple times, list it multiple times in the order it appears in the letter.
+- Return an empty array [] if no entities are present.
+- Return the JSON array and NOTHING else.
+
+LETTER:
+{text}"""
+\end{Verbatim}
+\end{quote}
+
+% TODO: if the annotation guidelines given to the four annotators exist as a
+% separate document, summarise or append them here. docs/ANNOTATOR_GUIDE.md in
+% the repository covers the HTR quality check, not the NER pass.
+
+
+\end{document}

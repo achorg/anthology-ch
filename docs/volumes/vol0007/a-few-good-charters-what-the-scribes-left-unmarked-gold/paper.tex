@@ -1,0 +1,581 @@
+% ============================================================================
+% CHR 2027, submission 91 -- "A Few Good Charters" -- CAMERA-READY
+% Base text: the version submitted to EasyChair and reviewed (CHR2027_paper__91.pdf), kept verbatim;
+% only the reviewers' points, technical corrections and camera-ready metadata were added.
+% Reviewer-driven changes are marked with "% R1:", "% R2:" comments in the source.
+% Build: xelatex (or lualatex) -> bibtex -> xelatex -> xelatex
+%   (anthology-ch.cls, orcid.png and the fonts/ directory must be next to this file)
+% ============================================================================
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+%\usepackage[numbers,sort&compress]{natbib}
+\addbibresource{bibliography.bib}
+
+\emergencystretch=3em
+
+% Placeholder for author-supplied facts (delete once all are filled).
+\newcommand{\authorinput}[1]{\textcolor{red}{[AUTHOR INPUT: #1]}}
+
+\title{A Few Good Charters: What the Scribes Left Unmarked --- Gold, Silver, and Transfer in the Structural Segmentation of Medieval Charters}
+
+% \author[affil-ids]{Name}[orcid=, email=..., corresponding]
+\author[1]{Tam\'as Kov\'acs}[orcid=0000-0002-3913-2946]
+\author[1]{Anguelos Nicolaou}[orcid=0000-0003-3818-8718]
+\author[1]{Johannes Laroche}[orcid=0009-0006-5946-9542]
+\author[1]{Georg Vogeler}[orcid=0000-0002-1726-1712]
+\affiliation{1}{Department of Digital Humanities, University of Graz, Elisabethstra{\ss}e 59, 8010 Graz, Austria}
+
+\keywords[eng]{medieval charters, structural segmentation, low-resource NLP, self-supervised learning, computational diplomatics}
+
+% Publication metadata (set by the proceedings editors)
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1448}
+\pageend{1458}
+\paperorder{70}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/VpUFgGSfvWEJ}
+\customhead{}
+
+\begin{document}
+
+\maketitle
+
+% R2: no bold in the abstract.
+\begin{abstract}
+We ask whether a small expert-annotated sample can outperform a much larger automatically
+labeled corpus for structural segmentation of medieval charters: locating sections such as
+\textit{intitulatio}, \textit{narratio}, and \textit{corroboratio} in formulaic diplomatic text. We build a multi-head
+self-supervised segmenter combining diplomatic section classification, formulaic-register
+prediction, relative-position modeling, sequential prediction, and contrastive learning over
+Gaussian representations. On 469 German monastic charters from Stift Lambach, 25 gold-annotated
+charters beat 2{,}643 pseudo-silver documents by a wide margin: 0.848 vs.\ 0.752
+span F1, and a boundary error of 3.0 tokens against 14.7. The gap is a precision effect, not a
+recall effect: both models find the right sections, but only the gold model places their edges
+correctly. Critically, self-supervised pretraining transfers far better across corpora than gold
+supervision does: on 60 Latin LINDAT charters, zero-shot transfer reaches 0.783 span F1
+against 0.512 for training from scratch, and adapting the model to the source domain hurts
+transfer. Ablations show the Gaussian projection sharpens uncertainty estimates rather than
+accuracy, and random document sampling matches diversity-based selection. Twenty-five
+documents, it turns out, is close to enough.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+% R2: what a charter is and how long it is (two sentences); the rest is the submitted text.
+A medieval charter is a legal document, usually a single sheet of parchment, in which an
+issuer (a ruler, a bishop, a monastery, a town, or a private person) records a legal act such
+as a donation, a sale, or a privilege. Charters are short: the German charters studied here
+average 343 words, the Latin ones 135.
+Medieval charters are very formulaic. Their content is conventionally divided into diplomatic
+sections (\textit{intitulatio}, \textit{publicatio}, \textit{narratio}, \textit{dispositio}, \textit{corroboratio}, \textit{datum}) whose order and
+wording follow strict scribal conventions. This consistency has been the basis of diplomatic scholarship
+for centuries and is now encoded in machine-readable archival infrastructures such as CEI-XML,
+used by repositories like Monasterium.net \cite{vogeler2019monasterium}. Automatic structural segmentation could support
+large-scale archival processing, but gold annotation is
+slow and expensive to produce.
+
+This raises a straightforward question for scarce resources: how much expert annotation
+does structural segmentation actually need? One strategy scales supervision through
+teacher-generated pseudo-labels; another concentrates a small annotation budget on high-quality gold-standard
+examples. Which strategy wins has received little attention in computational diplomatics,
+where strong formulaic regularity may let a small gold set capture structure that a much larger noisy
+corpus cannot.
+
+We study this question with a multi-head self-supervised architecture that learns together from
+noisy teacher predictions and structural patterns at document level: the identity of the diplomatic
+section, the formulaic register, relative position, sequential order, and a Gaussian contrastive
+objective. The architecture treats the output of the teacher as a single noisy signal among many rather
+than as ground truth, and it explicitly represents its own uncertainty.
+
+Our contributions are: (1) a controlled comparison of a 25-charter gold budget against a 2{,}643-document
+pseudo-silver corpus for in-domain structural segmentation; (2) the first cross-corpus
+test of whether self-supervised pretraining or gold in-domain supervision transfers better across
+language and chancery tradition, including a negative result for source-domain head adaptation;
+(3) a component ablation isolating the Gaussian projection's role in uncertainty estimation rather
+than accuracy; and (4) a test of whether diversity-based document selection is worth its cost at this
+annotation scale.
+
+For structurally regular historical genres, the most effective way to improve segmentation is
+not to scale noisy labels. A small amount of expert supervision can directly teach the boundary
+distinctions that pseudo-labels blur, while self-supervised pretraining on the larger unannotated
+collection supplies transferable representations that gold supervision alone cannot. We release the
+25-charter gold sample and the character-to-token converter \cite{kovacs2026lambach}.
+
+\section{Related Work}\label{sec:related}
+
+Since its foundation by Mabillon, diplomatics has relied on granular textual and contextual
+analysis, an analytical rigour that digital repositories like Monasterium.net translate into semantic
+annotations and structured metadata \cite{vogeler2019monasterium}. Computational approaches range from low-resource
+methods for royal chancery Latin \cite{galuscakova2018low} to rule-based classification of formulaic sections \cite{ostrowski2020} and
+neural sequence-labeling models trained on larger collections \cite{aguilar2022charters}. These studies show diplomatic
+structure is regular enough for automatic classification, but leave open how much clean supervision
+is needed once noisy supervision is abundant.
+A parallel pattern holds for fine-grained named entity recognition in medieval charters, where
+roughly twenty annotated charters suffice once domain knowledge is encoded through semantic
+scaffolding (descriptive label prompts paired with contrastive alignment), whereas unlabelled
+medieval-Latin pretraining adds no gain after task fine-tuning \cite{kovacs2026twentys}.
+Moreover, sentence-level charter NER identifies the absence of explicit diplomatic section
+boundaries (\textit{arenga, dispositio, sanctio, corroboratio}) as its main bottleneck on
+zone-dependent legal clauses, making structural segmentation a direct prerequisite for
+downstream diplomatic information extraction.
+
+Our work connects to weak supervision and knowledge distillation, where teacher predictions
+provide cheap but imperfect training signal \cite{hinton2015distillation,song2023noisylabels}, and to multilingual representation learning,
+which enables cross-domain transfer \cite{conneau2020unsupervised,gururangan2020pretraining}. We focus specifically on the trade-off between
+pseudo-silver scale and gold annotation size in a structurally constrained historical domain, combining
+multi-objective and contrastive learning with Gaussian projections for distributional,
+uncertainty-aware representations.
+
+Uncertainty matters because automatic segmentation functions best as an aid to expert review,
+not a replacement. Neural classifiers are often poorly calibrated under distribution shift \cite{guo2017calibration,ovadia2019uncertainty};
+prior work addresses this with post-hoc calibration \cite{niculescu2005probabilities,zadrozny2002isotonic} or Bayesian and evidential
+formulations \cite{amini2020evidential,kendall2017bayesian,sensoy2018evidential}, as well as selective classification and distance-aware uncertainty \cite{geifman2017selective,liu2020distance}. We test
+whether distributional representations, learned jointly with structural objectives, provide a useful
+uncertainty-ranking signal for flagging difficult charter segments.
+
+Generative LLMs offer an alternative route to zero-shot structured prediction, but token-level
+sequence labeling remains hard for instruction-tuned systems \cite{pichler2025llm}, and historical abbreviations,
+ligatures, and spelling variation complicate constrained generation. We therefore use a dedicated
+token-classification architecture with a fixed diplomatic label inventory.
+
+\section{Data and Annotation}\label{sec:data}
+
+% R2: dating of the corpus.
+\textbf{Corpus.} Our dataset contains 469 monastic charters from Stift Lambach OSB (AT-StiAL) \cite{atlambach},
+all in German and issued in the fourteenth and fifteenth centuries; the corpus is monolingual, and cross-lingual generalization is tested separately via
+zero-shot transfer to the Latin LINDAT corpus (Section~\ref{sec:results}). The native eleven-part diplomatic schema
+is collapsed to five target categories (\textit{intitulatio}, \textit{publicatio}, \textit{narratio/dispositio}, \textit{corroboratio},
+\textit{datum}) plus an outside class. \textit{Narratio} and \textit{dispositio} are merged: their boundary is difficult to
+distinguish consistently at the available annotation granularity.
+
+% R2: annotation protocol and time, inter-annotator agreement, number of annotated charters.
+\textbf{Annotation.} All 469 charters were annotated manually by a single annotator
+(Johannes Laroche) as character spans, at five to six minutes per charter, i.e.\ roughly two
+to two and a half hours for 25 charters; with one annotator, inter-annotator agreement cannot
+be reported. The experiments differ only in how many annotated charters are used for
+training: 25 in the main comparison (evaluated on the other 444), 25 per draw under three
+seeds in the selection experiment (421 held-out), and 5, 10, 25 and 50 in the budget
+experiment (three draws each, 169 held-out); no model is trained on more than 50.
+
+\textbf{Gold sample.} We build a 25-charter gold set for broad structural coverage within a realistic
+annotation budget, selected via greedy farthest-point sampling on TF-IDF n-gram cosine distance,
+with bonuses for non-canonical section orders and witness clauses. The resulting sample has mean
+pairwise cosine similarity 0.039, against 0.072 for the full corpus. Document lengths range
+127--815 tokens (mean 373).
+
+\textbf{Cross-corpus set.} For cross-corpus evaluation we convert the LINDAT dataset (60 Latin
+charters from the Czech royal chancery, issued under John of Luxembourg, 1310--1346) \cite{galuscakova2018low} into the same five-way schema. LINDAT differs
+from Lambach in language, institutional setting, and scribal convention while retaining
+comparable diplomatic organization, a good test of whether learned representations encode reusable
+structure rather than corpus-specific lexical patterns.
+
+\textbf{Alignment.} Gold annotations are character spans over unnormalized transcriptions. Because
+ligatures and abbreviations mismatch character-level annotation against subword tokenization, we
+build a converter that maps character spans onto the XLM-RoBERTa token grid and snaps
+boundaries to token edges. The same pipeline is applied to LINDAT for consistent evaluation.
+
+\section{Method}\label{sec:method}
+
+Figure~\ref{fig:arch} summarizes the full pipeline, from raw transcription to the total training objective.
+
+% R1/R2: MUFI explained in one sentence and referenced; reference for the token classifier.
+\textbf{Preprocessing and pseudo-labels.} We apply MUFI normalization (sharp-s ligatures,
+digraphs, long-s forms, Tironian signs, expanded macron vowels) to reduce superficial
+orthographic variation; MUFI, the Medieval Unicode Font Initiative, maintains the standard
+inventory of special characters used in transcriptions of medieval texts \cite{haugen2015mufi}.
+An XLM-RoBERTa token classifier \cite{conneau2020unsupervised} serves as teacher segmenter, predicting a
+label and confidence per token; consecutive same-label tokens are merged into chunks with
+averaged chunk-level confidence. All downstream objectives operate on these ordered chunks, so
+teacher output supplies scalable but explicitly noisy supervision, never treated as ground truth.
+The teacher itself is trained by ordinary supervised learning on a separate, disjoint pool of
+human-annotated CEI-XML charters; see Limitations for how this affects the annotation-efficiency
+comparison. Because the section, formulaic, and position targets originate from this supervised teacher,
+the pipeline is more accurately described as weakly-supervised, teacher-distilled multi-task
+learning; only the Gaussian contrastive objective (below) is self-supervised in the strict label-free
+sense. We use ``self-supervised'' as shorthand for the pretraining stage throughout, consistent with
+this distinction. A compact distilled checkpoint from the same teacher pipeline
+(\texttt{segmenter-tiny}) is publicly available \cite{kovacs2026tiny}.
+
+\textbf{Structural targets.} Each chunk receives three auxiliary targets that require no additional
+annotation: a twelve-way section label from the teacher (the eleven diplomatic parts plus an outside
+class), a three-way formulaic register (formulaic / semi-formulaic / content), and a ten-bin
+relative document position. Two augmented views per sequence apply word dropout (stronger on
+content than formulaic material) and orthographic character substitutions simulating medieval
+spelling variation; chunks under ten tokens stay uncorrupted. Formulaic expressions should remain
+recognizable under perturbation while content passages tolerate more variation, so this pushes
+representations toward diplomatic function rather than surface form.
+
+\textbf{Multi-head encoder.} A shared XLM-RoBERTa-base backbone produces a 768-d pooled
+chunk representation. Four heads impose complementary constraints: a two-layer MLP section
+head (label smoothing); a two-layer MLP formulaic-register head; a position head (ten bins); and a
+Gaussian projection mapping each chunk to a 256-d mean and log-variance, clamped to $[-12, 3]$,
+for a distributional, uncertainty-aware representation. A 256-unit GRU processes chunk sequences
+and predicts the next section label, biasing the model toward canonical diplomatic ordering.
+
+% R1: Gaussian contrastive learning explained in one sentence.
+\textbf{Contrastive learning.} Contrastive learning pulls two perturbed copies of the same
+chunk together and pushes unrelated chunks apart; here each chunk is represented by a Gaussian
+distribution whose variance expresses the model's uncertainty. Gaussian
+representations train against a momentum-encoder queue of
+4{,}096 negatives (momentum 0.999). Positive augmented views are pulled together and negatives
+pushed apart using the Bhattacharyya distance between Gaussians:
+\begin{equation}\label{eq:bd}
+\begin{aligned}
+\operatorname{BD} ={}& \tfrac18(\mu_1-\mu_2)^{\top}\bar{\Sigma}^{-1}(\mu_1-\mu_2)\\
+&+ \tfrac12\Bigl(\log|\bar{\Sigma}|-\tfrac12\log|\Sigma_1|-\tfrac12\log|\Sigma_2|\Bigr),
+\end{aligned}
+\end{equation}
+with $\bar{\Sigma}=(\Sigma_1+\Sigma_2)/2$. The first term grows with the distance between the
+two means, the second with the mismatch between the two variances. Negative distances are scaled by a temperature of 0.15. Contrastive terms
+are weighted by teacher confidence, so unreliable pseudo-labels contribute less. A KL penalty
+regularizes the projected distributions toward a unit Gaussian prior.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  >={Stealth[length=2.2mm]},
+  box/.style={draw, line width=0.6pt, rounded corners=2pt, align=center, text width=3.2cm,
+              minimum height=1.15cm, inner sep=3pt, fill=white},
+  src/.style={box, fill=black!6},
+  wide/.style={box, fill=black!10},
+  loss/.style={box, minimum height=0.9cm},
+  sub/.style={font=\sffamily\scriptsize\itshape},
+  arr/.style={->, line width=0.6pt},
+  lab/.style={font=\sffamily\scriptsize\itshape, inner sep=1.5pt},
+]
+% --- row 0: preprocessing and teacher ---------------------------------------
+\node[src] (raw)  at (0,0)    {\textbf{Raw charter}\\{\scriptsize\itshape transcription}};
+\node[box] (mufi) at (4.2,0)  {\textbf{MUFI normalizer}\\{\scriptsize\itshape ligatures, abbreviations}};
+\node[box] (tea)  at (8.4,0)  {\textbf{Teacher segmenter}\\{\scriptsize\itshape token-level XLM-R}};
+\node[box] (conf) at (12.6,0) {\textbf{Confidence}\\{\scriptsize\itshape per-chunk score}};
+% --- row 1: sequence, augmentation, encoder (right to left) ------------------
+\node[box] (seq)  at (8.4,-2.1) {\textbf{Chunk sequence}\\{\scriptsize\itshape ordered per document}};
+\node[box] (aug)  at (4.2,-2.1) {\textbf{Augmentation}\\{\scriptsize\itshape word dropout, spelling swaps}};
+\node[box] (enc)  at (0,-2.1)   {\textbf{XLM-RoBERTa encoder}\\{\scriptsize\itshape CLS pooling, 768-d}};
+% --- row 2: shared embedding -------------------------------------------------
+\node[wide, text width=7.4cm, minimum height=0.95cm] (emb) at (6.3,-4.2) {\textbf{Shared chunk embedding}};
+% --- row 3: heads ------------------------------------------------------------
+\node[box] (sec)  at (0,-6.4)    {\textbf{Section head}\\{\scriptsize\itshape 12 classes}};
+\node[box] (form) at (4.2,-6.4)  {\textbf{Formulaic head}\\{\scriptsize\itshape 3 registers}};
+\node[box] (pos)  at (8.4,-6.4)  {\textbf{Position head}\\{\scriptsize\itshape 10 bins}};
+\node[box] (gau)  at (12.6,-6.4) {\textbf{Gaussian projection}\\{\scriptsize\itshape $(\mu,\ \log\sigma^{2})$}};
+% --- row 4/5: GRU and contrastive branch ------------------------------------
+\node[box] (gru)  at (6.3,-8.6)  {\textbf{GRU}\\{\scriptsize\itshape next-section prediction}};
+\node[box] (bd)   at (12.6,-8.6) {\textbf{Bhattacharyya distance}};
+\node[box] (cl)   at (12.6,-10.6){\textbf{Contrastive loss}\\{\scriptsize\itshape momentum queue}};
+% --- row 6: loss terms -------------------------------------------------------
+\node[loss] (lsec) at (0,-12.7)    {$L_{\mathrm{sec}}$\ \ {\scriptsize\itshape section}};
+\node[loss] (lseq) at (4.2,-12.7)  {$L_{\mathrm{seq}}$\ \ {\scriptsize\itshape sequence}};
+\node[loss] (lpf)  at (8.4,-12.7)  {$L_{\mathrm{pos}},\ L_{\mathrm{form}}$};
+\node[loss] (lcl)  at (12.6,-12.7) {$L_{\mathrm{CL}},\ L_{\mathrm{KL}}$};
+% --- row 7: total ------------------------------------------------------------
+\node[wide, text width=15.6cm, minimum height=1.0cm] (tot) at (6.3,-14.6)
+  {\textbf{Total loss}\quad
+   $L = 1.5\,L_{\mathrm{CL}} + 4.0\,L_{\mathrm{sec}} + 1.0\,L_{\mathrm{seq}} + 0.5\,L_{\mathrm{pos}} + 1.2\,L_{\mathrm{form}} + 0.05\,L_{\mathrm{KL}}$};
+% --- arrows ------------------------------------------------------------------
+\draw[arr] (raw) -- (mufi);
+\draw[arr] (mufi) -- (tea);
+\draw[arr] (tea) -- (conf);
+\draw[arr] (tea) -- node[lab, right] {chunks $1 \ldots N$} (seq);
+\draw[arr] (seq) -- (aug);
+\draw[arr] (aug) -- (enc);
+\draw[arr] (enc.south) |- (emb.west);
+\draw[arr] ($(emb.south)+(-2.7,0)$) -- (sec.north);
+\draw[arr] ($(emb.south)+(-0.9,0)$) -- (form.north);
+\draw[arr] ($(emb.south)+(0.9,0)$) -- (pos.north);
+\draw[arr] ($(emb.south)+(2.7,0)$) -- (gau.north);
+\draw[arr] (form.south) -- ($(gru.north)+(-0.7,0)$);
+\draw[arr] (pos.south) -- ($(gru.north)+(0.7,0)$);
+\draw[arr] (sec) -- (lsec);
+\draw[arr] ($(gru.south)+(-0.7,0)$) -- (lseq.north);
+\draw[arr] ($(gru.south)+(0.7,0)$) -- (lpf.north);
+\draw[arr] (gau) -- (bd);
+\draw[arr] (bd) -- (cl);
+\draw[arr] (cl) -- (lcl);
+\draw[arr] (lsec.south) -- (lsec.south |- tot.north);
+\draw[arr] (lseq.south) -- (lseq.south |- tot.north);
+\draw[arr] (lpf.south) -- (lpf.south |- tot.north);
+\draw[arr] (lcl.south) -- (lcl.south |- tot.north);
+% confidence weighting, routed outside the right-hand column
+\draw[arr] (conf.east) -- ++(0.7,0) |- node[lab, pos=0.25, right] {confidence weight} (cl.east);
+\end{tikzpicture}%
+}
+\caption{The self-supervised segmentation architecture. A teacher (the token-level
+segmenter) produces noisy chunks and a per-chunk confidence score. The chunks are assembled
+into sequences and augmented; a shared XLM-RoBERTa encoder produces one embedding per chunk.
+Four heads (section, formulaic register, position, and a Gaussian projection) attach to this
+shared embedding. Formulaic and position representations feed a GRU that predicts the next
+section label. The Gaussian projection feeds a Bhattacharyya-distance contrastive loss,
+weighted by teacher confidence. All six loss terms are summed into the total training
+objective.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{Loss and training.} The full objective (Equation~\ref{eq:total}) is
+\begin{equation}\label{eq:total}
+\begin{aligned}
+L ={}& 1.5\,L_{\mathrm{CL}} + 4.0\,L_{\mathrm{sec}} + 1.0\,L_{\mathrm{seq}}\\
+&+ 0.5\,L_{\mathrm{pos}} + 1.2\,L_{\mathrm{form}} + 0.05\,L_{\mathrm{KL}}.
+\end{aligned}
+\end{equation}
+Each coefficient fixes how strongly one training signal influences the shared encoder.
+We optimize with AdamW, cosine decay from $2\times10^{-5}$ to $1\times10^{-7}$, micro-batch 1 with 6
+gradient-accumulation steps (effective batch 6), gradient clipping at 1.0, and early stopping after three
+epochs without validation improvement. Predictions are mapped to the five-way schema for
+evaluation. The loss weights in Equation~\ref{eq:total} were set by manual tuning on the development split rather
+than an exhaustive search; we did not systematically test the model's sensitivity to these values,
+and a lighter-weight loss or a formal grid search might match performance at lower tuning cost.
+
+\section{Results}\label{sec:results}
+
+% R2: M4 was defined but not visibly reported; Table 4 now names M2 and M4.
+We compare four configurations. \textbf{M1}: the self-supervised model trained on 2{,}643 pseudo-silver
+German charters. \textbf{M2}: an XLM-RoBERTa token classifier trained with class-weighted
+cross-entropy on the 25 gold charters. \textbf{M3}: the M1 encoder with its section head fine-tuned on Lambach
+gold, backbone frozen. \textbf{M4}: the M2 architecture with uniform random document selection instead
+of diversity-based selection; it is reported in Table~\ref{tab:selector}. We report token-level micro/macro F1, span-level F1 (IoU $>$ 0.5
+with gold),
+and boundary error, the mean token distance between predicted and gold span boundaries.
+The main comparison uses a 444-charter held-out Lambach set; selection, size, and ablation
+experiments use three seeds with disjoint splits, so absolute scores are not directly comparable across
+tables.
+
+\textbf{Gold beats pseudo-silver in-domain.} Table~\ref{tab:main} tells a clear story: M2 reaches 0.848 span F1
+and 3.0-token boundary error against 0.752 and 14.7 for M1, and 0.993 against 0.964 token micro
+F1. Both models exceed 0.98 recall, but M2 improves precision from 0.61 to 0.74. M1 finds
+most sections but overextends or fragments their boundaries; M2's gold supervision teaches the
+transition points directly. Token-level scores understate the gap: M1's boundary error is nearly
+five times M2's, and for archival cataloging the boundary is what matters. Within this corpus, a
+two-order-of-magnitude increase in pseudo-label volume does not compensate for a small amount
+of boundary supervision.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Model & Data & Tok.\ micro-F1 & Tok.\ macro-F1 & Span F1 & Bnd.\ err.\\
+\midrule
+M1 & 2{,}643 silver & 0.964 & 0.762 & 0.752 & 14.7\\
+\textbf{M2} & \textbf{25 gold} & \textbf{0.993} & 0.819 & \textbf{0.848} & \textbf{3.0}\\
+M3 & SSL + gold & 0.990 & \textbf{0.965} & 0.751 & 14.7\\
+\bottomrule
+\end{tabular}
+\caption{Test span and token F1 by model. M2 (25 gold) leads on span F1 and boundary error;
+M3 (SSL + gold head) leads on token macro F1.}
+\label{tab:main}
+\end{table}
+
+\textbf{Cross-corpus transfer reverses the ranking.} On LINDAT, M1 reaches 0.783 span F1 against
+0.512 for M2, and M3 lands in between at 0.691 (Table~\ref{tab:transfer}). Source-domain gold supervision and
+cross-domain generalization pull in different directions: M2 learns Lambach-specific boundaries
+that transfer poorly to Latin conventions, while M1 keeps the broader representations learned
+during self-supervised pretraining. The drop from M1 to M3 is the more informative result: adapting
+the section head to Lambach does not merely fail to help transfer, it actively removes 0.09 span F1
+worth of cross-domain generalization. Narrow source-domain adaptation specializes the model in
+ways that hurt it under distribution shift.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Model & Training & Tok.\ micro-F1 & Tok.\ macro-F1 & Span F1 & Bnd.\ err.\\
+\midrule
+\textbf{M1} & SSL zero-shot & \textbf{0.942} & \textbf{0.723} & \textbf{0.783} & 6.6\\
+M3 & SSL + head & 0.930 & 0.688 & 0.691 & 7.3\\
+M2 & 25 gold & 0.857 & 0.684 & 0.512 & \textbf{2.3}\\
+\bottomrule
+\end{tabular}
+\caption{Cross-corpus test on 60 Latin LINDAT charters \cite{galuscakova2018low}. Zero-shot self-supervised pretraining
+(M1) transfers best; source-domain head adaptation (M3) hurts transfer relative to M1.}
+\label{tab:transfer}
+\end{table}
+
+\textbf{Token-level performance is robust to language shift; span-level performance is not.}
+XLM-RoBERTa's multilingual pretraining \cite{conneau2020unsupervised} keeps token accuracy stable across German and Latin,
+but span-level performance is far more sensitive to boundary conventions that differ between
+chanceries, which is why span-level evaluation is the appropriate measure here.
+
+\textbf{The Gaussian head helps uncertainty, not accuracy.} Removing the Gaussian projection
+slightly \textit{raises} classification accuracy, from 0.536 to 0.552 (Table~\ref{tab:ablation}); the projection is not needed
+for raw section prediction. Its value shows up elsewhere: the AUROC of the negative-KL
+uncertainty signal falls from 0.662 with the full model to 0.381 without the Gaussian head. We read
+this as an uncertainty-ranking effect, not a claim of full probabilistic calibration \cite{guo2017calibration,niculescu2005probabilities}: the
+projected distributions substantially sharpen the separation between reliable and unreliable
+predictions. Removing the GRU leaves negative-KL AUROC essentially unchanged, so sequential
+modeling drives canonical-order encoding, not uncertainty quality. Errors concentrate at contested
+boundaries, rare formulaic clauses, and non-canonical witness material, precisely where human
+review pays off most.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Config. & Acc. & ECE & AUROC(c) & AUROC($-$KL)\\
+\midrule
+Full & 0.536 & 0.323 & 0.575 & \textbf{0.662}\\
+$-$Gaussian & 0.552 & 0.296 & 0.535 & 0.381\\
+$-$GRU & 0.531 & 0.330 & 0.556 & 0.664\\
+\bottomrule
+\end{tabular}
+\caption{Component ablation on section classification accuracy and uncertainty quality. The Gaussian
+head drives the uncertainty signal (AUROC($-$KL)), not accuracy.}
+\label{tab:ablation}
+\end{table}
+
+\textbf{Random sampling is enough.} Diversity-based selection gives no systematic edge over
+uniform random sampling (Table~\ref{tab:selector}): TF-IDF farthest-point selection (M2) reaches $0.851 \pm 0.073$ span F1
+against $0.872 \pm 0.023$ for random selection (M4), with random also giving lower boundary error and lower
+variance. Strong recurring structural regularity across charters leaves diversity optimization little room
+to help: uniform sampling is simpler, cheaper, and at least as good. We read this as a substantive
+negative result for expensive curation, not an implementation detail: at this annotation scale, cheap
+random sampling is a safe default.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Selection & Span F1 & Bnd.\ err. & Tok.\ macro-F1\\
+\midrule
+M2: Diverse-25 & $0.851 \pm 0.073$ & $2.5 \pm 1.5$ & $0.815 \pm 0.011$\\
+\textbf{M4: Random-25} & $\mathbf{0.872 \pm 0.023}$ & $\mathbf{1.8 \pm 0.2}$ & $\mathbf{0.822 \pm 0.002}$\\
+\bottomrule
+\end{tabular}
+\caption{TF-IDF diversity selection (M2) vs.\ uniform random sampling (M4) at a 25-charter budget (3-seed
+mean; disjoint dev split, not directly comparable to Table~\ref{tab:main}). Random sampling wins on every
+metric.}
+\label{tab:selector}
+\end{table}
+
+\textbf{Returns diminish past $\sim$25 documents.} Span F1 climbs sharply from 5 charters ($0.438 \pm
+0.162$) to 25 ($0.909 \pm 0.014$), then flattens at 50 ($0.894 \pm 0.026$); boundary error follows the same
+pattern (1.1 vs.\ 1.6 tokens; Table~\ref{tab:size}). Most of the recoverable structural signal for this corpus is
+captured before 25 documents. Token-level accuracy is comparatively insensitive to this transition,
+another argument for span-based evaluation of annotation efficiency. The 25-document point
+here (0.909) exceeds the single-split Table~\ref{tab:main} result (0.848) because it averages three independently
+sampled 25-document sets across three seeds, rather than the one fixed split used for the main
+comparison; the two numbers answer different questions (typical budget performance versus
+our specific released annotation) and should not be read as contradictory.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Documents & Span F1 & Bnd.\ err.\\
+\midrule
+5 & $0.438 \pm 0.162$ & $3.9 \pm 2.0$\\
+10 & $0.742 \pm 0.053$ & $2.1 \pm 1.4$\\
+\textbf{25} & $\mathbf{0.909 \pm 0.014}$ & $\mathbf{1.1 \pm 0.6}$\\
+50 & $0.894 \pm 0.026$ & $1.6 \pm 0.6$\\
+\bottomrule
+\end{tabular}
+\caption{Span F1 and boundary error as a function of gold annotation budget (3-seed mean; disjoint
+dev split, not directly comparable to Table~\ref{tab:main}). Gains flatten past 25 documents.}
+\label{tab:size}
+\end{table}
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why Boundary Precision, Not Recall, Explains the Gold Advantage}
+
+Both M1 and M2 find almost all the sections: recall exceeds 0.98 in both cases. What separates
+them is where the sections start and end. Pseudo-silver training teaches the model that a narrative
+passage exists, but not exactly where it stops and a legal clause begins. A handful of
+boundary-annotated examples fixes this directly, in a way thousands of chunk-merged teacher predictions
+cannot: the teacher's own boundary noise propagates into every pseudo-silver document \cite{song2023noisylabels}.
+
+\subsection{Why Source-Domain Adaptation Hurts Transfer}
+
+The most counter-intuitive result in the paper is the drop from M1 (0.783) to M3 (0.691) on the
+cross-corpus, zero-shot Latin (LINDAT) evaluation (Table~\ref{tab:transfer}), not on the in-domain Lambach
+test. Fine-tuning the section head on Lambach gold should, in principle, only add information.
+Instead it overwrites general-purpose diplomatic structure with Lambach-specific boundary
+conventions: narrowing rather than forgetting, a pattern related to the domain-adaptive pretraining
+trade-offs reported by others \cite{gururangan2020pretraining}. Archives deploying a segmenter across chancery
+traditions should keep a shared self-supervised backbone rather than fine-tune per source collection.
+
+\subsection{What the Uncertainty Signal Is For}
+
+The Gaussian projection's value is not classification accuracy: removing it barely changes
+accuracy, and the effect even runs the wrong way. Its value is telling a human reviewer where to look,
+in the spirit of selective classification and distance-aware uncertainty estimation \cite{geifman2017selective,kendall2017bayesian,liu2020distance}. An
+archive does not need a model that never errs; it needs a model whose errors are flagged. The
+negative-KL signal, concentrated on contested boundaries and rare formulaic material, does
+exactly this.
+
+\section{Practical Implications}\label{sec:practical}
+
+The results suggest a concrete workflow: annotate a small gold sample (around 25 charters, no
+expensive diversity optimization needed), pretrain on the larger unannotated or pseudo-labeled
+collection for cross-corpus generalization, then deploy with the uncertainty signal, routing
+low-confidence spans to expert review. Gold annotation's payoff is not overall accuracy; it is accurate
+boundary placement, exactly what a structured archival draft needs before expert validation.
+
+\section*{Limitations}
+
+Our conclusions are based on one German monastic corpus and one Latin royal corpus \cite{galuscakova2018low}; it
+remains to be verified whether these patterns generalize to other languages and less formulaic
+writing traditions. Two further confounds temper the headline comparison. First, M1's teacher
+was itself trained on a separate, unreported-size human-annotated CEI-XML pool, so the ``25 vs.\
+2{,}643'' framing understates the total human annotation behind the pseudo-silver condition, and the
+comparison is not a clean annotation-volume ablation. Second, M1 and M2 differ in architecture,
+not only in supervision: M3, which pairs the M1 backbone with gold fine-tuning, matches M1's
+span F1 (0.751) rather than M2's, suggesting part of the gold advantage may reflect the simpler
+training recipe rather than label quality alone. Furthermore, our five-way schema merges the
+\textit{narratio} and \textit{dispositio}. Diplomatically, this collapse is far from cosmetic: the boundary between the
+\textit{narratio} (the legal facts asserted) and the \textit{dispositio} (the legal act performed) constitutes the most
+consequential and frequently contested division in a charter. Merging them restricts the immediate
+utility of the resulting segmentation for fine-grained legal-historical analysis; evaluating whether
+our annotation-efficiency gains hold at that level requires a higher-granularity gold standard.
+At
+the evaluation level, measuring boundary errors on the subword grid means that a fraction of the
+observed error may stem from tokenization artifacts rather than genuine diplomatic ambiguity.
+On the architectural side, our Gaussian representation relies on a single isotropic prior, leaving
+category-specific priors for future investigation. We evaluate the Gaussian/Bhattacharyya/MoCo
+pipeline solely against its own ablations rather than simpler uncertainty baselines (e.g., softmax
+entropy, Monte Carlo dropout, or temperature scaling); consequently, whether this architectural
+complexity is necessary, rather than merely sufficient, remains an open question. Several further
+details are left for follow-up work: inter-annotator agreement, a loss-weight sensitivity analysis,
+and per-section rather than aggregate span F1.
+
+\section{Conclusion}\label{sec:conclusion}
+
+As few as twenty-five gold charters are enough to achieve strong performance, provided they
+supervise boundary detection directly rather than being diluted into a much larger pseudo-labeled corpus.
+Gold supervision wins in-domain by a wide margin (0.848 vs.\ 0.752 span F1), driven entirely by
+precision at matched recall. Self-supervised pretraining wins cross-corpus by an even wider
+margin (0.783 vs.\ 0.512 span F1), and adapting it to the source domain only degrades performance.
+The Gaussian projection earns its place not through classification accuracy, but by signaling where
+a human reviewer must intervene. For structurally regular historical genres, the broader lesson is
+not that data volume is irrelevant; it is that a little well-placed gold beats an abundance of noisy
+silver. We release the 25-charter gold sample alongside our character-to-token converter
+\cite{kovacs2026lambach} to support reproducible research in computational diplomatics.
+
+\section*{Author Contributions}
+Conceptualization: Tam\'as Kov\'acs; methodology: Tam\'as Kov\'acs, Anguelos Nicolaou;
+formal analysis: Tam\'as Kov\'acs; annotation: Johannes Laroche; writing (original draft):
+Tam\'as Kov\'acs; writing (review and editing): Tam\'as Kov\'acs, Johannes Laroche, Georg
+Vogeler. All authors have read and agreed to the published version of the manuscript.
+
+\section*{Acknowledgements}
+This research was funded by the European Research Council (ERC) under the European Union's
+Horizon 2020 research and innovation programme, grant agreement No.~101019327 (ERC Advanced
+Grant ``From Digital to Distant Diplomatics'', DiDip).
+
+\printbibliography
+
+\end{document}

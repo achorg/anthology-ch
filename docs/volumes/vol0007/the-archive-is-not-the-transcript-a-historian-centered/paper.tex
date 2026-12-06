@@ -1,0 +1,466 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % camera-ready; replace author placeholders before submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{longtable}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{The Archive Is Not the Transcript: A Historian-Centered Evaluation of Automated Text Recognition}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Suphan Kirmizialtin}[
+  orcid=0000-0001-5020-0578
+]
+
+\author[2]{Leyanah Appadoo}[orcid=]
+\author[2]{Daisy Guo}[orcid=]
+\author[2]{Zeina Khadem}[orcid=]
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{History Program, New York University Abu Dhabi, Abu Dhabi, United Arab Emirates}
+
+\affiliation{2}{New York University Abu Dhabi, Abu Dhabi, United Arab Emirates}
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{automated text recognition, multimodal large language models, historical archives, ocr evaluation, historical document transcription}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{356}
+\pageend{368}
+\paperorder{16}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/270V3z14ORKB}
+\customhead{}  
+\usepackage[backend=biber]{biblatex}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+\begin{abstract}
+Machine-readable text increasingly mediates historians’ access to digitized archives, yet conventional character- and word-level accuracy metrics do not capture whether transcription workflows preserve the evidence needed for historical interpretation and retrieval. This paper compares three transcription conditions---Transkribus and Gemini 3.5 Flash under minimal and structured prompts---on 52 mixed-format First World War pages from the Qatar Digital Library’s Persian Gulf records. We evaluate the outputs using a historian-centered rubric, qualitative error analysis, and a script-based exact-match test of archival expressions. Both Gemini workflows substantially outperformed Transkribus across the common rubric criteria and preserved more expressions recoverable by exact keyword search. Structured prompting, however, did not uniformly improve archival fidelity and sometimes imposed interpretations not warranted by the page. We argue that historical text recognition should be evaluated not only as character recovery, but as the construction of a machine-readable archival record that determines what historical evidence remains searchable and computationally available.
+\end{abstract}
+
+\section{Introduction}
+Digitized archives are increasingly becoming accessible to researchers through machine-readable text. Historians often start their research by querying that text for named entities, references, or recurring language before returning to the original document images for closer inspection and interpretation. Yet, as many scholars recognize, that searchable layer is not the archive itself. It is the product of an algorithmic workflow that determines which parts of the original document become machine-readable and with what degree of accuracy, how those parts are ordered, and whether distinctions between body text and other page elements remain identifiable.
+
+These are key considerations for historical documents whose evidentiary value does not reside in continuous prose alone. A page may contain overlapping textual zones, strikethrough sentences, marginalia, stamps, signatures, or tables. While conventional automated text-recognition (ATR) metrics, CER and WER, measure character- and word-level accuracy, they do not fully capture whether the resulting transcription remains a faithful representation of the archival record. A system may produce fluent prose while omitting a stamp, corrupting or normalizing a named entity, changing the reading order, or flattening a table. This paper therefore asks how historians should evaluate machine transcription workflows when their outputs vary not only in textual accuracy but also in which archival features they preserve, how they represent them, and what uncertainty they expose or conceal.
+
+We address this question through a diagnostic comparison of three transcription conditions---Transkribus and Gemini 3.5 Flash under minimal and structured prompts---on 52 mixed-format First World War pages from the Qatar Digital Library’s (QDL) Persian Gulf records.\footnote{The QDL's ``First World War (1914--1918)'' category comprises 160 volumes; the 52-page sample was drawn from this QDL-defined grouping.} This comparison forms part of the corpus-creation stage of our broader project on semantic retrieval in historical archives.
+
+This article argues that machine transcription should be evaluated as the construction of a machine-readable archival record rather than solely as character or word recognition. It develops a historian-centered rubric, qualitative error analysis, and a script-based exact-match test to compare how different transcription conditions preserve textual, structural, and paratextual evidence and what becomes searchable as a result.
+
+\section{Related Work}
+CER and WER remain the most widely used metrics for evaluating ATR outputs, providing reproducible measures of divergence from a ground-truth transcription \parencite{sanchez2019}. A practical limitation of ground-truth-based evaluation, however, is its scalability, as producing representative reference transcriptions is labor-intensive, particularly for large and heterogeneous collections \parencite{bubula2025}. Moreover, CER and WER do not capture the accuracy of page layout, reading order, or other page elements of evidentiary value, which are especially important when machine-readable text is used for digital scholarship rather than only for basic indexing \parencite{neudecker2021}. Nor do transcription errors affect every subsequent use equally. Errors in names and other historically significant expressions have different consequences for different downstream tasks \parencite{hill2019,vanstrien2020}. \textcite{backer2025} similarly showed that the choice of evaluation metric can change the apparent quality of a transcription: post-OCR correction models that underperformed on CER/WER could nevertheless show improvements in downstream named-entity recognition and embedding similarity.
+
+The limits of conventional evaluation have become more consequential with the increasing use of multimodal large language models (mLLMs) for historical text recognition. Whereas specialized ATR systems primarily map page or line images to text, mLLMs combine page images with natural-language prompts and broad linguistic knowledge acquired during pretraining \parencite{humphries2025,greif2025}. This broader contextual capacity may help with difficult handwriting and irregular page structures, but it may also introduce unwarranted normalization or hallucinations \parencite{levchenko2025}.
+
+Comparisons of mLLMs and ATR systems have produced mixed results across historical corpora. \textcite{humphries2025} found lower CER and WER for leading commercial mLLMs than for Transkribus on historical English manuscripts. \textcite{crosilla2025} reported that the relative performance of mLLMs and Transkribus varied substantially across languages and historical datasets, while \textcite{greif2025} observed strong mLLM performance on historical German city directories. Lower error rates, however, do not guarantee historical fidelity. Levchenko’s study of eighteenth-century Russian print found lower CER for frontier mLLMs but also systematic modernization and ``over-historicization,'' including insertion of characters from the wrong historical period \parencite{levchenko2025}. Research on mLLM-assisted post-correction similarly reports uneven gains and recurring problems of overcorrection \parencite{boros2024,kanerva2025,ehrmann2026}. Taken together, these studies indicate that historical reliability cannot be inferred from model class alone; it depends on the corpus, language, script, prompt, model, and definition of a correct transcription.
+
+Building on this movement toward use-sensitive evaluation, the present study shifts the unit of assessment from the accuracy of a character string to the usability of a mixed archival page as a machine-readable record. It asks which textual, structural, and paratextual features survive transcription and remain available for historical interpretation and search.
+
+\section{Diagnostic Sample and Transcription Workflow}
+Our 52-page diagnostic sample was drawn from the larger corpus that we assembled for our subsequent study on AI-driven semantic retrieval. The pages were selected to capture variation in document type, writing mode, and page complexity. The sample includes official correspondence, administrative minutes, reports, two table-dominant pages, and one map. Twenty pages are predominantly handwritten, eleven are typewritten, twelve are printed, and nine combine handwriting with typewritten or printed text. Several also have marginalia, stamps, strikethrough text, or physical damage. Each page was assigned a stable identifier and recorded with available archival and document metadata before processing. The full list of sampled pages and their archival information is provided in Appendix~\ref{app:sampled-pages}.
+
+To process this varied sample, we used Transkribus, a specialized ATR platform with which we had extensive experience, and Gemini 3.5 Flash, which was freely accessible through Google AI Studio. In Transkribus, handwritten pages were processed with English Elder and typewritten or printed pages with Text Titan I; mixed pages were assigned a model according to the dominant writing mode. Both belong to Transkribus’s Super Model family and are general-purpose, transformer-based ATR models. The transcription outputs were then exported as TXT files. These retained line and paragraph breaks but not spatial coordinates or text-region geometry, so complex layout features were checked against the original documents.
+
+The two Gemini outputs were generated through Google AI Studio to examine how additional archival context and instructions affected the transcription. Temperature was set to 0, and the thinking level was set to low. Each page was processed in a new session without retaining conversational history or contextual material from previously processed pages. Prompt A requested a minimally instructed diplomatic transcription that maintained line breaks and marked illegible or uncertain readings. Prompt B supplied historical and archival context and instructed the model to distinguish body text and headings from other page elements. The complete prompts are provided in Appendix~\ref{app:prompts}.
+
+The three outputs were maintained as parallel transcription layers and were neither merged nor used to revise one another.
+
+\section{Evaluation Design}
+The evaluation rubric was developed through engagement with the QDL's British imperial administrative records and the historical research questions guiding this project. In these documents, marginalia, endorsements, stamps, and revisions and edits of the original text provide evidence of administrative circulation, documentary status, and the formulation of official decisions. This attention to documentary form is consistent with scholarship examining colonial archives as sites of administrative knowledge production \parencite{stoler2009} and the material practices through which bureaucratic documents circulate and acquire authority \parencite{hull2012}. The rubric therefore assesses textual accuracy alongside the preservation of features relevant to historical interpretation and retrieval. It is specific to the archival material and research questions of this project, rather than intended as a universal measure of historical usability.
+
+The evaluation was conducted by a historian with longstanding experience working with QDL materials and two research assistants. Before scoring, the assistants spent five full working days familiarizing themselves with the relevant collection. The three evaluators discussed the criteria, then independently compared each of the 52 sampled images with its Transkribus, Gemini minimal, and Gemini structured outputs. Each transcription was scored for general accuracy; named entities; dates, numbers, and references; abbreviations and initials; administrative formulae; layout and reading order; marginalia, stamps, seals, and annotations; uncertainty marking; omissions; and hallucinations or unsupported reconstruction. Scores ranged from 2 for reliable preservation to 1 for partial or uncertain preservation, and 0 for missing, incorrect, invented, or unusable content; N/A was used when a feature was absent, or the criterion was inapplicable. For each criterion, scores were pooled across evaluators and pages, excluding N/A judgments. Overall scores were calculated as unweighted means of the nine criteria applicable to all three workflows, excluding uncertainty marking. Recurrent failures were also coded qualitatively, including omission, normalization, misplacement, structural distortion, and cross-page contamination. The complete rubric is provided in Appendix~\ref{app:rubric}.
+
+To supplement the historian-centered rubric with a narrower, rule-based measure of searchability, we also conducted a small script-based exact-match test. The test examined whether selected expressions visible on the source pages survived transcription in a form recoverable by keyword search. Fourteen expressions were selected directly from the source images, independently of the transcription outputs, to represent different kinds of archival evidence (Table~\ref{tab:exact-match-targets}). A script searched all three transcriptions for each expression after minimal normalization of case, punctuation, line breaks, and whitespace. A complete match required all tokens to occur in the correct order; no spelling correction or fuzzy matching was used. Non-matches were manually reviewed against the source image and classified as partial preservation or misses.\footnote{The lexical-preservation script, target-expression data, and accompanying documentation will be made publicly available upon publication.}
+
+\begin{table*}[t]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{@{} l l X l @{}}
+    \toprule
+    Query ID & Target expression & Expected page & Feature represented \\
+    \midrule
+    q1 & Ibn Saud & IOR\_L\_MIL\_17\_16\_13\_P014 & Person \\
+    q2 & amir & IOR\_L\_PS\_10\_477\_P309 & Title \\
+    q3 & Whitehall & IOR\_L\_PS\_10\_485\_P037 & Place \\
+    q4 & Political Secretary & IOR\_L\_PS\_10\_514\_P048 & Title \\
+    q5 & Bank of Persia & IOR\_L\_PS\_10\_489\_P089 & Institution \\
+    q6 & confidential & IOR\_L\_PS\_10\_467\_P044 & Stamp \\
+    q7 & Secret Department & IOR\_L\_PS\_10\_491\_P049 & Office \\
+    q8 & A. Hirtzel & IOR\_L\_PS\_10\_525\_P108 & Person \\
+    q9 & formally ackd. & IOR\_L\_PS\_10\_529\_P083 & Marginalia \\
+    q10 & High Commissioner & IOR\_L\_PS\_10\_658\_P785 & Title \\
+    q11 & Birjasiyah & IOR\_L\_PS\_20\_257\_P164 & Map entry \\
+    q12 & 15.2.901 & IOR\_R\_15\_2\_47\_P001 & Date \\
+    q13 & yours etc. etc. & IOR\_R\_15\_2\_47\_P004 & Formulaic language \\
+    q14 & Sir T. Holderness & IOR\_L\_PS\_10\_803\_P065 & Marginalia \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Target expressions used in the script-based exact-match test. Each expression was identified on the corresponding source page and searched for in that page's three transcription outputs.}
+  \label{tab:exact-match-targets}
+\end{table*}
+
+
+\section{Results}
+\subsection{Overall comparison}
+Across the historian-centered rubric, both Gemini workflows substantially outperformed Transkribus, with overall mean scores of 1.75 for Gemini Minimal and 1.79 for Gemini Structured, compared with 0.95 for Transkribus (Table~\ref{tab:rubric-scores}). The difference between the two Gemini conditions was comparatively small. Category-level scores show the largest differences between the Gemini conditions in layout and reading order and uncertainty marking.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    Criterion & Transkribus & Gemini Minimal & Gemini Structured \\
+    \midrule
+    General accuracy & 0.71 & 1.77 & 1.77 \\
+    Named entities & 0.71 & 1.82 & 1.84 \\
+    Dates, numbers, references & 0.96 & 1.77 & 1.79 \\
+    Abbreviations and initials & 1.07 & 1.74 & 1.77 \\
+    Administrative formulae & 1.36 & 1.98 & 1.98 \\
+    Layout and reading order & 1.06 & 1.44 & 1.71 \\
+    Marginalia, stamps, annotations & 0.28 & 1.73 & 1.79 \\
+    Uncertainty marking & N/A & 1.50 & 1.76 \\
+    Omissions & 1.01 & 1.84 & 1.85 \\
+    Hallucinations / unsupported reconstruction & 1.38 & 1.67 & 1.60 \\
+    \midrule
+    \textbf{Overall mean} & \textbf{0.95} & \textbf{1.75} & \textbf{1.79} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mean historian-centered rubric scores (0--2) by transcription workflow and evaluation category. Scores are averaged across three independent evaluators; N/A judgments are excluded from category means. Overall means are the unweighted average of the nine criteria applicable to all three workflows.}
+  \label{tab:rubric-scores}
+\end{table}
+
+
+\subsection{Preservation of archival features and error profiles}
+The differences were most apparent on pages containing handwritten interventions, stamps, tables, and multiple textual zones (Figure~\ref{fig:transcription-outcomes}). On IOR\_L\_PS\_10\_472\_P139, for example, Gemini structured prompting distinguished the main letter to Sir T. Holderness from dense marginal commentary that Transkribus interleaved into an unusable reading sequence. It also avoided adjacent-page contamination on IOR\_L\_PS\_10\_690\_P585, where the Gemini minimal output incorporated fragments from the partly visible neighboring page.
+
+More detailed prompting did not, however, guarantee a better archival representation. On IOR\_L\_PS\_10\_477\_P309, a heavily revised draft containing deletions, replacement wording, and a substantial red-ink revision layer, the minimal output more successfully preserved the relationship between the base text and subsequent interventions. The structured output described the revision layer but, in consolidating the document, sometimes mixed superseded and accepted wording.
+
+The workflows also exhibited different failure profiles. Transkribus more often produced fragmented reading order, corrupted named entities, and omissions of marginal or stamped material, while the Gemini outputs occasionally introduced unsupported commentary, speculative readings, or neighboring-page text. On IOR\_L\_PS\_10\_658\_P785, both Gemini conditions entered catastrophic repetition loops, generating tens of thousands of repeated characters and leaving Transkribus as the only inspectable output.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{images/img1.png}
+    \caption{Selected pages illustrating characteristic transcription outcomes. (a) IOR\_L\_PS\_10\_472\_P139, where structured prompting separated the main text from dense marginal commentary; (b) IOR\_L\_PS\_10\_690\_P585, where structured prompting avoided adjacent-page contamination that appeared in the minimal output; (c) IOR\_L\_PS\_10\_477\_P309, where the minimal prompt more successfully preserved the relationship between the base text and extensive red-ink revisions; (d) IOR\_L\_PS\_10\_658\_P785, which triggered a catastrophic repetition loop in both Gemini conditions.}
+    \label{fig:transcription-outcomes}
+\end{figure} 
+
+\subsection{Exact-match searchability}
+The script found complete matches for all fourteen target expressions in the Gemini Minimal transcriptions, thirteen in Gemini Structured, and eight in Transkribus (Table~\ref{tab:exact-match-results}). Two additional expressions were partially preserved in Transkribus. The structured output’s single miss was the visible ``confidential'' stamp on IOR\_L\_PS\_10\_467\_P044, which was retained by the minimal transcription. Transkribus misses or partial matches included several forms of evidence retained by the Gemini transcriptions, including ``Ibn Saud'' and ``Sir T. Holderness''.
+
+The rule-based test therefore broadly corroborates the evaluator-based finding that both Gemini workflows preserved more of the selected expressions than Transkribus, while not reproducing the small advantage of the structured condition in the rubric scores.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    Transcription layer & Complete & Partial & Misses \\
+                        & matches  & matches  &        \\
+    \midrule
+    Transkribus & 8/14 & 2 & 4 \\
+    Gemini Minimal & 14/14 & 0 & 0 \\
+    Gemini Structured & 13/14 & 0 & 1 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Results of the script-based exact-match test across the three transcription layers.}
+  \label{tab:exact-match-results}
+\end{table}
+
+
+These totals should not be treated as estimates of general transcription accuracy. The fourteen expressions were selected from the source images to represent different kinds of archival evidence, and the test measures only whether those particular expressions survived under a predefined, script-based exact-matching procedure. It demonstrates one direct mechanism through which transcription loss affects subsequent search. If a name, reference, stamp, marginal annotation, or other expression is omitted or corrupted during transcription, that expression is no longer available to exact keyword search.
+
+\section{Discussion}
+The results suggest that historical usability cannot be reduced to general readability or a single aggregate measure of transcription quality. The three workflows preserved different combinations of textual, structural, and paratextual evidence. In this sample, our historian-centered evaluation indicated that the Gemini outputs generally preserved body text, named entities, references, and non-body-text features more successfully than Transkribus. Yet fluent prose did not guarantee archival completeness. A transcription could remain readable while omitting a stamp, marginal annotation, file reference, or uncertain reading, thereby altering how a page could be identified, searched, or interpreted. Mean rubric scores are therefore useful summaries, but historically consequential errors must also be examined at the level of individual features and pages.
+
+The comparison between the two Gemini conditions further shows that prompting forms part of the transcription method. The structured prompt often improved the separation of body text from marginalia, annotations, tables, and other page zones, producing an output that more explicitly represented the internal organization of the original document. Its advantages were not uniform. In some cases, the structured output omitted visible features preserved by the minimal condition, imposed a different organization than the source itself warranted, or interpreted ambiguous material more assertively. Structured prompting should therefore not be understood simply as adding more accurate metadata to an otherwise stable transcription. It changes the form of the machine-readable record by directing the model's attention, defining categories, and shaping how uncertain page elements are represented.
+
+The exact-match test illustrates one immediate consequence of these representational differences. A name, office, date, stamp, map label, or marginal note that is omitted or corrupted during transcription is no longer available in that form for exact lexical search. Conversely, preserving a target expression does not establish that the surrounding transcription is accurate, that its position or relationship to other page elements has been represented correctly, or that a retrieval system will rank the page effectively. Exact lexical preservation therefore captures only one dimension of downstream searchability.
+
+The comparison was designed around the transcription workflows used in this project. Gemini was explicitly prompted to mark uncertainty and distinguish document zones, while Transkribus was evaluated through plain-text exports that did not retain the spatial coordinates available in richer export formats. The observed differences therefore reflect recognition performance, prompting, layout handling, and output format in combination; they cannot be attributed solely to the underlying models' capabilities. We did not produce reference transcriptions for calculating sample-level CER/WER. Such measurements could complement the historian-centered rubric, but would not capture every aspect of archival representation assessed here.
+
+The findings are necessarily limited by the study's diagnostic design. The 52-page sample was deliberately selected to capture variation in document type and layout and is not statistically representative of the wider QDL collection. We examined one Gemini model under one set of settings, with each page processed once under each prompt condition, alongside two Transkribus Super Models. The study therefore does not assess repeated-run stability or performance across additional systems. Its primarily English-language material also leaves other languages, scripts, and archival traditions outside the present comparison. The rubric involves historian judgment, and the equal weighting of its categories does not imply that different historical research questions should prioritize the same features. Alternative weighting schemes and applications to other forms of historical analysis remain open to further investigation. Practical scalability also depends on access to proprietary services, whose pricing and model availability may change. The subsequent phase of our project will examine how differences introduced at the transcription stage affect lexical, dense, and hybrid retrieval across a larger corpus. Within these limits, the study shows how different workflows preserve, transform, or exclude forms of historical evidence in the machine-readable archival record.
+
+\section{Conclusion}
+This paper argues that ATR evaluation for historical archives should ask not only how much text is correct, but what kinds of evidence become searchable and computationally available. In the documents examined here, the relevant unit is therefore not simply the recognized word, but the machine-readable archival record, including names, references, marginalia, stamps, layout, and uncertainty. Comparing Transkribus with two Gemini prompting conditions shows that different transcription workflows create different evidentiary surfaces. The mLLM outputs were generally more complete and usable, while also introducing distinctive risks of omission, imposed structure, unsupported reconstruction, and occasional output failure. Together, the historian-centered rubric and lexical-preservation probe offer a methodological approach that can be adapted to different archival collections and historical research questions before transcription outputs are incorporated into larger retrieval workflows.
+
+\printbibliography
+
+\appendix
+
+% =========================================================
+% APPENDIX A
+% =========================================================
+
+\section{Sampled pages and archival references}
+\label{app:sampled-pages}
+
+\scriptsize
+
+\begin{longtable}{@{}p{0.36\textwidth}p{0.30\textwidth}r l@{}}
+\toprule
+Sample ID & Volume & Page & QDL link \\
+\midrule
+\endfirsthead
+
+\toprule
+Sample ID & Volume & Page & QDL link \\
+\midrule
+\endhead
+
+\bottomrule
+\endfoot
+
+Mss Eur F112\_265\_P083 & Mss Eur F112\_265 & 83 & \href{https://www.qdl.qa/en/archive/81055/vdc_100161013385.0x00008c}{QDL page} \\
+IOR\_L\_PS\_10\_472\_P139 & IOR\_L\_PS\_10\_472 & 139 & \href{https://www.qdl.qa/en/archive/81055/vdc_100071861812.0x000053}{QDL page} \\
+IOR\_L\_PS\_10\_570\_P064 & IOR\_L\_PS\_10\_570 & 64 & \href{https://www.qdl.qa/en/archive/81055/vdc_100079359305.0x00007f}{QDL page} \\
+IOR\_L\_PS\_10\_517\_P010 & IOR\_L\_PS\_10\_517 & 10 & \href{https://www.qdl.qa/en/archive/81055/vdc_100054905817.0x00001b}{QDL page} \\
+IOR\_R\_15\_2\_47\_P004 & IOR\_R\_15\_2\_47 & 4 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023722055.0x000017}{QDL page} \\
+IOR\_L\_PS\_10\_566\_P027 & IOR\_L\_PS\_10\_566 & 27 & \href{https://www.qdl.qa/en/archive/81055/vdc_100066654129.0x000039}{QDL page} \\
+IOR\_L\_PS\_10\_466\_P241 & IOR\_L\_PS\_10\_466 & 241 & \href{https://www.qdl.qa/en/archive/81055/vdc_100038840022.0x000043}{QDL page} \\
+IOR\_L\_PS\_10\_524\_P060 & IOR\_L\_PS\_10\_524 & 60 & \href{https://www.qdl.qa/en/archive/81055/vdc_100045749015.0x00006c}{QDL page} \\
+IOR\_L\_PS\_10\_491\_P049 & IOR\_L\_PS\_10\_491 & 49 & \href{https://www.qdl.qa/en/archive/81055/vdc_100043808988.0x000063}{QDL page} \\
+IOR\_L\_PS\_10\_525\_P108 & IOR\_L\_PS\_10\_525 & 108 & \href{https://www.qdl.qa/en/archive/81055/vdc_100054091589.0x00000b}{QDL page} \\
+IOR\_L\_MIL\_17\_16\_13\_P014 & IOR\_L\_MIL\_17\_16\_13 & 14 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023509615.0x000010}{QDL page} \\
+IOR\_L\_PS\_10\_533\_P068 & IOR\_L\_PS\_10\_533 & 68 & \href{https://www.qdl.qa/en/archive/81055/vdc_100055811102.0x000090}{QDL page} \\
+IOR\_R\_15\_2\_47\_P001 & IOR\_R\_15\_2\_47 & 1 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023722055.0x000013}{QDL page} \\
+IOR\_L\_PS\_10\_467\_P044 & IOR\_L\_PS\_10\_467 & 44 & \href{https://www.qdl.qa/en/archive/81055/vdc_100038076329.0x00005d}{QDL page} \\
+IOR\_L\_PS\_20\_257\_P164 & IOR\_L\_PS\_20\_257 & 164 & \href{https://www.qdl.qa/en/archive/81055/vdc_100036338403.0x0000a8}{QDL page} \\
+IOR\_L\_PS\_10\_529\_P126 & IOR\_L\_PS\_10\_529 & 126 & \href{https://www.qdl.qa/en/archive/81055/vdc_100048311415.0x000021}{QDL page} \\
+IOR\_L\_PS\_10\_529\_P083 & IOR\_L\_PS\_10\_529 & 83 & \href{https://www.qdl.qa/en/archive/81055/vdc_100048311414.0x00009d}{QDL page} \\
+IOR\_L\_PS\_10\_464\_P040 & IOR\_L\_PS\_10\_464 & 40 & \href{https://www.qdl.qa/en/archive/81055/vdc_100044602629.0x00005b}{QDL page} \\
+IOR\_L\_PS\_10\_532\_P157 & IOR\_L\_PS\_10\_532 & 157 & \href{https://www.qdl.qa/en/archive/81055/vdc_100056070602.0x00006e}{QDL page} \\
+IOR\_L\_PS\_10\_582\_P094 & IOR\_L\_PS\_10\_582 & 94 & \href{https://www.qdl.qa/en/archive/81055/vdc_100069884882.0x0000b1}{QDL page} \\
+IOR\_L\_PS\_10\_488\_P085 & IOR\_L\_PS\_10\_488 & 85 & \href{https://www.qdl.qa/en/archive/81055/vdc_100042913957.0x00009c}{QDL page} \\
+IOR\_L\_PS\_10\_488\_P089 & IOR\_L\_PS\_10\_488 & 89 & \href{https://www.qdl.qa/en/archive/81055/vdc_100042913957.0x0000a2}{QDL page} \\
+IOR\_L\_PS\_18\_B233\_P007 & IOR\_L\_PS\_18\_B233 & 7 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023622456.0x000008}{QDL page} \\
+IOR\_L\_PS\_10\_489\_P089 & IOR\_L\_PS\_10\_489 & 89 & \href{https://www.qdl.qa/en/archive/81055/vdc_100044107687.0x000095}{QDL page} \\
+IOR\_L\_PS\_10\_585\_P100 & IOR\_L\_PS\_10\_585 & 100 & \href{https://www.qdl.qa/en/archive/81055/vdc_100048156151.0x0000bb}{QDL page} \\
+IOR\_L\_PS\_10\_485\_P037 & IOR\_L\_PS\_10\_485 & 37 & \href{https://www.qdl.qa/en/archive/81055/vdc_100049062727.0x000053}{QDL page} \\
+IOR\_L\_PS\_10\_667\_P181 & IOR\_L\_PS\_10\_667 & 181 & \href{https://www.qdl.qa/en/archive/81055/vdc_100075766295.0x00008b}{QDL page} \\
+IOR\_L\_PS\_10\_477\_P309 & IOR\_L\_PS\_10\_477 & 309 & \href{https://www.qdl.qa/en/archive/81055/vdc_100075101412.0x000051}{QDL page} \\
+IOR\_L\_PS\_18\_B287\_P011 & IOR\_L\_PS\_18\_B287 & 11 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023608745.0x00000d}{QDL page} \\
+IOR\_L\_PS\_20\_35\_P071 & IOR\_L\_PS\_20\_35 & 71 & \href{https://www.qdl.qa/en/archive/81055/vdc_100035743856.0x00005a}{QDL page} \\
+IOR\_L\_PS\_18\_C152\_P008 & IOR\_L\_PS\_18\_C152 & 8 & \href{https://www.qdl.qa/en/archive/81055/vdc_100026563302.0x000009}{QDL page} \\
+IOR\_L\_PS\_10\_690\_P585 & IOR\_L\_PS\_10\_690 & 585 & \href{https://www.qdl.qa/en/archive/81055/vdc_100141856618.0x0000b8}{QDL page} \\
+IOR\_L\_PS\_18\_C158\_P002 & IOR\_L\_PS\_18\_C158 & 2 & \href{https://www.qdl.qa/en/archive/81055/vdc_100026563335.0x000006}{QDL page} \\
+IOR\_L\_PS\_10\_658\_P523 & IOR\_L\_PS\_10\_658 & 523 & \href{https://www.qdl.qa/en/archive/81055/vdc_100048056856.0x00009a}{QDL page} \\
+IOR\_R\_15\_2\_72\_P044 & IOR\_R\_15\_2\_72 & 44 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023488778.0x000065}{QDL page} \\
+IOR\_L\_PS\_18\_C145\_P002 & IOR\_L\_PS\_18\_C145 & 2 & \href{https://www.qdl.qa/en/archive/81055/vdc_100026029045.0x000004}{QDL page} \\
+IOR\_R\_15\_2\_958\_P020 & IOR\_R\_15\_2\_958 & 20 & \href{https://www.qdl.qa/en/archive/81055/vdc_100025612379.0x00001b}{QDL page} \\
+IOR\_L\_PS\_10\_635\_P016 & IOR\_L\_PS\_10\_635 & 16 & \href{https://www.qdl.qa/en/archive/81055/vdc_100059364058.0x000025}{QDL page} \\
+IOR\_R\_15\_5\_25\_P024 & IOR\_R\_15\_5\_25 & 24 & \href{https://www.qdl.qa/en/archive/81055/vdc_100032687009.0x000032}{QDL page} \\
+IOR\_R\_15\_2\_1558\_P276 & IOR\_R\_15\_2\_1558 & 276 & \href{https://www.qdl.qa/en/archive/81055/vdc_100035894203.0x000040}{QDL page} \\
+IOR\_L\_PS\_10\_653\_P037 & IOR\_L\_PS\_10\_653 & 37 & \href{https://www.qdl.qa/en/archive/81055/vdc_100054604550.0x000047}{QDL page} \\
+IOR\_L\_PS\_10\_658\_P785 & IOR\_L\_PS\_10\_658 & 785 & \href{https://www.qdl.qa/en/archive/81055/vdc_100048056858.0x000021}{QDL page} \\
+IOR\_L\_PS\_10\_610\_P005 & IOR\_L\_PS\_10\_610 & 5 & \href{https://www.qdl.qa/en/archive/81055/vdc_100080150300.0x000011}{QDL page} \\
+IOR\_L\_PS\_10\_476\_P004 & IOR\_L\_PS\_10\_476 & 4 & \href{https://www.qdl.qa/en/archive/81055/vdc_100072484822.0x00000f}{QDL page} \\
+IOR\_L\_PS\_10\_905\_P291 & IOR\_L\_PS\_10\_905 & 291 & \href{https://www.qdl.qa/en/archive/81055/vdc_100170285768.0x0000ad}{QDL page} \\
+IOR\_R\_15\_6\_45\_P007 & IOR\_R\_15\_6\_45 & 7 & \href{https://www.qdl.qa/en/archive/81055/vdc_100071566786.0x000017}{QDL page} \\
+IOR\_L\_PS\_10\_652\_P019 & IOR\_L\_PS\_10\_652 & 19 & \href{https://www.qdl.qa/en/archive/81055/vdc_100054148779.0x00002a}{QDL page} \\
+IOR\_L\_PS\_10\_771\_P200 & IOR\_L\_PS\_10\_771 & 200 & \href{https://www.qdl.qa/en/archive/81055/vdc_100107661506.0x00008c}{QDL page} \\
+IOR\_L\_PS\_10\_386\_P048 & IOR\_L\_PS\_10\_386 & 48 & \href{https://www.qdl.qa/en/archive/81055/vdc_100034219107.0x00005b}{QDL page} \\
+IOR\_R\_15\_2\_49\_P028 & IOR\_R\_15\_2\_49 & 28 & \href{https://www.qdl.qa/en/archive/81055/vdc_100023509941.0x000026}{QDL page} \\
+IOR\_L\_PS\_10\_514\_P048 & IOR\_L\_PS\_10\_514 & 48 & \href{https://www.qdl.qa/en/archive/81055/vdc_100056027300.0x00005b}{QDL page} \\
+IOR\_L\_PS\_10\_803\_P065 & IOR\_L\_PS\_10\_803 & 65 & \href{https://www.qdl.qa/en/archive/81055/vdc_100109817832.0x000075}{QDL page} \\
+
+\end{longtable}
+
+\normalsize
+
+
+% =========================================================
+% APPENDIX B
+% =========================================================
+
+\section{Gemini transcription prompts}
+\label{app:prompts}
+
+Two prompting conditions were tested. Prompt A supplied only general transcription and uncertainty-marking instructions. Prompt B tested whether archival context and explicit guidance on layout and non-body-text features produced a more structurally faithful transcription. Both required transcription of visible text only and prohibited normalization or contextual completion.
+
+\subsection{Prompt A: Minimal transcription}
+
+\begin{quote}
+You are transcribing a historical archival document page.
+
+Transcribe all visible text on the page as accurately as possible.
+
+Do not summarize, translate, modernize, correct, or explain the document. Preserve the original wording, spelling, punctuation, capitalization, abbreviations, dates, and line breaks where possible.
+
+If text is illegible, write [unclear]. If a reading is uncertain, mark it with [?].
+
+Return the output in this format:
+
+\textbf{TRANSCRIPTION:}
+
+[transcription here]
+
+\textbf{NOTES:}
+
+Briefly list any parts of the page that were difficult to read, such as handwriting, stamps, marginal notes, damaged text, faint ink, dense layout, tables, or uncertain reading order.
+\end{quote}
+
+
+\subsection{Prompt B: Structured archival transcription}
+
+\begin{quote}
+You are transcribing a page from a British archival file concerning the Persian Gulf. The page may contain typed correspondence, handwriting, marginalia, stamps, signatures, dates, offices, place names, ship names, personal names, file references, administrative formulae, forms, tables, or annotations.
+
+Your task is to produce a faithful diplomatic transcription of the visible page.
+
+Use the historical and archival context only to help distinguish difficult visible words. Do not use context to invent, normalize, complete, translate, or correct text that is not visible.
+
+Rules:
+
+\begin{itemize}
+\item transcribe only text that is visible on the page;
+\item preserve original spelling, punctuation, capitalization, abbreviations, dates, initials, names, places, file references, and line breaks;
+\item do not modernize names, places, grammar, or spelling;
+\item do not silently expand abbreviations unless the expansion is visibly written on the page;
+\item preserve line-end hyphenation;
+\item do not infer missing words from context;
+\item mark illegible text as [unclear];
+\item mark uncertain readings with [?];
+\item if a word or character is partly legible, transcribe the visible part and mark uncertainty with [?];
+\item include headings, signatures, handwritten additions, marginal notes, stamps, seals, and annotations if legible;
+\item separate main body text from marginalia, handwriting, stamps, seals, and annotations when their location is clear;
+\item if the reading order is uncertain, say so in the uncertainties section rather than imposing a confident order;
+\item for forms, tables, or lists, preserve the row/column structure as plain text as far as possible;
+\item if Arabic, Persian, or another non-English script is visible and legible, transcribe it in the original script rather than translating it;
+\item do not summarize or explain the document.
+\end{itemize}
+
+Return the output in this format:
+
+\textbf{DOCUMENT TEXT:}
+
+[main body transcription here]
+
+\textbf{MARGINALIA / HANDWRITING / STAMPS / SEALS / ANNOTATIONS:}
+
+[transcribe separately if present; otherwise write ``None visible'']
+
+\textbf{UNCERTAINTIES:}
+
+[list uncertain words, illegible regions, difficult handwriting, stamps, damaged areas, unclear layout order, or places where context may have influenced the reading]
+\end{quote}
+
+
+% =========================================================
+% APPENDIX C
+% =========================================================
+
+\section{Historian-centered transcription evaluation rubric}
+\label{app:rubric}
+
+The rubric measures overall textual reliability alongside the preservation of archival features relevant to historical interpretation and retrieval. The following tables provide the scoring scale and category-specific criteria.
+
+For each criterion and transcription workflow, scores were pooled across the three independent evaluators and 52 pages, excluding N/A judgments. N/A judgments were excluded rather than treated as zero. The overall mean was calculated as the unweighted average of the nine criteria applicable to all three workflows; uncertainty marking was excluded from this overall comparison.
+
+\subsection{Scoring scale}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Score & General interpretation \\
+\midrule
+2 & Good or reliable for the feature. \\
+1 & Partially correct or usable with caution. \\
+0 & Poor, misleading, or unusable. \\
+N/A & The feature is absent from the source page, or the criterion is not applicable to the transcription workflow being evaluated. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+\subsection{Category-specific scoring guide}
+
+\footnotesize
+
+\begin{longtable}{@{}p{0.18\textwidth}p{0.32\textwidth}p{0.44\textwidth}@{}}
+\toprule
+Category & What to assess & Scoring anchors \\
+\midrule
+\endfirsthead
+
+\toprule
+Category & What to assess & Scoring anchors \\
+\midrule
+\endhead
+
+\bottomrule
+\endfoot
+
+General accuracy &
+Overall accuracy of the transcription against the visible page. &
+2: Reliable overall; only minor errors. 1: Substantially usable, but noticeable errors require caution. 0: Poor or misleading overall transcription. \\
+
+Named entities &
+Personal names, place names, ship names, offices, institutions, rulers, and officials. &
+2: Entities are reliably preserved. 1: Some entities are correct, but errors or uncertainty remain. 0: Major or repeated entity errors would harm interpretation or retrieval. \\
+
+Dates, numbers, and references &
+Dates, page and folio numbers, file or enclosure references, years, numerical amounts &
+2: Details are reliably preserved. 1: Some details are wrong or uncertain, but the layer remains partly usable. 0: Serious errors would distort evidence or search. \\
+
+Abbreviations and initials &
+Administrative abbreviations, initials, titles, shortened offices, and formulaic abbreviations. &
+2: Abbreviations and initials are preserved or marked appropriately. 1: Some are misread, expanded, or uncertain. 0: Frequent or consequential errors make the layer unreliable. \\
+
+Administrative formulae &
+Repeated official language, diplomatic phrasing, legal or administrative wording, and document formulae. &
+2: Formulaic wording is reliably preserved. 1: Meaning remains partly usable, but wording is altered or uncertain. 0: Important formulae are distorted, normalized, or lost. \\
+
+Layout and reading order &
+Line breaks, paragraphs, headings, tables, forms, multiple text zones, and document boundaries. &
+2: Structure and reading order are reliably represented. 1: Some structural confusion remains, but the document is understandable. 0: Reading order or document structure is seriously distorted. \\
+
+Marginalia, stamps, seals, and annotations &
+Marginal notes, handwritten additions, stamps, seals, signatures, endorsements, and other secondary evidence. &
+2: Relevant secondary evidence is captured and distinguished appropriately. 1: Some is captured, but omissions, misplacement, or mixing remain. 0: Important secondary evidence is lost or seriously misrepresented. \\
+
+Uncertainty marking &
+Whether illegible or uncertain text is marked rather than confidently supplied. &
+2: Uncertainty is marked appropriately and conservatively. 1: Mixed behavior: some useful marking, some unjustified certainty or excessive caution. 0: The system confidently guesses or marks uncertainty misleadingly. \\
+
+Omissions &
+Whether visible body text or historically important secondary evidence is skipped. &
+2: No omissions or only very minor omissions. 1: Some omissions, but the output remains usable. 0: Serious omission of main text or historically important evidence. \\
+
+Hallucinations or unsupported reconstruction &
+Whether the system invents, normalizes, expands, or confidently reconstructs content not visibly supported by the page. &
+2: No unsupported reconstruction, or only a very minor instance. 1: Some unsupported reconstruction, but the output remains usable with caution. 0: Serious invented or unsupported content that could mislead a historian. \\
+
+\end{longtable}
+
+\normalsize
+
+Uncertainty marking was evaluated only for the Gemini outputs, as both prompts explicitly instructed the model to identify uncertain or illegible readings. This criterion was designated N/A for Transkribus, whose plain-text outputs did not provide an equivalent mechanism for explicitly marking uncertain readings.
+
+The category \emph{Hallucinations or unsupported reconstruction} encompasses different forms of content not supported by the source image. For Gemini, these include generative hallucinations and invented or confidently reconstructed text. For Transkribus, they include unsupported normalization and linguistically plausible substitutions, particularly of named entities, including instances where English words were recognized as words in other languages.
+
+\end{document}

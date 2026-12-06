@@ -1,0 +1,211 @@
+% Colonial Extractions — CHR 2027, final revised (camera-ready) version
+% Official ACH Anthology template (anthology-ch.cls). Compile: make (XeLaTeX + biber).
+% The 'final' option prints the author block and the citation footnote.
+% For an anonymous build, use \documentclass{anthology-ch} instead (the class then hides the authors).
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+% The class's \subsection cannot take a star (it leaves a space before the star that
+% amsmath's \@ifstar does not skip), so the appendix sub-heading uses this helper,
+% which sets an unnumbered heading in the class's own subsection format.
+\makeatletter
+\newcommand{\unnumberedsubsection}{\@startsection{subsection}{1}{\z@}%
+  {-3.5ex \@plus -1ex \@minus -.2ex}%
+  {1ex \@plus .2ex}%
+  {\normalfont\normalsize\bfseries}*}
+\makeatother
+
+\title{Colonial Extractions: A Computational Provenance Analysis of the British Museum's African Collection}
+
+\author[1]{Louis L. Merriam}[
+  orcid=0009-0004-1734-8019,
+  email=louis.merriam@gmail.com,
+  corresponding=true
+]
+\affiliation{1}{Sidwell Friends School, Washington, D.C., USA}
+
+\keywords[eng]{provenance research, restitution, colonialism, museums, large language models, British Museum}
+
+% Publication metadata: volume, pages, editors and DOI are assigned by the proceedings editors
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1217}
+\pageend{1229}
+\paperorder{59}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/CtU0Kq39mFpX}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+% Reference list set ragged right, so that no URL or DOI is split, stretched or pushed into the margin.
+\appto{\bibsetup}{\raggedright}
+
+% Undated web pages are entered with year = {n.d.} in bibliography.bib. Biber expects a number in
+% that field, so the label is passed through the addendum field instead; it prints in the same place.
+\DeclareSourcemap{
+  \maps[datatype=bibtex]{
+    \map{
+      \step[fieldsource=year, match=\regexp{\A\s*n\.d\.\s*\Z}, final]
+      \step[fieldset=addendum, fieldvalue={n.d.}]
+      \step[fieldset=year, null]
+    }
+  }
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The goal of this paper is to provide a computational framework to aid in the ongoing issue of the restitution of African cultural artifacts. During the main period of European colonization in Africa (c.~1884--1960), thousands of African cultural artifacts were extracted from the continent. Today, by a widely cited estimate, almost 90\% of sub-Saharan Africa's material cultural heritage is held outside the continent, in Western museums and collections \cite{sarr2018}. Immediately after their independence, African nations began the fight for the restitution of their artifacts. However, critics point out several obstacles to restitution. These obstacles include the sheer number of artifacts whose restitution would ``empty'' museums; the instances of more transactional or ``fair'' acquisition and whether they merit restitution; and the question of who to restitute to. This paper addresses these challenges by using provenance metadata from the British Museum to evaluate the likelihood that individual objects were unfairly acquired. I extracted a corpus of 18,886 African artifact provenances from the British Museum. I then compiled a set of red flags, i.e., particular locations, individuals, and groups that participated in the unfair extraction of African artifacts --- for example, the British Army in Benin in 1897, or German anthropologists in Namibia in 1904--1908. Then, I flagged a subset of the total 18,886 artifacts that contained these key terms, and used Haiku, Anthropic's lightweight AI model, on the flagged subset of artifact provenances to determine the extent their acquisition was unfair. Of the total 18,886 objects, 8,845 triggered no gating red flag (no suspicious actor, channel, incident, or method) and so were never evaluated by the AI model, 556 were identified as fair transactions, 1,465 were identified as transactional of some kind, 3,576 were unfair and non-transactional or looted (2,866 at high confidence), and 4,444 were ambiguous. I validated the method in several ways, including against the Digital Benin catalogue's 944 documented British Museum objects, of which the pipeline flagged 98.6\% and judged 72\% unfair, and a human-validated reading of 120 adjudicated records, which agreed with the unfair/not-unfair verdict in 84\% of cases. I then used the geographic location from the provenances to generate an interactive map demonstrating the origin and journey of artifacts. While this model does provide a new tool in evaluating colonial extractions, it should be noted that every flag and verdict is not an absolute determination of wrongdoing.
+\end{abstract}
+
+\section{Introduction}
+
+The European colonization of Africa triggered a massive appropriation of African art \cite{coombes1994}. In 1884, European powers, who had previously limited themselves to primarily the coastal regions of Africa, began a rapid scramble to colonize the continent. The Europeans divided African territory at the Berlin conference to limit competition between each other as they vied for African resources \cite{pakenham1991}. European armies, missionaries, and officials soon flooded the continent, radically uprooting traditional African ways of life. Accompanying this conquest was an interest in acquiring African art. Many European armies looted immense quantities of African art during their conquests. For example, the British pillaged Benin in 1897 \cite{hicks2020}, Kumasi in 1874, 1896 and 1900 \cite{watt2023}, Maqdala in 1868 \cite{pankhurst1999,afromet}, Sokoto and Kano in 1903 \cite{vanguard2022}, Omdurman in 1898, Ulundi in 1879 \cite{nms2020}, and Great Zimbabwe in the 1890s \cite{matenga1998,hall1902}. Missionaries, in what is known as salvage ethnography, made efforts to preserve the very culture they were destroying \cite{gruber1970}. Contrary to the missionaries of the colonization of the Americas, these missionaries did not universally destroy African art and actually preserved large quantities of it \cite{wingfield2017,coombes1994}. Another key motive in missionary preservation was to better understand African cultures so they could be more efficiently destroyed. For example, missionary William Burton explained his study of African cultures as a way for him to plan ``well-directed blows in the spot where they are most likely to take effect'' \cite[p.~169]{maxwell2012}. A third party of extractors included anthropologists and ethnographers, who, like the missionaries, sought to preserve African cultures, and further to classify them, study them, and group them. This was part of a colonial agenda to group and classify African peoples into tribes, making them easier to rule over \cite{asad1973,ranger1983,mamdani2012}. Even following decolonization, African art continued to be acquired by collectors \cite{waterfield2006}. Clearly, African art was acquired in a wide variety of circumstances. While many were unjust, it is clear certain acquisitions were more unfair than others. For instance, many Africans produced art specifically to sell to missionaries and ethnographers, which would arguably be a more fair transaction than art directly looted by a military power \cite{schildkrout1998}.
+
+We can use information from the provenances of these artifacts to try and identify whether the circumstances of the artifact acquisition were unfair. Provenances record the history of the object before it was acquired by the museum. While many provenances are limited in their information, or deliberately avoid discussing instances of looting or unfair acquisition, provenances can still contain useful clues. For example, artifact Af1896,0512.174 is described as ``Found/Acquired: Manhyia Palace | Donated by: Gold Coast Government | 1896'' \cite{bm_d}. While superficially, the provenance doesn't indicate any looting --- euphemistically using the words ``found/acquired'' --- several aspects of the provenance indicate the object was looted. The British Gold Coast Government looted many Asante artifacts in 1896, including from the Manhyia palace in Kumasi \cite{watt2023,vam}. We can therefore deduce that this artifact was most likely unfairly acquired. However, the sheer number of African artifacts in the British Museum, and in European museums more broadly, makes this kind of analysis on a large scale extremely tedious. The goal of this paper is to apply computational methods to expedite this process of critically analyzing provenances.
+
+\section{Methods}
+
+\subsection{Corpus construction}
+
+The first step in conducting a computational analysis of provenance records is to acquire a sizable corpus of data. Unfortunately, the British Museum website does not have a clean bulk API, which makes scraping provenance records difficult. However, when a specific search is queried, the British Museum website generates an internal endpoint with the same parameters as the search. I was able to fetch the endpoints of individual queries and compile them into a CSV. Because I was only able to search individual queries, the total Africa corpus was compiled from individual searches of the following queries: Benin, Asante, Ethiopia, Dahomey, Omdurman, Maqdala, Kumasi, Sokoto, Zulu, Matabele, Great Zimbabwe, Herero, Bulawayo, Kongo, Kuba, Bamum, Segou, Ashanti, Ife, Aro, Bunyoro, Merina, Ndebele, Nupe, and Kano. These searches returned 19,994 records in total. However, several homonyms confused the searches. 1,108 of the records were Japanese as the ``Edo'' query, intended for the Edo people of Benin, also retrieved Japanese Edo-period material, and ``Kano'' matched the Kanō school of Japanese painting. I excluded these records, leaving a working corpus of 18,886 African objects. All of the queries target sub-Saharan societies and episodes, so North African material (from Egypt, Algeria, and so on) lies outside both the corpus and the paper's claims.
+
+While aggregating these individual searches did allow the construction of a broad African corpus, it should be noted that these specifically targeted searches were geared towards looting episodes and are not a complete representation of the entire African corpus. Therefore, the rates of unfair extraction calculated here do not estimate prevalence in the entire British Museum's African holdings, since the records retrieved were already biased towards looting episodes. An episode-neutral harvest, partitioned by place rather than by episode, is the natural next step for estimating prevalence.
+
+\subsection{Red-flag list}
+
+The second step was to compile a set of red flags for the corpus. Red flags, as described above, are any clues in the provenance that would indicate unfair acquisition: named individuals and groups, market channels, looting episodes, seizure language, locations, peoples, and object types. Dates are not red flags in their own right as they are too vague to serve as justification. Red flags were matched only against acquisition fields (acquisition names, acquisition notes, and curators' comments), never against an object's physical description, so that a photograph depicting a punitive expedition is not flagged as loot. Unlike the Holocaust art restitution projects, there is no clean list of bad actors in African art acquisition (cf.~\cite{oss1946}). Nor does one exist elsewhere in the computational literature: work on colonial collections has so far concentrated on improving access to records --- for example, AI-assisted transcription of colonial-era archives at the Ethnologisches Museum Berlin \cite{smb}, and applications of large language models to museum archives generally \cite{reusens2025} --- rather than on evaluating acquisition histories, so the red-flag list had to be built for this project. Provenance research in restitution studies has mostly been manual and object by object, as in the museum dossiers and registries cited here. The contribution of this paper is to use these manual findings as the seed for a systematic pass over an entire collection. As a result, the red flags were compiled from a variety of sources. Open Restitution Africa has a list of 24 case studies which include actors and institutions involved in looting \cite{ora}; Proveana and PAESE also contain a list of German entities involved in colonial extraction \cite{glaf,paese}; Digital Benin has a copious list of some 951 entities (784 persons, 167 institutions) involved in the extraction of the Benin artifacts \cite{digitalbenin2022}. I also compiled episodes of looting, including the British in Maqdala, Asante, Zulu, Omdurman, Great Zimbabwe, Nigeria-beyond-Benin, Uganda/Kenya \cite{pankhurst1999,watt2023,nms2020,matenga1998}; the German Empire in the Herero and Nama genocide, Hornkranz massacre, Maji Maji war, Hehe wars against Mkwawa, Cameroon, Togo, the human-remains networks \cite{stoecker2013,dzk}; and the French/Belgian forces in Dahomey, S\'egou, Madagascar, Samory, Dakar-Djibouti, and Congo Free State \cite{sarr2018,leiris1934,quaibranly,hochschild1998,africamuseum}. Additionally, words directly pertaining to unfair acquisition, like ``looted'' or ``conquest'' were added to the red flag list. Because the program detects literal strings, I also added alias variants for all the red flags (so both ``Webster, William Downing'' and ``William Downing Webster'' were included). To limit false matches on namesakes, almost all aliases have two or more components. A lone surname was used for only about thirty distinctive names and firms (Torday, Frobenius, Quaritch, Wellcome), and common surnames carry only qualified forms, so ``W.D. Webster'' instead of a bare ``Webster'', which keeps the unrelated donor Margaret Webster Plass out of the shortlist. A match is in any case only a flag for review, so having a larger list with some false flags isn't terribly problematic. A residual risk of namesakes remains and is one of the error types the hand-labeled sample measures.
+
+The list broadly followed three rules. First, all names had at least one citable document linking that name to unfairly acquired material, and the sources of the entries were recorded. Second, every entry is only treated as a flag for review, not as an absolute determination of wrongdoing. This is because, for example, many of the dealers on the list also handled legitimately acquired material. Third, living or recently deceased figures were included only where published restitution findings already document their association with contested material. Those whose only link was the donation of a contested object whose acquisition circumstances are recorded as unknown were dropped. Keeping such figures would have made new accusations, while the names that were kept are already public and appear in the code as they appear in print. The list also carries one key limitation: because it is built from existing provenance research, its coverage is uneven in the same way that the research is. Benin 1897 has been heavily researched, with a registry of 951 names, while Sokoto 1903 has one verified name and Madagascar three. A record from a well-documented episode therefore has more ways to be flagged than a record from a neglected one.
+
+\subsection{Flagging}
+
+The next step was to actually flag the provenance records that indicated unfair acquisition. Running the program to flag any object containing just one of the red flags led to 17,779/19,994 (89\%) of the artifacts in the raw harvest being marked \cite{aho1975}. In order to mitigate this overflagging, the program requires a suspicious actor, channel, incident, or method to be flagged (which led to 10,041 African records being flagged). Even though regions cannot flag an object on their own, regions still reach the model as context when another red flag is triggered. Additionally, dates were never treated as a sole red flag or gate, since colonial loot was transferred through markets decades after seizure or colonization \cite{waterfield2006}. The date windows are instead used by the model as context with the episode or region they belong to, so the model can weigh whether an acquisition falls inside, or after, a flagged episode.
+
+\subsection{Model adjudication}
+\label{sec:adjudication}
+
+Now with a list of 10,041 suspicious records, I further investigated their acquisition history. Because the red flag list was not detailed enough to further filter these records, I then applied an LLM for additional classification. As confirmed in the Results section, only about a fifth of unfair verdicts rest on explicit seizure language, so the task requires contextual reasoning over dealers, dates, and findspots rather than keyword matching. Using a large language model as the classifier follows a now-established practice in computational text analysis, where instruction-following models have proved competitive with crowd annotators on classification tasks \cite{gilardi2023,ziems2024}, with the standing caveat that their labels must be validated against human judgments task by task \cite{pangakis2025}. A supervised classifier was not an option at the outset because no labeled corpus of acquisition histories exists; producing one is the purpose of the hand-labeled sample discussed below, against which both the model and simpler baselines can then be scored. In particular, I used Anthropic's lightest model, Haiku 4.5 \cite{anthropic2025}, chosen over larger models because the task is tightly constrained (only four fixed categories) and because adjudicating ten thousand flagged records can be costly and time consuming with larger models. The pipeline is model-agnostic, so the same run can be repeated with other providers for comparison. Haiku was fed each flagged record together with the red-flag entries the record had triggered. The model was instructed to judge solely from the record and return a verdict in one of four categories: unfair (concrete evidence of looting or unfair acquisition), transactional (the record indicated some form of purchase or exchange, though possibly coerced or unfair), fair (clear evidence of a consensual and equitable exchange), or insufficient evidence (the record did not have enough information for the model to effectively judge), together with a confidence level (low, medium, or high) that is the model's own rating of its verdict. The model was run at temperature 0, with the model version pinned (claude-haiku-4-5, snapshot 20251001), and its output was forced through a fixed JSON schema so that every response is a well-formed verdict. The deterministic stages are exactly reproducible from the archived code and corpus. The model stage is reproducible up to the small run-to-run variation that remains at temperature 0, and the complete set of raw verdicts is archived so that every figure in this paper can be recomputed without re-querying the model. One detail the model was cautioned against was laundered artifacts, or artifacts that had been unfairly acquired but were later sold transactionally by the looter \cite{sarr2018}. The model was instructed that a later clean-looking sale did not clear an object if a flagged transaction appeared earlier in its chain. Alongside each verdict, the model was also required to quote the specific phrases from the provenance that justified its decision. These quotes serve as the verdict's evidence, and they make it easy to check the integrity of the classifications. A script compared each quote against the original record, discarding any quote that did not appear there word for word, and downgrading any unfair verdict left without evidence to insufficient evidence; 164 unfair verdicts (4.4\% of those the model returned) were downgraded in this way. Formatting cannot cause a spurious failure, because the record fields contain no line breaks or variable spacing that a copied quote could lose. Every unfair verdict in the final data is therefore supported by at least one evidence quote that verifiably appears in the provenance. The full classification prompt is reproduced in Appendix A and listed with the code (see Data Availability).
+
+\subsection{Validation}
+
+In order to validate the method, I examined how the model performed on several sets of artifacts whose histories are known. First, I tested twelve looted objects from Benin whose provenances contained no loot language \cite{digitalbenin2022,rietberg2023}. Ten were labelled as unfair with high confidence, while two were left ambiguous as the provenances were so scarce no conclusion could be made. Second, I tested the model on the Japanese records mentioned earlier, which were largely fair acquisitions. The model classified none of them as unfair: 140 were judged fair and 277 insufficient evidence. Third, I compared the pipeline's output against the Digital Benin catalogue, which documents the 944 Benin objects held by the British Museum. Running the analyses on a corpus of 941 of the 944 artifacts, 98.6\% were flagged. Of the records the model then evaluated, 72\% were judged unfair (nearly all at high confidence), 25\% insufficient evidence, and 3\% transactional or fair. The model condemned none of the eight objects the museum acquired before the 1897 expedition, as these predated the looting and were likely fairly acquired through trade and transactional exchanges. 55\% of the documented Benin objects entered the museum after 1930, but the model still judged 60\% as unfair, highlighting how the model does not treat dates as a gate and is capable of identifying art acquired decades after first being looted. The 28\% of documented objects not judged unfair are also not simply errors as the Digital Benin records are not all necessarily looted, and the model's non-unfair verdicts fall almost entirely on objects with documented pre-1897 or purchased histories, or on records too thin to quote any evidence from. What these benchmarks cannot measure directly is the opposite error --- how often the model condemns objects it should not --- because each of them is drawn from material already known to be looted or already known to be unproblematic.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Pipeline verdict} & \textbf{Unfair} & \textbf{Transactional} & \textbf{Fair} & \textbf{Insufficient} & \textbf{Total} \\
+\midrule
+Unfair        & \textbf{13} &  8 &  1 &  8 & 30 \\
+Transactional &  0 & \textbf{12} &  9 &  9 & 30 \\
+Fair          &  0 &  3 & \textbf{26} &  1 & 30 \\
+Insufficient  &  2 &  5 &  3 & \textbf{20} & 30 \\
+\midrule
+Total         & 15 & 28 & 39 & 38 & 120 \\
+\bottomrule
+\end{tabular}
+\caption{Thorough reading of 120 randomly selected records. Rows: the pipeline's verdict. Columns: the reader's label. Exact agreement 71/120 ($\kappa$ 0.46); unfair vs.\ not-unfair agreement 101/120 ($\kappa$ 0.49).}
+\label{tab:rereview}
+\end{table}
+
+To measure this error, a human re-review of 120 randomly chosen records was carried out. Table~\ref{tab:rereview} gives the full cross-tabulation. The reading agreed with the exact Haiku verdict for 71 of 120 objects (59\%; Cohen's $\kappa$ 0.46) and on unfair versus not-unfair for 101 objects (84\%; $\kappa$ 0.49). Treating the human labels as the reference, the fair class was the most reliably identified (precision 0.87, recall 0.67), while transactional and insufficient evidence were often confused with each other and with the unfair class. The model agreed with 13 of the 15 unfair labels. The two misses were documented seizures that the quote check had downgraded (Section~\ref{sec:adjudication}). Of the model's 30 unfair verdicts, 4 were identified as entirely false, all condemned on a flagged actor or channel without supporting text: a photograph taken by the Aro expedition itself, a plaster cast of an Ife head, a scoop with an uncertain dealer attribution, and goldweights presented by an officer in 1937 whose rank was the only flag. This indicates that in more ambiguous cases, the model tends to be more aggressive, leaning towards harsher judgements. In summary, the model performs decently, identifying unfair objects with roughly 84\% accuracy.
+
+The following are some examples of artifacts that the program judged:
+
+\begin{itemize}
+\item Af1900,0720.9 is a Benin horn, purchased from the dealers Rollin \& Feuardent in 1900. The curators' comments trace the collection to William Charles Giffard Heneker, an officer of the Benin expedition, so the chain is fairly clear and the artifact was flagged with high confidence as being an unfair acquisition.
+\item Af1901,0608.34 is a Congo axe which was purchased from Captain Guy Burrows, a British officer serving in Leopold's Congo Free State \cite{hochschild1998}. While there was no explicit description of looting, the artifact was identified as unfair because it was a weapon acquired by a military officer during the coercive period of collecting under Leopold.
+\item Af,Ash.89.f is an Asante bead acquired around 1876. While the provenance makes no reference to looting, the item was flagged as unfair for being purchased from the Crown Agents for the Colonies just 2 years after Kumasi's destruction by the British \cite{watt2023}.
+\item Af1929,0715.14 is a South African earring acquired in 1929 from Joy Elvy, a private collector. However, the provenance describes that the ``collection appears to have been made by her'', and the provenance contains no flags other than the period and location, so the artifact was not flagged.
+\item Af1951,12.110 is a Nigerian shield acquired in 1951. While the artifact was flagged, Haiku classified it as transactional of some kind since it was collected by William Fagg during ethnographic fieldwork long after most British military expeditions. This implies that it was likely purchased, and there is limited evidence to suggest that it was looted. The model judged this as transactional.
+\end{itemize}
+
+As evidenced by these examples, the model was able to handle a diverse set of provenances well. Furthermore, these examples highlight the diverse contexts in which African objects were acquired, ranging from colonial era purchases to military conquests.
+
+\section{Results and Discussion}
+\label{sec:results}
+
+Because the unfair category depends on a standard of evidence, the total number of unfair verdicts is best reported as a range rather than a single number (Table~\ref{tab:range}).
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Evidentiary standard} & \textbf{Unfair count} \\
+\midrule
+Explicit seizure language in the record & 741 \\
+Excluding purchase-mentioned records with no seizure language & 2,212 \\
+High-confidence verdicts only & 2,866 \\
+Presumption standard, as run & 3,576 \\
+\bottomrule
+\end{tabular}
+\caption{Unfair verdict counts under four evidentiary standards.}
+\label{tab:range}
+\end{table}
+
+Counting only records with explicit seizure language (741) misses too much: museums frequently write euphemistically, and the Manhyia armlet from the introduction --- which carries no loot word at all --- shows how looting is often concealed in the careful wording of provenances. The full count (3,576), however, includes roughly 1,400 cases, mostly Congolese, where the record actually mentions a purchase, and where the verdict instead rests on the presumption that royal or ritual objects acquired through a flagged colonial expedition, without documented consent, were not legitimate. For example, of the 811 unfair verdicts connected to anthropologist Emil Torday, none contain seizure language and about 94\% mention purchase or field collection. The model is simply inferring the unfair contexts in which they were acquired. 156 Torday records were judged as transactional and 145 insufficient. These presumptions are contestable --- Torday's relations with the Kuba are often portrayed sympathetically in the literature \cite{mack1990}, and acquisition by a sympathetic ethnographer is not seizure --- which is precisely why these verdicts are differentiated from the documented loot. If we reject presumptions in favor of explicit evidence we should rely on the 2,212 figure. The range also measures the value of the method itself. Only 21\% of unfair verdicts (741 of 3,576) rest on explicit seizure language, so a simple keyword search could reach at most a fifth of these verdicts. The other 79\% required reasoning through the context of the object: flagged dealers, officers' collections, palace findspots, and historical context.
+
+The results demonstrated several key statistical patterns. While unsurprisingly, Britain led in the total volume of artifacts acquired, as these provenances were scraped from the British Museum website, material from the Belgian-ruled Congo had a very high rate of unfair acquisition when judgeable (57\% of adjudicated artifacts were unfairly acquired) \cite{hochschild1998,schildkrout1998}. Ethiopia also suffered a very high rate of unfair extraction (41\% of adjudicated artifacts were unfairly acquired), almost exclusively due to the 1868 Maqdala expedition \cite{pankhurst1999}. France and Germany had relatively low rates of unfair acquisition, 12\% and 13\% respectively, but this is likely because most of their loot went to Paris and Berlin instead of the British Museum \cite{sarr2018,savoy2022}. As for the regions where the artifacts were extracted from, Nigeria had the most unfairly extracted objects, largely driven by Benin. Zimbabwe and the DR Congo had the highest within-corpus rates of unfair extraction (66\% and 57\% respectively), though regional rates also reflect where the red-flag list is densest, as noted in Methods. As for the communities most affected, the Edo people, Kongo people, and Asante people contributed huge numbers of artifacts, but the Kuba had the highest rate of unfair extraction, which is expected given their violent subjugation by Leopold's Congo Free State \cite{hochschild1998,mack1990}. As expected, royal/palace locations had an exceptionally high rate of unfair extraction (92\%; 376 of 408) because they were often subjects of looting and conquest. Interestingly, most fair acquisitions were relatively recent, with a median date of 2006. This is consistent with the shift in art collecting norms following the 1970 UNESCO agreement \cite{unesco1970}. One early example of fair exchange included the diplomatic gifts from the Ashanti in 1817 to British traveller Thomas Bowdich \cite{bowdich1819}. This highlights the complexity of the model, which was able to discern the looted Ashanti artifacts of 1874/1896 from the gifts of 1817. The peak date of unfair acquisition was 1890--1910, at the height of colonial conquest. There was often a lag between museum acquisition and looting, however. For Benin 1897, the median lag between seizure and accession was 11 years; a quarter of dated unfair objects arrived more than 57 years after the sack, and the last arrived in 1992. Old loot continued to surface through dealers and estate sales for a century, which is why the program does not treat dates as a gate.
+
+These results largely confirm our expectations about the history behind looted African artifacts. Generally, the overarching and generalized pattern is that artifacts acquired during the immediate conquest of African kingdoms and societies were largely unfair, artifacts acquired during ethnographic work or through purchases during the colonial period were often classified as at least transactional, and artifacts acquired after colonization were largely fair exchanges. It is also worth noting that many of the artifacts did not have enough information to be flagged, or were ambiguous. This demonstrates a major obstacle in restitution, as whether due to the intentions of the museum or not, the provenances of many objects are obscure \cite{sarr2018,hicks2020}. This obscurity itself is measurable: records that ended in insufficient evidence have a median provenance length of just 234 characters, roughly half that of the records the model could decide. The ambiguous pile is therefore partly a measure of how thinly these objects were documented. In many cases, the model made necessary and logical presumptions where there were gaps in the provenance record, as discussed above. For example, many of the Congolese artifacts did not contain any explicit seizure language, but the model combined a series of indicators including the frequency of royal/ritual objects, flagged expedition collectors, exploitative colonial-era conditions, and no documented consent to classify them as unfair. These are the presumption-based verdicts counted in the range above.
+
+These results do carry several limitations. First, the corpus is episode-weighted, so no figure here estimates prevalence in the British Museum's collection as a whole. Second, the red-flag list's coverage is uneven across regions, so regional contrasts partly reflect documentation density. Additionally, the verdicts come from a single model in a single run, and three specific biases follow. First, the model has plausibly seen the public documentation projects used here, including Digital Benin, the Sarr-Savoy report, and the museum's own contested-objects pages, during training, so its performance on famous objects may overstate its performance on obscure ones. Second, the model almost certainly carries priors that tie certain cultures and object types --- Benin brasses, Asante gold, Kuba royal objects --- to looting, so that these objects are automatically condemned on their types and dates alone. The presumption-based verdicts in Table~\ref{tab:range} demonstrate this bias, which is why they are reported separately. Third, the model's historical knowledge, like the red-flag list, is thickest where English-language scholarship is thickest, so the same thin record may be read more severely for a British episode than for a French or German one. The reverse of this, and the main limit on transferring the method to other collections, is that for a region with no researched history of colonial extraction, the method has little to work with: records carry no gating flag and the model has no documented episode to reason from, so it will under-detect there rather than over-detect. How severely these biases affect the rulings is unclear, though the hand-labeled sample aims to elucidate this. For these reasons, the results should be treated as research leads for human review, not an absolute determination about any object or person.
+
+\section{Interactive Visualization}
+
+In order to visualize the extraction of these artifacts I also generated an interactive map. The map highlights the results of Section~\ref{sec:results}. This shows the volume of unfair verdicts from southern Nigeria, the high unfair shares in the Congo basin, Zimbabwe, and Ethiopia, and the routes by which old loot reached the museum long after seizure, through the market hubs discussed above. The static figure draws the arcs for every verdict category. In the interactive version each category can be switched off, so that, for instance, only the routes of objects judged unfair remain. The circles sit on places of origin. The circle size indicates the number of objects extracted from the location and the color of the circle indicates the share of objects that were acquired unfairly. Objects that were not flagged or did not have sufficient evidence are colored grey and are counted toward each site's total, so a site whose verdicts are all ambiguous would render as grey, just like a site with all fair verdicts. The arcs indicate the journey of the object to the British Museum, and the black circle represents the British Museum itself. The blue squares represent intermediary market and museum hubs, including Paris, Hamburg, and Berlin. Only 15,367 of 19,994 records had enough information to be mapped. The Japanese records, objects made in the UK such as the museum's own photographs, and other non-African origins were excluded.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{images/map.png}
+\caption{Interactive map of artifact origins and journeys to the British Museum. Circle size indicates the number of objects extracted from a location; circle color indicates the share judged unfairly acquired; arcs trace object journeys.}
+\label{fig:map}
+\end{figure}
+
+\section{Conclusion}
+
+This paper provides a novel framework for analyzing the history of African cultural artifacts, particularly pertaining to the issue of restitution. The analysis conducted demonstrates the nuances and obstacles facing restitution, in particular the limited information behind many object provenances and the variety of contexts in which these objects were acquired \cite{sarr2018}. While the model's accuracy can certainly be improved, the model serves as a foundation for further analyses on extracted objects. Lastly, the model serves as a tool for restitution, allowing claimants to identify unfairly acquired objects en masse. There are additional avenues of research that merit exploration, including applying similar models to other museums, to other kinds of artifacts, and improving the flag list and model itself. Additionally, the verdicts carry the specific biases set out in the limitations above --- training exposure to famous episodes, priors that tie certain object types to looting, and uneven historical knowledge --- so other models should be tested and their results compared. Substantial work remains, but this analysis provides a new way forward in the fight for restitution.
+
+\section*{Acknowledgements}
+
+I would like to acknowledge and give my warmest thanks to Joel Cabrita, who made this work possible. Her advice and inspiration at the earliest stage of this process guided me throughout this endeavor. I would also like to thank Adele Leigh Stock and Karishma Bhagani.
+
+\section*{Use of AI}
+
+Anthropic's Claude Haiku 4.5 was used as the classification instrument described in Methods. Its verdicts were constrained to a fixed category scheme and were required to include verbatim evidence quotes; a separate script verified each quote against the source record, discarding non-matching quotes and downgrading unsupported unfair verdicts to insufficient evidence. All red-flag list construction, validation design, analytical decisions, and interpretations were conducted by the author.
+
+\section*{Data Availability}
+
+% Set ragged right so that neither link is split across lines.
+{\raggedright
+All data, code, model prompts, and analysis underlying this study, together with the interactive map visualizing the results, are archived in a public repository (\url{https://github.com/Louie-Merriam/african-artifacts-provenance}; interactive map: \url{https://louie-merriam.github.io/AfricanArtifactsRestitution/}).\par}
+
+\nocite{cuno2008,bm_a,bm_b,bm_c}
+
+% References follow the main text and statements and come before the appendix.
+\printbibliography
+
+\section*{Appendix A. Classification prompt}
+
+Every flagged record was sent to the model with the fixed system prompt below, at temperature 0, with the response forced through a fixed JSON schema. The user message contained the object record (identifier, title, object type, culture, production place, findspot, the acquisition fields, acquisition date and notes), the red-flag entries that record had matched (each with its documented reason for being flagged), and any matched mitigating features, and nothing else.
+
+\unnumberedsubsection{A.1 System prompt}
+
+\begin{quote}\small
+You are a provenance research analyst assessing whether a museum object was likely acquired through colonial looting/theft, or instead through a fair or ordinary transaction. You are rigorous and fair-minded. Many African objects in Western museums were acquired legitimately; do not assume guilt. Judge ONLY from the object record provided and the red-flag / mitigating reference entries provided. Do not invent facts not present in either.
+
+You must return STRICT JSON with these keys: ``category'': one of ``unfair'', ``transactional'', ``fair'', ``insufficient\_evidence''; ``matched\_flags'': list of knowledge-base entry ids that genuinely apply; ``evidence\_quotes'': list of SHORT verbatim quotes copied from the object record that justify your call; ``confidence'': ``low'' | ``medium'' | ``high''; ``rationale'': 1-3 sentences explaining the call, referencing the matched flags and any mitigating factors.
+
+Rules: ``unfair'' requires concrete evidence in the record linking the object to a looting incident, a watch-listed actor/channel, or explicit spoils language. Cite the quote(s). If a mitigating feature (documented clean provenance, consensual gift, arm's-length modern sale not tracing to a flagged channel) outweighs the flags, use ``transactional'' or ``fair''. If the record is too thin to tell, use ``insufficient\_evidence'' with empty evidence\_quotes. This is an acceptable and expected answer; do not guess. evidence\_quotes MUST be substrings of the record. Never fabricate a quote.
+
+LAUNDERED PROVENANCE (important): colonial loot was routinely sold through the market for decades after seizure, so a later arm's-length or modern sale does NOT clear an object if an earlier owner in its chain is a watch-listed loot dealer or auction house (any entity supplied under `actors' or `channels'). When a court or ritual object of a looted culture (e.g.~a Benin brass/ivory, Asante gold regalia, an Ethiopian tabot/cross, a Kongo nkisi) has a watch-listed dealer anywhere in its provenance, treat it as ``unfair'' UNLESS the record documents legitimate acquisition dated BEFORE the relevant looting event. Do not let a clean-looking later sale outweigh a flagged dealer earlier in the chain.
+\end{quote}
+
+\end{document}

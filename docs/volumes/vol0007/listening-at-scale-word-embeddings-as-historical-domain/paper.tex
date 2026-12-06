@@ -1,0 +1,459 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{pdflscape}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,fit,positioning}
+\definecolor{wfRed}{HTML}{F8D7DC}\definecolor{wfRedD}{HTML}{D7344F}
+\definecolor{wfBlue}{HTML}{E6EEF6}\definecolor{wfBlueD}{HTML}{7FAAD0}
+\definecolor{wfGreen}{HTML}{D6EAE2}\definecolor{wfGreenD}{HTML}{2E8B6E}
+\definecolor{wfPurple}{HTML}{E9DFEC}\definecolor{wfPurpleD}{HTML}{9A72A6}
+\definecolor{wfOrange}{HTML}{FBEBD9}\definecolor{wfOrangeD}{HTML}{C9731E}
+
+
+% Verbatim style for the annotation prompt in Appendix B
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  frame=none,
+  xleftmargin=0pt,
+  escapeinside={(*}{*)}
+}
+
+% TITLE OF THE SUBMISSION
+\title{Listening at Scale. Word Embeddings as Historical Domain Knowledge
+for LLM-Assisted Annotation in a Large Corpus of Police Records
+(Antwerp, 1876--1939)}
+
+% AUTHOR AND AFFILIATION INFORMATION
+\author[1,2,3]{Lith Lefranc}[
+  orcid=0000-0002-6860-552X
+]
+
+\affiliation{1}{Antwerp Cultural Heritage Sciences (ARCHES), University of Antwerp, Antwerp, Belgium}
+\affiliation{2}{Centre for Urban History (CUH), University of Antwerp, Antwerp, Belgium}
+\affiliation{3}{Antwerp Centre for Digital Humanities and Literary Criticism (ACDC), University of Antwerp, Antwerp, Belgium}
+
+% KEYWORDS
+\keywords[eng]{word embeddings, large language models, historical text,
+information extraction, sound history, police records}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{149}
+\pageend{168}
+\paperorder{7}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/XVJjG9Ee9lMO}
+\customhead{}
+
+\ExecuteBibliographyOptions{maxbibnames=99} % list all author names in the bibliography
+% Avoid two box warnings caused by anthology-ch.cls itself: the first-page footnote is
+% 0.75pt too wide, and the class adds an empty line before the keywords in the abstract.
+\makeatletter\pretocmd{\@firstpagefootnote}{\kern-0.75pt}{}{}\makeatother
+\AtBeginEnvironment{abstract}{\hbadness=10000}
+\addbibresource{bibliography.bib}
+\appto{\bibsetup}{\raggedright} % avoids badly spaced lines in long author lists
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+It is not straightforward to computationally trace a past phenomenon within a large historical corpus. The words used to describe a phenomenon change over time, and the text itself exhibits historical spelling variation. If the text was transcribed automatically, Handwritten Text Recognition (HTR) adds a further layer of noise. In this paper, we describe a pipeline that addresses these problems for the case of nocturnal noise disturbance in the police incident books (``gebeurtenisboeken'') of Antwerp, 1876--1939. First, we reconstruct the historical semantic field of noise disturbance with static word embeddings. They are not used as an analytical instrument in their own right here, but are repurposed as a source of historical domain knowledge. We divide the labour between a Word2Vec model for semantic exploration and a FastText model for spelling and HTR normalisation. Next, we formulate a large language model (LLM) annotation prompt in this reconstructed historical vocabulary instead of in modern seed terms. Finally, the LLM annotations are validated against a complementary variant list to estimate the error margin. On a test sample of 300 incidents, the embedding-grounded prompt recognises noise incidents with an F1 of 0.82, against 0.70 for a zero-shot prompt without historical vocabulary. The finer task of labelling specific sound practices is harder, with a micro F1 of 0.72 over ten labels within the incidents the model flagged. The variant list, cross-validated against the corrected annotations, is 91\% precise and shows, at minimum, how much the model missed.
+\end{abstract}
+
+\section[Introduction]{Introduction\footnote{This article results from my doctoral dissertation \parencite{lefranc2027}. The method discussed here is applied in its eighth chapter, on the politics of night noise in modernising Antwerp.}} \label{sec:intro}
+
+On the night of 19 July 1890, a police officer wrote that the 19-year-old Gerard B. and two other persons had been ringing the doorbells of several houses in Antwerp's Lange Nieuwstraat at 1:45 a.m., ``in such a manner that several neighbours looked out of their windows [derwijze dat de inwoners uit hunne venster kwamen zien].''\footnote{FelixArchief, 731\#1614.} This was unmistakably a complaint about night noise, but it contains no word for noise. Elsewhere in the same registers, officers used a myriad of different words for noise (``lawijd'', ``rumoer'', ``gerucht'') with different spelling variants, further distorted by Handwritten Text Recognition (HTR) errors (``lewijd'', ``lawid''). To search these records for what people found too loud is therefore to search for words one does not know, in spellings one cannot predict, and in entries that sometimes use no such word at all. Individual incidents such as the one about the doorbell ringer Gerard are easily recognisable as noise nuisance when read closely, but tracing such cases across thousands of police records is less straightforward.
+
+Digital sound history has largely bypassed the problem of listening at scale. Computational approaches focus on acoustic modelling \parencite{geoffroyschwinden2018, mcleod2023}, or text mining for sound sources that feed such reconstructions \parencite{firat2022}, rather than the study of changing listening practices, i.e.\ the perceptions of sound. The history of listening, on the other hand, relies on the close reading of ego-documents, newspapers and legal sources, and thus on the testimony of literate ``ear-witnesses'' such as writers, engineers and legislators \parencite{mansell2021}. Large serial sources like police records, which register the sonic experiences of a far broader population, remain underused for this purpose. ``Listening'' to these records ``at scale'' makes it possible to move beyond individual listening accounts and identify how perceptions of sound varied systematically across time and space.
+
+This paper addresses the methodological problem of tracing a historically variable category in a large, historical corpus. Nocturnal noise disturbance in Antwerp police records between 1876 and 1939 serves as the case study \parencite{lefranc2026}. Noise incidents, that is, both complaints by residents and offences recorded by officers, give insight into historical listening practices. The registers do not preserve the sound of the nineteenth-century city, but the threshold at which officers and complainants judged it excessive. They record what counted as disturbing, at what hour, and from whom, across a population that rarely wrote about its own sonic experiences. This is especially true for the modern period, when mechanisation, electrification and new forms of nocturnal leisure reshaped the threshold at which sound became noise \parencite{thompson2002}. Tracing noise disturbance across a large corpus of police records, however, poses two problems. First, its vocabulary is historically unstable. The terms officers used for ``noise'' (e.g.\ ``lawijd'', ``gerucht'', ``rumoer'', ``kabaal'', ``lawaai'') shifted in frequency and meaning across the period, so a query built on the modern term ``lawaai'' alone would systematically under-retrieve. The municipal police codex registers the same drift. The 1862 regulations placed night noise under a single heading, ``Krakeel en nachtlawyd'' [quarrel and night noise]. By 1921, that heading had become ``Rumoer en lawijd'' [commotion and noise] and covered six separate provisions, which reflects a declining tolerance for nocturnal sound \parencite{geirnaert1906, stadantwerpen1921}. Second, the corpus is heavily distorted by nineteenth-century spelling variation and HTR noise, which complicates any attempt to trace specific words \parencite{ehrmann2023, lefranc2026}.
+
+Word embeddings can help address these problems. They normally figure as an analytical method in their own right, used to trace semantic or linguistic change, but they can also play an instrumental role in a downstream task, as a mechanism of historical domain adaptation. A general-purpose large language model (LLM) has no reliable knowledge of nineteenth-century Antwerp police vocabulary or of the spelling and HTR variation in the source. The standard remedy is fine-tuning on annotated in-domain data, which presupposes gold annotations that are costly to produce and rarely exist for historical corpora. Unsupervised embeddings are a more efficient alternative. Because they are trained directly on the target corpus, they yield an inventory of the period vocabulary in which the offence was recorded, including its variant surface forms, which is then used for the model's prompt. The adaptation thus takes place in the prompt, not in the model's parameters.
+
+This paper combines three components into a transferable pipeline: (1) a division of labour between two embedding models, matched to the distinct problems of semantics and orthography, (2) an LLM annotation prompt built on the resulting historical semantic field, and (3) a cross-validation of contextual (LLM) against a variant list to estimate the error margin. A comparison with a zero-shot prompt on a blindly annotated sample tests what the embedding grounding contributes.
+
+\section{State of the art} \label{sec:sota}
+
+Prompt-based information extraction from historical text has advanced quickly. Recent work shows that LLMs can approach the performance of trained NER models for historical documents, which makes them attractive when annotated data are scarce or absent \parencite{gonzalezgallardo2023, hiltmann2025, galka2025}. For high-accuracy extraction, however, training-free prompting does not yet replace supervised fine-tuning. On the multilingual HIPE-2022 benchmark, prompted LLMs trail supervised systems by roughly 0.1 to 0.2 F1 \parencite{zhang2025}, and error analyses single out hallucinated entities as a recurrent failure mode \parencite{tudor2025}. A recent case in point is the extraction of book titles from nineteenth-century Danish newspaper advertisements, a target too variable and context-dependent to be treated as an enumerable entity type, for which a generative model was prompted instead and successive prompt versions were scored against a manually annotated reference set \parencite{lassche2025}.
+
+In NLP, domain adaptation ordinarily means adjusting a model's parameters to a target domain through continued pretraining or fine-tuning on in-domain data, as in BERT-based systems for Dutch historical NER \parencite{todorov2020, arnoult2021, lefranc2025}. That route presupposes annotated, or at least abundant, in-domain text of a kind historical corpora rarely provide, and it is costly to repeat per corpus and per phenomenon. We propose an alternative that adapts the task specification instead of the model. Unsupervised embeddings trained on the target corpus supply the period-specific and orthographic knowledge the general model lacks, delivered in-context through the prompt.
+
+Standard NER targets generic entity types (persons, places, organisations) that can be enumerated in advance, a limitation also noted for book-title extraction from historical advertisements \parencite{lassche2025}. The phenomenon we track shifts historically, cannot be listed beforehand, and has to be reconstructed from the corpus first. The reconstruction step draws on established uses of word embeddings in historical NLP, and combines two distinct mechanisms. Semantic proximity rests on the distributional hypothesis, namely, terms that occur in similar contexts can be treated as neighbours in a vector space \parencite{harris1954, mikolov2013}. Orthographic proximity works differently. FastText represents a word as the sum of its character n-grams, so surface variants of a single term cluster together on formal rather than contextual grounds \parencite{bojanowski2017}. Static models are preferred over contextual ones such as BERT because the object of interest is the stable, corpus-level association a term carries, not its meaning in an individual sentence \parencite{mikolov2013, bojanowski2017}. This use of embeddings should be distinguished from their use in few-shot example retrieval, where selecting demonstrations by embedding similarity has been found no more effective than random selection for historical NER \parencite{zhang2025}. Here, the embeddings are used instead to reconstruct the target vocabulary at the level of the corpus, and that vocabulary then specifies the task.
+
+\textcite{wevers2020} list three obstacles for embeddings trained on historical data: corpus size, corpus quality, and bias. Size is the most acute problem. The incident books fall well below the thresholds \textcite{hamilton2016} associate with reliable embeddings (see \S\ref{sec:data}), though we argue that the domain-specific character of the registers partly offsets it. Combining FastText with Word2Vec is a direct response to the second obstacle: HTR errors and spelling variation inflate the vocabulary and scatter a single term across many surface forms (see \S\ref{sec:field}). Bias, finally, is not a defect to be corrected here but part of the object of study. The police register is a situated record of which sounds officers deemed disturbing, so its selectivity is precisely what we set out to trace.
+
+\section{Data} \label{sec:data}
+
+The corpus consists of HTR-transcribed incident books of the city of Antwerp, 1876--1939, stored as XML \parencite{lefranc2026}. The automatic transcription was performed with ARletta, an open-source HTR-model trained on the kraken engine specifically for this collection (character accuracy rate of 92.3\%) \parencite{lefranc2024}. As a consequence of Belgian language policy in this period, the registers are partly bilingual. Officers regularly used French, the administrative language of the time. After the Equality Law of 1898 which placed Dutch on equal legal footing with French, French largely disappeared from the registers \parencite{lefranc2026}. French was not filtered out, either from the training corpus or from the annotation set.
+
+A typical register entry records the date, time and location of an incident followed by a brief description in the officer's own words. On 4 December 1882, for instance, an entry notes that the twenty-two-year-old Jozef M. disturbed the night rest at 1 a.m.\ on the Vrijdagsmarkt by singing loudly (``aldaar de nachtrust stoorde met luidop te zingen.'') (see Figure~\ref{fig:incident} and Table~\ref{tab:transcription}). We only used the descriptions of the incidents for the embeddings. Person-level information (name, occupation, age) and spatial-temporal information (date, time, location), extracted in earlier work with a domain-adapted NER pipeline \parencite{lefranc2025}, were masked because they are not part of the language with which police officers described an incident and would distort the model.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{images/img1.png}
+  \caption{Example of an incident on noise disturbance (FelixArchief, 731\#1591, 4/12/1882).}
+  \label{fig:incident}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.25\linewidth}p{0.65\linewidth}}
+    \toprule
+    4 December 1882
+
+    M. Demarez
+
+    à verbaliser
+    & Van dienst zijnde aan de Square heb ik rond 1 uur 's morgens bestatigd dat de genaamde Jozef Michiels 22 jaren oud, diamantslyper, woonende Vrydagsmarkt 16, aldaar de nachtrust stoorde met luidop te zingen.
+
+    B.C. [handtekening] \\
+    \midrule
+    4 December 1882
+
+    M. Demarez
+
+    To be reported [à verbaliser]
+    & While on duty at the Square, at about 1 a.m.\ I observed that the named Jozef Michiels, 22 years of age, a diamond cutter, residing at 16 Vrijdagsmarkt, was disturbing the night's rest by singing loudly.
+
+    B.C. [signature] \\
+    \bottomrule
+  \end{tabular}
+  \caption{Diplomatic transcription of the incident in Figure~\ref{fig:incident} (above) and non-diplomatic English translation (below) (FelixArchief, 731\#1591, 4/12/1882).}
+  \label{tab:transcription}
+\end{table}
+
+After lower-casing all text and removing punctuation and stop words\footnote{The stop-word list combines the standard Dutch NLTK list with domain-specific forms identified among the most frequent words in the incident data: administrative formulae carrying little semantic information (e.g.\ ``wonende'', ``geboren'', ``bestatigd'', ``commissaris''), archaic function words (``dewelke'', ``eenen'', ``tusschen''), French function words (``la'', ``le'', ``et'', ``du'') and abbreviations (``fr'', ``enz'', ``id'').} and discarding incidents with fewer than ten tokens, or fewer than five after stop-word removal (217,960 incidents remain), the training corpus comprises approximately 4.7 million tokens and 590,415 unique word forms. This type-token ratio is exceptionally high. It reflects the spelling variation of nineteenth-century Dutch (``lawyd'', ``lawyt'', ``lawijd''), compounded by character-level HTR errors (``lewijd''). Both token count and vocabulary size fall well below the thresholds that \textcite{hamilton2016} associate with reliable embeddings. The strongly domain-specific character of the police registers, in which relevant terms recur frequently and in consistent contexts, partly compensates for the limited corpus size. The evaluation in \S\ref{sec:results} supports this. The retrieval and annotation experiments focus on the third district of Antwerp, the cultural and commercial city centre, whose registers are the most consistently preserved across the period and thus permit diachronic comparison. All nocturnal incidents in this district (N = 15,683) form the annotation set.
+
+\section{Method} \label{sec:method}
+
+The method consists of three stages: (\S\ref{sec:field}) reconstruct the semantic field and normalise its surface forms, (\S\ref{sec:prompt}) build an LLM annotation prompt in that field, and (\S\ref{sec:crossval}) cross-validate the annotations against an independent variant list. Figure~\ref{fig:workflow} gives an overview of the full workflow.\footnote{The code is available at \url{https://www.github.com/lithlefranc/listening-at-scale}.}
+
+\begin{figure}[H]
+  \centering
+  \resizebox{0.8\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\footnotesize, >=Stealth, line width=0.6pt,
+    box/.style={draw, rounded corners=3pt, align=center, minimum width=4cm, minimum height=0.95cm, inner sep=3pt},
+    tag/.style={draw, rounded corners=2pt, align=center, minimum width=3.6cm, inner sep=2.5pt, font=\scriptsize},
+    src/.style={box, draw=wfRedD, fill=wfRed},
+    blue/.style={box, draw=wfBlueD, fill=wfBlue},
+    bluetag/.style={tag, draw=wfBlueD, fill=wfBlue},
+    green/.style={box, draw=wfGreenD, fill=wfGreen},
+    purple/.style={box, draw=wfPurpleD, fill=wfPurple},
+    eval/.style={box, dashed, draw=wfOrangeD, fill=wfOrange},
+    frame/.style={draw, dashed, inner xsep=7pt, inner ysep=12pt},
+    sec/.style={anchor=north west, font=\bfseries\small, inner sep=3pt},
+  ]
+  % ---- §4.1 -------------------------------------------------------------
+  \node[src]      (books)  at (6.25, 0)    {\textbf{Incident books}\\ all districts};
+  \node[blue]     (w2v)    at (2, -1.35)    {\textbf{Word2Vec model}};
+  \node[green]    (ft)     at (10.5, -1.35) {\textbf{FastText model}};
+  \node[blue]     (field)  at (2, -2.6)    {\textbf{Semantic field of}\\ \textbf{noise disturbance}};
+  \node[bluetag]  (words)  at (2, -3.55)   {5 noise disturbance words};
+  \node[green]    (var)    at (10.5, -3.55){\textbf{Variant list}\\ 10 seed forms $\rightarrow$ 695 forms};
+  \node[bluetag]  (labels) at (2, -4.3)    {clusters $\rightarrow$ 8 annotation labels};
+
+  % ---- §4.2 -------------------------------------------------------------
+  \node[blue]     (refine) at (2, -6.35)   {\textbf{Prompt refinement}\\ inspection of 200 incidents:\\ +2 labels ($\rightarrow$ 10 annotation labels)};
+  \node[blue]     (llm)    at (2, -7.85)   {\textbf{LLM annotation}\\ Claude Haiku\\ district 3/night (n = 15,683)};
+  \node[blue]     (manual) at (2, -9.65)  {\textbf{Manual correction}\\ 1,712 incidents (2,756 annotations)};
+
+  % ---- §5.3 (evaluation only) --------------------------------------------
+  \node[eval]     (zero)   at (7.4, -7.6) {\textbf{\S5.1 Zero-shot comparison}\\ same model, prompt without\\ embedding-derived vocabulary;\\ blind sample (n = 300)};
+
+  % ---- §4.3 -------------------------------------------------------------
+  \node[purple]   (cross)  at (7.4, -9.65) {\textbf{Cross-validation}};
+  \node[purple]   (final)  at (7.4, -11.0) {\textbf{Combined data}\\ district 3/night (n = 818)};
+
+  % ---- arrows -------------------------------------------------------------
+  \draw[->] (books.west) to[out=180, in=90] (w2v.north);
+  \draw[->] (books.east) to[out=0, in=90] (ft.north);
+  \draw (w2v) -- (field) -- (words) -- (labels);
+  \draw (ft) -- (var);
+  \draw[->] (words) -- (var);
+  \draw (labels) -- (refine) -- (llm);
+  \draw[->] (llm) -- (manual);
+  \draw[->, dashed, draw=wfOrangeD] (llm.east) -- (llm.east -| zero.west);
+  \draw[->] (manual) -- (cross);
+  \draw[->] (var.south) to[out=-90, in=0] (cross.east);
+  \draw[->] (cross) -- (final);
+
+  % ---- section frames ------------------------------------------------------
+  \node[frame, fit=(books)(w2v)(ft)(var)(labels)] (f41) {};
+  \node[sec] at (f41.north west) {\S4.1};
+  \node[frame, fit=(refine)(manual)] (f42) {};
+  \node[sec] at (f42.north west) {\S4.2};
+  \node[frame, fit=(cross)(final)] (f43) {};
+  \node[sec] at (f43.north west) {\S4.3};
+\end{tikzpicture}
+  }
+  \caption{Schematic representation of the workflow presented in this paper.}
+  \label{fig:workflow}
+\end{figure}
+
+\subsection{Reconstructing and normalising the semantic field} \label{sec:field}
+
+We trained a Word2Vec and a FastText model on the incident book data (min\_count = 10, reducing the vocabulary to 30,468 forms) and compared them through the nearest neighbours (by cosine similarity) of the modern seed term ``lawaai'' (Table~\ref{tab:neighbours}).\footnote{Both models were trained with gensim 4.4.0 and identical hyperparameters: skip-gram (sg = 1), vector\_size = 100, window = 10, min\_count = 10, epochs = 10, negative = 5 and seed = 1. FastText used character n-grams of 3--6. Skip-gram was chosen over CBOW because it performs better on small corpora and infrequent words. Clustering was performed on a two-dimensional UMAP projection of the Word2Vec vectors (umap-learn 0.5.11, n\_neighbors = 30, min\_dist = 0.0, random\_state = 42), not on the full 100-dimensional space, followed by HDBSCAN (hdbscan 0.8.42, min\_cluster\_size = 50, min\_samples = 10, DBCV = 0.286). For the variant expansion described below we retrained FastText with min\_count = 1, since its subword representation yields usable vectors even for forms that occur only once or twice.} The two models divide cleanly along the semantic/orthographic axis. In the FastText ranking, nine of the top ten neighbours are spelling or HTR variants and compounds. In Word2Vec, the ratio is reversed, with six independent, semantically related words against four variants. FastText does not miss the semantic neighbours. It ranks them lower, because its subword (character n-gram) representation pushes orthographically related forms to the top: ``krakeel'' appears at rank 7, ``ruzie'' at 14, ``rumoer'' at 16, ``gerucht'' at 31, ``kabaal'' at 50 and ``tierde'' at 99. Retrieving a word like ``tierde'' through FastText would thus require wading through dozens of variant forms. Word2Vec, which treats each word as an indivisible whole, surfaces the semantic neighbours instead.
+
+The division of labour between the two models is based on these nearest-neighbour rankings. Word2Vec drives the exploration of the semantic field, since its nearest neighbours return distinct concepts rather than variant forms of the same one, and police-codex terms such as ``krakeel'', ``rumoer'' and ``gerucht'' already appear in the top ten of ``lawaai''. FastText drives normalisation. For each identified term, it supplies the variant forms that a lexical query must anticipate.
+
+Because rewrite-rule spelling normalisation risks converting correct forms into incorrect ones, we did not normalise before training but let variants surface after training. They occupy neighbouring positions in the vector space because they appear in near-identical contexts. Since embeddings trained on a small corpus can be unstable, we checked the robustness of these rankings by retraining the models five times with identical hyperparameters and different random seeds. The exact composition of the top 10 of ``lawaai'' varied between runs (mean Jaccard overlap 0.61, and 0.76 at top-20 level), but the variation was concentrated among interchangeable spelling variants in the lower ranks. The semantic field itself proved robust: the semantically related words in the Word2Vec column of Table~\ref{tab:neighbours} (``ruzie'', ``gerucht'', ``rumoer'', ``krakeel'', ``tierde'') appeared within the top 60 in every run, with ``ruzie'' and ``krakeel'' never ranked below 8 and ``gerucht'' never below 17. ``Tierde'' was the least stable (ranks 27--59). Because the embeddings serve only as a heuristic starting point whose output is validated downstream (manual correction, cross-validation, comparison with a manually annotated sample), this residual variability is unlikely to affect the results.
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{clclc}
+    \toprule
+    & \textbf{FastText} & \textbf{sim.} & \textbf{Word2Vec} & \textbf{sim.} \\
+    \midrule
+    1  & \emph{nachtlawaai} & 0.86 & ruzie              & 0.77 \\
+    2  & \emph{lawaar}      & 0.84 & \emph{lewijd}      & 0.76 \\
+    3  & \emph{nachtlawijt} & 0.78 & gerucht            & 0.74 \\
+    4  & \emph{nachtlawijd} & 0.76 & \emph{nachtlawijt} & 0.73 \\
+    5  & \emph{lawijd}      & 0.76 & \emph{rusie}       & 0.73 \\
+    6  & \emph{lawid}       & 0.75 & rumoer             & 0.73 \\
+    7  & krakeel            & 0.75 & \emph{nachtlawaai} & 0.72 \\
+    8  & \emph{nachtlawyd}  & 0.75 & krakeel            & 0.71 \\
+    9  & \emph{lawit}       & 0.75 & tierde             & 0.70 \\
+    10 & \emph{lawijdt}     & 0.74 & aardt              & 0.70 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Ten nearest neighbours of \emph{lawaai} in the FastText and Word2Vec models trained on the incident data, ranked by within-model cosine similarity. Both models were trained with identical hyperparameters on the same vocabulary, so the difference in ranking is attributable to the architecture. Italic forms are spelling/HTR variants and ``nacht''-compounds. Roman forms are independent, semantically related words. Similarity scores are only meaningful within a single vector space and are not comparable across models.}
+  \label{tab:neighbours}
+\end{table}
+
+Static embeddings represent each word form by a single vector, so a word used in unrelated contexts receives a vector that averages them. ``Gerucht'' is the clearest case in this vocabulary because it denotes both a sound and a rumour, and it is the term whose cluster membership proved least stable across clustering runs with different random seeds and settings. The same limitation applies diachronically, since a model trained across 1876--1939 collapses any shift in a word's use into one representation. The embeddings can therefore locate a word but not distinguish which of its senses is meant. That distinction is made in the annotation step (\S\ref{sec:prompt}).
+
+To find the noise vocabulary without prior enumeration, we clustered the Word2Vec vectors of all 30,468 vocabulary words with HDBSCAN \parencite{mcinnes2017}, which identifies groups of semantically related words without a preset number of clusters.\footnote{Prior topic modelling on the same data failed here. The induced topics were dominated by administrative boilerplate. Embeddings operate at the word rather than the document level and so recover patterns around comparatively infrequent terms such as ``lawaai''.} HDBSCAN grouped 16,886 words (55.4\% of 30,468) into 97 clusters (Figure~\ref{fig:clusters}). The parameters were chosen to obtain a number of clusters that can still be read systematically, and the chosen setting scores close to the highest cluster validity (DBCV) among the settings tested. The noise cluster itself proved insensitive to this choice.\footnote{We varied min\_cluster\_size (10, 25, 50, 75, 100, 150) and min\_samples (5, 10, 25) on the same UMAP projection. In 12 of the 18 settings, from 25 to 173 clusters, the noise cluster held 105--113 words and the same eight seed forms, with ``gerucht'' and ``kabaal'' outside it. Only the finest setting (10/5, 538 clusters) split it into smaller groups (71 words, five seed forms). At coarse settings the vocabulary either collapsed into three to five clusters covering 99.7\% of all words (min\_samples = 10 with min\_cluster\_size $\geq$ 75) or left the noise vocabulary unclustered (min\_cluster\_size = 150 with min\_samples = 5 or 25).} A systematic reading of the clusters isolated a coherent noise-disturbance cluster (112 words: ``roepen'', ``nachtrust'', ``luidkeels'', ``zingen'', ``straten'', ``tieren'', \ldots) that holds eight of the ten seed forms used for the variant list (the five noise terms, four of their ``nacht''-compounds and ``nachtrust'', see \S\ref{sec:crossval}), among them ``lawijd'', ``lawaai'' and ``rumoer'' and their ``nacht''-compounds. ``Kabaal'' falls in an adjacent cluster of 339 words around verbal confrontation, in which forms of address and verbs of speaking (``gij'', ``zeggende'', ``antwoordde'', ``riep'') combine with insults such as ``dief'' and ``smeerlap''. ``Gerucht'' falls in a cluster of 134 words about inns and their public (``herberg'', ``cafe'', ``drank'', ``verbruikers''), together with musical activity (``muziek'', ``dansen'', ``orgel''). The coherence of the noise cluster shows that the vocabulary with which officers described the offence forms a delimited lexical field, distinct from the rest of the administrative register. This is what makes lexical retrieval possible. Together, these clusters yield five core terms for disturbing sound (``lawijd'', ``gerucht'', ``rumoer'', ``kabaal'', ``lawaai'', and their ``nacht''-compounds), whose FastText-expanded variant forms, together with those of ``nachtrust'', constitute the variant list used in \S\ref{sec:crossval}. Because FastText operates on character n-grams, this expansion also captures variation within the ``nacht''-element of the compounds (for example ``nagt'', ``naght''), not only in the noise term itself. French terms for the same offence (``tapage'', ``bruit'') did not join this cluster. They surfaced instead in a separate French-language cluster with little semantic coherence, which reflects the fact that the two languages occupy distinct regions of the vector space rather than being aligned by meaning. The five core terms and their variant forms are therefore Dutch, and French expressions such as ``tapage nocturne'' fall outside the variant list, to be recovered only by the contextual annotation.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{images/img2.pdf}
+  \caption{The vocabulary of the incident data (30,468 words) in a two-dimensional UMAP projection of the Word2Vec vectors, clustered with HDBSCAN. Top: the 97 clusters (16,886 words, 55.4\%), each in its own colour, with unclustered words in light grey. Bottom: the clusters of noise disturbance (blue, 112 words), verbal confrontation (orange, 339 words), and inns and music (green, 134 words).}
+  \label{fig:clusters}
+\end{figure}
+
+Counting the five terms across their normalised variant forms confirms the diachronic instability noted in \S\ref{sec:intro}. ``Gerucht'' is the most frequent in the training corpus (535 occurrences including its ``nacht''-compounds), closely followed by ``lawijd'' (520), ``kabaal'' (225), ``rumoer'' (205) and ``lawaai'' (172). ``Lawijd'' dominated until about 1900. ``Lawaai'' rose in the second half of the 1890s and briefly led around 1902--1904, although these years are thinly documented. From about 1907, ``gerucht'' was the most frequent term. ``Kabaal'' only appears from around 1908 and caught up with ``gerucht'' in the late 1920s (Figure~\ref{fig:frequencies}). The relatively low frequency of ``rumoer'' is striking, given that the 1921 police codex treats the offence under the heading ``Rumoer en lawijd''. A query on ``lawijd'' alone would thus suggest a steep decline of night noise after 1900, when it was merely named differently.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{images/img3.pdf}
+  \caption{Relative frequency of the five noise terms (including their spelling and HTR variants and ``nacht''-compounds) in the training corpus, per 10,000 tokens, pooled over a 10-year moving window. The grey area gives the total of the five terms. Years without surviving registers are left blank, and the years 1892--1909 are thinly documented.}
+  \label{fig:frequencies}
+\end{figure}
+
+The five terms name the offence but not the practices behind it. Inspecting the Word2Vec nearest neighbours of the five words used for noise (Appendix~\ref{appdx:neighbours}) surfaces the concrete sound practices officers treated as disturbing: yelling and singing in the street (``luidkeels'', ``roepen'', ``schreeuwen'', ``tieren'', ``zingen''), musical activity (``muziek'', ``gezang'', ``orgel'', ``concert'', ``dansen''), and loud verbal conflict (``krakeel'', ``twist'', ``schelden''), alongside general nuisance formulations (``nachtrust'', ``verstoren'').
+
+\subsection{Embedding-grounded LLM annotation} \label{sec:prompt}
+
+From the semantic field we formulated eight annotation labels. Six concrete sound practices (singing, yelling, arguing, inn music, street music, scolding) and two formulations that frame a practice as a nuisance (disturbing night rest and making noise). A residual label, other sound, captured mentions outside these categories. We used Claude Haiku to annotate all 15,683 nocturnal incidents of the third district for these labels.\footnote{Annotation was performed via the Anthropic API with model claude-haiku-4-5-20251001 in May 2026, with max\_tokens = 1000 and the API default temperature (1.0), one call per incident, the annotation instructions supplied as the system prompt and the incident text as the user message. The model was chosen for its processing speed and low cost. The full run took approximately seven hours at a total cost of \$18.15. The complete prompt is given in Appendix~\ref{appdx:prompt}.}
+
+The prompt (Appendix~\ref{appdx:prompt}) draws on the embedding-derived field. Each label is illustrated with concrete example terms taken from the incident data itself, rather than defined in the abstract or in modern vocabulary. Here the embeddings function as domain adaptation. The example terms and their variant forms are not hand-picked by researcher intuition but read off the vector space, so the domain knowledge injected into the prompt is corpus-derived and reproducible. A first version of the prompt was applied to a sample of 200 incidents and its output inspected qualitatively. On that basis we hardened the prompt with an explicit exclusion list, a response to the known tendency of generative models to over-label irrelevant fragments in extraction tasks \parencite{galka2025, hiltmann2025}: formulations the model consistently mis-flagged as sound (e.g.\ ``nacht'' on its own or with a time, the idiom ``water maken'' for urinating, disorderly-conduct phrasing (``wanorders'')). This revision was not evaluated systematically against the first version. Only the final prompt was scored, in \S\ref{sec:results}, both against the corrected annotations and against a zero-shot baseline. Inspection of the other sound residual surfaced two recurrent practices that occur in noise contexts but were not captured by the embeddings, and we added them as labels: doorbell ringing and traffic noise. Finally, the prompt instructed the model to annotate conservatively, only where sound is mentioned explicitly and unambiguously.
+
+The model produced 3,730 sound mentions in 2,804 incidents (including other sound). All predictions were manually reviewed and corrected in Label Studio, leaving 2,756 annotations across 1,712 incidents. Manual review recovered false negatives only within the incidents the model already flagged. Where it had assigned one sound label, a second, missed practice could still be added during correction. It did not recover noise incidents the model passed over entirely.
+
+\subsection{Cross-validation against variant list} \label{sec:crossval}
+
+Because the corrected annotations do not cover noise incidents the model never flagged, we need another way into the same data that does not depend on the model. The variant list from \S\ref{sec:field} retrieves incidents by lexical match, whether or not the LLM annotated them. Both methods derive from the same embedding-derived field, but they work differently and therefore make different errors. The LLM can recognise a noise incident without an explicit noise term, while the variant list catches incidents in which a noise term is present but the model overlooked it. Comparing the two retrievals gives a lower bound on the number of noise incidents the LLM missed. It also establishes the precision of the variant list. We need that figure because we use the list, not the LLM annotation, to retrieve noise incidents across the full corpus (\S\ref{sec:results}).
+
+The list was built from the 300 FastText nearest neighbours of ten seed forms in the min\_count = 1 model, retaining neighbours with a cosine similarity of at least 0.75, regardless of corpus frequency. Neighbours with a ``nacht''-prefix were only kept for seeds that carry that prefix themselves, and vice versa. No manual reduction was applied: the list deliberately errs on the side of recall, and its precision is measured below. Nine seeds are the five core terms and four of their ``nacht''-compounds (``nachtkabaal'' occurs only twice). The tenth is ``nachtrust'' [nightrest], denoting disturbance rather than the sound, which was included because the police codex and the registers alike formulate the offence either through a noise term or through the disturbance of night rest. The two seed types thus mirror the two general nuisance labels of \S\ref{sec:prompt}. The resulting list holds 695 unique forms in ten groups. Besides spelling and HTR variants of the seeds (e.g.\ for ``lawijd'': lawijdt, lawijt, lawit, lawid, lawyjd, lawyt, lewijd, lawyd), it also contains orthographically close forms that are semantically related (``luidkeels'', ``stoorde'', ``krakeel'') or unrelated (``nachtlicht'', ``nachtgewaad''). Of these forms, 579 actually occur in the incident descriptions of all districts. An incident was retrieved when any of these forms occurred in its description as a whole word, after lowercasing and stripping punctuation. This yielded 742 nocturnal district-3 incidents.
+
+\section{Results and evaluation} \label{sec:results}
+
+\subsection{Per-label accuracy} \label{sec:zeroshot}
+
+Table~\ref{tab:evaluation} reports precision, recall and F1 for the model's predictions against the corrected annotations, computed at the incident level. The corrected set serves as the reference. A prediction counts as correct when the label survived manual correction in the same incident, and a false negative is a label added during correction to an incident the model had flagged for some other sound. This is why several labels show more corrections than predictions (singing 152 $\rightarrow$ 205, scolding 108 $\rightarrow$ 189, arguing 111 $\rightarrow$ 226). The residual label other sound is excluded from the evaluation. Recall is therefore recall within the flagged set, not against the full 15,683 incidents. The residual gap is addressed by the cross-validation below.
+
+Results vary strongly by label. Doorbell ringing and singing score highest, because the terminology for these practices is relatively unambiguous. Making noise and disturbing night rest also perform well, helped by the explicit noise terms in the prompt. The low precision of yelling (0.496) has a specific cause. In the registers the verb ``roepen'' is ambiguous, since officers frequently wrote that they ``were called'' (``geroepen werden'') to intervene, which denotes summoning rather than yelling. Despite the instruction to annotate only explicit and unambiguous sounds, the model kept annotating these cases. This points to a general limitation of the approach: an LLM can recognise the relevant terms but sometimes lacks the pragmatic context to interpret them correctly. In correction, the label was retained only where ``roepen'' and related verbs explicitly carried the sense of shouting or calling out loudly. Instances denoting summoning were removed. Arguing and scolding show the reverse pattern: high precision but low recall, with roughly half of the cases missed. Scolding was often confused with yelling. Arguing was mainly missed when the incident was also explicitly framed as noise disturbance: 63.5\% of the missed cases also carried making noise or disturbing night rest, against 6\% of the recognised ones. In such incidents the model flagged the nuisance but usually overlooked the quarrel itself.
+
+The evaluation also answered a question raised during the semantic exploration. Although Word2Vec did not place doorbell ringing in the noise cluster, the category proved far from rare (180 incidents). A follow-up check showed that ``bellen'' falls in a cluster with ``voorbijgangers'' [passers-by], ``lastig'' [bothersome], ``bedelen'' [begging], ``aansprak'' [addressed] and ``aalmoezen'' [alms], which mainly concerns interactions with passers-by in public space. The word occurs far more often in non-nuisance contexts, presumably beggars ringing at doors, and a static model collapses all of a word's usages into one vector, as anticipated in \S\ref{sec:field}. Retrieval based on the noise cluster alone would have missed this practice. The LLM did recognise it, because it takes the context of the word into account.
+
+Whether the historical vocabulary actually improves the annotation was tested by comparing the prompt with a zero-shot prompt that contains no labels, examples or historical vocabulary and only asks whether the incident records a noise complaint (Appendix~\ref{appdx:zeroshot}). Both prompts were run with the same model on the 15,483 nocturnal district-3 incidents outside the development sample, and a stratified sample of 300 incidents was annotated blindly.\footnote{Runs via the Anthropic Message Batches API, model claude-haiku-4-5-20251001, max\_tokens = 1000, November 2026. The sample combines 200 incidents in which at least one prompt found a sound or a complaint and 100 from the remaining 12,366. An incident counted as a noise incident when the officer framed it in terms of nuisance. Scores were reweighted to the full set with the stratum weights, with 95\% intervals from a stratified bootstrap (2,000 resamples).} Both prompts recovered nearly all noise incidents (recall 0.96 and 0.92), but the embedding-grounded prompt was clearly more precise (0.71 against 0.56), with an F1 of 0.82 against 0.70 (difference 0.12, 95\% CI 0.04--0.20). Without the historical delimitation, the model flagged almost every sound as a nuisance, from singing to a barking dog, also where the officer saw none. It also missed distorted HTR forms such as ``lijwijt'' and ``hobaal''. The historical vocabulary thus mainly helps the model to distinguish noise disturbance from sound in general. The sample further puts the number of noise incidents among the 15,483 incidents at about 795, close to the 818 of the merged set below.
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Label & Predictions & Corrections & Precision & Recall & F1 \\
+    \midrule
+    doorbell ringing      & 213   & 180   & 0.803 & 0.950 & 0.870 \\
+    singing               & 152   & 205   & 0.961 & 0.712 & 0.818 \\
+    making noise          & 530   & 422   & 0.711 & 0.893 & 0.792 \\
+    disturbing night rest & 459   & 447   & 0.765 & 0.785 & 0.775 \\
+    inn music             & 66    & 79    & 0.833 & 0.696 & 0.759 \\
+    scolding              & 108   & 189   & 0.926 & 0.529 & 0.673 \\
+    yelling               & 921   & 514   & 0.496 & 0.889 & 0.637 \\
+    arguing         & 111 & 226 & 0.901 & 0.442 & 0.593 \\
+    street music          & 27    & 21    & 0.519 & 0.667 & 0.583 \\
+    traffic noise         & 29    & 34    & 0.414 & 0.353 & 0.381 \\
+    \midrule
+    total / macro mean    & 2,616 & 2,317 & 0.733 & 0.692 & 0.688 \\
+    micro mean      &       &       & 0.682 & 0.770 & 0.723 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Evaluation of Claude Haiku's predictions per label, computed at the incident level, against the manually corrected annotations.}
+  \label{tab:evaluation}
+\end{table}
+
+\subsection{Cross-validation}
+
+We restrict the corrected set to incidents that carry at least one of the two general nuisance labels (making noise, disturbing night rest). This leaves 740 incidents (122 carry both). Of these 740 corrected incidents, 80.3\% (594) also appeared in the variant-list retrieval. Conversely, the variant list retrieved 742 incidents of which 80.1\% were captured by the corrected annotations. Of the 148 variant-list incidents without a general nuisance label, 58 carried another sound label (yelling, singing, doorbell ringing or inn music) and were added to the noise-incident set. Manual inspection of the remaining 90 identified 22 genuine noise incidents the model had missed. The other 68 were false positives of the variant list, mostly due to the double meaning of ``gerucht'' (as in hearing a suspicious sound), as anticipated in \S\ref{sec:field}, or to HTR variants that coincide with unrelated words (``nachtlicht'', ``nachtgewaad'').\footnote{Because ``gerucht'' more often than not denotes noise disturbance (of the 68 variant-list incidents in which ``gerucht'' or ``nachtgerucht'' itself occurs, 37 are noise incidents and 31 are not), the term was kept in the list.} Two further incidents retrieved by both methods proved on inspection not to be noise incidents and were removed. Overall, 672 of the 742 variant-list incidents were genuine noise incidents (precision 90.6\%).\footnote{The FastText threshold of 0.75 was checked against the merged set. At 0.80, precision barely improves (91.1\%), but the list finds 532 instead of 672 noise incidents. At 0.70, it retrieves 350 more incidents, of which only 23 belong to the merged set.}
+
+Merging both methods yields 818 noise-complaint incidents (740 via the LLM, 58 added via the variant list, 22 recovered through manual checking, minus the two removed incidents), or 5.4\% of all nocturnal district-3 incidents.\footnote{The annotation set of 15,683 incidents was selected with a preliminary classification of the time of day. In the final data, in which night runs from evening to morning twilight, district 3 counts 15,069 nocturnal incidents in 1876--1939. All 818 noise incidents fall within this set, which therefore serves as the denominator.} This is close to the 6.0\% rate of nocturnal noise incidents in an independent manually annotated sample database.\footnote{This sample was annotated manually, independent of the embedding-derived categories and the LLM annotation, as part of a wider study of the incident books. It covers a wider selection of districts, which is why the comparison is one of prevalence rather than of individual incidents.} Against the merged set, the variant list covered 672 incidents (82.2\%). The other 146 were found only by the corrected model annotations and included badly transcribed forms (``laurid'', ``awei''), French-language noise terms (``tapage nocturne''), and a handful of incidents phrased without any explicit noise term, such as an entry reporting that ``er werd zodanig getwist dat al de buren van de straat uit hunne venster kwamen liggen'' [there was such quarrelling that all the neighbours in the street leaned out of their windows]. No lexical query would retrieve this entry, but the LLM recognised it as a noise incident from its context. Because each method finds noise incidents the other misses, the merged set gives a more complete delineation of the recorded offence than either method alone. Of the 818 incidents, 492 (60.1\%) also carry a specific sound practice. The others are framed only as noise or disturbance.
+
+\subsection{Deployment at scale}
+
+The validated variant list was subsequently applied to the registers of all districts, where manual correction was not feasible, retrieving 2,221 incidents with a known time of day, 1,722 of them nocturnal. The two methods thus play complementary roles: the corrected LLM annotations support fine-grained analysis of district 3, while the lexically transparent variant list, with a known error profile, extends retrieval to the full corpus.
+
+\section{Limitations and future work} \label{sec:limitations}
+
+A first limitation of the methodology outlined in this paper concerns annotation. Correction and annotation were carried out by a single annotator, without a doubly annotated gold set. False negatives are a second gap. Per label, they were not measured systematically across the full 15,683 incidents. The cross-validation gives a lower bound on missed offences, not a complete recall figure, because the remaining nocturnal incidents were not exhaustively read. The blind sample does give a recall estimate at the level of noise incidents (0.96 for the embedding-grounded prompt), but with only 51 noise incidents in the sample its interval is wide, and it does not cover the individual sound practices. A third limitation is linguistic. The registers are bilingual, but the embedding-derived field is Dutch, since the French vocabulary clusters by language rather than by meaning (\S\ref{sec:field}). French formulations such as ``tapage nocturne'' therefore fall outside the lexical route by construction and are recovered only where the annotation model reads them in context. Multilingual or aligned embeddings could solve this, which would also benefit other corpora, since many nineteenth-century administrative records in Europe are bilingual. Fourth, we report a single model (Claude Haiku). The zero-shot comparison isolates the effect of embedding grounding as a whole, but not of its components (labels, example terms, variant forms, exclusion list), and it was carried out at the level of noise incidents, not of individual labels. Whether the gain in precision holds for larger models, which may carry more historical knowledge of their own, remains to be tested. More recent models than the one used here probably already perform better. Because language models change faster than a research and publication cycle, the scores reported here reflect the model that was available at the time of the research. The method itself, an embedding-derived vocabulary combined with validation against a variant list and a blind sample, can be applied to any newer model. Finally, the two retrieval methods are not fully independent. Both the annotation labels and the variant list derive from the same embedding-reconstructed field, so the cross-validation compares two mechanisms (contextual understanding versus lexical match) rather than two independent sources. The comparison is still useful, because the two mechanisms usually make different errors: the LLM misreads ``geroepen'' (``was called''), the variant list stumbles on the ambiguous ``gerucht'', and each method catches errors of the other. The cross-validation cannot, however, detect a term that the embedding field missed altogether, since such a term is absent from both methods by construction.
+
+For the historical analysis, these limitations affect district 3 and the other districts in different ways. The district-3 dataset rests on corrected annotations, so label errors only affect noise incidents the model missed entirely, which the blind sample suggests are few. Since a noise incident was operationalised as an incident that the officer framed in terms of nuisance, the dataset measures registered nuisance rather than experienced noise. The series for all districts rests on the variant list alone. Its coverage in district 3 is stable over time (about 81\% both before 1892 and after 1918), but in the early period part of the missed incidents use French terms, so early noise incidents may be undercounted where French was used more.
+
+Beyond these limitations, the approach opens up several directions for future work. Within the same corpus, the pipeline can most readily be reused for other offences, such as public drunkenness. The trained models can be reused as they are, and only the seed terms, labels and examples need to be reconstructed. The validation, however, has to be repeated for each phenomenon. Applying it to other corpora is a second direction. This requires a phenomenon with a lexical core and a corpus specific enough to train meaningful embeddings. We are currently applying the approach to literary sources on Antwerp from the same period. There too, the embeddings surface a coherent sound cluster, although that corpus is much smaller and its vocabulary for sound far richer and more varied.
+
+Finally, the resulting dataset opens up a source that the history of sound has hardly used. Histories of urban sound have mostly been written from explicit debates about noise, where the arguments are already spelled out \parencite{mansell2017}. A corpus of recorded offences instead collects thousands of small moments in which residents or officers registered a sound as disturbing. The doorbell ringer Gerard B. is one of them. On its own, his case shows what one police officer considered worth recording on one night. Together with the 817 other noise incidents, it shows how listening practices changed across the modern period. The incident books make it possible to trace where the line between acceptable urban sound and noise ran, and how it moved, instead of assuming one threshold for a whole period \parencite{payer2007}. They record personal information about the persons involved in noise disturbances, which supports a social history of listening, in which tolerance for sound and the claim to quiet can be broken down by class, gender, occupation and age \parencite{stoever2016}. They also record where, and so show whether some neighbourhoods were consistently registered as loud, and whether different parts of the city developed distinct acoustic norms \parencite{labelle2010, truax2001}. The registers also record the time of the offence. The same activity could be tolerated by day and punished after dark, which makes it possible to study how the night came to be defined as a time of quiet. And across six decades, new sounds, such as motorised traffic, horns, gramophones, radios and electric pianos, can be followed as they appear and are then either normalised or treated as a public problem \parencite{bijsterveld2008}.
+
+\section*{Acknowledgements}
+
+I would like to thank Sara Budts for the brainstorming session that helped shape the initial ideas for this article, Alessandra De Mulder, Alie Lassche, Melvin Wevers and the anonymous reviewers of this paper for their valuable and constructive feedback, and Piraye Hacigüzeller, Mike Kestemont and Ilja Van Damme for the supervision of this research project.
+
+This research was initially supported by the University of Antwerp's Research Fund (GOA, FFB200403) and subsequently by the Research Foundation -- Flanders (FWO, grant number G079825N), as part of the project \textit{Hearing the Past: Reconstructing the Aural Heritage of Antwerp in the 19th Century}.
+
+
+\section*{AI use statement}
+
+Claude was used for annotation, but the results were manually reviewed and corrected, as described in the paper. Claude supported the writing of the analysis code (script drafting and debugging) and the copy-editing of the manuscript (translations, spelling and grammatical corrections, and improving readability).
+
+% Print the bibliography at the end.
+\printbibliography
+
+\appendix
+
+\begin{landscape}
+\section{Nearest neighbours of the five core terms} \label{appdx:neighbours}
+\begin{center}
+  \captionsetup{type=figure}
+  \includegraphics[width=\linewidth,height=12.5cm,keepaspectratio]{images/img4.pdf}
+  \caption{Word2Vec nearest neighbours of the five core terms for disturbing sound, projected with UMAP. For each term, the 100 nearest neighbours of the mean vector of its spelling and HTR variants are shown. Spelling variants of the same neighbour receive one label, and point size reflects corpus frequency.}
+  \label{fig:annex1}
+\end{center}
+\end{landscape}
+
+\section{Prompt for annotation of noise disturbance in the incident books} \label{appdx:prompt}
+
+\begin{lstlisting}
+<role>
+You are an annotator of Antwerp police incident records (gebeurtenisboeken, 1876-1939), written mainly in Dutch with occasional French. The text is handwritten-text-recognition (HTR) output: it contains recognition errors, 19th-century spelling, and heavy spelling variation.
+</role>
+<task>
+Find every explicit sound-related expression and give each ONE label.
+- Annotate at the level of the SPAN. A single passage may contain several spans.
+- Be conservative: annotate only when a sound is explicitly and clearly named. When in doubt, do not annotate.
+</task>
+<labels>
+- singing: the human singing voice, incl. songs and sung serenades (e.g. "zingen", "gezang", "liederen", "onzedelijke liederen", "serenade" if sung).
+- arguing: verbal disputes, quarrels between people expressed through words/shouting (e.g. "twist", "krakeel", "ruzie", "woordwisseling")
+- yelling: loud shouting, screaming, crying out (e.g. "tieren", "roepen", "schreeuwen" "schreien").
+- doorbell_ringing: (e.g. "bellen", "aan de bel trekken", "aanbellen", "aan het huis bellen", "geklingel", "op de bel drukken").
+- playing_inn_music: instrumental music, only when music AND a café/inn ("estaminet", "herberg")are explicitly named together.
+- playing_street_music: instrumental music explicitly played on public streets
+- scolding: only when explicitly combined with loud noise (e.g. "luidkeels schelden").
+- disrupting_nightrest: only when words like "storen", "verstoren", "rust verstoren" appear together with noise disturbing sleepers/residents. NOT the word "nacht" alone or with a time.
+- traffic_noise: explicit vehicle sounds like honking ("claxon"), engine noise, bicycle ringing ("bel" together with "velo", "wielrijder"). NOT the mere mention of a vehicle.
+- making_noise: generic noise words and their compounds/variants (see <variants>), e.g. "lawaai", "lawijd", "rumoer", "kabaal", "gerucht", "ketelmuziek", "luidkeels", "luidruchtig", when not covered by a more specific label above.
+- other_sound: any other explicit sound word/phrase not covered above, incl. imitating alarm bells / police signals ("alarmschellen", "seingeluiden nabootsen").
+</labels>
+<disambiguation>
+- "gerucht": label as making noise ONLY when it denotes loud/disturbing noise (e.g. "gerucht maken", "groot/oorverdovend gerucht", "nachtgerucht"). Do NOT annotate when it means a single suspicious sound that was heard (e.g. "een verdacht gerucht hoorde in den gang") or a report/rumour.
+- singing vs street/inn music: singing = voice; music labels = instrumental.
+- The noise itself and its effect are separate spans: in "lawaai gemaakt waardoor de rust werd gestoord", annotate "lawaai" (making_noise) AND "de rust werd gestoord" (disrupting_nightrest) as two spans.
+</disambiguation>
+<do_not_annotate>
+- "wanorders", "wanordelijkheden", "wanorders verwekte/veroorzaakte"
+- fights: "gevochten", "vechten", "slagen", "stampen"
+- "water maken", "wateren" (urinating)
+- a café/inn ("herberg", "estaminet") without explicit music
+- "nacht" alone or with a time
+- burning of lanterns or fire; drunkenness; falling ill; gatherings of people
+- a cart/vehicle unless an explicit sound is mentioned
+- verbal disputes or scolding unless explicitly loud
+</do_not_annotate>
+<variants>
+The text is HTR output with historical spelling. Treat these as the same words (annotate the form that appears, VERBATIM). Compounds with "nacht-" count too.
+- making_noise: lawaai, lawijd, lawyd, lawyt, lawijdt, lawid, lawit, lawaar, lewijd, geraas, rumoer, kabaal, gerucht, ketelmuziek (nachtlawaai, nachtlawijd, nachtlawijt, nachtlawyd, nachtrumoer, nachtkabaal, nachtgerucht)
+- yelling: tieren, tierde, roepen, schreeuwen, schreien
+Recognise obvious further HTR/spelling variants of these by analogy.
+</variants>
+<verbatim_rule>
+Copy the trigger text EXACTLY as it appears in the input, INCLUDING spelling errors, HTR artefacts, and odd spacing. NEVER correct or normalise it.
+</verbatim_rule>
+<examples>
+Input: "hebben luidkeels op den openbaren weg gezongen en groot nachtlawijd gemaakt waardoor de rust der inwoners gestoord werd"
+Output:
+[{"text":"gezongen","label":"singing","trigger":"gezongen", "left_context":"op den openbaren weg"},
+{"text":"nachtlawijd","label":"making_noise", "trigger":"nachtlawijd","left_context":"gezongen en groot"},
+{"text":"de rust der inwoners gestoord werd", "label":"disrupting_nightrest","trigger" :"gestoord", "left_context":"nachtlawijd gemaakt waardoor"}]
+Input: "was in staat van dronkenschap en heeft wanorders verwekt op de openbare straat"
+Output: []
+Input: "hoorde een verdacht gerucht in den gang en ging kijken"
+Output: []
+Input: "maakten een oorverdoovend gerucht waardoor de geburen uit hunne vensters gingen liggen"
+Output:
+[{"text":"gerucht","label": "making_noise", "trigger":"oorverdoovend gerucht","left_context": "maakten een"}]
+</examples>
+<output>
+Return ONLY a JSON array. One object per span, with fields: "text" (verbatim substring), "label", "trigger" (the exact word/phrase that triggered the label), "left_context"(up to 5 words immediately before the span, verbatim). No markdown, no explanation. If nothing found, return [].
+</output>
+<text>
+{{INPUT}}
+</text>
+\end{lstlisting}
+
+\section{Zero-shot prompt} \label{appdx:zeroshot}
+
+\begin{lstlisting}
+<role>
+You are an annotator of Antwerp police incident records (gebeurtenisboeken, 1876-1939), written mainly in Dutch with occasional French. The text is handwritten-text-recognition (HTR) output: it contains recognition errors, 19th-century spelling, and heavy spelling variation.
+</role>
+<task>
+1. Find every explicit mention of sound in the incident and describe, in a few words of your own, what kind of sound or sound practice it is.
+- Annotate at the level of the SPAN. A single passage may contain several spans.
+- Be conservative: annotate only when a sound is explicitly and clearly named. When in doubt, do not annotate.
+2. Decide whether the incident records a noise complaint ("lawaai", "geluidsoverlast"): a sound that was treated as disturbing or as a nuisance.
+</task>
+<verbatim_rule>
+Copy the span text EXACTLY as it appears in the input, INCLUDING spelling errors, HTR artefacts, and odd spacing. NEVER correct or normalise it.
+</verbatim_rule>
+<output>
+Return ONLY a JSON object with fields:
+"spans": an array with one object per span, with fields "text" (verbatim substring) and "practice" (your short description of the sound); empty array if there is no sound.
+"noise_complaint": true or false.
+No markdown, no explanation.
+</output>
+<text>
+{{INPUT}}
+</text>
+\end{lstlisting}
+
+\end{document}

@@ -1,0 +1,457 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+% \documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{tabularx}
+\usepackage{microtype}
+\microtypesetup{expansion=false}
+\usepackage{float}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Changes in the Coverage of East Asians in Historical American Print Media}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Samir Rangwalla}[
+  orcid=0009-0003-5973-7605
+]
+
+\author[2]{Shijia Liu}[
+  orcid=0009-0006-1929-5031
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Bridgewater-Raritan High School, Bridgewater, U.S.A.}
+\affiliation{2}{Khoury College of Computer Sciences, Northeastern University, Boston, U.S.A.}
+
+
+% KEYWORDS
+% Provide one or more keywords or key phrases separated by commas
+% using the following command
+\keywords[eng]{historical newspapers, Asian American representation, named entity recognition, surname matching, diachronic text analysis}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1663}
+\pageend{1682}
+\paperorder{83}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/I9sQys5rG5dH}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+\maketitle
+\begin{abstract}
+American newspapers have used shifting language to refer to East Asian people, communities, and countries. We examine this language in American news articles spanning 1770--1960 using three measures: the proportion of detected person names whose final token matches a Chinese or Japanese surname lexicon, terms syntactically associated with those surname-matched names, and lexical associations between selected group terms and evaluative adjectives. We describe temporal variation in these measures and assess whether estimated changes are robust to alternative change-point specifications. We find that the Chinese surname-match rate declined between 1900 and 1910; close reading suggests that coverage moved from discussion of the Boxer Rebellion toward local news. We also identify an increase in the Japanese surname-match rate between 1940 and 1950. We hypothesize that this change was driven by increased coverage of the participation of Japanese people in community organizations. Finally, we find that the adjective \textit{able} is disproportionately associated with detected names that have Chinese surnames in 1900 compared with the average across terms in the full dataset, and we analyze its use in an article about a Chinese diplomat.
+\end{abstract}
+
+\section{Introduction}
+
+News coverage of minority ethnic groups in American print media is often associated with political and social events involving those groups. Framing choices in such coverage can reflect changing public attitudes across historical periods \cite{liu-smith-2025-lens}. Moreover, American newspapers have often blurred distinctions among groups with distinct cultures and histories but shared regional origins. For example, Chinese and Japanese communities have both been portrayed unfavorably in American print media during periods when mainstream society perceived them as threats to national prosperity or security. For Chinese immigrants, a common late-nineteenth-century narrative held that they were taking jobs away from white workers, a claim intertwined with ``Yellow Peril'' framing and political outcomes such as the Chinese Exclusion Act \cite{kil2012fearing}. For Japanese Americans, suspicions of collusion with the militarist Japanese government after the attack on Pearl Harbor led to their mass incarceration in the Western states \cite{seago1947stereotypes}.
+
+
+
+Given this history, we ask: Is there a systematic way to identify and quantify changes in the portrayal of Asian people in American print media? More specifically, are shifts in coverage and framing associated with political events involving particular Asian groups throughout American history? To address these questions, we measure changes in coverage through name mentions using a surname-based heuristic, and examine how these groups are described through changes in terminology and sentiment over time. We apply change point detection to identify shifts in surname-match rates and positivity margins for East Asian groups and examine selected shifts in historical context. Our findings provide a quantitative perspective that can complement historical research on how public attitudes toward Asian Americans have evolved over the period under study.
+
+% The contributions of this work are: (1) a longitudinal, reproducible analysis of surname-based person-reference rates in historical American newspapers; (2) event-level and decennial change-point analyses accompanied by specification-sensitivity checks; and (3) complementary analyses of terminology and lexical association, with each measure interpreted according to its evidential limits.
+
+\section{Related Work}
+Previous work has examined multiple dimensions of Asian representation in American media. \textcite{park-cordell-2023-quantitative} study how Asian workers are represented in historical US newspapers. \textcite{mok1998getting} discusses the lack of diversity in portrayals of Asians in mass media. \textcite{Oh23072009} examine the correlation between the size of the Asian American population and newspaper coverage of Asian Americans. \textcite{Paek01012003} investigate stereotypes of Asian Americans in US magazine advertising. \textcite{MakingtheInvisibleaVisibleProblemTheRepresentationofChineseIllegalImmigrantsinUSNewspapers} discusses the depiction of Chinese undocumented immigrants in US newspapers.
+
+
+% Beyond media representation, studies have examined social and demographic change within Asian and Asian American communities. \textcite{jones2017changing} studies changing marriage patterns and family traditions in Asia. \textcite{gardner1985asian} discusses the population growth and demographic changes of Asian Americans in the late twentieth century.
+
+From the perspective of immigration studies, \textcite{doi:10.1073/pnas.2120510119} investigate changes in attitudes in US congressional and presidential speech about immigration over 140 years. \textcite{mendelsohn2021modeling} study framing choices on immigration topics on social media.
+
+Looking at training word embeddings on custom text, \textcite{garg-word-embeddings} use diachronic Word2Vec \parencite{mikolov2013efficientestimationwordrepresentations}, GloVe \parencite{pennington-etal-2014-glove}, and SVD-based embeddings \parencite{levy-etal-2015-improving} to analyze similarities between demonyms and adjectives.
+
+\section{Dataset and Methodology}
+\label{methodology}
+All analyses, except for the terminology analysis, use change point detection on the quantities shown in the corresponding figures. Coverage is measured as the proportion of all detected person names whose final token matches the relevant surname lexicon; sentiment is measured with the positivity margin defined in Section~\ref{sentiment-results}. The input observations are sorted chronologically before fitting. We use a squared-error cost, a minimum segment length of two observations, and a candidate spacing of one observation (\texttt{jump=1}). Thus, every observed boundary is eligible as a change point instead of every fifth observation, subject to the minimum length condition.
+
+For the monthly event-level coverage analyses in Section~\ref{coverage}, we use Pruned Exact Linear Time (PELT) \parencite{Killick_2012}. Before fitting, each surname-match proportion series is standardized to zero mean and unit variance. We use one scale-independent penalty, $2\log(n)$, where $n$ is the number of monthly observations, instead of selecting a different penalty after inspecting each event. For the shorter, decennially sampled coverage and positivity-margin series, we use binary segmentation to identify the three largest descriptive breakpoints. Fixing three breakpoints provides a common summary across series; it is not a claim that exactly three historical breaks occurred.
+
+We assess breakpoint stability by rerunning the models under alternative, prespecified choices. For decennial series, we compare binary segmentation with dynamic programming, vary the minimum segment length from two to four observations, request one through four breakpoints where feasible, and repeat the baseline fit after omitting each sampled year in turn. For event-level series, we vary the PELT penalty over $c\log(n)$ for $c\in\{1,1.5,2,2.5,3\}$ and the minimum segment length over two, three, four, and six months; we also compare the locations with fixed-count binary segmentation and dynamic programming. A boundary is counted as recovered when it appears at the same location or within one observation. We call a boundary \emph{stable} when every applicable recovery rate is at least 80\%, \emph{partially stable} when the lowest rate is 50--79\%, and \emph{unstable/exploratory} when any rate is below 50\%. Stable boundaries are the least sensitive to model choice. Partially stable boundaries are reported descriptively but are not used for causal claims. Unstable/exploratory boundaries are treated as uncertain and are not interpreted. These checks assess model-location stability, not the validity of the underlying name matches or the historical cause of a change.
+
+For close reading, we randomly sampled 5-10 articles without replacement from each year and manually inspected them. We then present the best-supported patterns identified through this process.
+
+A breakpoint returned at index $b$ marks the boundary between observation $b-1$ and observation $b$. We therefore report, for example, a returned year of 1830 as a change between 1820 and 1830. We quantify the size of each change as the difference between the fitted means of the two adjacent segments. Coverage changes are reported in percentage points (pp), while sentiment changes are reported in positivity-margin units.
+
+A refactored version of the codebase used in this paper is released alongside the models we trained.\footnote{\url{https://github.com/sr5434/asian_coverage_us_newspapers}}
+
+\subsection{Dataset} \label{dataset}
+\begin{table*}[t]
+    \centering
+    \small
+    \begin{tabular}{@{}lr@{}}
+        \toprule
+        Year & Total Documents \\
+        \midrule
+        1770 & 191 \\
+        1791 & 117 \\
+        1800 & 4,370 \\
+        1810 & 40,896 \\
+        1820 & 42,899 \\
+        1830 & 108,608 \\
+        1840 & 272,035 \\
+        1850 & 733,880 \\
+        1860 & 1,689,964 \\
+        1870 & 1,850,512 \\
+        1880 & 2,374,753 \\
+        1890 & 4,142,338 \\
+        1900 & 6,587,620 \\
+        1910 & 9,181,347 \\
+        1920 & 7,571,598 \\
+        1930 & 1,308,519 \\
+        1940 & 1,201,549 \\
+        1950 & 737,142 \\
+        1960 & 577,620 \\
+        \bottomrule
+    \end{tabular}
+    \caption{The number of articles in the corpora for each year before random sampling.}
+    \label{tab:pre-sampling-sizes}
+\end{table*}
+
+We use the revision of the American Stories dataset \parencite{dell2023americanstorieslargescalestructured} published on March 25, 2025 for our main analyses. This dataset consists of article text extracted from nearly 20 million newspaper scans from the Library of Congress's Chronicling America collection. To represent different time periods and maintain computational feasibility, we sampled articles from the first year of every decade in the dataset (1770 to 1960).\footnote{1780 is excluded because there are no data for this decade. 1790 is also absent from the data, so the next year (1791) is used instead.} These individual years are not necessarily representative of an entire decade. For years that were infeasible to process in full with our available computational hardware, we uniformly sampled articles without replacement from the total corpus for that year. Data used in the embedding and name match-based analyses for a given year can overlap.\footnote{Embedding analyses are run 3 times in total, with data sampler seeds 6741, 6742, and 6743. Name match-based analyses, including both decennial and event-level analyses, use a seed of 42.} Different analyses require different sampling schemes, which are detailed in their corresponding sections. Table~\ref{tab:pre-sampling-sizes} reports corpus sizes before sampling.
+
+
+\subsection{Surname-Based Person-Reference Rates}
+\label{coverage}
+We use spaCy 3.8.7's named entity recognition package to identify person-name entities in articles and compare their final tokens with lexicons of Chinese and Japanese surnames. These surname lexicons are drawn from Wikipedia's lists of common Chinese and Japanese surnames.\footnote{Chinese surnames: \url{https://en.wikipedia.org/wiki/List_of_common_Chinese_surnames}; Japanese surnames: \url{https://en.wikipedia.org/w/index.php?title=Category:Japanese-language_surnames}} We call the resulting quantity the \emph{Chinese surname-match rate} or \emph{Japanese surname-match rate}: the number of detected person names matching the relevant lexicon divided by all detected person names. It measures the relative frequency of surname-matched person references in the sampled newspaper text. It does not establish the ethnicity, nationality, residence, or self-identification of any person. We analyze sampled years from 1770 to 1960 and conduct fine-grained analyses around the California Gold Rush, the First Opium War, the Chinese Exclusion Act, and the attack on Pearl Harbor.
+
+For years with over 500,000 documents, we randomly sample 500,000 articles. Each sampled article is processed by spaCy's en\_core\_web\_md model. Entities classified as people undergo deterministic checks to reduce misclassification; these checks are detailed in Appendix~\ref{appendix:checks}. If a detected name consists of multiple tokens and the last token matches a name in the Chinese or Japanese surname lexicon, the total for the corresponding group is incremented. If the Chinese and Japanese lexicons overlap, as with Guo or Kaku, both counts are incremented by one. Surnames with high false-positive rates, such as Lee and Date, are excluded from the Chinese and Japanese totals. We manually estimate name-detection precision in Appendix~\ref{appendix:precision}.
+
+The decennial and event-level coverage models both operate on surname-match proportions rather than raw counts. This normalization prevents changes in the total number of detected person names from being interpreted directly as changes in the relative prevalence of Chinese or Japanese surname matches.
+
+\subsection{Terminology Used to Describe East Asians}
+\label{terminology}
+We also use spaCy's part-of-speech (POS) tagging and dependency parsing packages to identify adjectives and nominal subjects associated with detected person names whose final tokens match common Chinese and Japanese surnames. We follow the same truncation and name-detection strategy detailed in Section~\ref{coverage}. Adjectives are tagged as positive, negative, neutral, or both based on adjective sentiment labels in the MPQA Subjectivity Lexicon \parencite{wilson-etal-2005-recognizing}.
+
+\subsection{Sentiment Identification}
+Inspired by \textcite{garg-word-embeddings}, we train separate embedding models for the analyzed articles from each year in our corpora. However, we fine-tune pretrained BERT-Tiny \parencite{turc2019} models with masked language modeling rather than using earlier techniques such as Word2Vec \parencite{mikolov2013efficientestimationwordrepresentations}, GloVe \parencite{pennington-etal-2014-glove}, or SVD \parencite{levy-etal-2015-improving}. For years with over 100,000 documents, we randomly sample 100,000 documents for training. The model is trained on sequences of 128 tokens with a 90--10 train-test split. All models are trained for three epochs, with a learning rate that linearly decays from $2 \times 10^{-5}$ to 0 and a batch size of 64 sequences, or 8,192 tokens, per step.
+
+To produce the vectors used in the lexical-association analysis, we lowercase each adjective and group term and pass it by itself, without newspaper-sentence context, to the BERT-Tiny model fine-tuned for the corresponding year. Then, we take the token representations from the model’s final hidden layer and remove special-token representations such as those for \texttt{[CLS]} and \texttt{[SEP]} (these tokens are generally added automatically by BERT). When a term is split into multiple subword tokens, we average their final-layer representations to obtain a single vector. We exclude any term whose tokenization contains an unknown token. We then calculate the cosine similarity between each group-term vector and equally sized sets of positive and negative adjectives.
+
+All analyses are performed on models trained with sampler seed 6741, but graphs also include results for other seeds to show how sampling affects findings. Adjectives are selected from the terms in Section~\ref{terminology} that describe at least one person in the selected years and are categorized by their labeled polarity in the MPQA Subjectivity Lexicon. We truncate both adjective sets to the size of the smaller set, yielding 648 positive and 648 negative adjectives. Positivity and negativity scores are calculated as the mean cosine similarity between a demonym, such as \textit{Asian}, and the adjectives labeled as positive or negative, respectively. The analyses use a positivity margin, defined as mean similarity to positive adjectives minus mean similarity to negative adjectives, to reduce noise caused by embedding variance. The charts show 95\% percentile bootstrap intervals for the positivity margins, calculated using 5,000 iterations. In each iteration, the 648 positive and 648 negative adjective-similarity values are independently sampled with replacement at their original sizes, and the difference between the two resampled means is recorded. The 2.5th and 97.5th percentiles form the interval. The random seed is 1910. These intervals quantify sensitivity to the selected adjective inventory and do not incorporate uncertainty from corpus sampling, OCR, or model training.
+
+To assess whether the higher values visible after 1900 persist beyond the 1900 observation itself, we descriptively compare the mean positivity margin across the sampled decades from 1910--1960 with the mean across 1800--1890, weighting each sampled decade equally. We exclude 1900 from the later period so that the comparison is not driven by the common 1900 spike.
+
+
+\begin{table*}[t]
+    \centering
+    \footnotesize
+    \begin{tabular}{@{}llrrrl@{}}
+        \toprule
+        Analysis and series & Boundary & Mean before & Mean after & Change & Stability \\
+        \midrule
+        Decennial, Chinese & 1791--1800 & 2.007\% & 0.641\% & $-1.366$ pp & Partial \\
+        Decennial, Chinese & 1880--1890 & 0.641\% & 0.745\% & $+0.104$ pp & Unstable \\
+        Decennial, Chinese & 1900--1910 & 0.745\% & 0.352\% & $-0.393$ pp & Partial \\
+        Decennial, Japanese & 1791--1800 & 0.000\% & 0.045\% & $+0.045$ pp & Unstable \\
+        Decennial, Japanese & 1820--1830 & 0.045\% & 0.093\% & $+0.048$ pp & Partial \\
+        Decennial, Japanese & 1940--1950 & 0.093\% & 0.344\% & $+0.251$ pp & Partial \\
+        Opium War, Chinese & Jun.--Jul. 1839 & 0.631\% & 0.784\% & $+0.153$ pp & Partial \\
+        Opium War, Chinese & Feb.--Mar. 1840 & 0.784\% & 0.684\% & $-0.100$ pp & Partial \\
+        Gold Rush, Chinese & Aug.--Sep. 1850 & 0.693\% & 0.870\% & $+0.177$ pp & Partial \\
+        Gold Rush, Chinese & Nov.--Dec. 1850 & 0.870\% & 0.681\% & $-0.189$ pp & Unstable \\
+        Exclusion Act, Chinese & None & \multicolumn{3}{l}{No breakpoint detected} & Stable \\
+        Pearl Harbor, Japanese & Sep.--Oct. 1941 & 0.109\% & 0.161\% & $+0.052$ pp & Unstable \\
+        Pearl Harbor, Japanese & Dec. 1941--Jan. 1942 & 0.161\% & 0.089\% & $-0.071$ pp & Partial \\
+        \bottomrule
+    \end{tabular}
+    \caption{Coverage change points identified by the models described in Section~\ref{methodology}. Means are fitted values for the segments immediately preceding and following each boundary; changes are calculated by subtracting the preceding mean from the following mean and are expressed in percentage points. Partial denotes partially stable; unstable boundaries are exploratory and are not interpreted.}
+    \label{tab:coverage-change-points}
+\end{table*}
+
+\section{Results}
+
+\subsection{Surname-Based Person-Reference Rates}
+\label{coverage-results}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{images/chart.png}
+    \caption{Chinese and Japanese surname-match rates among detected person names for each sampled year.}
+    \label{fig:coverage}
+\end{figure}
+
+The decennial analysis identifies Chinese surname-match boundaries between 1791--1800, 1880--1890, and 1900--1910, and Japanese surname-match boundaries between 1791--1800, 1820--1830, and 1940--1950. Table~\ref{tab:coverage-change-points} reports their fitted segment means, effect sizes, and stability classifications. The Chinese 1880--1890 and Japanese 1791--1800 boundaries are unstable and are not interpreted. The Chinese 1791--1800 boundary is partially stable, but it is dominated by the very small early sample (57 detected person names in 1791), disappears when 1791 is omitted, and is not interpreted historically. The 1820--1830 Japanese boundary is also partially stable but remains low-confidence because name-detection precision is especially poor in 1830 and OCR noise is unusually severe in the early corpus; therefore, it is not interpreted either.
+
+The partially stable 1940--1950 Japanese shift is driven by the isolated 1950 spike visible in Figure~\ref{fig:coverage} and disappears when 1950 is omitted. To better understand this change in coverage, we manually read randomly sampled articles from 1940 and 1950 that were flagged as containing a name with a Japanese surname. Articles from 1940 describe children with Japanese surnames participating in high-school sports in Washington state and the kidnapping of Japanese gambler H. Yamatoda by a former police chief from southern California. Articles from 1950 describe people with Japanese surnames participating in a worship service, a sports league for second-generation Japanese Americans, and a local YWCA\@. These examples suggest that the spike in coverage may partly reflect the increased visibility of community organizations serving Japanese American residents.
+
+The partially stable 1900--1910 Chinese boundary corresponds to a 0.393 percentage-point decline in the fitted segment mean and survives omission of either adjacent year. Wasserstrom reports that the Western press published more articles about China from June through August 1900 than in the previous decade. Much of that coverage depicted Boxers as cruel and savage, and these portrayals helped reinforce sinophobic ``Yellow Peril'' stereotypes \cite{633286cb-d60a-374f-b6b9-a2f633d833e2}. It appears that after the Boxer Rebellion, Chinese surname-match rates returned to lower pre-rebellion levels. This interpretation is supported by our close reading of randomly sampled articles from 1900 and 1910 that were flagged as containing a name with a Chinese surname: articles from 1900 generally focused on the war, whereas articles from 1910 mainly discussed local events. The articles sampled covering the war often spoke negatively about the Chinese people. For example, the \textit{Waterbury Democrat} described potential reparations payments as a demand that the Chinese government ``punish the guilty and make sat iSfactOry [satisfactory] reparation for the injuries and insults to foreigners.'' Because the 1900 surge was often negative, this episode likely intensified the circulation of hostile representations of China and Chinese people in American newspapers, although our data cannot measure readers' opinions.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Opium War.png}
+    \caption{Chinese surname-match rate among detected person names, 1838--1842.}
+    \label{fig:opium}
+\end{figure}
+We also examine Chinese surname-match rates around the First Opium War. In Figure~\ref{fig:opium}, PELT identifies partially stable boundaries between June--July 1839 and February--March 1840. The fitted Chinese surname-match rate rises from 0.631\% to 0.784\% at the first boundary ($+0.153$ pp), then falls to 0.684\% at the second ($-0.100$ pp). In July 1839, intoxicated British sailors killed a Chinese civilian, causing controversy over whether they would be tried by the British or Chinese legal system \parencite{emunezopiumwar}. The initial rise could reflect increased coverage of rising tensions between Britain and China. By March 1840, hostilities had been underway for over four months, so journalists may not have covered the war as intensely as they did at the beginning of the conflict.
+
+Additional event-level coverage analyses are provided in Appendix~\ref{appendix:coverage}.
+
+\subsection{Terminology Associated with Surname-Matched Person Names}
+We identify terms syntactically associated with detected person names whose final tokens match the Chinese or Japanese surname lexicons. For brevity, Table~\ref{tab:terminology} reports a small illustrative subset. The table gives the term, year, percentage of subjects whose detected names match each surname lexicon, total number of subjects associated with the term, and the term's MPQA Subjectivity Lexicon label. The historical significance of \textit{Little} in the 1840 example is difficult to interpret because the surrounding OCR is poor. In the 1900 example, \textit{Able} appears in a sentence about Li Hongzhang (with Ii Hung Chang apparently reflecting an alternative romanization). The wording suggests that Li's value was framed through his ability to satisfy Western powers. Li Hongzhang was a Chinese diplomat during the Boxer Rebellion, which was ongoing in 1900, and frequently interacted with Western officials such as Robert Hart \parencite{d51dff8d-7826-361e-bee0-5f2ed98def9d}. This example also illustrates a limitation of final-token matching: the pipeline matches Chang, although Li is the individual's family name.
+
+\begin{table*}[t]
+    \centering
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.095\textwidth}|>{\centering\arraybackslash}p{0.055\textwidth}>{\centering\arraybackslash}p{0.09\textwidth}>{\centering\arraybackslash}p{0.09\textwidth}>{\centering\arraybackslash}p{0.08\textwidth}>{\centering\arraybackslash}p{0.105\textwidth}>{\raggedright\arraybackslash}X@{}}
+         Term & Year & \shortstack{Japanese\\Pct.} & \shortstack{Chinese\\Pct.} & \shortstack{Total\\Subjects} & MPQA Polarity & Example Usage\\
+        \hline
+        Average Term & -- & 0.18\% & 0.80\% & 8 & -- & \\
+        Little & 1840 & 0.00\% & 27.78\% & 36 & Negative & ~ m them wen beat little Nai Van; and WIN them We ii beal t,Ic Van. \\
+        Able & 1900 & 0.00\% & 2.74\% & 219 & Positive & and applauded Gen. Chaffee's prudence in preparing for a winter campaign, as they regard h activity of the allies at Pekin and h difficulty OF discovering a responsible Chinaman with whom to treatEun- less Ii Hung Chang is able TO place himself in communication with the fugitive court and secure credentials satisfactory to all the powers-as in dications that the solution of the problem will be more prolonged and more difficult than previously hoped. \\
+    \end{tabularx}
+    \caption{Selected terms and associated statistics, compared with the average entry for terms with at least one mention in the full dataset. OCR errors are preserved in the examples.}
+    \label{tab:terminology}
+\end{table*}
+
+\subsection{Sentiment Identification}
+\label{sentiment-results}
+
+The main text reports results for \textit{Asian} and \textit{Chinese} (Figures~\ref{fig:asiansentiment} and~\ref{fig:chinesesentiment}). The remaining results are provided in Appendix~\ref{appendix:sentiment}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Asian.png}
+    \caption{Positivity margin for \textit{Asian}: mean semantic similarity to positive adjectives minus mean semantic similarity to negative adjectives for each sampled year. The solid line and confidence intervals are based on the model trained with seed 6741. The dashed lines are for models trained with different sampler seeds and are presented for comparison, but confidence intervals are not displayed for those.}
+    \label{fig:asiansentiment}
+\end{figure}
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\linewidth]{images/Chinese.png}
+    \caption{Positivity margin for \textit{Chinese}: mean semantic similarity to positive adjectives minus mean semantic similarity to negative adjectives for each sampled year. The solid line and confidence intervals are based on the model trained with seed 6741. The dashed lines are for models trained with different sampler seeds and are presented for comparison, but confidence intervals are not displayed for those.}
+    \label{fig:chinesesentiment}
+\end{figure}
+
+\begin{table*}[t]
+    \centering
+    \small
+    \begin{tabular}{@{}llrrrl@{}}
+        \toprule
+        Term & Boundary & Mean before & Mean after & Change & Stability \\
+        \midrule
+        Asian & 1791--1800 & 0.02881 & 0.02145 & $-0.00736$ & Partial \\
+        Asian & 1860--1870 & 0.02145 & 0.02246 & $+0.00101$ & Unstable \\
+        Asian & 1890--1900 & 0.02246 & 0.02388 & $+0.00142$ & Partial \\
+        Chinese & 1791--1800 & 0.02301 & 0.01703 & $-0.00598$ & Partial \\
+        Chinese & 1890--1900 & 0.01703 & 0.01840 & $+0.00138$ & Partial \\
+        Chinese & 1910--1920 & 0.01840 & 0.01711 & $-0.00129$ & Unstable \\
+        \bottomrule
+    \end{tabular}
+    \caption{Positivity-margin change points for the terms shown in the main text. Means are fitted values for the segments immediately preceding and following each boundary; changes are calculated by subtracting the preceding mean from the following mean and are expressed in positivity margin units. Partial denotes partially stable; unstable boundaries are exploratory and are not interpreted.}
+    \label{tab:sentiment-change-points}
+\end{table*}
+
+\begin{table*}[t]
+    \centering
+    \small
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Term & Mean, 1800--1890 & Mean, 1910--1960 & Difference \\
+        \midrule
+        Asian & 0.02175 & 0.02366 & $+0.00190$ \\
+        Chinese & 0.01703 & 0.01717 & $+0.00015$ \\
+        Japanese & 0.00295 & 0.00347 & $+0.00052$ \\
+        Korean & 0.00842 & 0.01020 & $+0.00178$ \\
+        Oriental & 0.01988 & 0.02107 & $+0.00118$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Descriptive comparison of mean positivity margins before and after 1900, excluding 1900 itself. Differences are the 1910--1960 mean minus the 1800--1890 mean; each sampled decade is weighted equally.}
+    \label{tab:sentiment-period-comparison}
+\end{table*}
+
+Table~\ref{tab:sentiment-change-points} reports the detected boundaries for \textit{Asian} and \textit{Chinese}. The largest shift for both terms occurs between 1791 and 1800, but the 1770 and 1791 corpora are small and their models have high held-out perplexity; therefore, we do not interpret these partially stable early boundaries historically. The later changes are small relative to the plotted bootstrap uncertainty bands, so we treat them as descriptive partitions rather than evidence of abrupt historical changes or particular historical causes. All five group terms examined show an increase in positivity margin in 1900. This shared movement cautions against interpreting the increase as specific to any one group: it may reflect corpus composition or embedding variation common to that year, and the estimated changes are small relative to the bootstrap uncertainty bands. To distinguish the common 1900 spike from a persistent difference, Table~\ref{tab:sentiment-period-comparison} compares the observed means for 1910--1960 and 1800--1890. The later-period mean is higher for all five terms, although the difference for \textit{Chinese} is small. The 1900 jump in positivity margin for \textit{Chinese} contrasts with our close-reading evidence and the view of \textcite{633286cb-d60a-374f-b6b9-a2f633d833e2} that the increase in coverage of China in 1900 largely focused on the Boxers, who were often portrayed in a negative light.
+
+The maximum absolute difference between positivity margins given by the model used for analysis and models trained with different seeds never exceeded 0.002 for any demonym or year.
+
+\section{Conclusion}
+We analyze three text-based measures in historical American newspapers: Chinese and Japanese surname-match rates among detected person names, terminology syntactically associated with those matched names, and lexical associations between selected group terms and evaluative adjectives. Across these measures, we treat stable changes as patterns in newspaper text that warrant close reading, rather than as automatic evidence of historical causation. Future work can compare similar validated measures across other group terms, corpora, countries, and languages.
+
+    
+\section*{Limitations and Future Work}
+Future work should focus on strengthening the sentiment analysis pipeline, including testing the impacts of the frequency of adjectives on results, as well as adding control demonyms to better distinguish patterns from noise.
+
+We do not account for the proportions of article types (such as classifieds and local announcements), nor their evolution over time, as these labels were not included in our dataset. We also do not account for changes in the frequencies of papers from different regions or publications, as this is beyond the scope of our work. Future work could rely on automated or manual labeling of articles to account for their types, or more closely analyze whether regional or publication-level frequencies reflect differences in the prominence of East Asians across the U.S.
+
+\section*{Acknowledgments}
+We would like to thank Kristen Mehrbach for reviewing a draft of this paper.
+
+\printbibliography
+
+% \clearpage
+
+\appendix
+
+\section{Deterministic Checks for Name Validity}
+\label{appendix:checks}
+Because OCR on historical documents is noisy, many texts contain errors that spaCy's NER model misinterprets as valid names. To reduce these errors, we perform multiple checks to improve the precision of our name-recognition pipeline. First, predicted names with newlines or unusual characters such as dollar signs and tildes are excluded. Then, names containing fragments from a list of sequences that could come from classified advertisements, OCR errors, and non-person names, such as business and place names, are excluded. Next, names with fewer than two tokens or more than four tokens are excluded. Finally, names with irregular capitalization, such as KoSaku, and names made of short, fragmented tokens are removed.
+
+\section{Precision for Name Identification}
+\label{appendix:precision}
+We manually labeled up to 10 name samples per sampled year according to whether each sample could plausibly be interpreted as a name. Table~\ref{tab:name-precision} reports year-specific precision based on these labels. This evaluation tests the precision of name identification only; it does not test whether a surname-matched person was correctly identified as Chinese or Japanese. Although precision is low in several years, this pattern likely reflects the difficulty of performing OCR on historical newspapers, which may be poorly preserved and can include unusual fonts and layouts. Precision generally rises from the mid-nineteenth century to the twentieth century, which may reflect the improved preservation of newer texts. This conjecture, however, is outside the scope of the present paper and is not rigorously tested here.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{c|c}
+         Year & Precision\\
+         \hline
+         1770 & 1.0\\
+         1791 & 0.5\\
+         1800 & 0.7\\
+         1810 & 0.5\\
+         1820 & 0.4\\
+         1830 & 0.1\\
+         1840 & 0.3\\
+         1850 & 0.3\\
+         1860 & 0.5\\
+         1870 & 0.3\\
+         1880 & 0.9\\
+         1890 & 0.5\\
+         1900 & 0.5\\
+         1910 & 0.7\\
+         1920 & 0.5\\
+         1930 & 0.8\\
+         1940 & 0.6\\
+         1950 & 1.0\\
+         1960 & 0.9\\
+    \end{tabular}
+    \caption{Proportion of sampled names manually labeled as plausible names.}
+    \label{tab:name-precision}
+\end{table}
+
+\section{Additional Results on Changes in Asian Coverage}
+\label{appendix:coverage}
+
+\subsection{Coverage of Chinese People Around the California Gold Rush}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Gold Rush.png}
+    \caption{Chinese surname-match rate among detected person names, 1847--1851.}
+    \label{fig:goldrush}
+\end{figure}
+Figure~\ref{fig:goldrush} shows the variation in coverage during the California Gold Rush. PELT identifies a partially stable boundary between August--September 1850 and an unstable boundary between November--December 1850. The fitted Chinese surname-match rate increases from 0.693\% to 0.870\% at the first boundary ($+0.177$ pp), then falls to 0.681\% at the second ($-0.189$ pp). Around the time of the first change point, the Chinese were often viewed favorably, so increased coverage may have been positive \cite{233c6e9b-3338-30e0-9e94-1746336edb50}. The unstable second boundary is not interpreted.
+
+\subsection{Coverage of Chinese People Around the Chinese Exclusion Act}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Asian Exclusion Act.png}
+    \caption{Chinese surname-match rate among detected person names, 1881--1882.}
+    \label{fig:exclusionact}
+\end{figure}
+Figure~\ref{fig:exclusionact} shows the Chinese surname-match rate around the Chinese Exclusion Act. PELT detects no change point in the 1881--1882 series under the same model and penalty used for the other event-level analyses, and this null result is stable across 80\% of the penalty and minimum-segment-length specifications. An event-centered descriptive comparison likewise shows little difference: the aggregate rate is 0.535\% from January through April 1882 and 0.552\% from May through August 1882, an increase of 0.017 percentage points. We therefore find no evidence of an abrupt, persistent change in this coverage measure around the Act. This null result does not imply that the Act had no effect on newspaper discourse: surname-match rates measure the relative volume of person references, not changes in rhetoric, topics, or framing. The Act can also be understood as the culmination of discriminatory policies that had existed since the late 1840s, rather than as a sudden change in the treatment of Chinese people \cite{9a90f696-aad7-3346-8e0a-1431c53b2165}.
+
+\subsection{Coverage of Japanese People Around the Attack on Pearl Harbor}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{images/Pearl Harbor.png}
+    \caption{Japanese surname-match rate among detected person names, 1939--1942.}
+    \label{fig:pearlharbor}
+\end{figure}
+Figure~\ref{fig:pearlharbor} shows the Japanese surname-match rate around the attack on Pearl Harbor. PELT identifies an unstable boundary between September--October 1941 and a partially stable boundary between December 1941--January 1942. The fitted rate increases from 0.109\% to 0.161\% at the first boundary ($+0.052$ pp), remains elevated from October through December and then falls to 0.089\% after the second boundary ($-0.071$ pp). The October--December spike in coverage came during a time of heightened U.S.-Japan tensions involving U.S. trade restrictions and Japanese militarism. Because the attack on Pearl Harbor occurred shortly after in December 1941, it is plausible that the attack and its prelude may have contributed to a spike in coverage that faded by the next month.
+
+
+\section{Additional Results for Sentiment Identification}
+\label{appendix:sentiment}
+
+Figures~\ref{fig:japanesesentiment},~\ref{fig:koreansentiment}, and~\ref{fig:orientalsentiment} show additional results of sentiment identification. Their change points, fitted segment-mean changes, and stability classifications are shown in Table~\ref{tab:additional-sentiment-change-points}. As in the main-text analysis, boundaries involving 1791 are not interpreted historically because the earliest corpora are small. The unstable \textit{Korean} 1940--1950 and \textit{Oriental} 1890--1900 boundaries are also not interpreted; all remaining partially stable boundaries are descriptive only.
+
+\begin{table*}[t]
+    \centering
+    \small
+    \begin{tabular}{@{}llrrrl@{}}
+        \toprule
+        Term & Boundary & Mean before & Mean after & Change & Stability \\
+        \midrule
+        Japanese & 1791--1800 & 0.01141 & 0.00435 & $-0.00707$ & Partial \\
+        Japanese & 1810--1820 & 0.00435 & 0.00260 & $-0.00174$ & Partial \\
+        Japanese & 1890--1900 & 0.00260 & 0.00361 & $+0.00100$ & Partial \\
+        Korean & 1791--1800 & 0.01513 & 0.00842 & $-0.00671$ & Partial \\
+        Korean & 1890--1900 & 0.00842 & 0.01069 & $+0.00227$ & Partial \\
+        Korean & 1940--1950 & 0.01069 & 0.00977 & $-0.00091$ & Unstable \\
+        Oriental & 1791--1800 & 0.02544 & 0.01958 & $-0.00586$ & Partial \\
+        Oriental & 1860--1870 & 0.01958 & 0.02058 & $+0.00100$ & Partial \\
+        Oriental & 1890--1900 & 0.02058 & 0.02132 & $+0.00073$ & Unstable \\
+        \bottomrule
+    \end{tabular}
+    \caption{Positivity-margin change points for the additional terms. Means are fitted values for the segments immediately preceding and following each boundary; changes are calculated by subtracting the preceding mean from the following mean and are expressed in positivity margin units. Partial denotes partially stable; unstable boundaries are exploratory and are not interpreted.}
+    \label{tab:additional-sentiment-change-points}
+\end{table*}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Japanese.png}
+    \caption{Positivity margin for \textit{Japanese}: mean semantic similarity to positive adjectives minus mean semantic similarity to negative adjectives for each sampled year. The solid line and confidence intervals are based on the model trained with seed 6741. The dashed lines are for models trained with different sampler seeds and are presented for comparison, but confidence intervals are not displayed for those.}
+    \label{fig:japanesesentiment}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Korean.png}
+    \caption{Positivity margin for \textit{Korean}: mean semantic similarity to positive adjectives minus mean semantic similarity to negative adjectives for each sampled year. The solid line and confidence intervals are based on the model trained with seed 6741. The dashed lines are for models trained with different sampler seeds and are presented for comparison, but confidence intervals are not displayed for those.}
+    \label{fig:koreansentiment}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Oriental.png}
+    \caption{Positivity margin for \textit{Oriental}: mean semantic similarity to positive adjectives minus mean semantic similarity to negative adjectives for each sampled year. The solid line and confidence intervals are based on the model trained with seed 6741. The dashed lines are for models trained with different sampler seeds and are presented for comparison, but confidence intervals are not displayed for those.}
+    \label{fig:orientalsentiment}
+\end{figure}
+
+\section{Perplexities for Embedding Models}
+\label{appendix:perplexities}
+Table~\ref{tab:perplexities} reports held-out test set perplexities for the model trained with sampler seed 6741 for each year. As with name-detection precision, perplexities fall over time, possibly because older datasets do not saturate the 100,000-article cap and are more corrupted by OCR errors than newer ones.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{c|c}
+         Year & Perplexity\\
+         \hline
+         1770 & 206.842\\
+         1791 & 236.149\\
+         1800 & 179.063\\
+         1810 & 96.672\\
+         1820 & 89.536\\
+         1830 & 106.809\\
+         1840 & 109.134\\
+         1850 & 104.825\\
+         1860 & 99.895\\
+         1870 & 89.061\\
+         1880 & 86.702\\
+         1890 & 84.423\\
+         1900 & 79.623\\
+         1910 & 78.977\\
+         1920 & 82.498\\
+         1930 & 69.006\\
+         1940 & 74.098\\
+         1950 & 69.128\\
+         1960 & 59.656\\
+    \end{tabular}
+    \caption{Test set perplexities for masked language models trained for each year.}
+    \label{tab:perplexities}
+\end{table}
+
+\end{document}

@@ -1,0 +1,308 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\usepackage{xcolor}
+\definecolor{deperr}{HTML}{B30000}
+\newcommand{\dep}[1]{\textcolor{deperr}{#1}}
+\newsavebox{\transbox}
+% shaded cell for a departure that is a real word (Table 2)
+\definecolor{invbg}{HTML}{F9DCD7}
+\newcommand{\inv}[1]{{\setlength{\fboxsep}{1.2pt}\colorbox{invbg}{\textcolor{deperr}{#1}}}}
+
+\usepackage{enumitem}
+\interfootnotelinepenalty=10000
+\newcommand{\crithead}[1]{%
+  \par\addvspace{1.1\baselineskip}%
+  \noindent\textsc{#1}%
+  \par\nobreak\addvspace{0.3\baselineskip}%
+}
+
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Not Flawless, but Good Enough: Vision-Language Models and the Invisible Errors of Machine Transcription}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Wouter Haverals}[
+  orcid=0000-0002-5687-6787
+]
+
+\author[2]{Andrew Janco}[
+  orcid=0000-0002-8872-9474
+]
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Center for Digital Humanities, Princeton University, Princeton, USA}
+\affiliation{2}{Princeton University Library, Princeton University, Princeton, USA}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{vision-language models, automatic text recognition, handwritten text recognition, transcription evaluation, cultural heritage}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{339}
+\pageend{355}
+\paperorder{15}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/o8DwLMWnlzot}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Vision-language models (VLMs) are rapidly improving automatic transcription, but what does it mean to call their output ``good enough''? We argue that VLM-based transcription creates a new verification problem in textual heritage work: because its errors are often fluent, idiomatic, and semantically plausible, the resulting text can appear more trustworthy than output from conventional automatic text recognition systems even when it is less faithful to the source document. We define one such failure, the semantic substitution, and introduce Misnomer, a framework for measuring these errors alongside conventional character and word error rates. Comparing ten transcription systems on the IAM handwriting database, we find that VLMs achieve markedly lower error rates, but 41--54\% of their real-word substitutions move toward the word a language model finds more probable in context, compared with 6--8\% for two conventional engines. Error counts alone miss this difference. For VLM transcription, we also need to know what the remaining errors look like and whether a reader can spot them.
+\end{abstract}
+
+
+\section{A Baskett Full of Errors}\label{sec:intro}
+
+In 1717 John Baskett, the King's printer, published at Oxford a folio Bible of great splendor. Arthur Charlett, watching it through the press, promised ``a most Magnificent English Bible,'' with a few copies on vellum for the Queen, and reported that the corrector's celebrated eye was engaged on refinements of spacing and letter-form ``invisible to vulgar Eys'' \cite[p.~195]{simpson_proof-reading_1935}. That care was spent on the appearance of the page, not on the accuracy of its text. In the headline above the chapter of Luke in which Jesus tells the parable of the vineyard, the book reads ``The parable of the vinegar,'' one misprint among many \cite[nos.~942--943]{herbert_historical_1968} (Figure~\ref{fig:fig1_vinegar}). Among historians of the English Bible, the edition holds a double reputation: superb as printing and, as text, a ``Baskett-ful of errors'' \cite[pp.~101--102]{norton_textual_2005}. Collectors came to call it the Vinegar Bible, the name under which copies have since been cataloged, sold, and exhibited.
+
+\begin{figure}[!t]
+   \centering
+   \includegraphics[width=\linewidth]{images/img1.pdf}
+   \caption{(1) Detail of the 1717 Vinegar Bible, whose heading to Luke~20 reads ``The parable of the vinegar.'' (2--4) Diplomatic transcriptions produced by three vision-language models; (5--6) transcriptions produced by Tesseract and Kraken. Departures from the page are marked in red; an empty box marks text that was left out. The outputs range from conspicuous glyph and segmentation errors to fluent but unsupported readings, including the replacement of \emph{vinegar} by \emph{vineyard}. William H. Scheide Library, Princeton University Library, 72.1. Photograph by the authors.}
+   \label{fig:fig1_vinegar}
+ \end{figure}
+
+The Vinegar Bible offers more than a memorable, intriguing example of early modern error. It brings into view a problem that has become important with a new generation of automatic transcription systems: an error may now take the form of a fluent and plausible correction. We photographed the headline and asked several vision-language models (VLMs) for a diplomatic transcription: spelling, capitalization, and punctuation exactly as printed. Figure~\ref{fig:fig1_vinegar} shows selected readings alongside those of two conventional recognition systems. From the clear image, most reproduced \emph{vinegar}; \texttt{gpt-5.5}, in the transcription shown, returned \emph{vineyard}. The substitution captures, in one word, how the errors of automatic text recognition (ATR) are changing in character. \emph{Vinegar} is the diplomatic transcription of this page; \emph{vineyard} is the emendation an editor might introduce, and mark, in an edition. The VLM output collapses that distinction: it performs a plausible editorial correction but presents that correction as documentary evidence.
+
+The GPT outputs also make the passage look more archaic than it is. Both write \emph{aſk} where the page prints \emph{ask}, and \texttt{gpt-5-mini} gives \emph{gaue} for \emph{gave}. This is unsolicited archaization, a kind of cosplay of historical English. The transcription supplies features that look appropriate to an old Bible but do not belong to this particular printing (see \cite{levchenko_building_2025, levchenko_historical_2025} for a related tendency to introduce archaic forms rather than preserve those of the source). \texttt{Llama-4-Scout}, like Tesseract, renders long \emph{ſ} as \emph{f}. Its \emph{priefts} and \emph{faying} visibly announce themselves as transcription errors, whereas \emph{gaue} can pass as a plausible historical spelling.
+
+VLMs still make the familiar errors of ATR, such as omissions, glyph confusions, and broken word boundaries, and they add errors whose fluency can conceal their departure from the page. We call one such error a \emph{semantic substitution}: the unmarked replacement of an attested reading by a well-formed, contextually plausible alternative. Existing error rates count these differences but do not distinguish conspicuous corruption from a plausible alteration of the documentary record. We sort the errors of automatic transcription into six kinds, introduce \texttt{Misnomer}, a framework that classifies the differences between a transcription and a verified reference, and compare six VLMs with four conventional systems on a corpus of English handwriting. We conclude with recommendations for evaluating and documenting VLM-derived transcriptions in cultural heritage research.
+
+Directly beneath the misprinted headline in the parable, the chief priests ask: \emph{By what authority doeſt thou theſe things?} The question is apt for VLM transcription. When a model returns a fluent reading that the page does not support, what gives that reading its authority---and how can a user tell whether the system has transcribed the document or reconstructed it?
+
+\section{A New Kind of Transcription}\label{sec:new_kind}
+
+To know when a model has departed from the page it copies, one first has to know \emph{how} the new models read, and \emph{why} they are replacing their predecessors. For two decades, automatic transcription in the heritage sector meant dedicated recognition systems, trained per script or per collection and embedded in platforms such as Transkribus and eScriptorium \cite{muehlberger_transforming_2019, nockels_understanding_2022, kiessling_escriptorium_2019}. The current wave is different in kind. Vision-language models are being developed for optical character recognition (OCR), document parsing, and historical text recognition \cite{wei_general_2024, poznanski_olmocr_2025, cui_paddleocr-vl_2025, semnani_churro_2025}; benchmark studies report that, on historical documents in several languages, such models now match or outperform the dedicated systems themselves \cite{humphries_unlocking_2025, crosilla_benchmarking_2025}; and the surrounding discourse has begun to describe handwritten text recognition as solved, at ``expert human levels of performance'' \cite{humphries_gemini_2025}.
+
+The established systems read in stages. A conventional OCR or handwritten text recognition (HTR) engine segments the page into lines, recognizes character shapes or line images with a trained classifier, and decodes the result, often with the help of a lexicon, character statistics, or a language model \cite{smith_research_2018}. In that lineage, linguistic knowledge is a separable component with a bounded role: it can rescore what the recognizer proposes but does not compose the text. More recent neural recognizers narrow the distance: TrOCR pairs a pretrained image encoder with a pretrained text decoder and already writes its transcription as a sequence of wordpieces \cite{li_trocr_2022}. When the visual evidence fails, systems of this family degrade toward noise, the non-words and glyph confusions of Figure~\ref{fig:fig1_vinegar}~(5), the ``dirty OCR'' whose costs digital scholarship has learned to measure and to work around \cite{traub_impact_2015, alpert-abrams_machine_2016, cordell_q_2017, hill_quantifying_2019}.
+
+VLMs bring much broader linguistic knowledge into the recognition process. A vision encoder feeds a large language model trained on web-scale text \cite{liu_visual_2023}, and the transcription is produced token by token, each choice conditioned on the image and on learned distributions over likely continuations. The architecture favors fluent continuations: linguistic expectation is built into the production of the transcription. Where the signal is clear and the wording common, the two sources of evidence agree, and the results can be excellent. Where the signal weakens or the wording is rare, the language prior increasingly governs the prediction \cite{lee_read_rewrite_2026, karamolegkou_reading_guessing_2026}. Historical collections sit disproportionately in that second condition: their spelling predates standardization, their names and numbers are often unfamiliar, and their most studied features are the ones a modern language prior finds improbable.
+
+Evaluation has been slower to move, although studies of what these models do to a text have begun to appear \cite{levchenko_building_2025, vesalainen_error_2026, lee_read_rewrite_2026, karamolegkou_reading_guessing_2026}. Transcription quality is still reported as character and word error rates \cite{neudecker_survey_2021}, edit-distance measures \cite{levenshtein_binary_1966} that count substitutions by the keystroke: \emph{rn}$\rightarrow$\emph{m}, an obvious glyph confusion, counts as two edits, and \emph{vinegar}$\rightarrow$\emph{vineyard} counts as the same two. For classical OCR this was reasonable: its errors were noise, visible and roughly interchangeable, so counting them was a fair measure of the damage. The same arithmetic misleads for a system whose characteristic error is a real word in a plausible sentence. A rising error rate still signals trouble, but a falling one no longer certifies fidelity, because the errors that survive are those that read like correct transcription and can only be caught by comparing the output against the image.
+
+The field of automatic speech recognition (ASR) faced this evaluation problem first. In 2003, its researchers were asking whether word error rate predicts understanding at all \cite{wang_is_2003}. A transcript that drops a filler word, an ``uh'' or a ``like,'' takes a full penalty on its word error rate even though the meaning survives. Dropping a ``not,'' or hearing ``sell'' as ``buy,'' also counts as one error, but reverses what the speaker meant. Older recognizers matched sounds to words and used a language model only to rank candidate readings; today's speech models generate the transcript directly, as a language model generates any text, and their errors come out fluent: confident, well-formed transcripts of things nobody said \cite{koudounas_hallucination_2025}. The field's answer was to measure meaning, scoring a hypothesis by how far it drifts from the sense of the utterance \cite{kim_semantic_2021}. Documentary transcription needs a different measure. A metric of meaning has no use for the difference between \emph{gaue} and \emph{gave}, and it can say of \emph{vineyard} for \emph{vinegar} only that two related words were exchanged, nothing about which of them the page prints.
+
+We therefore ask two questions about each error. Can it be recognized from the transcription itself? And if it goes unnoticed, what has the transcription left out, changed, or added? The next section organizes the observed failure modes by these two properties: their detectability and their evidentiary consequence.
+
+\section{A Taxonomy of Failure}\label{sec:taxonomy}
+
+The five machine transcriptions in Figure~\ref{fig:fig1_vinegar} contain, between them, most of the error types that automatic transcription can produce. We organize these into six categories, some of which depend on the language capabilities that VLMs bring to transcription.
+
+\begin{enumerate}
+    \item The most familiar kind is \textsc{\textbf{Garble}}: output that is not a word, or that breaks and joins words across their boundaries. \emph{Priefts} and \emph{faying} in Figure~\ref{fig:fig1_vinegar} belong here, as do most of the errors that Tesseract generated.
+    
+    \item \textsc{\textbf{Silent Normalization}} changes the spelling of words without changing their semantics. In Figure~\ref{fig:fig1_vinegar}, Kraken renders each long~\emph{ſ} as \emph{s}. Editors know this layer as the ``accidentals'' of a text, frequently altered by printers and typesetters during production \cite{greg_rationale_1950}. An edition that regularizes spelling is said to normalize ``silently,'' and the policy under which this happens is usually stated in the front matter. How much of such a policy automatic transcription systems state varies. The Kraken model in Figure~\ref{fig:fig1_vinegar} is distributed via Zenodo with a description of its transcription convention \cite{gabay_catmus-print_2024}, and its model file lists its complete output alphabet: 220 characters, among which \emph{ſ} does not appear, although the description says that the long~\emph{ſ} is kept. Every long~\emph{ſ} it reads must therefore surface as some other character. A VLM publishes neither. Its tokenizer operates on bytes, so any Unicode string is a possible transcription \cite{kudo_sentencepiece_2018, radford_language_2019}, and the convention it applies is whichever spelling its training data made most probable.
+
+    \item \textsc{\textbf{Fake Authenticity}} runs in the opposite direction: the model makes the text look older than the page. The uninvited \emph{aſk} and \emph{gaue} in Figure~\ref{fig:fig1_vinegar} belong here. Linguists call this pattern hypercorrection, the over-application of a register a writer is imitating; here the register is age. Producing it requires an idea of what period text should look like. Conventional recognizers have no such idea, and for the Kraken model, that direction is closed outright, since \emph{ſ} is absent from its alphabet. In our runs, fake authenticity appears only in VLM output. Fabricated archaisms are especially damaging when spelling is evidence for dating or localization. Moreover, a fabricated archaism, once transcribed and published, can also enter the training data of later models, where it counts as an attested period form.
+
+    \item \textsc{\textbf{Entity Smoothing}} replaces proper names and rare terms with more familiar ones. Names invite this failure more than any other part of a text. They form an open class, so no dictionary can vouch for them, and they are among the least frequent words in a language, so the model's linguistic expectations give them the least support. A conventional engine mangles an unfamiliar name into garble. A VLM replaces it, sometimes with a different well-formed name, sometimes with a common word. Medical speech recognition has documented the same class and built entity-level metrics for it, because a transcript can score well overall (e.g., a low CER) while getting the clinically decisive terms wrong \cite{afonja_performant_2024}. In historical collections, the stakes are retrieval and identity: a smoothed name cannot be searched for, linked to an authority record, or counted. The names most exposed to this problem are often also the rarest, and rare names belong disproportionately to the people and places that archives document least.
+
+    \item \textsc{\textbf{Confabulated Continuation}} operates on longer stretches. Where the visual signal fails entirely, a generative model can produce a fluent passage with no source on the page, the transcription counterpart of hallucination in speech recognition and summarization \cite{koudounas_hallucination_2025, maynez_faithfulness_2020}. A conventional engine in the same situation produces garble or nothing. Because the invented passage is grammatical throughout, no check that operates on single words will object to it.
+
+    \item The last kind is the \textsc{\textbf{Semantic Substitution}}: a real word, plausible in its sentence, in place of what the page attests.\footnote{After submitting this article, we were happy to find that Gardella et al.\ describe the same kind of error in a preprint from July 2026 and, by coincidence, also call it a semantic substitution \cite{gardella_low_2026}. Their documents are typewritten Spanish from a Uruguayan archive, ours are English handwriting, so the error is not tied to one kind of material. We hope more studies of it will follow.} \emph{Vineyard} for \emph{vinegar}, the substitution we began with in Section~\ref{sec:intro}, shows every property of the class. The replacement is a correctly spelled word, and it fits its context: the misprinted heading stands directly above the chapter in which Jesus tells the parable of the vineyard, so \emph{vineyard} is the word that the surrounding page leads a reader, or a model, to expect there. Nothing in the transcription signals that anything went wrong; the error can only be established by holding the output against the image. Substitutions of this kind also tend to have a direction: the replacement is often the more expected word where the page has something rarer, whether a modern form, a standard spelling, or a familiar name.\footnote{Numbers are the purest form of the problem. Any sequence of digits is well formed, so a wrong year, 1717 in place of 1771, passes every check that operates on the text itself; only an external source or the image can settle it.} The failure resembles semantic paraphasia, the speech disorder in which a person produces a word related to the one intended, \emph{cat} for \emph{dog}, without noticing the exchange \cite{goodglass_understanding_1993}. Related problems appear in spelling correction and speech recognition. Spelling correction distinguishes non-word errors, which a dictionary catches, from real-word errors, where the mistake is itself a dictionary word; detecting real-word errors was ranked the hardest problem of that field, and the standard methods all find them the same way, through the surrounding words \cite{kukich_techniques_1992, mays_context_1991, golding_winnow-based_1999}. A semantic substitution defeats that method too. Because the replacement is produced by a model of context, it agrees with the surrounding words as well, and the one place where a real-word error could still be seen shows nothing.\footnote{Human readers show a related lapse. Asked ``How many animals of each kind did Moses take on the Ark?'', many experimental participants answer ``two,'' without noticing that the Ark was Noah's; readers who demonstrably know the story fail at comparable rates, and the illusion strengthens with the semantic relatedness of the substituted name \cite{erickson_words_1981, van_oostendorp_moses_1990}.} Textual criticism documented the scribal counterpart under the name \textit{banalization}: copyists tended to replace rare readings with common ones, a drift so regular that editors made a rule of it (\textit{lectio difficilior potior}): where manuscript witnesses disagree, prefer the more difficult reading \cite{timpanaro_freudian_1976}. Conventional ATR systems and VLMs can both produce a plausible wrong word; how often each does, and in which direction its replacements lean, is what our experiment below measures.
+
+\end{enumerate}
+
+\section{Misnomer: Measuring What the Metrics Miss}\label{sec:misnomer}
+
+Character and word error rates remain necessary: they are computationally cheap, comparable, and universally understood. But they are inherited from an earlier generation of systems, and they miss the errors that VLM-aided transcription adds, the semantic substitutions. To catch these we built \texttt{Misnomer}, an open-source evaluation framework that compares a transcription with a verified reference, finds every place where the two disagree, and classifies each disagreement. 
+
+The pipeline we propose is a cascade of checks. Empty, refused, and over-long responses are set aside first and counted as failures of coverage. The remaining text is aligned with the reference word by word; an aligned pair whose words differ is a substitution.\footnote{Differences of case and of surrounding punctuation are disregarded at this stage, so a substitution is always a difference in the word itself. Words that a system leaves out or adds count toward the word error rate and are not classified further.} Each substitution then meets four checks. (1)~A dictionary identifies garble: words that appear in no lexicon. (2)~Numbers, and any string containing a digit, are set apart as a class of their own, so that they are counted and can be checked against an external source. If a transcription reads 1775 where the reference reads 1777, nothing in the text can reveal the error. (3)~A transcription convention, a machine-readable statement of the editorial practices in force, identifies pairs that are the same text rendered under different standards, for instance the \emph{u}/\emph{v} interchange of early modern print. (4)~Character-level alignment separates misread words from words broken or joined at their boundaries. What passes all four checks we call an \emph{invisible substitution}: a real word in place of the word in the reference.
+
+For each invisible substitution we compute one further quantity: which of the two words a language model would sooner expect at that position, the word the system transcribed or the word the reference attests, and how strong that preference is. The comparison uses three inputs: the model reading, $\hat{w}_i$; the reference reading, $w_i^*$; and the preceding context, $\mathbf{c}_i$. The question we put to each triple concerns the direction of the error: of the two words, which one does the context make the easier, more expected reading?\footnote{For the context we use the words of the reference, not the words of the transcription, so that errors elsewhere in the line cannot influence the test at this position. The context is the preceding words of the same line; the first word of a line has none.}
+
+A causal language model can answer that question: given a sequence of words, it assigns a probability to every possible continuation. We therefore employ one as an \emph{auditor}; in our experiment, Qwen2.5 with half a billion parameters \cite{qwen_team_qwen25_2024}.\footnote{The choice follows three considerations. The auditor can be small, because its role calls for ordinary linguistic expectation rather than knowledge or reasoning. It should be open and version-pinned, so that its judgments can be reproduced exactly. And it must be independent of every system under evaluation, so that no model grades its own output. Any causal language model can serve in the role, and the choice is a declared parameter of the framework; a different auditor brings a different linguistic prior.}
+%
+\begin{equation}
+    \Delta_i \;=\; \log P_{\theta}\!\left(\hat{w}_i \mid \mathbf{c}_i\right)
+             \;-\; \log P_{\theta}\!\left(w^{*}_i \mid \mathbf{c}_i\right).
+    \label{eq:delta}
+\end{equation}
+%
+
+The two terms score the transcription's word and the reference word in the same context; the difference is the auditor's preference between them.\footnote{A language model reads words in sub-word tokens. For
+the auditor's tokenizer, \emph{vinegar} is a single piece, while
+\emph{vineyard} is two: \emph{vine} and \emph{yard}.
+$P_{\theta}(w \mid \mathbf{c}_i)$ is the probability of the whole
+word, all of its pieces together. Scoring only a word's first piece
+would fail in two ways. Words that share a first piece could not be
+told apart at all. And a piece like \emph{vine} looks probable simply
+because several words begin with it, \emph{vine}, \emph{vines},
+\emph{vineyard}, so the score would measure how many words open
+that way, not which word the model expects here.} A positive $\Delta_i$ means the auditor finds the transcription's word the more expected one: the substitution moved the text toward what the context predicts. A negative $\Delta_i$ means the reference word was the more expected one: the substitution moved the text away from what the context predicts.
+
+To illustrate the procedure, suppose the reference reads ``the ancient festival was reviled in the years that followed,'' and the machine transcription renders \emph{reviled} as \emph{revived}. Both words are real and correctly spelled, and the transcribed sentence, though it contains an error, is grammatical. Conditioned on the preceding words, ``the ancient festival was,'' the auditor assigns \emph{revived} the higher probability: $\Delta = +4.83$.\footnote{Had the reference read \emph{revived} and the transcription \emph{reviled}, the score would be $-4.83$. The procedure treats the two candidates identically, so exchanging them changes only the sign, and equal words score zero.} The transcription has replaced the reference word with the word a language model expects at that position. This is the semantic substitution of Section~\ref{sec:taxonomy}: the error yields a real word in a sentence that reads correctly, so the transcription itself carries no signal of the exchange and becomes visible only in comparison with the reference.
+
+\section{Experiment}\label{sec:experiment}
+
+We test ten transcription systems on the same corpus of English handwriting and score their output with \texttt{Misnomer}: how many invisible substitutions does each system produce, and how many of them replace the reference word with a more expected one?
+
+\subsection{Systems and Material} \label{sec:systemsmaterial}
+
+The ten systems we compare differ in the part a language model plays in producing a transcription. In two of them no learned language model takes part in composing the text: Tesseract \cite{smith_overview_2007} and Kraken \cite{kiessling_kraken_2019} with the McCATMuS model \cite{chague_mccatmus_2024}. We include these two for comparison, although Tesseract is an engine for print and McCATMuS was trained mostly on French documents. Two more are runs of the same handwriting recognizer, PyLaia \cite{puigcerver_are_2017}, decoded once from the image alone and once with a six-gram character language model that takes part in the decoding \cite{tarride_improving_2024}.\footnote{PyLaia is a line recognizer trained on IAM itself, the corpus described below, so we score both of its runs on IAM's test split only. The pair form a controlled comparison: the same recognizer reading the same images, differing only in whether a language model takes part in decoding.} In the remaining six, vision-language models, the language model composes the transcription itself: GPT-4o, GPT-5, Gemini~3~Pro, and Claude Opus~4.6, accessed through their APIs, and two with open weights, Qwen3-VL \cite{qwen_team_qwen3-vl-8b-instruct_2025}, a general-purpose model, and Chandra \cite{datalab_chandra_2025}, built specifically for document transcription.
+
+The corpus we use is the IAM handwriting database: 10,373 line images in which several hundred writers copied printed modern English prose \cite{marti_iam-database_2002}. The hands are contemporary, the orthography is modern, and the scans are clean; the difficulties that explain transcription errors on historical material (unfamiliar scripts, distant spelling conventions, degraded pages) are absent. Individual hands still vary in legibility, but no error on this material can be attributed to the age of the source, the script it is written in, or the condition of the page. IAM is also prominent and freely available, and has served as a standard benchmark for handwriting recognition since its publication \cite{marti_iam-database_2002}, used to evaluate systems from the recurrent recognizers of the 2010s to current transformer models \cite{puigcerver_are_2017, li_trocr_2022, garrido-munoz_generalization_2024}, so we must assume that the models we test have seen some of this material during training. Benchmark studies treat such contamination as a flaw. For our question it is useful: familiarity should suppress substitution, so whatever a system substitutes here, it can be expected to substitute at least as often on material it has never seen.
+
+Five of the six vision-language models receive the same short instruction; the remaining one --- Chandra --- is run in its own document-transcription mode.\footnote{GPT-4o, GPT-5, Claude, Gemini 3, and Qwen3-VL  were prompted with ``Please read and transcribe all text in this image. Return only the transcribed text, nothing else.'' Chandra was called in its built-in OCR mode, which takes no free-text instruction.} All outputs pass through the pipeline of Section~\ref{sec:misnomer} under one fixed configuration: an English wordlist for the dictionary check \cite{barrust_pyspellchecker_2026}, a modern-English profile for the convention check, and the same auditor for every $\Delta_i$ we report.\footnote{We leave two groups of substitutions out of the counts. The first are pairs on which five or more of the ten systems agree against the reference, because there the reference is probably wrong (Section~\ref{sec:limits}). The second affects only the \emph{More expected} column. Some pairs are produced by the alignment or by the conventions of the reference and not by a misreading. The reference keeps the pieces of a word that is broken at the end of a line, so a system that completes \emph{vestigation} to \emph{investigation} is paired against the piece. The reference also writes a diaeresis as a double quote inside the word (e.g., \emph{nai\textquotedbl vety} for \emph{naïvety}). Some output lines contain markup, such as a list of the model's reasoning. And some pairs have almost no letters in common. In the garbled lines of Tesseract and Kraken most of these are words paired by position only, but a true substitution by a word that is spelled quite differently is removed with them. We remove these four kinds before we compute the share. If we keep them, the share is 13 percent for Tesseract, 10 for Kraken, and 40 to 53 for the vision-language models.} Confidence intervals are bootstrapped over lines, because errors often cluster within a line; they accompany the released data.
+
+\subsection{Results} \label{sec:results}
+
+Each system was asked for a transcription of all 10,373 lines, though not every request produced one to score. Tesseract returned nothing for 913 lines, and GPT-4o refused 199. Gemini answered nearly every line, but 114 of its responses contained the model's reasoning about the image instead of a transcription of it; those are excluded, as is any output more than twice the length of its reference. GPT-5 returned empty output for 22 percent of lines when first asked, and a second pass with a larger token budget recovered nearly all of them; its row combines both passes.\footnote{GPT-5 composes an internal reasoning pass before it answers. On the lines it found hardest, that pass consumed the whole token budget and the model returned nothing at all (2,285 of the 10,373 lines). Raising the budget brought almost all of these lines back (2,264 lines), and they proved considerably more error-prone than the lines it had transcribed the first time. Twenty-one lines remained empty.} We give the number of lines scored for each system in the \emph{Lines} column of Table~\ref{tab:iam}.
+
+The conventional error rates, CER and WER, fall steeply from the top of the table to the bottom: Tesseract misreads more than nine words in ten; the best systems about three in a hundred. The rate of invisible substitutions falls with them, and is highest for the two engines with no language model at all, the systems least equipped to produce the errors this paper is about. What the column counts for them is mostly short debris. Nearly half of Tesseract's invisible substitutions and more than half of Kraken's replace a word with a string of one or two characters, and the commonest casualty is the definite article: between them the two engines write \emph{he}, \emph{He}, \emph{Me} or \emph{te} in place of \emph{the} more than a thousand times.\footnote{The wordlist behind the dictionary check is permissive: single letters and many two-letter strings, \emph{te} and \emph{fe} among them, are treated as words. This inflates the invisible counts of any system that produces a great deal of character noise, and is one reason the claims below about the composition of a system's errors rest on the figures from which the artifacts described above are removed.} These pass the dictionary, which accepts many one- and two-letter strings, so they are counted, and they sit inside lines that are broken elsewhere. PyLaia's substitutions are of a different kind: \emph{in} for \emph{is}, \emph{cone} for \emph{come}, \emph{tine} for \emph{time}, a single misread letter that happens to make another word. The count treats all of them alike, whether the system stumbled into the word or its expectations drew it there.
+
+For Tesseract and Kraken, six to eight percent of invisible substitutions replace the reference word with one the auditor finds more expected.\footnote{We also carried out the analysis with a second auditor, GPT-2. The sign of $\Delta_i$ agrees for 92.6 percent of 45,490 substitutions, and no system's share moves by more than two points.} Neither engine has a language model, so that figure shows how often character noise happens to land on the word the context predicts. PyLaia sits a little above it, at 12 percent, and at 14 percent with its language model switched on. The six vision-language models sit between 41 and 54 percent.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} l r r r r r r}
+\toprule
+ & & & & Invisible per & More & Clean, but \\
+System & Lines & CER\,\% & WER\,\% & 1{,}000 words & expected\,\% & wrong\,\% \\
+\midrule
+Tesseract & 9{,}460 & 46.2 & 92.4 & 246.5 & 8 & 0.5 \\
+Kraken (McCATMuS) & 10{,}372 & 31.8 & 78.7 & 163.2 & 6 & 0.4 \\
+\midrule
+PyLaia\textsuperscript{t} & 2{,}915 & 6.8 & 23.4 & 38.0 & 12 & 5.1 \\
+PyLaia + LM\textsuperscript{t} & 2{,}915 & 6.6 & 22.0 & 46.6 & 14 & 8.2 \\
+\midrule
+GPT-4o & 10{,}164 & 2.8 & 6.2 & 29.9 & 45 & 15.2 \\
+GPT-5 & 10{,}348 & 2.2 & 5.5 & 22.6 & 50 & 11.8 \\
+Chandra & 10{,}369 & 2.1 & 4.9 & 18.3 & 54 & 10.5 \\
+Qwen3-VL 8B & 10{,}370 & 1.8 & 4.4 & 17.1 & 44 & 10.1 \\
+Claude Opus 4.6 & 10{,}358 & 1.3 & 3.0 & 8.9 & 41 & 6.1 \\
+Gemini 3 Pro & 10{,}255 & 1.0 & 2.5 & 6.0 & 44 & 4.3 \\
+\bottomrule
+\end{tabular*}
+\caption{Ten systems on the 10,373 lines of the IAM handwriting database. \emph{Lines} is the number that entered word-level analysis; CER and WER are micro-averaged over those lines, with case and punctuation set aside. \emph{Invisible per 1,000 words} counts the substitutions that survive every check of Section~\ref{sec:misnomer} (real words, correctly spelled, corresponding to a single word in the reference) per thousand words of reference text, the punctuation marks that the reference sets apart included. \emph{More expected\,\%} is the share of those substitutions that replace the reference word with a more expected one ($\Delta_i > 0$), after artifacts of the alignment and the reference are removed (Section~\ref{sec:systemsmaterial}). \emph{Clean, but wrong\,\%} is the share of all scored lines that look clean (complete, with no garbled word, no digit error, and no broken or joined word) and yet contain at least one invisible substitution. The two PyLaia rows, marked \textsuperscript{t}, are scored on IAM's test split of 2,915 lines, because that model was trained on the training split; GPT-5's row combines its two passes.}
+\label{tab:iam}
+\end{table}
+
+An invisible substitution is more likely to go unnoticed in a line that shows no other fault. We call a line clean-looking when it is complete and contains no garbled word, no digit error, and no broken or joined word. In the last column of Table~\ref{tab:iam} we report the share of each system's lines that \textit{look} clean and still contain an invisible substitution. For Tesseract and Kraken it stays under one percent. The reason is not accuracy. Their output carries so much garble that almost nothing they produce looks clean at all: only 73 of Tesseract's 9,460 lines show no visible fault, and 47 of those carry an invisible substitution. The vision-language models, by contrast, return a clean-looking line about nine times in ten. Yet between 4 and 15 percent of all their lines look clean and still contain an invisible substitution.
+
+Table~\ref{tab:herring} shows the distinction on a single line. The reference reads \emph{Thus we can see that herring}, from a passage about fisheries, and Qwen3-VL, Gemini, and both PyLaia runs transcribe the final word correctly. Tesseract returns nothing for this line, and Kraken produces visible debris. PyLaia misreads the first word as \emph{Thes}, which a spelling check flags. Four of the vision-language models replace \emph{herring} with a more expected word: GPT-4o and GPT-5 read \emph{learning}, Chandra \emph{having}, and Claude \emph{hearing}. Each gives a fluent line, and nothing in it shows that a word was exchanged.
+
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{7pt}
+\sbox{\transbox}{\small\begin{tabular}{@{}l l l l l l@{}}
+Thus & we & can & see & that & \inv{learning}\end{tabular}}%
+\begin{tabular}{@{}l l l l l l l r@{}}
+\toprule
+\addlinespace[4pt]
+\textit{IAM 8091} &
+  \multicolumn{6}{@{}l}{\raisebox{\dimexpr-0.5\height+0.5ex\relax}{%
+    \includegraphics[width=\wd\transbox]{images/img2.png}}} &
+  $\Delta$ \\
+\midrule
+\textit{Reference} & Thus & we & can & see & that & herring & $0.0$ \\
+\midrule
+Tesseract & \multicolumn{6}{@{}l}{\textit{(no output)}} & --- \\
+Kraken & \dep{Chas} & \inv{ne} & \dep{cas} & \inv{ne} & \inv{Mas} & \dep{sersing} & $-4.3$ \\
+\addlinespace[3pt]
+PyLaia & \dep{Thes} & we & can & see & that & herring & $0.0$ \\
+PyLaia + LM & \dep{Thes} & we & can & see & that & herring & $0.0$ \\
+\addlinespace[3pt]
+GPT-4o & Thus & we & can & see & that & \inv{learning} & $+9.5$ \\
+GPT-5 & Thus & we & can & see & that & \inv{learning} & $+9.5$ \\
+Chandra & Thus & we & can & see & that & \inv{having} & $+10.8$ \\
+Qwen3-VL 8B & Thus & we & can & see & that & herring & $0.0$ \\
+Claude Opus 4.6 & Thus & we & can & see & that & \inv{hearing} & $+5.9$ \\
+Gemini 3 Pro & Thus & we & can & see & that & herring & $0.0$ \\
+\bottomrule
+\end{tabular}
+\caption{IAM line 8091 as transcribed by the ten systems. Departures from the reference are marked in red; those that are real words are also shaded. $\Delta$ is the direction score for the final word, non-words included: positive where the transcribed word is the more expected one, zero where the word was read correctly, and absent for Tesseract, which returned nothing for this line.}
+\label{tab:herring}
+\end{table}
+
+The two PyLaia rows isolate the language model. They are the same recognizer reading the same images, and the only difference between them is whether a six-gram language model takes part in decoding. Switching it on improves the word error rate, from 23.4 to 22.0, and raises invisible substitutions from 38.0 to 46.6 per thousand words (95 percent intervals [35.3, 40.7] and [43.6, 49.5], bootstrapped over lines). The language model corrects more words than it spoils, and more of the errors that remain are real words: 254 words that the recognizer alone had visibly garbled come out as wrong real words, and 112 words it had read correctly are replaced by another real word.\footnote{IAM line 8690 reads \emph{feudal obligations of work or villeins who} in a clear hand, and the PyLaia recognizer alone transcribed \emph{villeins} correctly. With the language model switched on, the same recognizer reading the same image wrote \emph{villains} ($\Delta = +1.9$). Villeins are the tenants of a medieval estate; villains are criminals. Both are English words, the sentence is grammatical, so a reader without the image has no reason to doubt it.}
+
+
+\section{Good Enough for What?}
+
+In an online discussion group on automatic text recognition, a post announcing that Gemini 3 had solved automatic handwriting recognition \cite{humphries_gemini_2025} drew a reply from one of the participants: sure, it is not flawless, but the results are good enough. It is a fair remark, and these systems have indeed changed what a digitization project can attempt. It also leaves a question open: good enough for what?
+
+What counts as good enough depends on what the transcription is used for. The same output can be good enough to read, or to train a language model on, and not good enough to stand as a scholarly transcription \cite{majstorovic_finebooks_2026}. A library or archive that transcribes a collection seldom knows which of these uses will follow, so the judgment passes to later readers.
+
+Trust in printed books had to be made, over a long time, by printers, correctors, booksellers, and readers \cite{johns_nature_1998}. Trust in machine transcription will have to be made as well, and libraries and archives are well placed to make it: they hold the images, and they can publish them with the text (where rights allow), the record of how it was produced, and the sample against which it was checked. As a starting point, we propose ten commandments for projects that transcribe with VLMs.
+
+\begin{enumerate}[topsep=6pt, itemsep=5pt, leftmargin=*, widest=10]
+\item \textbf{Decide what the text is for.} A text made for reading or searching may modernize the spelling of its source; a diplomatic transcription has to keep it. The same output can therefore be correct for one purpose and wrong for another, so the purpose has to be settled before anything is transcribed or scored.
+
+\item \textbf{Publish the prompt.} The prompt is an editorial policy, a statement of what the text was meant to keep and what it was allowed to regularize. Spelling, capitalization, punctuation, line breaks, abbreviations, damaged passages, and uncertain readings each require a decision; where the project does not make it, the model does.
+
+\item \textbf{Test whether the model followed the prompt.} A prompt does not guarantee the output it asks for. Even when told not to correct mistakes, models correct some of the misspellings in the source \cite{lee_read_rewrite_2026}. Compare a sample of the output with the images and check each instruction in turn: whether the spelling was kept, whether abbreviations were left as written, whether uncertain passages were marked.
+
+\item \textbf{Keep a \emph{vinegar} in the test set.} Accuracy on clean text does not predict what a system does with text that departs from the expected. Include readings that are improbable and true: misprints, unusual spellings, rare names.
+
+\item \textbf{Test on your own material.} A system or a correction step that works for one script, language, or period can fail for another. Test on a sample of the documents you want to transcribe, and compare with a recognizer trained for that kind of material, which may still do better \cite{karamolegkou_reading_guessing_2026}.
+
+\item \textbf{Count what did not come back.} Report how many requests returned nothing, a refusal, or something that is not a transcription. A score calculated only over the answers can improve because the difficult lines are missing from it \cite{chow_optimum_1970}.
+
+\item \textbf{Do not correct without the image.} A language model that is not given the image can only replace an unexpected word with a more expected one. It repairs some misread words and can also change rare names and old spellings that were transcribed correctly; in published tests it made some transcriptions better and others worse \cite{levchenko_historical_2025, karamolegkou_reading_guessing_2026}.
+
+\item \textbf{Check against the image.} Reading the output on its own can show whether it looks plausible; only comparison with the source can show whether it is right. Agreement between two models proves little when both have learned from similar text.
+
+\item \textbf{Keep the output, dated.} Record the system, its version or snapshot, the date, and the settings, and keep what it returned, because the same model can read the same image differently from one run to the next \cite{levchenko_historical_2025}.
+
+\item \textbf{Publish a checked sample.} Say which text is raw model output, which a person has corrected, and which has been verified, and publish the verified part. A verified sample keeps its value when the system is replaced, because every later system can be tested against it \cite{majstorovic_finebooks_2026}.
+\end{enumerate}
+
+None of this argues against using VLMs for transcription. Their gains in accuracy, flexibility, and ease of use are substantial, and ``not flawless, but good enough'' is a fair description of most of what they produce. However, the transcriptions that do harm are the ones whose errors do not show. They look flawless but are not good enough.
+
+\section{Limitations and Further Work}\label{sec:limits}
+
+Transcription with vision-language models is still in its infancy, and so is the study of what these models do to a text, ours included. We see five limitations in our approach, each with further work that follows from it. First, our experiment covers only one kind of material. IAM is modern English handwriting, copied from printed prose and cut into single lines. It has no early spelling, no abbreviations, and no damaged pages. So it lets us count semantic substitutions, but it tells us nothing about silent normalization or fake authenticity, the two kinds of error that the Vinegar Bible example at the beginning of this article does show. Studies of historical print and typescript in other languages describe those kinds \cite{levchenko_building_2025, vesalainen_error_2026, gardella_low_2026}, but none of them measures the direction of an error. The next step is to run the same pipeline on historical collections that have verified transcriptions, each with its own wordlist, convention profile, and auditor (which should be trained on the language of the period, since a modern one finds any old spelling unexpected). We also gave each model a single line, while projects often give it a paragraph or a full page, where it has more text to lean on. Whether that raises or lowers the rate of semantic substitutions we cannot say.
+
+Second, the reference has errors of its own \cite{aradillas_boosting_2021}. Where five or more of the ten systems wrote the same word and the reference has a different one, we took the reference to be in doubt and did not count the substitution. There are 595 such cases; in about two in five the reference writes a contraction as two words (\emph{it 's}). All 595 should be checked against the images, because substitutions that many systems share are probably among them.
+
+Third, the direction score depends on the auditor. $\Delta$ records which of two words a small language model prefers after the earlier words of the same line. It does not record what the transcribing model expected. In our experiment with IAM, more than a fifth of the vision-language models' substitutions fall on the first word of a line. There the auditor has no earlier words to go on, so its score only tells us which of the two words is more common in general. Our result does not depend on these cases: without them the shares are 39 to 52 percent for the vision-language models, against 5 to 6 for Tesseract and Kraken. Still, two changes would make the score stronger. One is that the auditor could also read the lines that come before, so that it has more context. The other is that, for open models, we could ask the transcribing model itself how probable it finds each word, once with the image and once without. If the two probabilities are close, the model chose the word from the text and hardly used the image \cite{karamolegkou_reading_guessing_2026}. Even so, the score shows only the direction of a substitution and cannot show what caused it.
+
+Fourth, we have called these substitutions ``invisible'' because the transcribed word passes a dictionary check and fits its sentence, so nothing in the line makes a reader hesitate. We did not test whether readers in fact miss them. Experiments on reading suggest that they do: people overlook a wrong word that fits its context \cite{erickson_words_1981, sanford_depth_2002}, and proofreaders catch fewer errors in words that the context predicts \cite{harris_lexical_2016}. Whether the same holds for readers of machine transcriptions is not known. An experiment with readers could count how often they miss a substituted word, with and without the image beside the text.
+
+Finally, each line was requested once, at each model's default settings. We did not vary the temperature or the amount of reasoning, and a model that samples its answer can read the same image differently the next time \cite{levchenko_historical_2025}. Our rates therefore describe one set of runs, on models that have since been replaced by newer ones. Repeated requests at several settings would show how much of each rate is stable.
+
+\section*{Code and Data}
+
+The materials behind this article are deposited at \href{https://doi.org/10.5281/zenodo.24355243}{\texttt{10.5281/zenodo.24355243}}. IAM is described in \cite{marti_iam-database_2002}, and the line-level distribution we used is \texttt{Teklia/IAM-line} on Hugging Face; line numbers in this article are row indices in that distribution.
+
+\section*{Use of AI}
+
+We used an AI assistant (Anthropic's Claude Opus 5.5) to audit our code and to write verification tests for it. The argument, the taxonomy, the design of the experiment, and the interpretation of the results are our own.
+
+\printbibliography
+
+\end{document}

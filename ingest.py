@@ -7,7 +7,9 @@ from pathlib import Path
 
 from TexSoup import TexSoup
 
-VOLUME = 6
+from build import _flatten_title, _resolve_texorpdfstring, _title_source
+
+VOLUME = 7
 INPUT_DIR = Path("ingest")
 
 DOI_PREFIX = "10.63744"
@@ -33,6 +35,14 @@ def generate_doi(taken):
         doi = f"{DOI_PREFIX}/{suffix}"
         if doi not in taken:
             return doi
+
+
+def plain_title(raw_tex):
+    """The paper title as plain text: line breaks become spaces, a
+    \\texorpdfstring keeps its plain-text argument, and markup is dropped."""
+    title = _flatten_title(_resolve_texorpdfstring(_title_source(raw_tex), 1))
+    title = re.sub(r'\\[a-zA-Z]+\*?', ' ', title)
+    return " ".join(re.sub(r'[{}]', '', title).split())
 
 
 def title_to_slug(title):
@@ -98,8 +108,7 @@ def main():
             print(f"SKIP  {paper_dir.name}: {', '.join(errors)}")
             continue
 
-        title = " ".join(sp.find("title").text)
-        slug = title_to_slug(title)
+        slug = title_to_slug(plain_title(raw_tex))
         out_dir = out_vol / slug
 
         if out_dir.exists():

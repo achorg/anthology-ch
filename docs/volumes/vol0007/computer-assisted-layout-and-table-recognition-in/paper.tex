@@ -1,0 +1,295 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}        % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Computer-Assisted Layout and Table Recognition in Handwritten Meteorological Records}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Constantin Lehenmeier}[
+  orcid=0000-0001-5795-8584
+]
+
+\author[2]{Manuel Burghardt}[
+  orcid=0000-0003-1354-9089
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{University Library of Regensburg, Regensburg, Germany}
+\affiliation{2}{Computational Humanities Group, Leipzig University, Leipzig, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{table recognition, weather records, OCR-D, YOLO, FAIR, computational humanities}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{465}
+\pageend{474}
+\paperorder{22}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/DlKAtFgYBkMj}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The analysis of historical weather data offers valuable insight not only into past climatic conditions and historical research, but could also help to improve climate modeling and weather forecasting. But, like much archival material, these records remain largely inaccessible to computational analysis due to their handwritten nature and heterogeneous layouts. This paper describes a workflow for processing handwritten historical weather records from Regensburg, Germany (1774-1827). Built on the OCR-D framework and extended where needed, the approach focuses on reconstructing the tabular layout in a reusable and sustainable way. As a proven detection framework, YOLO was integrated into OCR-D to detect tables and other regions of interest. The table structure is reconstructed by clustering detected text lines into logical rows and aligning them with the identified column boundaries. Provisional evaluation on a limited test set shows that the pipeline accurately reconstructs tabular layouts, demonstrating strong potential to recognize historical weather records.  
+\end{abstract}
+
+\section{Introduction} 
+
+The \textit{Observationes meteorologicae} from Regensburg, recorded between 1774 and 1827, constitute one of the earliest and most sustained meteorological datasets in European history \parencite{UniversityLibraryRegensburg}. The daily observations, conducted using standardized instrumentation, provide a detailed record of historical climate conditions in Regensburg, while their methodological consistency facilitates integration with other records. In addition to quantitative data recorded in tabular form, the documents include annotations on social events, global weather phenomena, and contextual information about the observations themselves. The computational accessibility of these records could support research in historical climatology and environmental history.
+
+To make these records accessible, a digitization project at the University Library of Regensburg aims to process the 40 surviving volumes for long-term research use. Beyond the machine-readable dataset, the pipeline ensures full accessibility of the processing workflow and its metadata. Implemented within the OCR-D framework, the approach leverages a modular architecture to ensure high re-usability, interoperability, and adaptability. The project extends OCR-D to integrate YOLO-based detection. Three specialized YOLO models are deployed to localize page-level regions, tables, columns, headers, and text-lines, while subsequent workflow stages align detected columns and text-lines to reconstruct the underlying table structure. 
+The complete pipeline achieves a TEDS-S score of 0.94, with more than half of the evaluated pages reconstructed without structural errors. While row under-segmentation and partial header recognition represent areas for future refinement, the results confirm the pipeline's robustness for historical layouts. 
+To ensure reproducibility, source code, datasets, evaluation results, and model checkpoints will be published. The workflow definition will also be shared via the SSH Open Marketplace, so it can be reused, adapted, and cited by other researchers.
+The main contributions of this paper are: 
+\begin{itemize}
+    \item a workflow for reconstructing handwritten meteorological tables through the integration of object detection and row clustering,
+    \item the development of two OCR-D extensions for YOLO-based layout and table structure  reconstruction,
+    \item a comprehensive evaluation on 40 pages of historical weather records from Regensburg, and
+    \item the publication of  source code, datasets, model checkpoints, and workflow definitions according to FAIR principles.
+\end{itemize}
+
+\section{Historical weather data}
+
+The \textit{Observationes meteorologicae} were initiated by Coelestin Steiglehner, regarded as the father of meteorology in Germany. He established an observatory at St. Emmeram and began the weather observations there. From the beginning, high-quality instruments were used to record temperature, atmospheric pressure, humidity, wind direction, and speed, as well as electrical charge. Weather measurements were recorded at regular intervals, up to sixteen times a day. Following Steiglehner's death, his student Placidus Heinrich continued the observations until 1825. After Heinrich's death, Ferdinand von Schmöger took over the records. The monastery served as a key node in national and international meteorological networks, particularly the Mannheim Meteorological Society. Membership in the network facilitated access to standardized instruments, maintaining measurement consistency and reliability throughout the observation series \parencite{Bloemer2022}.
+
+In addition to quantitative tabular data, the documents include qualitative descriptions of atmospheric conditions and measurement circumstances, along with references to weather phenomena, social events, and phenological observations. The records include contemporary annotations on Napoleon's 1809 attack on Regensburg and observations associated with the 1783 Laki eruption in Iceland.
+Although predominantly tabular, the structure of the records varied. Columns were added or omitted depending on instrument availability, such as when new equipment was acquired or existing instruments required repair. Additionally, table formatting varies as some entries use grid-lines (Figure \ref{fig:example-page-1783}), while others are unlined (Figure \ref{fig:example-page-1804}). The header presence is similarly variable, appearing in some tables, but omitted in others. Headers typically maintain a straightforward structure, though they occasionally feature split rows or cells spanning multiple columns. The University Library of Regensburg holds 40 volumes that cover more than 15,000 pages. These were digitized and are accessible for computational processing and analysis.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.55\linewidth]{images/example-page-1783.png}
+  \caption{Sample page from 1783 with a table header and visible table lines.}
+  \label{fig:example-page-1783}
+\end{figure}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=0.55\linewidth]{images/example-page-1804.png}
+  \caption{Sample page from 1804 without a table header and without visible table lines.}
+  \label{fig:example-page-1804}
+\end{figure}
+
+
+
+\section{Background and related work}
+
+Table detection and recognition methods are generally classified as rule-based and machine learning approaches, predominantly deep learning \parencite{Liu2023}.
+Rule-based approaches typically infer column and row layouts using vertical and horizontal projection profiles. When table lines are present, they are detected, for example via the Hough transform, and the structure is reconstructed from their intersection points. Although rule-based approaches can be deployed without training data or manual feature engineering, they are typically inflexible and difficult to generalize to new types of documents.
+Deep learning methods for object detection and instance segmentation localize structural elements such as columns, text-lines, and occasionally cells. The table structure is subsequently reconstructed from their spatial and topological relationships \parencite{Zhang2023}. Graph-based methods are frequently used to model the spatial relationships between detected elements and infer the underlying structure of the table \parencite{Liu2023, Zhang2023}.
+
+YOLO, a widely adopted object detection and instance segmentation framework, can be successfully applied to table detection \parencite{Kwon2022}. Its transparent implementation, active development, and broad adoption facilitate high re-usability and long-term maintainability. \parencite{Clerice2023} employs YOLO for layout detection, with detected regions processed by Kraken for text recognition. This integration demonstrates that YOLO can reliably locate table headers, column boundaries, and other structural elements within historical tabular data. \parencite{Aguilar2025} demonstrate that YOLO-based approaches are particularly well suited for smaller domain-specific datasets, requiring less training data than transformer-based architectures such as Co-DETR and Grounding DINO.
+Although \parencite{Clerice2023} successfully used a YOLO-based approach for column detection in historical documents, row detection remains considerably more challenging due to varying row counts and irregular spacing. To address this issue, table recognition pipelines can leverage text-line detections as structural cues. \parencite{Constum2022} shows that text-lines with similar vertical positions can be grouped into logical table rows.
+
+Historical documents present unique challenges for table recognition. Heterogeneous layouts, material degradation, and the frequent absence of grid-lines typically require customized processing workflows. Furthermore, text-lines frequently transcend the boundaries of individual table cells, extending across both horizontal and vertical separators. Together, these characteristics complicate the reliable reconstruction of table structures and often require document-specific adaptations of existing recognition methods.
+However, a key limitation is the lack of publicly available code and reproducible workflows that would facilitate such adaptations. This shortcoming is particularly problematic for historical handwritten documents, whose visual variability demands substantial methodological customization. Recent findings by \parencite{Illmer2025} underscore this reproducibility gap in Computational Humanities research. At the 2024 CHR conference, fewer than half of the submissions shared their source code, and only a small fraction provided sufficiently detailed computational environments to enable replication. Consequently, frameworks that prioritize modularity, extensibility, and interoperability are essential for adapting table recognition pipelines to archival materials while ensuring long-term sustainability and community reuse.
+
+\section{Proposed method}
+
+The proposed method prioritizes transparency, re-usability, and maintainability. To achieve this, the open and modular OCR framework OCR-D is used and extended. OCR-D allows different modules to be used for each step of layout and text processing.
+A custom OCR-D extension integrates YOLO-based layout detection,\footnote{Code can be found here: \url{https://github.com/CrazyCrud/ocrd\_yolo}} followed by a module that reconstructs table structures via k-nearest neighbors (k-NN) clustering of text-lines.\footnote{Code can be found here: \url{https://github.com/CrazyCrud/ocrd\_table\_recognizer}} This approach prioritizes modularity and extensibility over state-of-the-art performance, allowing adaptation to historical documents and custom pipelines.
+
+\subsection{Table recognition using YOLO} 
+
+The table recognition pipeline operates in four sequential stages. First, page-level layout regions, including page border, tables, and text-blocks, are detected. Second, table columns and headers are localized within the identified table regions. Third, text-line detection is handled conditionally: lines outside tables are processed using the OCR-D Kraken extension, while lines inside tables require a dedicated YOLO model. This separation addresses the unsatisfactory performance of standard OCR-D text-line detection in dense, structured table environments. In the final stage, text-lines within tables are grouped into rows using a k-NN clustering approach. Combined with the detected column boundaries, this defines the table grid, allowing each text-line to be assigned to its corresponding cell.
+
+The first three stages employ YOLO via a custom OCR-D extension, supporting instance segmentation, box detection, and oriented bounding box (OBB) detection. YOLO was preferred over other methods, including vision-language models, due to its resource efficiency, transparency, and seamless integration with the OCR-D framework. Standard YOLO implementations output axis-aligned bounding boxes, while oriented bounding boxes incorporate a rotation angle to better align with rotated objects. Instance segmentation models further extend this capability by predicting precise pixel-level object masks. To identify the optimal architecture for the \textit{Observationes meteorologicae}, these three detection paradigms were compared (see Section \ref{sec:experiments}).
+The detection results for columns, headers, and text-lines are subsequently passed to a dedicated OCR-D extension. First, spurious column detections are removed using a predefined minimum width threshold. Then, a k-NN algorithm is employed to cluster text-lines into logical rows. Pairwise distances between text-lines are computed and provided as a distance matrix to guide the grouping process. Finally, overlapping row boundaries are consolidated during post-processing to eliminate duplicate detections. The resulting row boundaries are then spatially aligned with the detected column boundaries to reconstruct the table structure.
+By implementing the pipeline within the OCR-D framework, all processing steps and intermediate outputs are consistently represented in the standardized PageXML format, ensuring transparency and reproducibility.
+
+\subsection{FAIR workflow and data} 
+
+To ensure reproducibility, all training runs were tracked using MLflow, which logs performance metrics and hyperparameters for each configuration. The resulting metrics, training datasets, and model checkpoints are archived in the institutional repository of the University of Regensburg. 
+The source code for the custom OCR-D modules is publicly available on GitHub. 
+For interoperability, the OCR-D framework exports all layout and text recognition results in the standardized PageXML format, which can be converted to TEI-XML for greater compatibility with digital humanities workflows. 
+The complete table recognition workflow is accessible on the SSH Open Marketplace, a platform designed to facilitate the discovery, sharing, and reuse of computational workflows, tools, and services across the social sciences and humanities.\footnote{The workflow description can be found here: \url{https://marketplace.sshopencloud.eu/workflow/2iZbBV}} 
+
+\section{Experiments} \label{sec:experiments}
+
+Three distinct datasets were annotated to train models for region detection, column and header localization, and text-line detection. All YOLO annotations were generated using the open-source CVAT tool. The datasets are split as follows: region detection comprises 640 training, 160 validation, and 120 test pages; column and header detection includes 480 training, 120 validation, and 120 test pages; and text-line detection consists of 160 training, 40 validation, and 40 test pages.
+
+The first experiment compares three YOLO detection configurations: instance segmentation, AABB detection, and OBB detection. All models were trained for 100 epochs and evaluated on their respective test sets. The learning rate was 0.01 and the optimizer was set to \textit{auto}.
+In the second experiment, the selected architecture was evaluated using 5-fold cross-validation to ensure robust performance assessment. All training and evaluation runs were conducted using the latest YOLO version 26, ensuring methodological consistency across all folds.
+The trained models were applied to predict table regions, columns, headers, and text-lines. A k-NN clustering algorithm was then employed to group the detected text-lines into logical rows. These row groupings were spatially aligned with the predicted column boundaries to reconstruct the complete table structure. 
+
+The evaluation was conducted on 40 manually annotated pages, comprising one randomly sampled table page per volume. To determine an appropriate value for $k$, a parameter study was conducted on the 40 annotated test pages and the values of $k \in \{3,4,5,6,7\}$ were compared. The value that yields the highest average TEDS-S score was selected for the final workflow configuration.
+
+\section{Results}
+\subsection{Comparison of different YOLO architectures}
+In the first experiment, the three YOLO detection configurations were comparatively evaluated to assess their performance (Table \ref{tab:yolo-region-metrics}, \ref{tab:yolo-column-metrics} and \ref{tab:yolo-textline-metrics}). 
+
+\begin{table}[htbp] 
+  \centering 
+  \begin{tabular}{lcccc} 
+    \toprule Metric & mAP$_{50}$ & mAP$_{50-95}$ & Precision & Recall \\ 
+    \midrule Box & 0.956& 0.859& 0.962& 0.919\\ Segmentation & 0.925& 0.700& 0.935& 0.902\\ OBB & 0.956& 0.930& 0.977& 0.914\\
+    \bottomrule 
+  \end{tabular} 
+  \caption{Comparison of different YOLO model architectures for the region detection task.} 
+  \label{tab:yolo-region-metrics} 
+\end{table}
+
+\begin{table}[htbp] 
+  \centering 
+  \begin{tabular}{lcccc} 
+    \toprule Metric & mAP$_{50}$ & mAP$_{50-95}$ & Precision & Recall \\ 
+    \midrule Box & 0.992& 0.828& 0.987& 0.992\\ Segmentation & 0.801& 0.638& 0.689& 0.799\\ OBB & 0.987& 0.897& 0.966& 0.984\\
+    \bottomrule 
+  \end{tabular} 
+  \caption{Comparison of different YOLO model architectures for the column detection task.} 
+  \label{tab:yolo-column-metrics} 
+\end{table}
+
+\begin{table}[htbp] 
+  \centering 
+  \begin{tabular}{lcccc} 
+    \toprule Metric & mAP$_{50}$ & mAP$_{50-95}$ & Precision & Recall \\ 
+    \midrule Box & 0.98& 0.68& 0.95& 0.95\\ Segmentation & 0.98& 0.64& 0.94& 0.95\\ OBB & 0.98& 0.81& 0.96& 0.95\\
+    \bottomrule 
+  \end{tabular} 
+  \caption{Comparison of different YOLO model architectures for the text-line detection task.} 
+  \label{tab:yolo-textline-metrics} 
+\end{table}
+
+The results indicate that OBB achieves the highest performance, particularly in terms of mAP$_{50-95}$. Unlike standard box detection, OBB is able to capture rotated or skewed objects, common in handwritten documents. Furthermore, training a segmentation model requires approximately 35\% more time than training standard bounding box models. Given that OBB delivers superior detection performance while incurring only a 12\% increase in training duration relative to standard box detection, it emerges as the optimal candidate for this workflow.
+
+\subsection{Evaluation of final detection model}
+To ensure a robust performance evaluation, the datasets were partitioned using 5-fold cross-validation. In each iteration, the data were divided into five distinct folds, with four folds allocated for training and the remaining fold reserved for validation. Table \ref{tab:detection-metrics} lists the average metrics, including the mean standard deviation.
+The OBB model checkpoint achieving the highest mAP$_{50-95}$ across validation folds was selected for the final layout detection and table recognition pipeline.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Detection Task} & \textbf{mAP$_{50-95}$} & \textbf{mAP$_{50}$} & \textbf{Precision} & \textbf{Recall} \\
+    \midrule
+    Page detection & $0.84 \pm 0.009$ & $0.95 \pm 0.010$ & $0.94 \pm 0.005$ & $0.92 \pm 0.012$ \\
+    Column detection & $0.88 \pm 0.020$ & $0.98 \pm 0.015$ & $0.99 \pm 0.006$ & $0.95 \pm 0.006$ \\
+    Text-line detection & $0.82 \pm 0.012$ & $0.98 \pm 0.005$ & $0.96 \pm 0.007$ & $0.95 \pm 0.006$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Aggregate performance metrics across detection tasks. Values represent mean $\pm$ standard deviation over 5-fold cross-validation.}
+  \label{tab:detection-metrics}
+\end{table}
+
+The cross-validation results demonstrate robust and stable detection performance in all tasks, with low variance ($\sigma \leq 0.020$) indicating a consistent generalization. High precision confirms that the models produce minimal false positives, while recall indicates reliable coverage with only occasional missed detections. 
+Nevertheless, the strong values of mAP$_{50}$ ($\geq 0.95$) confirm that the detections are sufficiently accurate for the subsequent reconstruction of the structure. Column detection achieves the highest overall performance, benefiting from a consistent visual structure, while text-line detection shows the lowest mAP$_{50-95}$ score. This likely stems from the difficulty of localizing densely packed or irregularly spaced text-lines, which are characteristic of historical handwritten records.
+
+All datasets, trained models, and evaluation results are publicly available in the institutional repository of the University of Regensburg:
+\begin{itemize}
+    \item Dataset for page region model: \url{https://epub.uni-regensburg.de/80361/}
+    \item Dataset for table header and column detection model: \url{https://epub.uni-regensburg.de/80368/}
+    \item Dataset for text-line model: \url{https://epub.uni-regensburg.de/80365/}
+    \item Models from 5-fold cross-validation: \url{https://epub.uni-regensburg.de/80369/}
+    \item Models for comparing YOLO architectures: \url{https://epub.uni-regensburg.de/80370/}
+\end{itemize}
+
+The training script is available at: \url{https://github.com/CrazyCrud/ocr-htr-toolbox/blob/main/scripts/training/train_crossfold.py}
+
+\subsection{Evaluation of table recognition workflow}
+To evaluate table structure recognition, 40 test images were annotated using Aletheia, an application for historical text recognition and layout annotation. Structural accuracy is evaluated using the structure-only variant of Tree-Edit-Distance-based Similarity (TEDS-S) \parencite{Xiao2025}. The original TEDS metric \parencite{Zhong2019} is widely adopted in table recognition to quantify structural discrepancies by converting predicted and ground-truth layouts into hierarchical HTML representations. The score is derived from the normalized tree edit distance between these structures, focusing on the correct nesting and sequence of elements (\textit{<table>}, \textit{<tr>}, \textit{<td>}). This approach evaluates the logical topology of the table rather than relying on strict spatial alignment. By excluding textual content, TEDS-S isolates pure structural accuracy, yielding a normalized similarity score between 0 and 1. The average TEDS-S score is 0.94, optimized with a k-NN clustering parameter of $k=4$ (Table \ref{tab:k-parameter-study}).\footnote{The code for computing the TEDS-S score can be found here: \url{https://github.com/CrazyCrud/teds-for-tables}} 
+
+\begin{table}[htbp] 
+    \centering 
+    \begin{tabular}{lc} 
+        \toprule 
+        \textbf{Value of $k$} & \textbf{Average TEDS-S} \\ 
+        \midrule 
+        $k=3$ & 0.939 \\ 
+        $\mathbf{k=4}$ & \textbf{0.941} \\ 
+        $k=5$ & 0.931 \\ 
+        $k=6$ & 0.913 \\ 
+        $k=7$ & 0.840 \\ 
+        \bottomrule 
+    \end{tabular} 
+    \caption{Parameter study for the k-NN row clustering algorithm.} 
+    \label{tab:k-parameter-study} 
+\end{table}
+
+A structured qualitative evaluation was conducted and for each page, it was assessed whether the tables were detected correctly, partially, or completely missing. In addition, the number of successfully identified rows and columns, as well as the detection and recognition accuracy of headers (where present) were recorded, noting whether they were captured completely or only partially.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Error Category} & \textbf{Number of Pages} & \textbf{\% of Pages} \\
+    \midrule
+    Rows over-segmentation & 1 & 2.5\% \\
+    Rows under-segmentation & 10 & 25\% \\
+    Columns over-segmentation & 1 & 2.5\% \\
+    Columns under-segmentation & 0 & 0\% \\
+    Headers segmentation but incomplete & 12 & 33\% \\
+    Headers missed entirely & 0 & 0\% \\
+    Total structural errors& 19& 47.5\%\\
+    \bottomrule
+  \end{tabular}
+  \caption{Distribution of qualitative layout errors across the 40-page evaluation set. Percentages indicate the proportion of pages exhibiting each error type.}
+  \label{tab:qualitative-errors}
+\end{table}
+
+Table \ref{tab:qualitative-errors} shows that the pipeline produces structural errors in 19 of 40 evaluated pages (47.5\%), which means that 21 pages (52.5\%) are reconstructed without any layout deviations.
+The most frequent structural deviation is row under-segmentation (25\%), likely attributable to multi-line text and text-lines running diagonally leading to errors in the k-NN clustering step. Figure \ref{fig:row-under-segmentation-error} illustrates a row-merging error in which multi-line text within the final column spans two adjacent rows, causing the clustering algorithm to incorrectly group them as a single row. This limitation may also arise in documents affected by page curvature or binding distortion, where text-lines no longer maintain consistent vertical alignment. 
+Additional post-processing could mitigate this type of error. Specifically, excessively tall rows can be split into smaller segments using the mean row height as a guide.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/1787-322.png}
+  \caption{Row under-segmentation caused by multi-line text spanning adjacent rows.}
+  \label{fig:row-under-segmentation-error}
+\end{figure}
+
+Another source of row under-segmentation arises from spurious text-line detections. As illustrated in Figure \ref{fig:row-under-segmentation-error_2}, falsely detected elements along the left margin that fall between two adjacent rows can cause the clustering algorithm to erroneously merge them into a single row.
+A pre-processing step to filter out abnormally small text-line detections could mitigate this issue.
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=1.0\linewidth]{images/1788-253.png}
+  \caption{Row under-segmentation caused by spurious text-line detections.}
+  \label{fig:row-under-segmentation-error_2}
+\end{figure}
+
+%Incomplete headers occur in 30.0\% of pages,
+Incomplete headers occur in 33\% of pages, typically resulting from header cells that span multiple columns. Column detection proves highly robust, with under-segmentation absent and over-segmentation limited to a single instance (2.5\%). These findings indicate that, while the workflow reliably captures the core tabular topology, minor refinements to row grouping and header cell detection could improve structural accuracy.
+
+\section{Conclusion}
+
+This paper presented a reproducible modular workflow for the computational processing of handwritten historical weather records from Regensburg (1774-1827). By integrating YOLO-based detection into the OCR-D framework, the pipeline reliably localizes table regions, columns, headers, and text-lines, while a k-NN clustering approach reconstructs logical row structures. Experimental results demonstrate that OBB achieves strong detection performance with minimal computational overhead and the workflow accurately reconstructs tabular layouts on a manually annotated evaluation set. Future iterations of the workflow will incorporate improved multi-column header detection and additional pre- and post-processing steps to mitigate row clustering errors.
+To further validate the workflow's adaptability, 80 additional pages are currently being annotated. A parallel project is preparing 19th- and 20th-century handwritten ledgers to train YOLO models for column and text-line detection. Each page contains a single multi-column table without headers, presenting a distinct structural challenge for the workflow. 
+
+All components, including the code for the OCR-D modules, model checkpoints and parameters, training and validation datasets, and workflow definitions, are publicly available to support long-term sustainability and community reuse.
+
+Beyond its methodological contributions, digitizing these historical weather records opens new opportunities for research in the Environmental Humanities, particularly environmental history, both as a standalone source and in combination with other historical data, such as grain prices or population figures. Given the substantial size and temporal coverage of the corpus, the resulting machine-readable data will facilitate large-scale statistical and diachronic analyzes, contributing to the emerging field of Digital Environmental Humanities \cite{Langer2022}.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+\end{document}

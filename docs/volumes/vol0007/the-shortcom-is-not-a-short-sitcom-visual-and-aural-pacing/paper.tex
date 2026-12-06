@@ -1,0 +1,746 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+% Paper will be automatically anonymised when compiled.
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+% ADD your own packages using \usepackage{}
+
+\graphicspath{{images/}}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{The Shortcom Is Not a Short Sitcom: Visual and Aural Pacing in French Television Comedy}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations
+% (next section) and ORCID-ID for each author.
+\author[1]{Taylor Arnold}[
+  orcid=0000-0003-0576-0669
+]
+
+% \author[2]{Lauren Tilton}[
+%   orcid=0000-0003-4629-8888
+% ]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors.
+\affiliation{1}{Department of Data Science, University of Richmond, Richmond, Virginia, USA}
+% \affiliation{2}{Another Department, Another University, Another City, Another Country}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases separated by commas
+% using the following command
+\keywords[eng]{television studies, French television, short-form comedy, shortcom, sitcom, computational film analysis, shot scale, speech rate, discriminant analysis}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1146}
+\pageend{1170}
+\paperorder{55}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/l9Vv2M8SBux7}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+\setcounter{biburlnumpenalty}{9000}
+\setcounter{biburlucpenalty}{9000}
+\setcounter{biburllcpenalty}{9000}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Shortcoms are short-form comedic television series built from episodes of only a few minutes in length, a format that has been uniquely popular in France since the late 1990s. Scholarship in media and television studies treats the shortcom as a distinct audiovisual form, yet the most common shortcoms keep the fixed sets, small casts, and episodic plots of the sitcom and could as easily be sitcoms compressed into a shorter slot. We test the two possibilities computationally through a corpus of $15$ French shortcoms, $12$ long-format French comedies, and the long-format variants of $8$ of the shortcoms. Seven episode-level metrics of visual and aural pacing, derived from automated shot detection, shot scale estimation, frame embeddings, and speech transcription, feed a linear discriminant model evaluated with leave-one-out cross-validation. The model matches episodes to their source series with a pooled F1 score of $0.57$ against a random baseline of $0.037$, rising to $0.74$ when the two most probable series are both counted. Collapsing those predictions to the two corpora, a distinction the model is never given, places $89\%$ of episodes in the correct format. Plotted in the space of the leading discriminants, the long-format comedies do not form an independent cluster but instead sit at the limit of a wider shortcom range. Shortcoms are therefore not compressed sitcoms, and they have no single signature of their own. Shortcoms fit a cohesive story into a short time window by either speeding up the speech or slowing the visual dimension, and the series that expanded into longer episodes move toward the long-format region. Rather than constraining the possibilities, the short format appears to have encouraged experimentation with the pacing of broadcast television. Our results also show that series-level stylistic signatures hold beyond Anglophone collections and within even short-form materials.
+\end{abstract}
+
+\section{Introduction} \label{sec:intro}
+
+Shortcoms are short-form comedic television series built from episodes that usually run three to five minutes and never more than ten \cite{delaporte2019marges}. Episodes are broadcast as bridges between other programs to retain audiences when there are gaps in the schedule, such as before a nightly news show that always starts at a fixed hour \cite{bihel2016shortcoms}. A common format resembles a typical sitcom, with fixed sets, a small set of characters, and episodic plots that can be watched in any order, though the shortcom in its most general definition also includes forms such as news parody and sketch comedy that have been compressed into a similarly short time bucket. The form originated in 1990s France, where it remains particularly popular amongst production companies and viewers \cite{bihel2016shortcoms}. Both the concept and particular series have been widely adapted abroad, with \textit{Caméra café}, for example, remade in more than two dozen countries. The similarity of the format to, and arguably direct lineage with, short-form videos on platforms such as TikTok, Instagram, and YouTube Shorts has only increased the popularity of shortcoms, whose rebroadcast episodes often reach audiences many times larger than their original television runs \cite{lintermede2012bref}. Table~\ref{tab:views} illustrates this popularity from the view counts of redistributed episodes on YouTube.
+
+Understanding the ways that form shapes how information is produced and shared is a central goal of fields such as media and television studies. How do the material constraints of a medium shape what can be communicated through it? How do the conventions of a form change as it moves across technologies, industries, and national contexts? French shortcoms provide a rich source of data for addressing these questions. They are created by the same production companies and distributed on the same channels as other television programming, allowing us to control for many of the typical confounding factors of formats. Several French shortcoms are adaptations of long-format series from other countries, and others have themselves been adapted by the same production teams into long-format series or feature films, often after growing a solid fan-base. Shortcoms also tend to have production runs of hundreds of episodes, enough to separate signal from noise and a scale well-suited to computational analysis.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+Series & Uploaded & Videos & Median views & Total views (M) \\
+\midrule
+\textit{Very bad blagues} & 2013--2019 & 123 & 7\,902\,533 & 1\,016.7 \\
+\textit{Bref} & 2017 & 77 & 7\,793\,510 & 606.8 \\
+\textit{Bloqués} & 2015--2016 & 122 & 5\,112\,323 & 639.7 \\
+\textit{Serge le Mytho} & 2016--2017 & 31 & 3\,015\,829 & 105.9 \\
+\textit{Cocovoit} & 2017--2025 & 306 & 1\,115\,118 & 348.1 \\
+\textit{Un gars, une fille} & 2014--2019 & 260 & 1\,109\,585 & 326.2 \\
+\textit{Fleur bleue} & 2024--2025 & 22 & 855\,196 & 31.6 \\
+\textit{Moitié.e.s} & 2022--2023 & 15 & 766\,658 & 12.9 \\
+\textit{Broute} & 2018--2020 & 49 & 643\,698 & 32.5 \\
+\textit{Parents mode d'emploi} & 2023--2026 & 8 & 473\,605 & 2.9 \\
+\textit{Kaamelott} & 2016--2017 & 416 & 153\,638 & 95.8 \\
+\textit{Connasse} & 2025--2026 & 41 & 103\,220 & 6.3 \\
+\textit{Pep's} & 2020--2026 & 451 & 78\,059 & 120.9 \\
+\textit{Caméra café} & 2016--2023 & 671 & 37\,857 & 38.6 \\
+\textit{Soda} & 2016--2025 & 707 & 27\,096 & 25.4 \\
+\bottomrule
+\end{tabular}
+\caption{The shortcoms' audience on YouTube alone, from each series' official uploads. Videos are the channels' own cuts rather than broadcast episodes, uploaded long after transmission in several cases, and totals depend on how much of a series its channel posted.}
+\label{tab:views}
+\end{table}
+
+In this article, we present a computational study of the visual and aural style of $15$ French shortcoms. Our focus is understanding differences in style from long-format television series. To do this, we study two additional sets in parallel. The first is a collection of $12$ French long-format television comedies that pre-date and span across the release dates of the shortcom set. They cover a similar range of structures, including workplace comedies, family comedies, teen-oriented series, and fantasy series. As a second comparison set, we look at the long-format adaptations of $8$ series in our shortcom set (or in one case, a shortcom adapted from a long-format series). These allow us to investigate how a series' pacing changes with format, most other aspects held fixed. Our central question, announced in the title, is whether the shortcom is simply a compressed sitcom. We find that it is not. The long-format comedies occupy a compact region at the edge of a much wider range of shortcom pacing strategies, and the series that later expanded into longer episodes drift toward that region. The short format, in other words, did not narrow the stylistic possibilities of televised comedy but widened them.
+
+In the next section we review the scholarship on French sitcoms and shortcoms and set out the two possibilities our study tests: that shortcoms are sitcoms compressed into a shorter slot, and that they are a distinct audiovisual form. Section~\ref{sec:corpus} describes the corpus, and Section~\ref{sec:methods} the extracted features, their validation, the statistical analysis, and the treatment of the \textit{générique} sequences required for a fair comparison. The two sections that follow present the results and place them in the context of the existing scholarship. A conclusion lays out future plans. Replication data is available under a CC BY license (\url{https://github.com/taylor-arnold/replication}).
+
+\section{Background} \label{sec:background}
+
+\subsection{The Shortcom in Television Studies}
+
+French television has a distinctive relationship with the sitcom,
+moving in line but rarely in parallel with anglophone models. In the
+1980s, public and private channels experimented with direct
+transplants of the American format. \textit{Maguy} (Antenne 2,
+1985--1994) was a deliberate port of \textit{Maude} for a French
+audience, an early instance of the format-adaptation trade that would
+later become a global industry \cite{moran1998copycat}, while
+\textit{Marc et Sophie} (TF1, 1987--1991) followed the style of
+American imports such as \textit{Who's the Boss?}. During the 1990s the dominant form was
+instead a cluster of interrelated TF1 series from AB Productions
+(\textit{H\'el\`ene et les Gar\c{c}ons}, \textit{Premiers baisers},
+\textit{Les Ann\'ees fac}) that blended sitcom content with soap-opera
+distribution. Episodes aired daily, shot without an audience but with
+canned laughter, with strong day-over-day plot continuity and little
+episodic self-containment. Benassi accordingly classifies them not as
+sitcoms at all but as \textit{feuilletons AB}, a serial form governed
+by interconnected stories rather than episodic logic \cite{benassi2000series}.
+At the turn of the millennium Canal+ returned to the American model
+and launched \textit{H} alongside \textit{Blague \`a part}, the latter
+performed before a live audience and marketed as a French
+\textit{Seinfeld}. \textit{Platane} (2011--2019) later extended this
+line. Single-camera formats in the vein of \textit{Modern Family}
+remained rare. The official adaptation
+of \textit{The Office} (\textit{Le Bureau}, 2006) failed after a
+single short season, and \textit{Fais pas ci, fais pas \c{c}a}
+(2007--2017) stands as a near-solitary counterexample. More recent
+production has instead moved directly to the genre-fluid comedy-drama
+now common in the US and UK, as with \textit{Au service de la France}
+(spy parody) and \textit{Plan c\oe{}ur} (romantic dramedy).
+Beyond their industrial interest, these
+series have become significant objects for the study of contemporary
+French culture. Pasquier's reception study of \textit{H\'el\`ene et
+les Gar\c{c}ons} is a landmark of French media sociology
+\cite{pasquier1995chere, pasquier1999culture}, and \textit{H} has
+recently anchored the first sustained scholarship on race-based humor
+in French television \cite{ekobo2025laughing}, suggesting a corpus
+whose formal properties merit equally systematic attention.
+
+Alongside this trajectory run the \textit{programmes courts},
+popularly known as shortcoms, a form uniquely durable in France for
+the past twenty-seven years. The genre is conventionally dated to
+\textit{Un gars, une fille} (France 2, 1999--2003), whose success
+spawned \textit{Cam\'era caf\'e}, \textit{Kaamelott}, and a
+still-continuing wave of successors. Delaporte defines the form by its
+brevity, with episodes under ten minutes, its daily recurrence, its
+comic vocation, and its scheduling function of retaining audiences in
+access prime time ahead of the evening news \cite{delaporte2019marges}.
+The form is thus as much an economic object as an aesthetic one, a
+counter-programming strategy that anglophone schedules never adopted
+at scale. It has nonetheless proven internationally legible.
+\textit{Un gars, une fille} became one of the most widely exported
+French-language formats, adapted in thirty markets by 2022
+\cite{avanti2022lovebugs}, and \textit{Bref} (Canal+, 2011) owed much of
+its cultural reach to circulation on YouTube and social platforms,
+placing the shortcom at the junction of broadcast scheduling and
+web-native video \cite{lintermede2012bref, jost2014webseries,
+popmatters2013}. That junction has since become fully
+porous. Web collectives such as Studio Bagel began on YouTube and now
+operate as Canal+'s in-house comedy label, and recent shortcoms such as \textit{Broute},
+\textit{Bloqu\'es}, and \textit{Serge le Mytho} are produced by
+web-native teams for simultaneous broadcast and platform release
+\cite{gilliotte2024travailler}. The most recent development runs in
+the opposite direction, as established shortcoms expand beyond the
+short form itself. \textit{Bref} returned in 2025 with
+thirty-minute episodes, \textit{Kaamelott} grew from three-minute
+sketches into forty-minute episodes and a feature film, and
+\textit{Cam\'era caf\'e}, \textit{Connasse}, and \textit{Soda} all
+produced feature-length continuations, a pattern that makes the
+boundary between shortcom and sitcom an empirical question rather than
+a fixed generic fact.
+
+Academic treatments of the shortcom converge on brevity as a formal
+system rather than a mere duration. Benassi's typology situates short
+forms within the serial and feuilletonesque axes that structure all
+French TV fiction \cite{benassi2000series}, and Delaporte's
+semio-pragmatic analysis of the family shortcom argues that the
+genre's enunciative hybridity, in which fictional scenes are built
+from recognizable, quasi-documentary fragments of everyday life,
+solicits reading modes beyond the purely fictionalizing
+\cite{delaporte2019marges}. Cheymol, analyzing \textit{Bref}, locates
+the form's power in temporal experience, describing a narration of
+densification and condensation that restructures the viewer's
+consciousness of ordinary time \cite{cheymol2013pouvoir}, an argument
+since expanded into a general treatise on televisual brevity
+\cite{cheymol2025traite}. Individual series have also sustained
+dedicated scholarship, most prominently the collective historians'
+volume on \textit{Kaamelott} \cite{besson2018kaamelott,
+gautier2019kaamelott}. The popular press describes the same mechanics
+in its own register, pointing to rapid montage, repetition-based
+narration, direct address, and the stereotyped micro-situations of
+daily life \cite{lintermede2012bref, bihel2016shortcoms}. Comparative
+work on webseries confirms that these devices circulate freely between
+broadcast short forms and online video \cite{jost2014webseries,
+chateauvert2012series}. Across these accounts the shortcom is
+consistently characterized by what it does with time, with repetition,
+and with the rhythm of cutting, which is to say by properties that are
+in principle measurable. The defining claims of the genre, density,
+compression, and repetition, are claims about formal features that can
+be extracted from the works themselves, yet none has been tested
+computationally. The literature also leaves a simpler alternative
+unexamined. Benassi places short forms on the same axes as the rest of
+French television fiction, and the most common shortcoms keep the
+sets, casts, and episodic plots of the sitcom. The form could
+therefore be a sitcom compressed into a shorter slot, occupying the
+same stylistic space at a faster pace. The two accounts make different
+predictions. If shortcoms are compressed sitcoms, they should form a
+region about the size of the long-format one, displaced from it toward
+faster pacing. If they are a distinct form, they should take up pacing
+configurations that the long formats never adopt. Either prediction
+could fail on the data. The remainder of this article tests both.
+
+\subsection{Computational Approaches to Screen Style}
+
+While the computational analysis of visual style has centered on feature
+films, a smaller body of work has demonstrated that the same formal
+features structure the aesthetics of television. Butler, working from
+manually collected editing data, showed that statistical measures of shot
+length and scale register major production decisions, most notably the
+shift of \textit{Happy Days} from a single-camera film sitcom to a
+multiple-camera format shot before a live audience
+\cite{butler2014statistical}. Arnold, Tilton, and Berke paired shot
+boundary and face detection to compare framing, blocking, and pacing in
+two network-era sitcoms, arguing that these features encode both shared
+genre conventions and meaningful differences between otherwise similar
+series \cite{arnold2019visualstyle}. A subsequent study extended the
+approach to a corpus of thirty U.S. sitcoms spanning six decades, linking
+changes in shot duration and framing to evolving production practices
+\cite{arnold2025sitcom}. This line of work has, however,
+remained almost entirely focused on American programming. Apart from a
+comparative study of a single French adaptation of an American crime
+series \cite{digeon2023zooming}, we are aware of no computational
+analysis of visual style in French television, a gap the present study
+begins to address.
+
+\section{Corpus} \label{sec:corpus}
+
+Our corpus of shortcoms consists of a total of $15$ series. Figure~\ref{fig:stills} gives one frame from each as a visual anchor for those unfamiliar with them, and Table~\ref{tab:corpus} lists every series in the study with its channel, broadcast years, and the number of episodes we measure in each format. The selection focused on the most popular shortcoms, a variety of premises, and a range of time periods. The set can be divided roughly into the following premises. Series focused on families (\textit{Un gars, une fille} and \textit{Parents mode d'emploi}), dating (\textit{Fleur bleue} and \textit{Bref}), workplace relationships (\textit{Caméra café}; part of \textit{Pep's}), friend groups (\textit{Serge le Mytho}, \textit{Cocovoit}, and \textit{Bloqués}), youth-oriented (\textit{Pep's} and \textit{Soda}), fantasy (\textit{Kaamelott}), hidden-camera parody (\textit{Connasse}), news parody (\textit{Broute}), standalone couple vignettes (\textit{Moitié.e.s}), and sketch comedy (\textit{Very bad blagues}). The selection is nonetheless a sample of convenience. Many shortcoms ran briefly and were never redistributed on DVD, and some prominent series, such as the long-running \textit{Scènes de ménages}, were not easily available for study. Given these limits, our analysis treats the data as a fixed set of heterogeneous series within a large genre, avoiding lumping them together in a single collective set.
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{img1.png}
+\caption{One frame from each series in the corpus, in order of first broadcast. The stills are the broadcast masters as distributed, so differences in resolution and grain across the decades are properties of the sources rather than of the measurements.}
+\label{fig:stills}
+\end{figure*}
+
+% >>> begin tables/corpus.tex
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lllrr}
+\toprule
+ & & & \multicolumn{2}{c}{Episodes} \\
+\cmidrule(lr){4-5}
+Series & Channel & Years & Short & Long \\
+\midrule
+\multicolumn{5}{l}{\textbf{Shortcoms}} \\
+\textit{Un gars, une fille} & France 2 & 1997--2003 & 259 & 151 \\
+\textit{Caméra café} & M6 & 2001--2004 & 531 & 3 \\
+\textit{Kaamelott} & M6 & 2005--2009 & 396 & 18 \\
+\textit{Bref} & Canal+, Disney+ & 2011--2012, 2025 & 76 & 6 \\
+\textit{Soda} & M6 & 2011--2015 & 700 & 2 \\
+\textit{Very bad blagues} & D8 & 2011--2014 & 111 & --- \\
+\textit{Connasse} & Canal+ & 2013--2015 & 45 & 1 \\
+\textit{Parents mode d'emploi} & France 2 & 2013--2018 & 660 & 22 \\
+\textit{Pep's} & TF1 & 2013--2015 & 285 & --- \\
+\textit{Bloqués} & Canal+ & 2015--2016 & 115 & --- \\
+\textit{Serge le Mytho} & Canal+ & 2016--2018 & 30 & --- \\
+\textit{Cocovoit} & Comédie+ & 2018--2020 & 276 & --- \\
+\textit{Broute} & Canal+ & 2020--2024 & 155 & 7 \\
+\textit{Moitié.e.s} & Canal+ & 2022 & 15 & --- \\
+\textit{Fleur bleue} & Canal+ & 2024--2025 & 19 & --- \\
+\midrule
+\textbf{Total} &  &  & \textbf{3673} & \textbf{210} \\
+\midrule
+\multicolumn{5}{l}{\textbf{Long-format comedies}} \\
+\textit{Maguy} & Antenne 2 & 1985--1994 & --- & 308 \\
+\textit{Marc et Sophie} & TF1 & 1987--1991 & --- & 158 \\
+\textit{Salut les Musclés} & TF1 & 1989--1994 & --- & 259 \\
+\textit{Premiers baisers} & TF1 & 1991--1995 & --- & 318 \\
+\textit{Hélène et les Garçons} & TF1 & 1992--1994 & --- & 277 \\
+\textit{Les Années fac} & TF1 & 1995--1997 & --- & 194 \\
+\textit{Blague à part} & Canal+ & 1998--2003 & --- & 51 \\
+\textit{H} & Canal+ & 1998--2002 & --- & 41 \\
+\textit{Fais pas ci, fais pas ça} & France 2 & 2007--2017 & --- & 44 \\
+\textit{Hero Corp} & Comédie+ & 2008--2017 & --- & 51 \\
+\textit{Au service de la France} & Arte & 2015--2018 & --- & 24 \\
+\textit{Plan cœur} & Netflix & 2018--2022 & --- & 21 \\
+\midrule
+\textbf{Total} &  &  & --- & \textbf{1746} \\
+\bottomrule
+\end{tabular}
+\caption{Series in our corpora, with channel, broadcast years, and the number of episodes the study measures. Series run in order of first broadcast within each corpus. Eight shortcom series also have long-format counterparts (feature-length films, longer television episodes, or the Québec series the French \textit{Un gars, une fille} adapts, the two versions sharing a row here). Titles follow the French convention for works, which capitalizes the first word alone unless the title opens with a definite article, in which case the first noun follows suit (\textit{Les Années fac}). However, coordinates with two terms (\textit{Hélène et les Garçons}) or terms attached to an epithet to a name (\textit{Serge le Mytho}) are also capitalized. The unevenness across the column is the convention rather than an oversight.}
+\label{tab:corpus}
+\end{table}
+% <<< end tables/corpus.tex
+
+The other deciding factor in sampling was access to long variations allowing a direct comparison. The $8$ such series arrived at their long formats in ways that differ considerably, and naming each will help in understanding the results. The series \textit{Un gars, une fille} was itself an adaptation of the long-format sitcom by the same name produced in Quebec, which started two years before the French version and ran until 2003, the year the French version also ended.
+Three series had follow-up feature-length films: three for \textit{Caméra café}, two for \textit{Soda}, and one for \textit{Connasse}. And four series changed their format from a shortcom to a long-format series at some point in their production run. Specifically, \textit{Kaamelott} and \textit{Parents mode d'emploi} had continuous runs whose later seasons moved to longer episodes, about forty-five minutes for \textit{Kaamelott} and a half-hour slot for \textit{Parents mode d'emploi}. \textit{Bref} and \textit{Broute} had shorter runs of longer-form episodes added years after their original runs finished. (The \textit{Kaamelott} films are not in our corpus.)
+
+Our parallel collection of long-format French comedies consists of $12$ series designed to provide a comparison to the shortcoms. From the popular US-style sitcoms of the 1980s we include \textit{Maguy} (a direct adaptation of \textit{Maude}) and \textit{Marc et Sophie}. From the 1990s, four of the AB Productions series that dominated TF1's programming throughout the decade (three of which are named in Section~\ref{sec:background}). And from the early 2000s, the two well-known Canal+ series \textit{H} and \textit{Blague à part}. For the four more recent series, we picked accessible series matching the themes of the shortcom set (domestic life, parody, fantasy, and romance) as well as its single-camera shooting format.
+
+Both collections are nearly complete. \textit{Un gars, une fille} comes from an official boxed set claiming to cover the whole series, roughly half of \textit{H} was available but sampled across its entire run, and the remaining series sit within a few percent of their published episode counts, with gaps due to damaged files, licensing rights, or discrepancies between sources.
+
+\section{Methods} \label{sec:methods}
+
+\subsection{Annotations and Validation}
+
+We applied several existing machine learning algorithms to our full dataset of over 5500 television episodes, selecting annotations that focus on different aspects of the visual and aural pace of an episode. The first step uses TransNetV2 to automatically detect shot boundaries, which in turn allows us to compute the well-known visual pace metrics from computational film studies such as median shot length (MSL) and average shot length (ASL). Several computational humanities studies have shown that this produces strong predictions across a variety of film and television corpora \cite{zhou2024once, arnold2025sitcom}. To further verify on our collection, we hand-checked $10$ estimated cuts, with the entire shot before and after, from each of the $27$ series. The only systematic issue was the bursts of one-frame transition samples in \textit{Bref}. After adding gating logic to treat each burst as a single break, the sample contained only $6$ false and $2$ missed cuts. 
+
+% >>> begin tables/features.tex
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lp{8.3cm}r}
+\toprule
+Feature & Definition & Values \\
+\midrule
+\texttt{log\_msl} & Log of the episode's median shot length in seconds. & 0.34--3.57 (0.95) \\
+\texttt{pct\_close} & Percentage of runtime in shots whose largest detected head spans at least 45\% of the picture height in the frame sampled nearest the shot's middle. & 0.0--79.5 (28.0) \\
+\texttt{pct\_long} & Percentage of runtime in shots whose largest detected head spans less than 20\% of the picture height; shots between the two thresholds are other. & 0.0--55.9 (16.3) \\
+\texttt{pct\_spoken} & Percentage of runtime covered by the transcript's word intervals, each word capped at two seconds. & 47.5--78.2 (7.9) \\
+\texttt{wpm} & Transcribed words per minute of runtime. & 118.7--252.3 (33.5) \\
+\texttt{pause\_dur} & Median silence between consecutive words, counting gaps of 0.5 to 15 seconds that do not straddle a générique. & 0.70--2.13 (0.48) \\
+\texttt{frame\_sim} & Mean cosine similarity between DINOv2 embeddings of consecutive sampled frames, two seconds apart. & 0.495--0.948 (0.132) \\
+\bottomrule
+\end{tabular}
+\caption{The seven features of the discriminant analysis, each computed per episode over its non-générique shots. The values column gives the range covering the middle 95\% of the 3,668 shortcom episodes in the main analysis, with their standard deviation in parentheses.}
+\label{tab:features}
+\end{table}
+% <<< end tables/features.tex
+
+Our second estimated annotation of the material focused on visual complexity through the labeling of shot scales as being either `close', `long', or `other' \cite{bordwell2016film}. Close shots tend to have less visual activity in them and fewer people to focus on. Long shots, in comparison, are more visually complex and typically show multiple people or groups \cite{bordwell2020brainsbodiesmoviesBW}. We opted for shot scale rather than a count of people on screen because deciding whether partially visible or background figures count felt arbitrary for several of the series in our sample. To estimate the scale automatically, we applied a YOLO detector trained to reproduce the head boxes of the Grounding DINO open-vocabulary detector to the sampled frame nearest the midpoint of every shot, keeping detections with a confidence of at least $0.5$ \cite{liu2023groundingdinomarryingAX, jocher2025yolo26}. Each shot is labeled by the height of its largest detected head relative to the height of the picture, with close shots having a ratio of at least $45\%$, long shots a ratio under $20\%$, and other covering the shots in between. Shots with no detected head near their midpoint are left out of the scale summaries. On the $540$ shots on either side of the $270$ validation cuts, our labels matched the estimates $78\%$ of the time overall and $97\%$ of the time when both chose something other than `other', so most of the discrepancy comes from borderline shots rather than close-versus-long confusion.
+
+The third annotation measures the visual pace of an episode, meaning how quickly what we see on screen changes over time. To do this, we extracted one frame every two seconds from every episode and passed each frame through the DINOv2 image embedding model. The model converts a frame into a vector of $1024$ numbers, with visually similar frames producing similar vectors \cite{oquab2023dinov2learningrobustAX}. We computed the cosine similarity between the embeddings of each pair of adjacent frames and averaged these values over an episode. Lower averages indicate a faster visual pace. The average responds both to the frequency of cuts and to the amount of change within each shot. There is no absolute ground truth here, but a few baseline numbers validate the approach. Adjacent frames taken from inside a single shot have an average similarity of $0.85$, adjacent frames on either side of a detected cut have an average of $0.47$, and pairs of frames chosen at random from two different episodes have an average of only $0.21$. The similarity decreases as the frames become less related, which is the behavior we need for the average to work as a measure of visual pace. Because the corpus spans four decades of broadcast masters, grain and compression in older sources could depress similarity independently of editing, confounding era with visual pace. The corpus does not support this. Across the twenty-seven series, average similarity is uncorrelated with the year of first broadcast ($r = 0.08$), and the one place it does track the calendar, inside the long-format corpus ($r = -0.66$), runs in the direction a shift toward single-camera shooting predicts and the opposite of the one a grain artifact would produce.
+
+Finally, our last set of annotations measure the pacing of an episode in terms of speech. We apply the large-v3 Whisper-X model to an extracted audio file from each episode, with the language fixed to French rather than automatically detected \cite{bain2022whisperx}. The model records a transcript of what was said along with word-level time stamps and alignment confidences, transcribing roughly nine million words across the two corpora. As the model itself is extensively benchmarked, our validation focused on the two derived features we use downstream. Of $100$ detected pauses that we labeled by hand, $89$ were completely free of dialog and only $4$ contained clear interior speech. Hand-tagging $50$ utterances found a 5\% relative error rate in word counts, driven mainly by semi-pronounced clitics and homophones (such as ``plutôt'' versus ``plus tôt''). 
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{ll>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}}
+\toprule
+Annotation & Model & Validation & Result \\
+\midrule
+Shot boundaries & TransNetV2 & $270$ estimated cuts, $10$ from each series, with the shots on either side & $6$ false and $2$ missed cuts \\
+Shot scale & YOLO heads & The $540$ shots on either side of those cuts & $78\%$ agreement; $97\%$ when neither label is `other' \\
+Visual pace & DINOv2 & Similarity of frame pairs of known relation & $0.85$ within a shot, $0.47$ across a cut, $0.21$ between episodes \\
+Speech & WhisperX & $100$ detected pauses; $50$ utterances & $89$ pauses free of dialog; $5\%$ error in word counts \\
+\bottomrule
+\end{tabular}
+\caption{The four annotations, the model behind each, and the hand validation described in this section.}
+\label{tab:annotations}
+\end{table}
+
+Table~\ref{tab:annotations} summarizes the four sets of annotations, which use well-known approaches with solid though not perfect performance on small manual validation sets. We roll them up into seven episode-level metrics that are comparable across episodes of different lengths. Shot length is computed as the logarithm of the MSL. The camera scale is summarized by the percentage of runtime in close shots and the percentage in long shots. The visual pace is summarized by the average cosine similarity between adjacent frames. The aural features use the percentage of the episode with speech, the words per minute over the episode, and the median pause duration between utterances. The full set, with the range each metric takes across the shortcom episodes, is provided in Table~\ref{tab:features}.
+
+\subsection{Removing the Générique} \label{sec:generique}
+
+One of the unique features of shortcoms is the proportion of their duration occupied by opening cards, transition cards, and closing credits. Part of this follows directly from their brevity. They must provide the same series identity and credits as full-length series with less time for content. In addition, lengthy fixed sequences are woven into the interior of episodes as boundary markers between scenes, from the repeated automated coffee machine sequences of \textit{Caméra café} to \textit{Parents mode d'emploi}'s sung jingle and cartoon stills (see Figure~\ref{fig:stills}). The prevalence of these \textit{génériques}, as they are called in French, is a dominant negative comment on the YouTube videos for many of these series. We use the French term for its pervasive, catch-all connotation.
+
+Including the générique sequences in the metric summaries defined in the previous section would bias their measurements, particularly when comparing to the long-format comedies, and hand tagging the roughly 3600 shortcom episodes is not feasible for this study. We instead remove them automatically by combining an audiovisual pass, which flags runs of shots that are mostly black, nearly speech-free, or dominated by music, with a recurrence pass that exploits the near-identical repetition of génériques across the episodes of a series. The rules and thresholds, detailed with per-series results in Appendix~\ref{appdx:generique}, are identical across all series and are applied to both corpora. Setting the opening and closing credit blocks aside, the median shortcom series gives $2.8\%$ of its remaining runtime to générique material against $2.4\%$ for the median long-format series.
+
+\subsection{Discriminant Analysis} \label{sec:lda}
+
+To understand how our seven features differ across series in our collection, we use a predictive modeling approach. Namely, we fit a classification model at the episode-level and investigate the model itself and its classification performance. We use a leave-one-out cross-validation (LOOCV) scheme, where the model is re-fit for each input so that we have a process that does not rely on a randomly chosen train/test split but still gives independent measurements for each episode. We prefer this approach over an inferential model because there is no clear population/sample mechanism here. Series were chosen partly by availability, and episode-level coverage gaps correspond entirely to data availability.
+
+The primary model that we use is linear discriminant analysis (LDA; no relation to the topic-modeling algorithm) with equally weighted class priors. LDA produces convex decision regions, so every episode assigned to a series must fall within a single contiguous region of the feature space rather than in scattered islands of similar episodes. The algorithm also produces the linear discriminants: orthogonal directions, ordered by how strongly they separate the classes, each defined by a weighting of the original features. We use the scikit-learn implementation for all of our results, and classification rates on other models are provided in Appendix~\ref{appdx:models} for comparison.
+
+We apply this model to the task of classifying which of the $27$ series an episode comes from based on its seven features. The shortcoms enter the fit through their short episodes alone, and their long-format variants are held out. The analysis uses global and class-level precision, recall, and F1 scores, a confusion matrix, and a plot of episode scores on the first three discriminants, paying particular attention to how well the model separates shortcoms from long-format series, information not included in its training. As a final step, we project the long-format variants of the shortcoms into the fitted discriminant space (rather than refitting, since many pairs have few long-format films or episodes) to see how a format change moves each series. Together, these results show the extent to which shortcoms form their own genre or simply fit in around the long-format series.
+
+\section{Results} \label{sec:results}
+
+\subsection{Classification Model}
+
+% >>> begin tables/report.tex
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+ &  & \multicolumn{3}{c}{Top-1} & \multicolumn{3}{c}{Top-2} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8}
+Series & Episodes & P & R & F1 & P & R & F1 \\
+\midrule
+\multicolumn{8}{l}{\textbf{Shortcoms}} \\
+\textit{Soda} & 700 & 0.98 & 0.46 & 0.63 & 0.99 & 0.65 & 0.79 \\
+\textit{Pep's} & 285 & 0.60 & 0.88 & 0.72 & 0.75 & 0.95 & 0.84 \\
+\textit{Bref} & 75 & 0.57 & 0.68 & 0.62 & 0.73 & 0.84 & 0.78 \\
+\textit{Parents mode d'emploi} & 660 & 0.90 & 0.54 & 0.67 & 0.94 & 0.68 & 0.79 \\
+\textit{Fleur bleue} & 19 & 0.06 & 0.47 & 0.10 & 0.15 & 0.63 & 0.24 \\
+\textit{Kaamelott} & 396 & 0.77 & 0.66 & 0.71 & 0.84 & 0.72 & 0.78 \\
+\textit{Connasse} & 45 & 0.22 & 0.47 & 0.30 & 0.40 & 0.56 & 0.47 \\
+\textit{Broute} & 152 & 0.65 & 0.41 & 0.51 & 0.81 & 0.59 & 0.68 \\
+\textit{Very bad blagues} & 111 & 0.25 & 0.28 & 0.26 & 0.47 & 0.46 & 0.47 \\
+\textit{Un gars, une fille} & 259 & 0.73 & 0.67 & 0.70 & 0.85 & 0.80 & 0.82 \\
+\textit{Bloqués} & 115 & 0.54 & 0.33 & 0.41 & 0.83 & 0.57 & 0.67 \\
+\textit{Cocovoit} & 275 & 0.69 & 0.73 & 0.71 & 0.81 & 0.90 & 0.85 \\
+\textit{Serge le Mytho} & 30 & 0.07 & 0.20 & 0.10 & 0.20 & 0.47 & 0.28 \\
+\textit{Caméra café} & 531 & 0.95 & 0.77 & 0.85 & 0.97 & 0.85 & 0.91 \\
+\textit{Moitié.e.s} & 15 & 0.14 & 0.73 & 0.24 & 0.38 & 1.00 & 0.56 \\
+\midrule
+\textbf{Pooled} & \textbf{3668} & \textbf{0.68} & \textbf{0.60} & \textbf{0.64} & \textbf{0.82} & \textbf{0.74} & \textbf{0.78} \\
+\midrule
+\multicolumn{8}{l}{\textbf{Long-format comedies}} \\
+\textit{Hero Corp} & 51 & 0.29 & 0.80 & 0.43 & 0.44 & 0.94 & 0.60 \\
+\textit{Au service de la France} & 24 & 0.27 & 0.79 & 0.40 & 0.32 & 0.88 & 0.47 \\
+\textit{Blague à part} & 51 & 0.14 & 0.47 & 0.21 & 0.29 & 0.86 & 0.43 \\
+\textit{Plan cœur} & 21 & 0.14 & 0.52 & 0.22 & 0.22 & 0.71 & 0.33 \\
+\textit{Fais pas ci, fais pas ça} & 44 & 0.10 & 0.16 & 0.12 & 0.26 & 0.43 & 0.32 \\
+\textit{H} & 41 & 0.17 & 0.54 & 0.26 & 0.31 & 0.80 & 0.45 \\
+\textit{Les Années fac} & 194 & 0.39 & 0.54 & 0.45 & 0.59 & 0.74 & 0.65 \\
+\textit{Hélène et les Garçons} & 277 & 0.49 & 0.43 & 0.45 & 0.71 & 0.71 & 0.71 \\
+\textit{Premiers baisers} & 318 & 0.57 & 0.43 & 0.49 & 0.75 & 0.62 & 0.68 \\
+\textit{Marc et Sophie} & 158 & 0.26 & 0.32 & 0.29 & 0.61 & 0.81 & 0.69 \\
+\textit{Maguy} & 308 & 0.58 & 0.60 & 0.59 & 0.81 & 0.80 & 0.80 \\
+\textit{Salut les Musclés} & 259 & 0.65 & 0.58 & 0.61 & 0.79 & 0.74 & 0.76 \\
+\midrule
+\textbf{Pooled} & \textbf{1746} & \textbf{0.40} & \textbf{0.50} & \textbf{0.44} & \textbf{0.61} & \textbf{0.73} & \textbf{0.66} \\
+\midrule
+\textbf{Pooled, all series} & \textbf{5414} & \textbf{0.57} & \textbf{0.57} & \textbf{0.57} & \textbf{0.74} & \textbf{0.74} & \textbf{0.74} \\
+\bottomrule
+\end{tabular}
+\caption{Per-series precision, recall, and F1 of the discriminant model under leave-one-out cross-validation with equal class priors, scoring the top prediction and, in the top-2 columns, crediting the true series when it ranks among the two most probable. Series run in the order of Figure~\ref{fig:confusion}. The bold rows pool the episodes rather than averaging the series above them, counting an episode against precision whenever it is predicted into the set from outside it, so the two corpora take each other's false positives. Pooled recall over all 27 series is the model's accuracy, 56.9\% top-1 and 73.7\% top-2, against a chance level of 3.7\%. Episode counts fall slightly short of Table~\ref{tab:corpus} where an episode is missing a feature.}
+\label{tab:report}
+\end{table}
+% <<< end tables/report.tex
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{img2.png}
+\caption{Row-normalized confusion of the twenty-seven-series discriminant model under leave-one-out cross-validation with equal class priors, showing the percentage of each series' episodes assigned to each series. Classes are ordered within each corpus by average linkage on the confusion itself, and the rule separates the two corpora. Cells below 5\% are left unlabeled.}
+\label{fig:confusion}
+\end{figure*}
+
+Model metrics from the $27$-class LDA prediction task are shown in Table~\ref{tab:report}, with series ordered as in the confusion matrix introduced below. As noted previously, the model has no knowledge of which series are shortcoms and which are long formats, yet shows a strong ability to predict which series an episode is from. With only seven features and a linear model, we get a pooled F1 score of $0.57$ across the whole corpus compared to a random baseline of $0.037$. Results are similarly solid for most individual series, with a small set that are very difficult to classify (\textit{Fleur bleue}, \textit{Serge le Mytho}, and \textit{Fais pas ci, fais pas ça}). Expanding to a top-2 version, which counts an episode as correct if either of the model's two most likely series matches, raises the pooled F1 score to $0.74$, with every series above $0.2$, against a baseline of $0.074$. A lower score here says less about a series in isolation than about its proximity to something else in the set, along with the small counts for some series. The metrics thus have a real ability to differentiate episodes of series and are indicative of the differences between their visual and aural styles. 
+
+The confusion matrix in Figure~\ref{fig:confusion}, with rows sorted by corpus and then by average linkage, shows that confusions within the shortcoms concentrate into a few groups. The first holds the recent, heavily edited \textit{Bref}, \textit{Pep's}, and \textit{Soda}. A block of shortcoms telling more complex stories (\textit{Kaamelott}, \textit{Fleur bleue}, and \textit{Parents mode d'emploi}) follows. At the other extreme sit the series known for long takes and a stationary camera, from \textit{Un gars, une fille} through \textit{Bloqués}, \textit{Cocovoit}, \textit{Serge le Mytho}, \textit{Caméra café}, and \textit{Moitié.e.s}. A middle group holds the shortcoms that are hardest to classify because they bleed into each of these extremes. The story within the long-format series is similar and even tighter. For example, \textit{Hero Corp} sits largely alone, the Arte and Netflix series \textit{Au service de la France} and \textit{Plan cœur} share some of their episodes, and three of the AB Productions series concentrate near the lower-right corner with modest overlap with the earlier sitcoms \textit{Marc et Sophie} and \textit{Maguy}.
+
+The off-diagonal blocks show that cross-corpus confusions are relatively rare and mostly focused on a small set of series. \textit{Blague à part} is occasionally confused with \textit{Pep's} and \textit{Soda}, an overlap not obviously explained by content. Finally, \textit{Connasse} is among the noisiest series in our sample, fourth of the twenty-seven by the spread of its episodes around its own centroid. Its episodes mix sequences shot to resemble a hidden camera, a hand-held camera, and a professional film camera, and a plausible reading, untestable without shot-level style labels, is that the noise reflects the varying mixture of these styles across episodes. Of the three series more dispersed, \textit{Bref} is the most heavily edited in the corpus, and \textit{Serge le Mytho} and \textit{Broute} likewise build episodes from stylistically discrete segments. These crossings between the corpora are very much the exception. Collapsing the twenty-seven predicted labels to the two corpora, $89\%$ of episodes are assigned to the correct format, split as $86\%$ of the shortcom episodes and $95\%$ of the long-format ones. The model never sees a format label to arrive at this. Predictions come directly from the postprocessing map between series and format. Being able to name the series is enough to name the format, which is the first evidence that shortcoms are not simply short sitcoms.
+
+A two-class LDA trained directly on the format labels reaches only $83\%$ under the same scheme. As Appendix~\ref{appdx:models} traces, the gap comes from assuming that shortcom-ness is a single direction through the feature space, and its six-point cost is the first quantitative sign of the range the next section maps.
+
+\subsection{Linear Discriminants} \label{sec:discriminants}
+
+% >>> begin tables/loadings.tex
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{3}{c}{Plotted in Figure~\ref{fig:space}} & \\
+\cmidrule(lr){2-4}
+Feature & LD1 & LD2 & LD3 & LD4 \\
+ & \textit{visual stillness} & \textit{speech rate} & \textit{speech density} & \textit{shot length} \\
+\midrule
+\texttt{log\_msl} & \textbf{0.91} & 0.09 & 0.18 & \textbf{0.56} \\
+\texttt{pct\_close} & \textbf{$-$0.80} & 0.14 & 0.14 & $-$0.03 \\
+\texttt{pct\_long} & $-$0.05 & $-$0.28 & $-$0.12 & 0.19 \\
+\texttt{pct\_spoken} & 0.14 & 0.00 & \textbf{0.85} & $-$0.29 \\
+\texttt{wpm} & 0.10 & \textbf{0.78} & \textbf{0.51} & $-$0.10 \\
+\texttt{pause\_dur} & $-$0.03 & 0.09 & $-$0.15 & 0.10 \\
+\texttt{frame\_sim} & \textbf{0.93} & 0.07 & $-$0.22 & $-$0.04 \\
+\midrule
+Between-series variance (\%) & 55.6 & 16.2 & 10.3 & 8.3 \\
+Corpus gap (SD) & $-$0.20 & $-$1.34 & 0.02 & $-$0.30 \\
+\quad One series left out & $-$0.49 to 0.08 & $-$1.38 to $-$1.28 & $-$0.13 to 0.19 & $-$0.55 to $-$0.08 \\
+\bottomrule
+\end{tabular}
+\caption{Correlations between each feature and the first four discriminants of the 27-series model, with correlations of at least 0.5 in absolute value in bold. The last rows give the share of between-series variance each discriminant carries and the distance between the two corpus means on it, in units of the pooled episode standard deviation, signed so that a negative gap places the long-format comedies below the shortcoms. The final row gives the smallest and largest gap when any one of the 27 series is left out, read on the same axes.}
+\label{tab:loadings}
+\end{table}
+% <<< end tables/loadings.tex
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{img3.png}
+\caption{Episodes in the space of the first three discriminants, with the visual axis (LD1) shared on the horizontal and the two speech axes stacked on the vertical. Points are episodes, ellipses cover 95\% of each corpus, and labeled markers are series centroids. The vertical range of each panel is trimmed to the central 99.6\% of episodes. The ellipses and centroids use every episode.}
+\label{fig:space}
+\end{figure*}
+
+To understand how the groups differ, rather than merely how separable they are, we turn to the linear discriminants themselves. Table~\ref{tab:loadings} shows how each feature correlates with the first four discriminants, along with hand-constructed names that capture the main signal within each. The first discriminant corresponds with visual stillness, correlating positively with MSL and frame similarity and negatively with close shots. The second discriminant correlates most strongly with words per minute, which we've labeled ``speech rate.'' It is the strongest distinguisher between shortcoms and long-format series, and no one series carries it. Leaving out any single series keeps its gap between $-1.38$ and $-1.28$ standard deviations. The gap on the first discriminant depends more on which series are present, running from $-0.49$ without \textit{Soda} to $0.08$ without \textit{Caméra café}. A possible confounding issue related to speech rate are the eight long-format series that have studio or inserted laugh tracks. Appendix~\ref{appdx:laugh} shows the discriminant's corpus gap can be associated with lower word rate rather than inserted silence and that the two corpora still separate on the remaining four long-format comedies. The gap is about twice as wide for the studio sitcoms as for the laugh-free series. The third discriminant seems to capture how much of an episode is filled with speech, correlating most with percentage spoken and less with words per minute. We've labeled it ``speech density,'' and it does not distinguish the two corpora. The fourth discriminant is a measurement of shot length that leaves frame similarity aside, but is not very distinguishing between the two corpora.
+
+Figure~\ref{fig:space} illustrates how the individual series and episodes sit relative to the first three discriminants, showing each series' centroid along with the 95\% ellipses of the two corpora. We see that the long-format series do cluster together in the plot, but do so by sitting at the limit of the shortcoms, and more-or-less inside the convex region they span, rather than forming an independent cluster. This directly tracks what the confusion matrix hinted at. Once again, \textit{Connasse} goes against the trend by sitting right in the middle of the long-format ellipse. Rather than a clean discriminant direction that classifies ``shortcom-ness'', shortcoms are globally defined by an interaction between these three characteristics. They have either (1) notably more still visual structures, (2) notably more active visual structures, or (3) higher speech rates than the long-format series. Speech rate is the best single linear feature for splitting the corpora. To quantify the nesting visible in the figure, $100\%$ of long-format episodes fall within the convex hull of the shortcom episodes in the space of the first three discriminants, against $27\%$ of shortcom episodes within the long-format hull. Because the shortcom set is roughly twice as large, shuffling the corpus labels already places the first figure at $99\%$. It is the asymmetry that carries the claim, since the same shuffle puts the second figure at $98\%$ rather than $27\%$, and the shortcom hull encloses about eleven times the volume of the long-format one.
+Note that the prediction metrics show that the wider spread of the shortcom ellipse is not simply an increase in the variation within the shorter episodes. Shortcoms are well defined within each series. The spread in the plot is driven primarily by series-level rather than episode-level variation. In this space, then, the long-format comedy reads as a special case within the shortcom range rather than the reverse.
+
+\subsection{The Long-Format Test}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{img4.png}
+\caption{Long-format versions of eight shortcom series. Each dot is a series' short-episode centroid and each arrow ends at the centroid of its long episodes. The cross and ellipse mark the long-format centroid and 95\% region. Both panels share the visual axis on the horizontal.}
+\label{fig:longshort}
+\end{figure*}
+
+Another benefit of the LDA model is that we can plot the same coordinates for data that was not used in training. Figure~\ref{fig:longshort} shows, in the discriminant space, the centroids of the long-format variants of the eight series in relationship to their short forms. The eight cases are not equally strong evidence. Four are television-to-television expansions (\textit{Bref}, \textit{Broute}, \textit{Kaamelott}, and \textit{Parents mode d'emploi}), where the running time changes while the medium is held fixed. Three rest on feature-length continuations (\textit{Caméra café}, $n=3$; \textit{Soda}, $n=2$; \textit{Connasse}, $n=1$), which differ from a television episode in more than duration. \textit{Un gars, une fille} is a cross-national adaptation. The film-based arrows, and especially the single-film \textit{Connasse} case, should therefore be read as suggestive rather than as measurements of a format effect. Nothing in the result rests on them. The four television-to-television expansions each move toward the long-format region on their own, with three closing $52$--$82\%$ of the distance between the two corpus centroids. The three film cases rest on one to three films each, and they agree with a pattern the television cases already establish rather than supplying it. Three of the series move noticeably towards the long-format cluster and end up within the estimated ellipse. \textit{Bref} gets slower visually and aurally. \textit{Kaamelott} slows down in its speech. \textit{Broute} and \textit{Caméra café} speed up visually and slow down aurally. \textit{Parents mode d'emploi} and \textit{Soda} become slightly faster with almost no change in speech rate. The constant exception \textit{Connasse} moves parallel to the other parodies but out of the long-format ellipse. Finally, \textit{Un gars, une fille}, the one case with an arrow that is anti-chronological, slows its speech to the long-format rate without moving towards the long-format region visually. For all eight cases, speech rate decreases in the long format, ranging from modest drops such as \textit{Parents mode d'emploi} to large ones with \textit{Un gars, une fille} and \textit{Bref}. We did not run any head-to-head predictions because the long-format variations had small counts in most of the examples.
+
+\section{Discussion} \label{sec:discussion}
+
+French shortcoms and long-format comedies have distinctive features of visual and aural pacing. Episode-level metrics cluster sufficiently close to the series-level metrics that more than half of the episodes in our corpus can be associated with a specific series based on seven metrics, rising to 74\% when the two most probable series are both counted. Rather than each series being an island of characterizing features, however, the metrics form a set of overlapping point clouds, with the closest neighbors usually sharing premises and time periods. The space of possible configurations, at least on the most predictive axes of visual stillness, speech rate, and speech density, seems well covered, with no clear global clustering and no uninhabited space between. These $27$ series have explored a dense set of combinations of visual and aural pacing, which, while impossible to verify without archival evidence beyond the scope of this study, may in part reflect an intentional desire for each series to have a unique signature. The separability of series based on a set of multimodal features aligns with the limited set of other computational studies \cite{arnold2019visualstyle, arnold2025sitcom}. It shows, for the first time, that this series-level signature holds beyond an Anglophone-specific collection and within even short-form materials. 
+
+Shortcoms can be reliably identified by a wider range of visual and aural pacing compared to the long-format comedies in our collection, but have no individual signature that linearly distinguishes the set. Shortcoms need to tell a cohesive, engaging story within a short period of time. The two strategies for doing this can be seen as either: (1) speed up the speech to say more in the time available or (2) slow the visual dimension to tell a more focused story. The notably active visual structures seen in the results always accompany fast speech, never slow or ordinary speech, and so complement the first strategy rather than constituting a third. Within these options, however, there is considerable variation which forms something closer to a continuum of approaches. \textit{Bref} talks fast and also changes the visual dimension to match the same frantic pace. The fantasy series \textit{Kaamelott} picks up the speech rate while keeping visual aspects fairly close to the long-format series. The fixed-camera shows \textit{Cocovoit} and \textit{Caméra café} slow down visually but speak at a roughly normal pace. Finally, \textit{Un gars, une fille} slows down speech to match the slowed visual component (there is also considerable physical humor in the series). In summary, the medium-driven constraint of fitting content into a short time window is visible in the pacing metrics, matching theories linking form and function in media studies. Rather than boxing shortcoms into a narrow window of configurations, however, the temporal constraint has yielded a rich diversity of storytelling approaches that extend what longer formats typically explore.
+
+An alternative reading of the wider shortcom range deserves note. The shortcom label as sampled here spans sitcom-like fiction alongside sketch, hidden-camera, and news parody, while the long-format set is narrative fiction throughout, so the wider spread could reflect generic heterogeneity rather than the short format itself. Two observations push against this. Restricting the analysis to the sitcom-like shortcoms alone leaves the nesting pattern intact, as Appendix~\ref{appdx:subset} sets out, and the format-change comparisons of the previous section hold genre fixed within each series, a movement generic heterogeneity cannot produce. On the evidence we have, the wider shortcom range is not an artifact of how the label was drawn.
+
+\section{Conclusion} \label{sec:conclusion}
+
+French shortcoms have individual identifiable visual and aural styles that offer a consistent way of characterizing differences between series as well as contrasting shortcoms with their long-format counterparts. The results reject the reading of the shortcom as a compressed sitcom. A compressed sitcom would form a region about the size of the long-format one, displaced from it toward faster pacing. Instead, the long-format comedies sit inside a shortcom range many times their volume, and no single direction through the features cleanly separates the two corpora. Both positions in the scholarship reviewed in Section~\ref{sec:background} are partly right. Benassi places short forms on the same axes as the rest of French television fiction, and the nesting bears this out, since the pacing of the long-format comedies is pacing that some shortcoms also use. The results also support Delaporte and Cheymol, who treat the shortcom as a form of its own. What sets it apart, however, is the breadth of its pacing and not a shared signature. Cheymol's densification and condensation describe \textit{Bref} and the other series that speed up their speech. They do not describe \textit{Caméra café} or \textit{Cocovoit}, which slow the visual dimension and speak at an ordinary rate. Rather than constraining the possibilities, the short format appears to have encouraged experimentation with the pacing of broadcast television. Our study consists of a sample of convenience, covering many but not all of the most-watched French shortcoms and long-format comedies. Future work will extend the corpus to establish how these patterns hold in an even larger collection. Also, while the metrics work well for finding differences between series, there is room to improve them to differentiate several edge cases, such as the different shot styles within \textit{Connasse}, and to represent features corresponding directly to the forms of humor and narrative used within each series. The features also reduce each episode to a single value. Following how pacing changes over the course of an episode would show more directly how a story is fitted into a short window. At a higher level, our study points to the potential for unique findings from applying computational techniques to the study of moving images within different national contexts and across forms. We plan to continue this line of work by comparing the French corpus with sitcoms, shortcoms, and web-based series from other national contexts. Data and code used in this analysis are available for download at \url{https://github.com/taylor-arnold/replication}.
+
+\printbibliography
+
+%TC:ignore
+
+\clearpage
+
+\appendix
+
+\section{Detecting the Générique} \label{appdx:generique}
+
+Each series has its own générique format. A simple visual filter was our original approach, but the exact forms differ enough across episodes and seasons that it was not sufficient for most cases. Our final approach works at the level of the detected shots and combines an audiovisual pass with a recurrence pass. The audiovisual pass computes three quantities for every shot. These are whether the shot is nearly black (the median brightness of its frames and their average standard deviation both below $0.05$ on a zero to one scale), the fraction of its duration covered by transcribed speech, and the fraction of its duration covered by music. The music signal comes from separating each audio track into stems with the fine-tuned Hybrid Transformer Demucs model and marking each quarter second in which the drums, bass, and accompaniment stems are all active. Shots that are nearly black or that contain speech for less than $5\%$ of their duration become candidates, and consecutive candidate shots are merged into runs. A run lasting at least five seconds is marked as a générique when it contains a nearly black shot, when music covers more than half of its duration, or when it begins or ends within one second of the episode boundary and lasts at least twelve seconds. The recurrence pass exploits the fact that a générique repeats nearly identically across the episodes of a series. We take the SigLIP2 embedding of the sampled frame closest to the midpoint of each shot \cite{tschannen2025siglip2} and record its highest cosine similarity against a random sample of up to $20{,}000$ shots from other episodes of the same series. A shot is marked when this recurrence score is above $0.99$ and the shot contains speech for less than $5\%$ of its duration, or when the score is above $0.97$, exceeds the median score of its series by at least $0.05$, and falls in the opening or closing $15\%$ of the episode. The final label is the union of the two passes. The rules and thresholds are identical across the shortcoms, and the only series-specific element is that recurrence is always computed within a series and judged against that series' own median similarity. What differs across the series is which rule does the work, as summarized in Table~\ref{tab:generique}. The scored sequences of series such as \textit{Kaamelott}, \textit{Bref}, and \textit{Un gars, une fille} are caught mostly by the audiovisual pass. The repeated inserts of \textit{Cocovoit} fall mostly to the recurrence rule, while \textit{Serge le Mytho} relies mainly on the recurrence rule and \textit{Moitié.e.s} on the recurrence and edge rules.
+
+% >>> begin tables/generique.tex
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Sec.\ per ep.} & \multicolumn{2}{c}{\% of runtime} & \multicolumn{3}{c}{Share of detected time (\%)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-8}
+Series & all & credits & all & interior & A/V & Recurrence & Edge \\
+\midrule
+\multicolumn{8}{l}{\textbf{Shortcoms}} \\
+\textit{Bloqués} & 16.3 & 11.1 & 13.0 & 4.5 & 54 & 46 & 0 \\
+\textit{Bref} & 15.6 & 11.4 & 14.0 & 4.2 & 72 & 13 & 15 \\
+\textit{Broute} & 16.0 & 14.7 & 11.0 & 1.0 & 50 & 25 & 24 \\
+\textit{Caméra café} & 7.0 & 4.6 & 3.0 & 1.1 & 57 & 43 & 0 \\
+\textit{Cocovoit} & 9.5 & 7.1 & 7.4 & 2.0 & 42 & 58 & 0 \\
+\textit{Connasse} & 12.8 & 10.1 & 12.0 & 2.8 & 38 & 44 & 18 \\
+\textit{Fleur bleue} & 17.3 & 14.3 & 9.5 & 1.8 & 86 & 14 & 0 \\
+\textit{Kaamelott} & 23.2 & 14.0 & 10.6 & 4.5 & 66 & 17 & 17 \\
+\textit{Moitié.e.s} & 12.8 & 11.0 & 6.8 & 1.0 & 0 & 41 & 59 \\
+\textit{Very bad blagues} & 29.9 & 27.0 & 18.2 & 2.1 & 64 & 16 & 20 \\
+\textit{Parents mode d'emploi} & 29.7 & 23.1 & 14.9 & 3.7 & 66 & 24 & 11 \\
+\textit{Pep's} & 48.3 & 29.7 & 13.2 & 5.5 & 76 & 17 & 7 \\
+\textit{Serge le Mytho} & 4.4 & 4.1 & 1.4 & 0.1 & 17 & 83 & 0 \\
+\textit{Soda} & 30.0 & 17.6 & 13.2 & 5.9 & 64 & 36 & 0 \\
+\textit{Un gars, une fille} & 30.5 & 15.0 & 8.0 & 4.2 & 76 & 15 & 9 \\
+\cmidrule(lr){1-5}
+\textbf{Median} & \textbf{16.3} & \textbf{14.0} & \textbf{11.0} & \textbf{2.8} &  &  &  \\
+\midrule
+\multicolumn{8}{l}{\textbf{Long-format comedies}} \\
+\textit{Au service de la France} & 459.9 & 122.7 & 28.2 & 22.4 & 92 & 1 & 7 \\
+\textit{Blague à part} & 95.9 & 67.3 & 6.6 & 2.1 & 92 & 2 & 6 \\
+\textit{Fais pas ci, fais pas ça} & 33.5 & 9.3 & 4.9 & 3.6 & 98 & 0 & 2 \\
+\textit{H} & 26.4 & 8.6 & 1.8 & 1.2 & 71 & 5 & 24 \\
+\textit{Hélène et les Garçons} & 108.6 & 50.0 & 7.5 & 4.2 & 70 & 3 & 26 \\
+\textit{Hero Corp} & 421.0 & 133.2 & 26.4 & 19.7 & 96 & 1 & 3 \\
+\textit{Les Années fac} & 135.2 & 108.8 & 9.5 & 2.0 & 97 & 1 & 2 \\
+\textit{Maguy} & 67.4 & 49.7 & 4.4 & 1.2 & 24 & 9 & 68 \\
+\textit{Marc et Sophie} & 76.4 & 36.7 & 5.1 & 2.7 & 37 & 3 & 61 \\
+\textit{Plan cœur} & 284.4 & 128.4 & 16.9 & 10.0 & 94 & 3 & 3 \\
+\textit{Premiers baisers} & 98.9 & 70.7 & 6.7 & 2.0 & 91 & 4 & 5 \\
+\textit{Salut les Musclés} & 73.4 & 47.2 & 5.1 & 1.9 & 76 & 10 & 14 \\
+\cmidrule(lr){1-5}
+\textbf{Median} & \textbf{97.4} & \textbf{58.6} & \textbf{6.7} & \textbf{2.4} &  &  &  \\
+\bottomrule
+\end{tabular}
+\caption{The générique material each series carries, split into its credit sequences and what it keeps in the interior of an episode. The credits are the longest detected run starting in the opening $15\%$ of an episode and the longest ending in its closing $15\%$, and the interior columns take them out of both the detected time and the runtime. Shortcom rows count short episodes only. The last three columns give the rule that caught the material: the audiovisual pass (A/V) tags runs of black frames, music without dialogue, and silence at the episode's edges; the recurrence rule tags dialogue-free shots that nearly duplicate a shot from another episode of the same series; and the edge rule tags recurrent shots in the opening or closing $15\%$ that the other two missed.}
+\label{tab:generique}
+\end{table}
+% <<< end tables/generique.tex
+
+The long-format material passes through the same algorithm. The films and long seasons attached to the shortcoms are processed identically to the short episodes, with recurrence computed against the pooled shots of both formats so that long episodes can match the fixed sequences they share with the short ones. These series concentrate their fixed material in an opening title sequence and closing credits rather than weaving it through the interior. In Table~\ref{tab:generique} the median long-format series spends $59$ seconds per episode on its credit blocks against $14$ seconds for the median shortcom. Measured as a share of the runtime left once the credit blocks are set aside, the median shortcom gives $2.8\%$ to générique against $2.4\%$ for the median long-format series. The three long-format series that retain the most interior material, \textit{Au service de la France}, \textit{Hero Corp}, and \textit{Plan cœur}, are single-camera series with a musical score, and nearly all of that material is caught by the audiovisual pass as music running without dialogue.
+
+\section{The Features Under Other Models} \label{appdx:models}
+
+A two-class LDA trained on the format labels themselves, using the same seven features and the same leave-one-out scheme, reaches only $83\%$, against the $89\%$ of the twenty-seven-class model read at the corpus level. The gap is not one of information, since the two-class model is handed the very distinction the other has to infer. It is a gap in the shape of the boundary each one is allowed to draw. Collapsing twenty-seven convex decision regions into two groups yields a boundary that can bend and enclose, while a single hyperplane assumes that shortcom-ness is one direction through the feature space. A two-class quadratic discriminant, which is allowed to bend, more than closes the gap at $93\%$, so what the twenty-seven-class model exploits is not privileged knowledge of the series but the internal variety of the shortcoms themselves.
+
+Two bookkeeping notes tie these figures to the ones quoted in the main text. The pooled F1 of 0.57 reported there micro-averages over episodes and so coincides with the model's accuracy, while the macro F1 of Table~\ref{tab:models} averages over the twenty-seven series and so weights the small ones equally with the large; the model behind the two numbers is the same. Likewise, the chance level of $3.7\%$ quoted in the main text is uniform guessing over twenty-seven equally weighted classes, while the permuted-label row of Table~\ref{tab:models} refits the full model on shuffled series labels, a stricter baseline that lands lower still; every fitted model clears both by an order of magnitude.
+
+% >>> begin tables/models.tex
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Top-1} & \multicolumn{2}{c}{Top-2} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Model & Macro F1 & Accuracy & Macro F1 & Accuracy \\
+\midrule
+\multicolumn{5}{l}{\textit{Chance}} \\
+Permuted labels & 0.010 & 0.010 & 0.031 & 0.029 \\
+\multicolumn{5}{l}{\textit{Linear decision boundary}} \\
+Linear discriminant & 0.448 & 0.570 & 0.624 & 0.738 \\
+Multinomial logistic & 0.488 & 0.603 & 0.667 & 0.778 \\
+\multicolumn{5}{l}{\textit{Curved decision boundary}} \\
+Quadratic discriminant & 0.478 & 0.595 & 0.656 & 0.762 \\
+Nearest neighbors ($k = 25$) & 0.468 & 0.683 & 0.664 & 0.825 \\
+Random forest & 0.564 & 0.733 & 0.745 & 0.861 \\
+Gradient boosting & 0.561 & 0.721 & 0.746 & 0.854 \\
+\bottomrule
+\end{tabular}
+\caption{The same seven features under other classifiers, all scored on identical stratified ten-fold splits so that the rows are comparable to each other. The discriminant row differs from the leave-one-out figures (not feasible for the more time-intensive models here) of Table~\ref{tab:report} only in the third decimal. The chance row averages 100 refits on permuted series labels, which preserve the class sizes and the equal-priors behavior of the model they baseline; the best of those runs reached a top-1 macro F1 of only 0.015.}
+\label{tab:models}
+\end{table}
+% <<< end tables/models.tex
+
+\section{Genre and the Width of the Shortcom Range} \label{appdx:subset}
+
+The shortcom corpus mixes continuing narrative fiction with sketch, hidden-camera, and vignette formats, while the long-format comparison corpus is narrative fiction throughout. The wider shortcom region reported in Section~\ref{sec:discriminants} could therefore be a property of how the two corpora were sampled rather than of the short format itself. To separate the two readings, we drop the four shortcom series whose episodes are not continuing narrative fiction with recurring characters in a shared world. \textit{Connasse} stages hidden-camera pranks on members of the public, \textit{Very bad blagues} is a sketch show and \textit{Broute} a news parody, their episodes sharing performers rather than a story world, and \textit{Moitié.e.s} runs vignettes about couples with no connection from one episode to the next. The rule is a judgment about generic form rather than about measured pacing, it applies to whole series rather than to individual episodes, and it was fixed before any of the numbers here were computed. The model is then refit from scratch on the remaining eleven shortcoms and the same twelve long-format comedies, since the discriminants themselves shift when the set of classes changes.
+
+Table~\ref{tab:subset} shows that the reduced corpus behaves like the full one. The shortcom region stays several times the volume of the long-format region on both measures of Table~\ref{tab:subset}, the two hulls stay nested in the same asymmetric way, and the classification rates move up rather than down, the four dropped series having been among the harder ones to place. Table~\ref{tab:subsetloadings} confirms that this is a comparison between like spaces. The refit discriminants correlate with the same features in the same order, so they still carry the visual stillness, speech rate, and speech density readings that Table~\ref{tab:loadings} gives them. Figure~\ref{fig:spacesubset} redraws Figure~\ref{fig:space} for the reduced set, where the long-format ellipse again sits inside the shortcom one on both pairs of axes.
+
+% >>> begin tables/subset.tex
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+Measure & All shortcoms & Sitcom-like only \\
+\midrule
+\multicolumn{3}{l}{\textbf{Corpus}} \\
+\quad Shortcom series & 15 & 11 \\
+\quad Shortcom episodes & 3,668 & 3,345 \\
+\quad Long-format episodes & 1,746 & 1,746 \\
+\midrule
+\multicolumn{3}{l}{\textbf{Spread, shortcom relative to long-format}} \\
+\quad SD ratio, LD1 & 2.72 & 2.74 \\
+\quad SD ratio, LD2 & 1.47 & 1.42 \\
+\quad SD ratio, LD3 & 1.74 & 1.42 \\
+\quad 95\% ellipsoid volume ratio & 8.0 & 6.4 \\
+\quad Convex hull volume ratio & 10.8 & 7.6 \\
+\midrule
+\multicolumn{3}{l}{\textbf{Hull containment (\%), baseline in brackets}} \\
+\quad Long-format inside shortcom & 100 [99] & 97 [99] \\
+\quad Shortcom inside long-format & 27 [98] & 25 [98] \\
+\midrule
+\multicolumn{3}{l}{\textbf{Leave-one-out accuracy (\%)}} \\
+\quad Series, top 1 & 57 & 60 \\
+\quad Format, from the series model & 89 & 90 \\
+\quad Format, trained on formats & 83 & 84 \\
+\bottomrule
+\end{tabular}
+\caption{The corpus comparison with the non-narrative shortcom formats removed. The right column drops \textit{Connasse}, \textit{Very bad blagues}, \textit{Broute}, and \textit{Moitié.e.s}, the four shortcom series whose episodes are not continuing narrative fiction. Hull containment is reported against a label-permutation baseline that holds the two set sizes fixed, given in brackets, because the larger of two point sets spans the larger hull whatever the labels mean.}
+\label{tab:subset}
+\end{table}
+% <<< end tables/subset.tex
+
+% >>> begin tables/subsetloadings.tex
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{LD1} & \multicolumn{2}{c}{LD2} & \multicolumn{2}{c}{LD3} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+Feature & All & Sitcom & All & Sitcom & All & Sitcom \\
+\midrule
+\texttt{log\_msl} & \textbf{0.91} & \textbf{0.89} & 0.09 & 0.11 & 0.18 & 0.01 \\
+\texttt{pct\_close} & \textbf{$-$0.80} & \textbf{$-$0.82} & 0.14 & 0.13 & 0.14 & 0.17 \\
+\texttt{pct\_long} & $-$0.05 & $-$0.06 & $-$0.28 & $-$0.25 & $-$0.12 & $-$0.28 \\
+\texttt{pct\_spoken} & 0.14 & 0.11 & 0.00 & 0.00 & \textbf{0.85} & \textbf{0.97} \\
+\texttt{wpm} & 0.10 & 0.09 & \textbf{0.78} & \textbf{0.79} & \textbf{0.51} & \textbf{0.55} \\
+\texttt{pause\_dur} & $-$0.03 & $-$0.06 & 0.09 & 0.11 & $-$0.15 & $-$0.33 \\
+\texttt{frame\_sim} & \textbf{0.93} & \textbf{0.95} & 0.07 & 0.05 & $-$0.22 & $-$0.14 \\
+\midrule
+Between-series variance (\%) & 55.6 & 55.3 & 16.2 & 18.1 & 10.3 & 10.7 \\
+Corpus gap (SD) & $-$0.20 & $-$0.17 & $-$1.34 & $-$1.38 & 0.02 & 0.14 \\
+\bottomrule
+\end{tabular}
+\caption{Feature correlations with the first three discriminants before and after the non-narrative shortcom formats are dropped, with correlations of at least 0.5 in absolute value in bold. The corpus gap is the distance between the two corpus means in pooled episode standard deviations, signed so that a negative gap places the long-format comedies below the shortcoms.}
+\label{tab:subsetloadings}
+\end{table}
+% <<< end tables/subsetloadings.tex
+
+\begin{figure*}[!ht]
+\centering
+\includegraphics[width=\textwidth]{img5.png}
+\caption{Figure~\ref{fig:space} redrawn with the four non-narrative shortcom formats removed and the discriminant model refit on the remaining eleven shortcoms and the same twelve long-format comedies. Points are episodes, ellipses cover 95\% of each corpus, and labeled markers are series centroids, as before.}
+\label{fig:spacesubset}
+\end{figure*}
+
+\section{Laughter and Speech Rate} \label{appdx:laugh}
+
+The second discriminant rewards words per minute, and a laugh track takes time away from the dialogue, so the axis could be registering the presence of an audience rather than a pacing choice. Eight of the twelve long-format series carry studio or inserted laughter: the two 1980s sitcoms \textit{Maguy} and \textit{Marc et Sophie}, the four AB Productions series of the 1990s, and the two Canal+ series \textit{H} and \textit{Blague à part}. The remaining four are single-camera and laugh-free.
+
+Table~\ref{tab:laugh} compares the two halves on the three speech features and on the axis itself. The comparison does not support the mechanism the worry assumes. The series that laugh hold shorter pauses than the ones that do not, and speak for the same share of the episode as the shortcoms, so the laughter is not registering as inserted silence. What separates them from the shortcoms is a lower word rate delivered across the same quantity of speech, and the four laugh-free series speak more slowly still. On the axis itself, both halves sit below the shortcoms, the eight laughing series by more than twice as much as the four laugh-free ones.
+
+% >>> begin tables/laugh.tex
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Mean} & \multicolumn{3}{c}{$d$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+Feature & Laugh & Free & Short & Laugh--free & Laugh--short & Free--short \\
+\midrule
+Spoken (\% of episode) & 67.7 & 56.8 & 66.6 & 1.65 & 0.16 & $-$1.23 \\
+Words per minute & 156.0 & 145.8 & 190.2 & 0.43 & $-$1.32 & $-$1.40 \\
+Median pause (s) & 1.06 & 1.25 & 1.14 & $-$1.25 & $-$0.25 & 0.28 \\
+LD2, speech rate & $-$1.36 & $-$0.14 & 0.80 & $-$1.42 & $-$1.95 & $-$0.84 \\
+\bottomrule
+\end{tabular}
+\caption{The long-format corpus split by whether a series carries inserted or studio laughter. The eight laugh-track series are \textit{Maguy}, \textit{Marc et Sophie}, the four AB Productions series, \textit{H}, and \textit{Blague à part}; the four laugh-free ones are \textit{Au service de la France}, \textit{Fais pas ci, fais pas ça}, \textit{Hero Corp}, and \textit{Plan cœur}. LD2 is the second discriminant of the twenty-seven-series model, unchanged. Each $d$ is the standardized difference between two groups of episodes. The last two columns give the distance from the shortcom episodes, which is what the reading of LD2 in Section~\ref{sec:discriminants} depends on.}
+\label{tab:laugh}
+\end{table}
+% <<< end tables/laugh.tex
+
+Table~\ref{tab:laughcorpus} follows this through to the corpus comparison, rerunning it against all twelve long-format series, against the eight that laugh, and against the four that do not. Read on the fixed axes of the twenty-seven-series model, the second discriminant's corpus gap is about twice as wide for the laughing series as for the laugh-free ones. The two formats nonetheless still part on the laugh-free series, on visual stillness and speech density as well as speech rate. Four series and 140 episodes is a thin basis for that second claim, and those four are also the most recent and the only single-camera productions in the comparison corpus, so laughter, era, and shooting style cannot be told apart within the comparison corpus. The shortcom corpus argues against the latter two readings. It runs from 1999 to 2025, carries no laugh track in any series, and is single-camera throughout, and across its fifteen series the second discriminant is uncorrelated with the year of first broadcast ($r = 0.00$), running from $+2.57$ for \textit{Bref} to $-0.99$ for \textit{Connasse} with no drift over the twenty-six years. Neither the calendar nor the camera fixes a series' position on this axis, which leaves laughter as the reading the split is most consistent with. The check still establishes which way the effect runs rather than how large it is.
+
+% >>> begin tables/laughcorpus.tex
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{lrrrrrlrr}
+\toprule
+ & & \multicolumn{3}{c}{Gap on the fixed axes (SD)} & \multicolumn{3}{c}{Refit on this set} & S in L \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8}
+Long-format set & Ep. & LD1 & LD2 & LD3 & $D$ & Widest & bal.\ acc. & (\%) \\
+\midrule
+All twelve & 1,746 & $-$0.20 & $-$1.34 & 0.02 & 1.34 & LD2, 1.34 & 85 & 27 [98] \\
+Laugh track (8) & 1,606 & $-$0.16 & $-$1.39 & 0.10 & 1.40 & LD2, 1.39 & 87 & 17 [98] \\
+Laugh-free (4) & 140 & $-$0.65 & $-$0.71 & $-$0.79 & 1.39 & LD2, 1.20 & 77 & 17 [83] \\
+\bottomrule
+\end{tabular}
+\caption{The corpus comparison run against three long-format sets: all twelve series, the eight that carry laughter, and the four that do not. The first block projects each set onto the fixed discriminants of the twenty-seven-series model and gives the gap between the corpus means in pooled episode standard deviations. The second block refits a model on the fifteen shortcoms and the named set: $D$ is the Mahalanobis distance between the corpus means over its first three discriminants, Widest names its widest single axis and that axis's gap, and bal.\ acc.\ is the balanced leave-one-out accuracy of a two-class model, used because the laugh-free set is small. S in L is the share of shortcom episodes inside the long-format hull, with its label-permutation baseline in brackets.}
+\label{tab:laughcorpus}
+\end{table}
+% <<< end tables/laughcorpus.tex
+
+%TC:endignore
+
+\end{document}

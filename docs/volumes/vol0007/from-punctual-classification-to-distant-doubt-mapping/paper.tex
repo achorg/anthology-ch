@@ -1,0 +1,397 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{./}{images/}} % figures may sit in the project root or in images/
+
+\addbibresource{bibliography.bib}
+
+% TITLE OF THE SUBMISSION
+\title{From Punctual Classification to Distant Doubt: Mapping Uncertain Outcomes in ECtHR Judgment Predictions}
+
+% AUTHOR AND AFFILIATION INFORMATION
+\author[1]{Bokar Lamine N'Diaye}[
+  orcid=0009-0001-4480-1251
+]
+\author[1]{Chloe Papadopoulou}[
+  orcid=0009-0000-4226-9639
+]
+\author[1]{Orsola M. Borrini}[
+  orcid=0009-0004-1155-2350
+]
+\author[1]{Tobias Blanke}[
+  orcid=0000-0003-0956-987X
+]
+
+\affiliation{1}{Institute for Logic, Language and Computation, University of Amsterdam, Amsterdam, The Netherlands}
+
+% KEYWORDS
+\keywords[eng]{distant doubt, computational humanities, legal judgment prediction, uncertainty quantification, variational autoencoders, European Court of Human Rights, legal realism, critical data studies, selective classification, algorithmic refusal}
+
+% METADATA FOR THE PUBLICATION
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{933}
+\pageend{951}
+\paperorder{43}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/8c4P3hrBOccc}
+\customhead{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper proposes `distant doubt' as a computational humanities method for reading large-scale legal corpora through the structured uncertainties of machine learning models. Building on legal realism and critical data studies, we shift attention from punctual predictions to the latent geometries that emerge when a model is trained to preserve, rather than suppress, its own doubt. We train a semi-supervised variational autoencoder on approximately 11,000 European Court of Human Rights cases, not to automate legal judgment but to map where legal categories hold or break.
+Our approach treats the 32-dimensional latent space of the model as an interpretive object. Variance becomes a first-class output, bipolar latent dimensions articulate oppositions such as procedural vs. digital rights, and a three-zone classification scheme marks regions where the model refuses to decide. We read this `geometry of doubt' through visualisations, article-level patterns, and an interactive probing interface that lets researchers inject concepts, inspect grey-zone cases, and trace how doctrinal framings reshape the latent landscape. For computational humanities, distant doubt offers a way to perform a form of textual analysis that foregrounds indeterminacy, making visible where existing vocabularies struggle to render heterogeneous cases.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+
+The growing importance of Legal Judgment Prediction (LJP) can be traced through HUDOC, the public database of the European Court of Human Rights (ECtHR), which since 1959 has heard applications alleging that a contracting state violated the European Convention on Human Rights. HUDOC let researchers rebuild this case law as a computational corpus and search it for regularities that could make the Court's decisions more consistent, explainable, or even predictable. After Lupu and Voeten's network analysis of its citations of precedent~\cite{lupu2012precedent}, Aletras et al.~\cite{aletras2016predicting} took a first step towards legal prediction: trained on a balanced sample of 584 cases, a support vector machine accurately guessed case outcomes with roughly 79\% mean accuracy. Neural networks fuelled further experiments, with accuracy taken as a proxy for legal understanding: Chalkidis et al.~\cite{chalkidis2019neural,chalkidis2022lexglue} released a widely reused dataset of some 11,000 cases, restricted to each case's facts, and a standard benchmark, LexGLUE. Medvedeva et al.~\cite{medvedeva2020using,medvedeva2022rethinking} report an accuracy between 58--68\% on cases decided after the training window, a step from outcome \emph{identification} towards \emph{forecasting}.
+
+Institutional response to these growing machine capabilities has been cautious. Recital 61 of the EU AI Act holds that AI tools may support judges' decision-making `but should not replace it'~\cite{eu2024aiact}, and the Council of Europe's 2018 Ethical Charter provides that judicial AI should remain `under user control'~\cite{cepej2018charter}. In critical data studies, these results feed a wider critique of predicting the world from its records: Machine Learning (ML) classifiers flatten heterogeneous cases and impose determinacy on subjects who resist it. Sandra Mayson~\cite{mayson2019bias} observes that `any method of prediction will project the inequalities of the past into the future'; Wendy Chun~\cite{chun2021discriminating} traces the eugenic genealogy of correlation and homophily; and Abeba Birhane~\cite{birhane2021impossibility,birhane2021algorithmic} argues that ML's sorting does violence to lives that resist categorisation, and that we should prioritise `understanding' over `prediction'.
+
+In their own ways, both engineers and critical scholars frame legal decisions as a fundamentally rational and logical process, rooted in the scaffolding of logical laws. However, LJP programs also raise a troubling uncertainty: indeed, the improvement in their performance is not strictly correlated with reliance on legally relevant facts and rules. Studies of the ECtHR dataset document non-legal yet predictive `confounders', such as judicial identity (judge surnames from chamber bench rosters~\cite{medvedeva2020using}) or the respondent state~\cite{santosh-etal-2022-deconfounding}. Steging and Zbiegień~\cite{steging2025label} add that even binary labels (violation/non-violation) are unstable, since these dispositions may result from settlement or procedural maneuver rather than the case's direct merit. How are we to make sense of models seemingly coming to the `right' conclusion from apparently arbitrary factors?
+
+Mireille Hildebrandt~\cite{hildebrandt2018law} illustrates how this ambiguity may actually constitute an upside of LJP. Critical of legal ML as it risks making decisions opaque and incontestable or deskilling legal practitioners, she reserves some credit for the models' potential role in surfacing ambiguities and inconsistencies in legal rulings, conditions of \emph{contestability}, the capacity of a judgment to be challenged (whereas quantitative determinacy tends to downplay contestability): rather than a failure of the machine, uncertainty is something legal models should incorporate, as it keeps the legal system self-critical and functional. In this, she echoes Oliver Wendell Holmes, forerunner of American legal realism, already observing the importance of this extra-legal layer in 1881: `The life of the law has not been logic: it has been experience. The felt necessities of the time, the prevalent moral and political theories, intuitions of public policy, avowed or unconscious, and even the prejudices which judges share with their fellow-men, have had a good deal more to do than the syllogism in determining the rules by which men should be governed(...)'~\cite{holmes1881common}. 
+
+\subsection{Critical Studies, Legal Realism, and the Punctual Verdict}
+
+The closeness of these observations to our main interrogation warrants more attention to the legal tradition Holmes represents. Legal realists (c. 1920s-1940s) envisioned judicial outcomes through the accumulated record of decided cases: less what statutes or doctrines say than what courts actually do, legible in the pattern of decisions over time. The field of law lies in the convergences and divergences of `paper rules' and `working rules'. For Holmes, from the perspective of the `bad man', law is `the prophecies of what the courts will do in fact, and nothing more pretentious'~\cite{holmes1897path}. Leading proponent Karl Llewellyn~\cite{llewellyn1931realism} builds on Holmes by arguing that legal canon cannot be fully deterministic. Its rules form an ambiguous and contradictory repository of precedents, enough that formal doctrine alone cannot explain why a court decided one way rather than another: this, in turn, preserves the judge's ability to validate several variants of opinion, as informed by the general trends of their era and their personal disposition. Indeed, even a `rational and fair-minded judge'~\cite{MilesSunstein2008} will be influenced by extra-legal factors like political ideology,  emotional state, or even physical needs, as per the (empirically contested) example of the `hungry judge'~\cite{danziger2011extraneous}. 
+
+Legal realism shares with the social sciences and the humanities a methodological lens that legal scholars call `naturalised'~\cite{leiter2007naturalizing}: knowledge lies in the records of practice, and the bad man treats judgments, not doctrine, as primary data. Moretti's distant reading~\cite{moretti2013distant} makes the same shift from canon to corpus; practice-oriented sociology holds that what institutions do is irreducible to what they say~\cite{bourdieu1977outline,bourdieu1987force}; critical data studies read the gap between an institution's records and its claims~\cite{iliadis2016critical}. Legal realism thus participates in a broader methodological commitment that the computational humanities can critically examine.
+
+Legal realism helps us accommodate both the critics' justified mistrust of self-evident legal rules and LJP's potential to surface information about its ground truth. Legal realists accept that rules are malleable and open to extra-legal influence, and leave verdicts to human subjects, however contingent their decisions. Yet their disbelief in static doctrine opens them to the search for patterns: Llewellyn called for capitalising `the wealth of our reported cases to make large-scale quantitative studies of facts and outcome'~\cite{llewellyn1931realism}. 
+
+Lastly, legal realism also de-emphasizes a lens common to computational and critical approaches: punctual classification. Indeed, both sides tend to depict adjudication as a punctual event, immediate and decisive, the single instant at which doubt is dissolved: whether positively (engineers, treating law as the accurate derivation of outcomes from given parameters) or negatively (critics, treating ML's black-box commensuration as a central harm). Like LJP, legal realism revolves around punctual decisions (the bad man must choose between settling and going to trial), yet it holds resources for resisting punctuality, by depicting a ruling as the accumulation of various stages and factors, some unconscious and partially arbitrary. Jerome Frank~\cite{frank1930law} tracked legal indeterminacy in the extended and contestable production of factual premises: perception, recollection, testimony, advocacy, and credibility assessment. Fact-finding does not merely precede classification; it constructs the objects being classified. We aim to show that this non-punctual quality can be encoded and observed in the very training of an ML model itself, through an architecture that preserves the doubt both traditions collapse.
+
+\subsection{Distant Doubt and Contributions}
+
+This paper introduces a third object and focuses on classification that can make its doubts readable, which we call `distant doubt'. This classifier treats variance and its own internal uncertainty as a first-class output. It produces both a verdict and a geometry of its own doubt. Where its predicted probability is decisive, it offers a recommendation. Where it is not, it refuses to do so. We build such an object using a semi-supervised variational autoencoder (\texttt{SS-VAE}) trained on roughly 11,000 ECtHR cases, as this dataset has been widely used in legal ML. The \texttt{SS-VAE} is designed not only to classify cases but to express uncertainty about its own decisions. Our focus is on how the model constructs and organises its latent space, which is an internal representation into which each case is compressed. For each dimension, the model outputs both a mean and a variance, allowing it to represent confidence and doubt simultaneously. The training objective is designed to encourage the model to preserve uncertainty rather than collapse it; this is a design intent, not a measured result. In legal terms, we explore the hypothesis that `wrongly accurate' models stumble on one or more layers of ambiguity within case law itself: whether rational indeterminacy, where the laws genuinely fail to converge on one single prescribed outcome, or causal indeterminacy, the disconnect between the outcome determined by the law and the judge's outcome, for extra-legal reasons.
+
+Herbert Hart~\cite{hart1961concept} objected to legal realism that rules constrain even when they do not fully determine outcomes. The latent geometry gives this objection a computational lens: we expected rules to constrain where the model is decisive and to leave outcomes unsettled where it abstains. Both case law and the computational tools used to predict it reflect the decidedly social process of commensuration~\cite{espeland1998commens}: each aims to mitigate the uncertainty surrounding adjudication, to transform a mass of heterogeneous human situations into a structured répertoire of comparable precedents.  Instead of claiming to predict the behaviour of judges, or more accurately than them, our model is meant to show where that commensuration is hardest to defend.
+
+Rather than treating latent probability structures as intermediate steps toward final classification, distant doubt approaches them as the geometry of doubt itself. This methodological commitment to thinking with, rather than against, uncertainty has deep roots in both computational and critical digital humanities. Donna Haraway's notion of `staying with the trouble'~\cite{haraway2016staying} recurs across these fields as a call for epistemic humility. Georgia Panagiotidou et al.~\cite{panagiotidou2023communicating} frame uncertainty as a design problem, while Louise Amoore~\cite{amoore2019doubt} characterises ML as an `arrangement of weighted probabilities', transformed into certainties through the collapse of distributions into discrete outputs. Abeba Birhane~\cite{birhane2021impossibility} describes this process as a `veneer of objectivity' that obscures the labour of categorisation beneath it. Shannon Mattern~\cite{mattern2023modeling} has proposed doubt as an organising principle for critical inquiry, but without a concrete digital methodology through which it might be operationalised. Against this backdrop, distant doubt foregrounds the point at which predictive categorisation becomes too fragile to sustain automatic legal decision-making. Rather than automating judgment or optimising case-level outcomes, it makes the limits of model competence visible. 
+
+This paper proposes four main contributions to digital humanities. First, it introduces distant doubt as a bridge between disciplines, combining the provisions and insights of machine learning, legal doctrine and critical studies to visualize, interpret, and perhaps even justify the structural role of uncertainty within case law. Second, it demonstrates this method through a semi-supervised VAE trained on a dataset studied in legal ML literature for more than a decade. Third, it proposes a three-zone classification scheme that formalises refusal and identifies grey areas where predictive legal categorisation is fragile. Fourth, it offers interactive tools for probing concept vectors and latent neighbors, enabling scholars to explore how doctrinal framings and institutional vocabularies shape the space of legal decisions. 
+
+% ============================================================
+% ============================================================
+\section{Setting Up the Experiments}
+
+\subsection{Uncertainty and Variational Autoencoders}
+
+In accordance with the Bayesian principles that shaped it, ML formalises uncertainty into two components: epistemic uncertainty, what the model does not know for lack of data or capacity (e.g. poor labelling of the training sample), and aleatoric uncertainty, irreducible noise in the data or labels~\cite{kendall2017uncertainties,huellermeier2021aleatoric}; standard pipelines minimise the first and summarise the second as error bars. In our setting, the residue of minimisation and the structure of that aleatoric `noise' are the analytical object: they tell us where the law is not predictively determinate.
+
+Classifying indeterminism requires an architecture in which doubt is a first-class output. A semi-supervised variational autoencoder (\texttt{SS-VAE})~\cite{kingma2014semi,xu2017variational} provides such an architecture. It jointly learns a latent representation and a classifier, enabling us to read uncertainty as part of the representation rather than a downstream adjustment. Its encoder maps inputs not to points in latent space but to probability distributions, with a mean ($\mu$; the latent mean) indicating the most likely placement and a variance ($\sigma$) indicating confidence. The KL-divergence term in the loss function penalises the model for collapsing those variance distributions into points. Variance is therefore architectural rather than done through post-hoc representations. Our \texttt{SS-VAE} is adapted from the Debiasing VAE (DB-VAE) architecture~\cite{amini2019uncovering}, modified from image analysis to legal text embeddings. Pre-trained legal language models produce high-dimensional embeddings. The \texttt{SS-VAE} compresses these into 32 dimensions and learns to reconstruct cases while predicting binary outcomes.
+
+The \texttt{SS-VAE} must simultaneously reconstruct the input by organising a semantic latent space and predict case outcomes by partitioning that space according to its prediction labels. Our proposal is to read the latent space through its uncertainties, attending to where patterns break down and where generalisations fail cases, thereby making these anomalies legible. We are especially interested in cases where breakdowns are not artifacts of insufficient data but reflect the contested character of rights concepts.
+
+Standard text classification architectures can be calibrated to reflect uncertainty~\cite{lakshminarayanan2017simple,gal2016dropout}. These related approaches include ensemble-based uncertainty estimation, selective classification, or reject-option frameworks that abstain on low-confidence inputs. We do not compete with these methods on predictive performance but to shift the analytical focus. We treat the latent distribution itself, with its structured variance and bipolar dimensions, as a computational humanities object. In distant doubt, uncertainty is not merely a quality control signal but a geometry to be interpreted. Existing approaches compute variance about point predictions. The \texttt{SS-VAE}, by contrast, produces mean and variance in a single forward pass and is penalised if variance collapses. The encoding is the distribution. This is the architectural sense in which distant doubt is meant to be built in and not added on; that it achieves this is a design intent, not a measured result, since the refusal rule of Section 3 is a threshold on the predicted probability.
+
+\subsection{Data: ECtHR Corpus and Labels}
+
+We draw on the widely used ECtHR dataset ($\sim$11,000 legal cases) from Kaggle, curated and enriched for ML with paragraph-level annotations and `rationales'~\cite{chalkidis2021paragraph}. The data is distributed under a CC BY-NC-SA licence. Each case contains at minimum:
+
+\begin{itemize}
+    \item a list of facts paragraphs (factual background as written by the Court),
+    \item a list of \texttt{violated\_articles} (articles the Court found violated),
+    \item a list of \texttt{allegedly\_violated\_articles} (articles the applicant claimed were violated).
+\end{itemize}
+
+There are many more fields, like case ID, metadata, rationales, etc., that we use only if they are necessary for constructing our models. 
+
+In conformity with our university's privacy guidelines, our pipeline refers to each case by a pseudonymous identifier \texttt{C-{[}FILE{]}-{[}HASH{]}} (for example \texttt{C-TRN-684A}, \texttt{C-VAL-0EA4}, \texttt{C-TST-FB8E}). \texttt{TRN}, \texttt{VAL} and \texttt{TST} name the file of the original corpus containing the case (train, dev, test), not our own partitions (Section 2.4); the four-character suffix is the start of a SHA-256 hash of the case's file and line number, salted with an unpublished value so that identifiers cannot be recomputed from the public corpus. The judgments are public but contain personal data, including data on criminal proceedings and family life, so this paper names no applicant or respondent State and gives no case title, application number, judgment date, ECLI or corpus index; case facts are reported only as far as the argument requires. We looked up the outcomes of the cases discussed on HUDOC only after the model had selected them, and sought no further information about any cited individual. The key linking each identifier to its HUDOC record, which also separates the 1,167 cases that share an identifier with another, is not published; like the data-loading and pseudonymisation code, the derived data and the trained model, it is available on request for research purposes, subject to data-protection conditions.
+
+Then, we reduce outcomes to a binary label:
+
+\begin{itemize}
+    \item Violation (1): \texttt{violated\_articles} is non-empty (at least one Convention article violated).
+    \item Non-violation (0): \texttt{violated\_articles} is empty (no violation found, including dismissals, settlements and other disposals).
+\end{itemize}
+
+This reduction focuses the model on the core question `violation vs. non-violation' and on the act of decision-making that is at the center of the opposition of legal realism and its critics. We retain article-level labels for later analysis but train the \texttt{SS-VAE} on the binary outcome.
+
+Steging and Zbiegień's critique~\cite{steging2025label} directly affects this setup. They show that ECtHR outcome labels embody process contingencies. Cases may be settled, withdrawn, etc. Our `violation/non-violation' opposition thus reflects one particular path rather than a stable truth. Labels are traces of institutional trajectories and rest on unverifiable assumptions. It is another advantage of our architecture that cases with fragile labels should end up near partition boundaries.
+
+Table~\ref{tab:articles} shows the relevant articles mentioned in the cases for our analysis.
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lrrl}
+    \toprule
+    \textbf{Legal Area} & \textbf{First-listed} & \textbf{Cases citing} & \textbf{What It Covers} \\
+    \midrule
+    Article 6 & 4,223 & 5,303 & Right to a fair trial \\
+    Protocol 1, Art. 1 & 1,672 & 1,682 & Protection of property \\
+    Article 5 & 1,266 & 1,721 & Right to liberty and security \\
+    Article 8 & 738 & 920 & Right to respect for private/family life \\
+    Article 3 & 678 & 1,731 & Prohibition of torture \\
+    Article 2 & 382 & 618 & Right to life \\
+    Article 10 & 338 & 410 & Freedom of expression \\
+    Other & 658 & 2,206 & Various other articles \\
+    \midrule
+    \textbf{Total} & \textbf{9,955} & \textbf{14,591} & \\
+    \bottomrule
+  \end{tabular}
+  \caption{Articles most often listed first among a case's violated articles; Article 13 (cited in 1,405 cases, first in 197) falls under `Other'. `First-listed' counts each of the 9,955 violation cases once, under the first article in its \texttt{violated\_articles} list; `cases citing' counts a case under every article it lists (14,591 citations in all). The 1,045 non-violation cases have empty lists. Section 4.3 uses `cases citing' as denominator.}
+  \label{tab:articles}
+\end{table}
+
+We inherit a linguistic scoping factor from Chalkidis et al.~\cite{chalkidis2019neural}, who drew exclusively from HUDOC's English cases. Aside from Grand Chamber and leading Chamber judgments, ECtHR decisions are drafted in only one official language, either English or French~\cite{brannan2018transl}. Focusing on English alone decenters non-anglophone states and legal traditions and marginalizes the Court's first four decades (dominated by the use of French) in favor of recent cases. Additionally, we note that the Court does not specify which factors it considers before deciding to translate some of its routine judgments into English, adding another layer of tacit institutional preference to our corpus. These factors preempt any claim by this project to model the ECtHR's full institutional workings, but preserve linguistic coherence and comparability with prior work.
+
+The corpus is highly imbalanced in its outcomes: 9,955 violation cases (90.5\%) versus 1,045 non-violations (9.5\%). Such a selection bias is common in higher courts, where most applications never reach a judgment. Because of this, a model that would always predict `violation' could easily reach $\sim$90.5\% accuracy, the standard accuracy paradox of imbalanced data~\cite{blanke2023peek}. To mitigate this, we apply the following two strategies:
+
+\begin{enumerate}
+    \item Using inverse-frequency sampling, we oversample non-violations during training, forcing the model to see them as often as violations \cite{Kwon_Jo_Kim_2026}.
+    \item We inject Gaussian noise into non-violation embeddings, preventing memorisation and encouraging the model to map a broader region of `non-violation' space \cite{Branco_Torgo_Ribeiro_2019}.
+\end{enumerate}
+
+The classification loss is not class-weighted. The training objective does, however, carry a debiasing penalty (weight 2.0) on groups defined by the first violated article; its effect on the grey zone is reported in Section 3.
+
+\subsection{Text Embeddings and Model Input}
+
+Each case's factual narrative is concatenated into a single document.  ECtHR fact summaries frequently exceed the 512-token window of Transformer encoders: therefore, we use a standard hierarchical embedding strategy:
+
+\begin{enumerate}
+    \item Tokenise each document and split into \(K\) overlapping chunks (max 512 tokens).
+    \item Encode each chunk with LegalBERT~\cite{chalkidis-etal-2020-legal} in the first three study iterations, then its domain-adapted variant ECHR-BERT (\texttt{nlpaueb/bert-base-uncased-echr}) in a last study iteration, obtaining 768-dimensional chunk embeddings \(c_k\).
+    \item Mean-pool them into a single 768-dimensional document vector \(d_{\text{case}} = \frac{1}{K} \sum_{k=1}^{K} c_k \in \mathbb{R}^{768}\).
+    \item Standardise embeddings (z-score) at the corpus level.
+\end{enumerate}
+
+Mean-pooling across overlapping chunks is well established in legal NLP~\cite{chalkidis2019neural,chalkidis2021paragraph,reimers2019sentence}, for two reasons. First, violations frequently depend on the cumulative weight of circumstances distributed across a narrative (repeated detention extensions, prolonged domestic proceedings), and an unweighted centroid lets all segments contribute without positional decay. Second, on 11,000 cases, parameter-heavy cross-chunk aggregators readily overfit to majority-class phrasing~\cite{chalkidis2019neural}, whereas mean-pooling adds no parameters and preserves the geometry of the pre-trained legal embeddings.
+
+The \texttt{SS-VAE} only sees these embeddings and not the raw text. This design foregrounds latent geometry and de-emphasises token-level generation metrics such as perplexity.
+
+\subsection{Training and Study Iterations}
+
+We split the 11,000 cases into training (80\%), validation (10\%), and test (10\%). Training runs for 200 epochs with cyclical beta-annealing of the KL-divergence term to prevent posterior collapse and to force the model to keep using the latent variables for information. Within each of four cycles, beta warms from 0.0 to a small positive value and then plateaus, forcing the encoder to rediscover structure. 
+
+We have thus progressed to develop distant doubt in four iterations:
+
+\begin{enumerate}
+    \item Iteration 0 (baseline) truncated each case's factual narrative to its first 512 tokens for LegalBERT; accuracy stalled near $\sim$77\%, below the 90.5\% rate of always predicting `violation', perhaps because truncation fed the model the Court's standardised procedural preambles (we have not tested this). 
+    \item In Iteration 1 (balanced reading), we replaced truncation with the hierarchical embedding approach, letting the model `read' full documents via chunking. Accuracy moved to $\sim$89\%, but the key change was that high-confidence errors fell to 298 over the corpus (the Iteration 0 count was not kept).
+    \item Iteration 2 (latent activation) reduced the KL weight and ensured the classifier loss remained substantial, encouraging use of multiple latent dimensions. KL-divergence rose from $\sim$1.2 to $\sim$15.6, with ten or more dimensions carrying meaningful variance. At this stage, the model had a rich geometry within which doubt could be mapped.
+    \item For Iteration 3 (domain-specific embeddings), we replaced generic LegalBERT with ECHR-BERT, pre-trained on HUDOC texts. Validation accuracy stayed near 90\% (89.8\% at the selected checkpoint), but recall on the minority class (non-violations) improved from $\sim$81\% to $\sim$87\% over the full corpus, and KL stabilised around 16.8. 
+\end{enumerate}
+
+Through these increasing calibrations, doubt became a structural property of the encoding. The final model has roughly 476,000 trainable parameters across encoder, decoder, and classifier. It has moved from a collapsed, almost one-dimensional classifier to a classifier of doubt with a dozen semantic axes.
+
+% ============================================================
+\section{Distant Doubt through Three-Zone Classification}
+
+Standard binary classification uses a fixed threshold. Probabilities above 0.5 are treated as `violation' and those below as `non-violation'. These kinds of assumptions are so common that many of our LJP papers above do not even report thresholds. Under this regime, our model does not outperform the prevalence baseline on held-out cases in a violation-dominated dataset, because the threshold forces definitive guesses even on highly ambiguous cases. The model is penalised for expressing genuine uncertainty. As our next step to establish distant doubt, we introduce a three-zone threshold scheme, which we set as a symmetric policy band around 0.5:
+
+\begin{itemize}
+    \item Confident non-violation implies predicted probability $< 0.3$.
+    \item In the grey zone of doubt, the predicted probability lies  $>0.3$ and $<0.7$.
+    \item Confident violation has a predicted probability $> 0.7$
+\end{itemize}
+
+Under this scheme, the model refuses to issue a verdict for the middle zone. Instead of squeezing everything into a final decision, it admits that these cases lie beyond its confidence.
+
+We did not derive these cutoffs from the data and do not claim they are optimal. The model's probabilities are not calibrated: it was trained on a roughly balanced stream, so 0.3, 0.5 and 0.7 correspond to about 0.81, 0.91 and 0.96 under the natural prior, in which 90.5\% of cases are violations. We treat the probability as a class-balanced score and the zones as a policy device. Moving the band between 0.4/0.6 and 0.2/0.8 changes the selective accuracy defined below by only 0.55 percentage points (from 97.75\% to 98.30\%), so 0.3/0.7 is a defensible operating point, albeit not an optimum.
+
+Over the full corpus, 131 cases, 1.19\% (roughly one in eighty-four), fall in the intermediate region (Table~\ref{tab:threezone}). These are candidate sites where the data resist the categories imposed upon them; we do not claim to have shown which. They mark where the classifier hesitates, not a region of high variance: their average posterior variance is no higher than that of other cases.
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lccc}
+    \toprule
+    & \textbf{Confident} & \textbf{Zone of} & \textbf{Confident} \\
+    \textbf{Actual label} & \textbf{dismissal ($<$0.3)} & \textbf{doubt (0.3--0.7)} & \textbf{violation ($>$0.7)} \\
+    \midrule
+    Non-violation & 897 (correct) & 27 (doubt) & 121 (anomaly) \\
+    Violation     & 93 (anomaly)  & 104 (doubt) & 9,758 (correct) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Three-zone classification results over all 11,000 cases (in-sample, not held-out). Anomalies are high-confidence errors.}
+  \label{tab:threezone}
+\end{table}
+
+On the \(11{,}000 - 131 = 10{,}869\) decided cases outside the grey zone, the model makes 10,655 correct predictions and 214 high-confidence errors, a selective accuracy of 98.03\% on the 10,869 cases it decides. Confident predictions are reliable for violations (99.06\% of the violations it decides) but less so for non-violations (88.11\%): 121 of the 1,045 non-violations, more than one in nine, receive a confident violation prediction.
+
+These figures are in-sample: 80\% of the corpus was seen in training, so they describe the archive, not generalisation. On the 2,200 validation and test cases, the rule abstains on 85 (3.86\%), and 121 of the 223 non-violations (54.3\%) receive a confident violation prediction. The zone concentrates errors (at the 0.5 threshold, 49.4\% of held-out cases inside it are wrong against 9.5\% outside), but the selective accuracy on held-out cases (90.54\%) does not beat always predicting `violation' (90.64\% on the same 2,115 decided cases). The zone's size also depends on the run, averaging 86 cases across five retrained seeds with a debiasing term in the loss and 45 without, against 131 here. While these results show that the three-zone scheme is not a validated selective classifier, it can still serve our purpose as a way of reading the archive and flagging grey-zone cases and high-confidence errors, which will be the focus of the following sections.
+
+%After our four steps of calibration, roughly 4.1\% of cases fall into this intermediate region. These cases cluster near the latent space's decision boundary where variance is high. These are the sites where the data resist the categories imposed upon it, where doctrinal boundaries are pushed, or where novelty emerges.
+
+%table is same
+
+%According to Table~\ref{tab:threezone} outside the grey zone, the model makes 10,655 correct predictions and 214 high-confidence errors, a high-confidence precision of about 98\%. Inside the grey zone, it flags 131 cases as doubtful and defers judgment. We can therefore isolate grey-zone cases, where the model knows it does not know, from high-confidence errors, where the model is wrong despite being confident. Both will be a focus of our analysis in the following sections. 
+
+% ============================================================
+\section{The Shape of Doubt}
+
+Our classification produces, as a first-class output, a latent geometry in which the model's variance lives alongside its predictions. In this section, we read this geometry at three levels: its topography, dimensions, and articles. This is our distant-reading of doubt.
+
+\subsection{Topography of Variance}
+
+We project the 32-dimensional latent space into two dimensions with Uniform Manifold Approximation and Projection (UMAP) \cite{McInnes2018} and plot each case as a node whose size indicates uncertainty. High-confidence errors are false violations (predicted violation, labelled non-violation) or missed violations (predicted non-violation, labelled violation). The result is an anomaly discovery map in Figure \ref{fig:umap}.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.85\linewidth]{fig1_umap_epoch140_neutral.png}
+  \caption{UMAP projection (regenerated; random state 42) of the epoch-140 posterior means of the 11,000 cases. Grey dots are the other cases, sized by $\sigma_{\text{case}}$ (mean posterior variance over all 32 dimensions). Orange circles are the 121 confident false violations, all of them validation or test cases; blue triangles the 93 confident missed violations; black rings the seven cases of Table~\ref{tab:residual}. HDBSCAN clusters of at least 200 cases, and that of \texttt{C-TRN-684A}, are labelled (S13 and M11 are not). S marks a single-state cluster, where one respondent State supplies at least 90\% of the cases, M a multi-state cluster; each kind is numbered by size, with the main violated article when it is not Article 6 and covers at least half of the cases.}
+  \label{fig:umap}
+\end{figure}
+
+%The map separates into islands and arms of different density, and the confident errors do not scatter evenly over them: they gather in a few dense regions and are almost absent from others. To see what these regions are, we cluster the 32-dimensional posterior means with HDBSCAN (clusters of at least 200 cases); this clustering is not drawn on the map. The clusters follow respondent States: 54\% of the cases fall in single-state clusters, where one State supplies at least 90\% of the cases, and within one State's cases the articles separate (three of its clusters hold its Article 2, 3 and 5 cases). The latent space thus encodes the respondent State, the confounder of Section 1.1, more visibly than doctrine. We do not name States, so that no error rate is attributed to any State. Four observations emerge:
+
+UMAP is a visualization and not a measurement, as it preserves local neighborhoods reasonably well but distorts global geometry. Distances in 2D do not directly reflect 32D structure. We therefore use UMAP as a navigation tool and confirm all substantive findings in the 32D space with the per-case variance vectors and semantic profiles. Four observations emerge:
+
+\begin{enumerate}
+    \item  Confident errors, whether falsely identified violations (orange) or missed violations (blue) are not uniformly scattered but cluster in specific regions. Article-level profiles confirm that errors concentrate in specific domains, corresponding to judicial domains (e.g. detention, property, expression). Single-state clusters (14 clusters, 54\% of the cases) have a held-out confident-error rate of 5.0\%, against 9.1\% overall; multi-state clusters (11 clusters, 39\%) have 14.9\% and hold 82 of the 131 doubt-zone cases and 58 of the 93 confident missed violations. One of them, M2, holds 5\% of the cases but 43 doubt-zone cases and 25 missed violations; M7, 95\% non-violations, holds another 17 missed violations. Errors and doubt concentrate in multi-state clusters, mirroring the composition of the Court's docket, not a property of any State. 
+    \item Two cases appear as semantic outliers. One, \texttt{C-TRN-684A}, is a near miss predicted as violation at 99.7\% but ends up struck-out. Its semantic profile is saturated with high-level rights vocabulary (\textit{enforceable right, peaceful enjoyment, habeas corpus, necessary in a democratic society}), making it a `procedural super-case' sitting at an extreme of violation space. Another, \texttt{C-TRN-A4D5}, is a missed violation with an unusual profile mixing planning permission, digital privacy, and immigration-related terms. One is isolated for being too typical, the other for being too different. Both are atypical for recognisable semantic reasons.
+    \item A small group of cases concerns Article 5 (liberty) and Article 3 (conditions of detention). These cases share highly standardised bureaucratic language about detention extensions, investigations, and timelines. Where vocabulary is bureaucratically uniform, the model may struggle to distinguish routine from unconscionable. In some cases it over-predicts violations when the text of the case reads like a textbook delay or detention abuse case. Otherwise, it under-predicts violations because repeated formulaic phrasing masks excessive duration or severity. This can be described as the procedural-banality problem.
+    \item A set of seven cases (Table~\ref{tab:residual}) with no associated Convention articles forms another pattern. A search of the outer regions of the original map among confident errors surfaced them; all are held-out false violations (\(p > 0.8\)), and their \(\sigma_{\text{case}}\), 0.620 to 0.639 against a corpus median of 0.636, is unremarkable. They sit in a part of latent space that the model cannot attach to a specific article's doctrine, as these cases do not fit standard ECtHR categories. Their outcomes, checked on HUDOC only after selection, do not point to a missing doctrinal home: six are judgments finding no violation (three by split votes, one in the Grand Chamber) and one is a strike-out.
+\end{enumerate}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{llrr}
+    \toprule
+    \textbf{Case ID} & \textbf{Partition} & \textbf{\(p\) (violation)} & \textbf{\(\sigma_{\text{case}}\)} \\
+    \midrule
+    \texttt{C-TRN-22CF} & Validation & 0.998 & 0.639 \\
+    \texttt{C-TRN-338D} & Test & 0.945 & 0.624 \\
+    \texttt{C-TRN-2CB0} & Test & 0.815 & 0.620 \\
+    \texttt{C-TRN-38BB} & Test & 0.993 & 0.633 \\
+    \texttt{C-TST-FB8E} & Test & 0.994 & 0.631 \\
+    \texttt{C-TRN-684A} & Validation & 0.997 & 0.632 \\
+    \texttt{C-TRN-591F} & Test & 0.930 & 0.623 \\
+    \bottomrule
+  \end{tabular}
+  \caption{The seven cases of observation 4: confident false violations whose list of violated articles is empty, which defines label 0. \protect\texttt{C-TRN-684A}, struck out under Article 37 § 1(a), is also the outlier of observation 2. \protect\texttt{C-TRN-38BB} shares its identifier with a training case; the one listed is in the test partition. \(p\) and \(\sigma_{\text{case}}\) are for the analysed checkpoint.}
+  \label{tab:residual}
+\end{table}
+
+Across these features, doubt is not seen as random noise over a stable surface. It shapes shared spaces for specific domains and vocabularies and concentrates on identifiable locations.
+
+%In ambiguous regions with no clear decision boundary, false and missed violations intermingle. We do not see one side where the model `pushes too far' towards violation and another where it `pushes too far' towards non-violation. Instead, the same neighbourhood yields confident errors in both directions. Predicted probabilities cluster near the threshold. Small textual cues tip a case one way or the other, but are not reliably learned. A more aggressive classification objective could sharpen the boundary, but only at the cost of collapsing the very variance that signals fragility.
+
+\subsection{Bipolar Dimensions of Latent Space}
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\linewidth]{fig2_poles_epoch140_2col.png}
+  \caption{Semantic poles of the ten most variable latent dimensions. Each bar
+  shows the normalised variance of one dimension. Blue labels (left) mark the
+  negative pole; orange labels (right) mark the positive pole. Terms are
+  derived by probing with $\pm3.0$ vectors and decoding through the
+  \texttt{SS-VAE}.}
+  \label{fig:bipolar}
+\end{figure}
+
+The 32-dimensional latent space is not directly readable. To discern meaningful dimensions, we interpret it using a fixed, manually curated lexicon of approximately 140 legal and procedural terms covering the Convention, its Protocols, core rights domains, doctrinal principles, and procedural concepts.\footnote{The resulting lexicon comprises 140 terms organised into ten thematic categories: Outcomes \& Meta (e.g., `violation', `friendly settlement'), ECtHR Articles \& Protocols (e.g., `Article 6', `P1-1'), Detention \& Torture, Fair Trial \& Due Process, Privacy, Family \& Religion, Expression \& Assembly, Property \& Socio-Economic rights, Immigration \& Movement, Discrimination \& Vulnerability, and Doctrinal \& Structural Principles (e.g., `margin of appreciation', `proportionality', `positive obligation').} For each latent dimension we create two probing vectors ($+3.0$ and $-3.0$), decode them through the \texttt{SS-VAE}, and identify the most similar lexicon terms. This yields the bipolar readings of latent axes in Figure~\ref{fig:bipolar}. Fourteen dimensions are active; the ten with the largest variance are shown in Figure~\ref{fig:bipolar}, and a few oppositions recur in different combinations:
+
+\begin{itemize}
+  \item \textit{Procedural -- Digital}: length of proceedings, access to court
+    vs.\ digital privacy, P1-1, religious assembly
+  \item \textit{Expression -- Governance}: political speech, journalistic sources
+    vs.\ enforceable rights, expropriation, government
+  \item \textit{Liberty -- Information}: unlawful detention, pre-trial detention
+    vs.\ defamation, taxation
+  \item \textit{Assembly -- Mobility}: assembly, association vs.\ residence
+    permits, expulsion
+  \item \textit{Systemic -- Individual}: subsidiarity, structural problem vs.\
+    Article 6, fair trial
+  \item \textit{Migration -- Family}: immigration control, asylum vs.\ family
+    life, parental rights
+\end{itemize}
+
+Overall, two primary axes showcase the highest variance, and several domain-specific axes have medium variance. Across 1,000 pairs of random halves of the lexicon, stratified by category, the two halves assign the same pair of pole categories to 13\% of axes on average, against 14\% for random directions in the same subspace: the labels are no more stable than those of arbitrary directions. The axes were discovered by the model, but our lexicon supplies the names of their poles, so the pole labels must be read as subjective readings of one trained basis rather than properties of the corpus.
+
+\subsection{Where Doubt Concentrates: Articles}
+
+Next, we inspect the distribution of high-confidence errors across Convention articles. A detailed analysis is beyond the scope of this paper, so we summarize a selection of our most notable findings. Articles 7, 12 and 38 have the highest average errors of all articles, on few cases (35, 7 and 37). Plausibly, non-retroactivity (Article 7) is a principled constraint with almost no factual signature, the right to marry (Article 12) is culturally and linguistically diffuse, and Article 38 records procedural non-cooperation.
+
+Among the articles with at least 300 citing cases, Article 10 (freedom of expression) is the most volatile: 14 high-confidence misses (16 in the run's single-sample log), or 3.41\% of its 410 citing cases, and 13 of its 89 held-out cases (14.6\%). Its facts are rich (publications, broadcasts, defamation fines, protests), but outcomes plausibly turn on balancing tests under Article 10 § 2 (`necessary in a democratic society'),\footnote{The balancing test is a judicial decision-making technique aimed at dealing with conflicts between two or more values, principles, legal interests, or policies (see also De Sena and Acconciamessa \cite{desena2023balancing}).} where similar narratives can yield opposite rulings. Article 6 (fair trial), the corpus's centre of gravity (5,303 citing cases), has the lowest error, plausibly because concrete procedural chronologies combine with volume: 0.68\% of its cases are confident misses, one-fifth of Article 10's rate. Its size still makes it the article with the most confident misses (36).
+
+Case-level close reading illustrates how confident errors arise. In \texttt{C-TRN-39CB}, the model under-predicts a violation in an Article 5 § 3 pre-trial detention case, plausibly because repeated domestic extension orders relying mainly on the same grounds make a remand of several years read as routine judicial administration. In \texttt{C-VAL-0EA4}, a similar mechanism may operate in family law: the model correctly places the case in a parental-rights region but fails to register the acute factual severity that transforms a routine contact dispute into an Article 8 violation.
+
+These cases are consistent with \textbf{procedural banality}: where the institutional language of state power is bureaucratically uniform, a text-based model can place a case in the right doctrinal neighbourhood yet fail to distinguish routine administration from unconscionable violation. Across topography and articles, error is not spread evenly: it varies with the mix of States in a region and with each article's character, and perhaps with the uniformity of institutional prose.
+
+%Next, we inspect the distribution of high-confidence errors across Convention articles, where the same structure appears. A detailed analysis is beyond the scope of this paper, thus we summarize here a selection of our most notable findings:
+
+% ============================================================
+\section{Probing the Geometry: Interactive Interventions}
+
+The latent geometry is not only an object to be read but a space we can perform interventions in. To this aim, we built a simple toolkit: a command-line interface for a GPU server (Figure~\ref{fig:gpu}) and a browser-based interface (Figure~\ref{fig:web}), to let researchers explore doubt case by case and concept by concept. We ask: can interventions move verdicts predictably in the grey zone and leave them stable outside it?
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\linewidth]{gpu_interface.pdf}
+  \caption{Command-line probing interface (GPU server). The menu offers nine
+  investigations: case listing by legal area, keyword search, evidence injection,
+  latent neighbour retrieval, global sensitivity analysis, uncertainty and doubt
+  mapping, semantic profiling, anomaly explanation, and per-article alignment
+  probing.}
+  \label{fig:gpu}
+\end{figure}
+
+\subsection{Concept Injection}
+
+The first intervention is the injection of concepts. We define a concept vector for a legal idea by comparing the average latent position of cases that mention it with that of 500 random cases that do not, scaled to unit length. Injecting it into a case's latent representation moves the case a chosen distance, the injection strength, along the concept's direction, simulating a reframing of the case in that concept's terms. We then observe how the predicted probability shifts.
+
+We considered \texttt{C-TRN-C2DB}, an Article 8 privacy case the model initially predicts as a violation with 88.7\% confidence. At a strength of about 3, the `asylum, refugee' concept reduces violation confidence to 15.5\%, and the `due process, fair trial' concept to 11.0\%. These values come from one case and one random contrast set; they illustrate the model's sensitivity to framing and are not counterfactual legal transformations.
+
+Across the cases that do not mention a concept, `detention, imprisonment' flips about 0.9\% of predictions across the 0.5 threshold and `freedom of expression' (Article 10) about 14.4\% (strength of about 2). These rates follow how closely each direction lines up with the direction in which the classifier's output changes fastest, not the doctrinal volatility of Article 10: the detention direction flips no more cases than a random direction of the same size drawn from the spread of the real cases. At strength 5, an Article 6 concept raises the average violation probability of the 1,045 non-violation cases from 12.7\% to 95.9\%, while Articles 3 and 8 leave it at 13.9\% and 12.1\%; at the shift this concept actually produces in the data (about 1.6), the rise is only to 24.6\%.
+
+These shifts take injected cases away from real ones. Real cases have a median cosine similarity of 0.98 to their nearest neighbour; after injection at strength 3 the median falls to between 0.81 and 0.90, depending on the concept, and at strength 5 to between 0.80 and 0.86. From strength 4, at least 99.8\% of injected cases lie farther from every real case than 95\% of real cases lie from their nearest neighbour. Against 200 such random directions, no keyword concept exceeds the 93rd percentile; the Article 6 direction reaches the 97.5th, but not after correcting for the eight concepts tested (five keywords and three articles). At the strengths the concepts actually produce in the data (about 1 to 2), the average probability moves by 0 to 19 points. Like Concept Activation Vectors~\cite{kim2018interpretability}, injections are therefore a probe of the model's sensitivity, not judicial counterfactuals.
+
+\subsection{Latent Neighbours}
+
+A second tool retrieves conceptually related neighbours in the latent space. Querying `deportation' returns cases clustered around migration and removal issues, with outcomes overwhelmingly non-violation. The model has internalised a pattern in which deportation contexts are judged as non-violations, in favour of the state. Low variance indicates that the Court has been consistent in such cases.
+
+\subsection{Doubt Profiles}
+
+We also inspect doubt profiles at the case level by combining three tools. A grey-zone explorer listing cases whose predicted probabilities lie between 0.3 and 0.7. A second tool is a decoder of each case's latent position into our curated legal lexicon. The third tool is a saliency analysis of latent dimensions, which identifies which axes pushed the verdict up or down.
+
+The model's most certain profiles concentrate around administrative and social rights like pensions and benefits, where the Court's case law has been comparatively stable. The most doubtful profiles mix rights that ordinarily belong in different doctrinal regions, like solitary confinement (Article 3) with electoral rights (P1-3) and freedom of expression (Article 10), or planning permission with property and pension rights. The phrase `necessary in a democratic society', a sign of a balancing test, recurs in high-doubt cases.
+
+When the model detects evidence of rights in tension, it tends towards probabilities near 0.5. In other words, the architecture has learned to recognise balancing test situations as such and to express that recognition as doubt rather than as a forced verdict.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\linewidth]{web_interface.pdf}
+  \caption{Browser-based probing interface. From left to right: keyword case
+  search (317 matches for `asylum'); semantic profile for case \texttt{C-TRN-8FF2}
+  (Article 5 violation) showing latent dimension weights; grey-zone uncertainty
+  mapper; evidence injection panel showing a 62.89\% shift in violation
+  probability after injecting `due process, legal representation' at intensity 5.}
+  \label{fig:web}
+\end{figure}
+
+The web interface is still under construction to expose these operations to non-specialist users: loading a case, injecting concepts, exploring grey-zone cases, and reading doubt profiles. It is a preview of a future integration into our research interface, which would let researchers interrogate the model case by case and concept by concept.
+
+
+% ============================================================
+\section{Conclusion}
+
+We have created an \texttt{SS-VAE} that classifies legal cases while modeling the geometry of its own doubt. Empirically, the model constructs first a 32-dimensional latent space where doubt as variance is a measurable property, recoverable at the case level ($\sigma$ vectors), at the regional level (topography of anomalies), and at the article level (systematic distributions of high-confidence error). It also organises this space into bipolar dimensions, whose pole labels are our readings of one trained basis. Finally, it implements a three-zone analysis that operationalises a structural refusal of realism's immediacy. In the archive, about one case in eighty-four (1.19\%, in-sample) receives no verdict, and on held-out cases about one in twenty-six (3.86\%). This distant doubt classification lets us experience the boundaries of the model's competence, where rules hold and where they break.
+
+Reading this latent geometry at multiple scales reveals that model uncertainty is structured. It clusters in identifiable regions, varies across Convention articles, and follows semantic directions. It becomes particularly visible in cases involving balancing tests, mixed doctrinal vocabularies, unusual combinations of rights, formulaic procedural language, and labels shaped by complex institutional trajectories. Concept-vector interventions further show that the model's predictions can be sensitive to injected concept vectors, although the injection strength used lies outside the range of real cases (Section 5.1). While challenging the expected logic of judicial reasoning, these experiments reveal how the model has organised the corpus and where that organisation becomes fragile.
+ % Distant doubt is therefore not simply a calibrated classifier with an abstention option. Its novelty lies in treating the latent geometry of variance as a primary object of analysis. Uncertainty is encouraged architecturally, given interpretable directions, and is finally used to define regions of refusal. Rather than optimising a scalar confidence score, our approach reads and visualises the space in which doubt itself is computationally organised.
+% This architecture does not reconcile the realist and critical traditions, as these remain in disagreement about what law is and what ML may legitimately do in judicial contexts. Both took classification to be immediate and punctual, dissolving doubt into verdicts. Standard ML practice has reflected that assumption. Our \texttt{SS-VAE} instead produces verdicts alongside explicit measures of confidence and regions of principled refusal. 
+%The four-source taxonomy is only partly tested: the seven island cases do not establish label indeterminacy (only one is a strike-out), HUDOC markers of contested judgments are associated with the doubt zone without validating it (Section 4.1), and separating doctrinal difficulty from linguistic atypicality, for instance with the split votes of SV-ECHR~\cite{xu2024splitvote}, remains open. The bipolar axes belong to one trained model, are not reproducible across retrained ones, and have pole labels that are not robust to the lexicon (Section 4.2); after correction for multiple testing, no injected concept beats random directions (Section 5.1). The full-corpus abstention figures are in-sample and the probabilities uncalibrated; the zone's size depends on the training run and roughly doubles with the label-derived debiasing term, and its membership is unstable; on held-out cases its selective accuracy does not beat always predicting `violation', and a linear baseline scores a higher AUROC (Section 3.2); an
+
+Our findings have limits. The model reads only the Court's published factual summaries, institutional reconstructions of lived experience, and so does not answer Birhane's critique~\cite{birhane2021impossibility} on behalf of lived subjects. The label indeterminacy diagnosed by Steging and Zbiegień~\cite{steging2025label} is not solved either: the zone of doubt may flag some such cases, but we have not shown that it does. Comparison with non-computational expert judgements of contestability has not been undertaken. Nonetheless, distant doubt offers an architecture that makes the limits of its competence readable to human researchers by flagging where it declines a verdict. Its novelty lies in treating the latent geometry of variance as a primary object of analysis: uncertainty is encouraged architecturally and given interpretable directions, while the regions of refusal are defined by the predicted probability, kept separate from variance.
+
+An algorithmic grey zone marks the boundary of \emph{model competence}, not the legal merit of an application, and must never be used to deprioritise or delay a human rights claim~\cite{selbst2019fairness}. For the computational humanities, the broader question is how far \emph{distant doubt} can travel beyond law: can similar variational architectures map where literary genres, historical archives, or cultural categories become ambivalent, and where a classification schema's residue reveals its most contested objects?
+
+\printbibliography
+
+\end{document}

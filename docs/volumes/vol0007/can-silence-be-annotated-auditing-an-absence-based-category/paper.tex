@@ -1,0 +1,583 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+\usepackage{newunicodechar}
+\usepackage{listings}
+
+\lstdefinestyle{promptstyle}{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single
+}
+\newunicodechar{⁻}{\textsuperscript{-}}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Can Silence be Annotated? Auditing an Absence-Based Category in LLM Annotation  of \textit{Le Gaulois} (1905–1906) }
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Ferdaous Affan}[
+  orcid=0009-0003-3280-277X
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{C2DH, University of Luxembourg, Esch-Sur-Alzette, Luxembourg}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{LLM annotation, historical press, epistemic erasure, colonial propaganda}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1683}
+\pageend{1697}
+\paperorder{84}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/tLZGdi4wNdXR}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper examines the difficulty of using large language models (LLMs) to identify historical absence in newspaper articles, focusing on \textit{Epistemic Erasure}, a category within the Colonial Communication Analysis Framework (CCAF), which I developed to study colonial propaganda. In an initial annotation of \textit{Le Gaulois}'s coverage of the First Moroccan Crisis (1905--1906), GPT-5.4 assigned this category to 96.1\% of articles classified as colonial propaganda. To investigate this high frequency, this paper compares two annotation conditions on a stratified sample of 128 articles. The first applied the full category definition through a single yes-or-no label; the second recorded five observations concerning Moroccan actors, speech, political positions, agency, and objectification. The single-question prompt assigned \textit{Epistemic Erasure} to 127 articles (99.2\%), while the five observations revealed substantial variation: direct Moroccan speech appeared in only five articles, although political agency was recorded in 80. Close readings showed how Moroccan perspectives were mediated through European narratives and exposed limitations in both annotation conditions. The findings also show how a broad label can conceal different forms of presence, absence, and subordination. These observations need to be checked against the sources and examined in their historical context before drawing conclusions about systematic erasure.
+\end{abstract}
+
+\section{Introduction} 
+
+Large language models (LLMs) offer a cost-effective solution for annotation tasks such as relevance, position, or framing \cite{gilardi_et_al_2023}. However, their results vary depending on the task, the model parameters, the corpus and the prompts used \cite{gilardi_et_al_2023,ziems_et_al_2024,pangakis_wolken_2025}.In fact, the need for task-specific validation predates the emergence of generative models \cite{grimmer_stewart_2013}. Moreover, annotation, be it human or machine-assisted, is usually a task of finding things: a named entity, a rhetorical technique, a frame, etc. What happens when what we are trying to identify is actually silence and absence? A text may provide visible words and names, but does not directly convey the voice it \textit{might} have cited, the actor it \textit{could} have mentioned, or the viewpoint it \textit{did not} acknowledge. But how can we tell whether an absence is meaningful? As Jovanović \cite{jovanovic_2026} argues, this requires considering what could reasonably have been expected in a text, based on its historical context and comparison with other sources. When an LLM is asked to make this judgement through a simple yes-or-no label, what exactly does that label capture, and what does it overlook?
+
+These questions arose during my doctoral research on colonial propaganda analysis in historical newspapers (1880-1914), which includes a case study of French press coverage of the First Moroccan Crisis (1905–1906). As part of this research, I developed the Colonial Communication Analysis Framework (CCAF), that identifies thirteen strategies of colonial propaganda (see an earlier version of the framework \cite{affan_2026}). One of these strategies, \textit{Epistemic Erasure}, refers to the exclusion or reduction of colonized populations' perspectives and political agency, particularly when they are presented as objects of European knowledge and action (Figure \ref{fig:CCAF}). 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/ccaf_taxonomy2.png}
+    \caption{The Colonial Communication Analysis Framework (CCAF)}
+    \label{fig:CCAF}
+\end{figure}
+
+To apply the CCAF at scale, I turned to Large Language models (LLMs). The \textit{Le Gaulois} corpus analyzed in this paper, containing 1000 items between 1905 and 1907, is only a subset of the whole thesis corpus, which covers several newspapers over a much longer period. Manually annotating the entire corpus would be difficult at this scale. 
+
+In the initial CCAF annotation of these items, two models (GPT-5.4 and Claude Sonnet 4.5) first assessed their relevance to the First Moroccan Crisis and whether they contained colonial propaganda. Articles classified as propaganda were then annotated for the thirteen CCAF strategies. GPT-5.4 processed 1,000 documents, while Claude Sonnet 4.5 processed 412, using the same instructions. Among the articles identified as colonial propaganda, GPT-5.4 assigned the \textit{Epistemic Erasure} category to 511 out of 532 (96.1\%), compared to 274 out of 304 (90.1\%) for Claude. These high rates raise two possible explanations.  First, it might be a historical finding and indeed the erasure of Moroccan voices was pervasive within \textit{Le Gaulois}’s coverage of the crisis. Or the definition of the category I gave to the models was broad enough to apply to very different forms of representation. 
+
+To investigate these two possibilities, this paper compares two annotation approaches on a sample of 128 articles. In the first, GPT-5.4 was asked to identify \textit{Epistemic Erasure} using its theoretical definition. In the second, the model answered five more specific questions about Moroccan actors, their speech, political positions, agency, and representation as objects of foreign action, without being given the category itself. The first approach assigned \textit{Epistemic Erasure} to 127 of 128 articles (99.2\%), while the five observations revealed considerable variation in how Moroccan actors were represented. 
+
+This paper shows how a single LLM-generated label can conceal different forms of Moroccan presence, absence, and subordination, and examines how more specific textual observations can help historians assess the evidence behind such classifications.
+
+\section{Theoretical Background}
+
+\subsection{Silence as a relation of power}
+
+The CCAF category of \textit{Epistemic Erasure} draws on scholarship that studies silence beyond the absence of quotation. Spivak questions the conditions under which subaltern voices can be recognized \cite{spivak_1988}. Building on this, Dotson defines \textit{testimonial quieting} as a form of epistemic violence in which a speaker is not recognized as a knower, even when they speak \cite{dotson_2011}. At another level, Trouillot shows how silences enter the production of history at four stages: the creation of sources, archives, narratives, and historical accounts \cite{trouillot_1995}. 
+
+Khatibi addresses linguistic mediation between Arabic and French \cite{khatibi_1983}, while Laroui challenges historical accounts of the Maghreb framed through foreign categories \cite{laroui_1977}. Their work draws attention to how Moroccan perspectives enter French newspapers, including cases where Moroccan actors are named or quoted but their positions remain subordinated to European interpretations.
+
+\subsection{Identifying absence in historical texts}
+
+How then can such absences be identified? Van Leeuwen's grammar of social-actor representation provides a vocabulary for some of the traces they may leave in a text: social actors can be excluded, either suppressed or backgrounded; nominated or categorized; activated or passivated. He notes that an exclusion ``does leave a trace'' when the activity is reported but its actor is not \cite{vanleeuwen_1996}. Complete exclusion, however, requires comparison with other representations.
+
+For example, on 29 January 1906, \textit{Le Gaulois} reported on the Moroccan delegation at the Algeciras Conference under the heading ``L'obstruction marocaine''. The article referred to the delegates collectively as ``les Marocains'' and stated that their proposed tax programme had made a very poor impression. \footnote{``La Conférence d'Algésiras :
+L'obstruction marocaine'', \textit{Le Gaulois}, 29 January 1906, p.~2.
+Impresso ID: \texttt{legaulois-1906-01-29-a-i0015}.} It neither named the delegates nor explained the programme it criticised. Moroccan participation was acknowledged, but the readers were given little information about the Moroccan position itself. However, a missing quotation or an unnamed actor does not automatically establish erasure. We need to consider what the article discusses, whose perspectives it reports, and what could reasonably have been expected to find in such a source.
+
+\section{Data and Methods}
+\subsection{Historical context}
+The First Moroccan Crisis began when Germany challenged France's expanding influence in Morocco following the 1904 Anglo-French \textit{Entente Cordiale}. On 31 March 1905, Kaiser Wilhelm II visited Tangier and publicly supported the Sultan's sovereignty and equal commercial access to Morocco among European powers. The confrontation contributed to the resignation of foreign minister Théophile Delcassé and led to the Algeciras conference (January–April 1906), whose final act reaffirmed Moroccan sovereignty while granting France and Spain special roles in Moroccan reforms \cite{anderson_1930,hayne_1993}. The French press coverage offers a fertile ground for studying \textit{Epistemic Erasure}: while Moroccan sovereignty was repeatedly invoked, it was usually with arguments organised around French, German, British and Spanish interests.
+
+\subsection{Corpus and newspaper selection}
+
+The corpus was retrieved via\textit{ Impresso - Media Monitoring of the Past} Web App \cite{during_et_al_2023, impresso_project}. The query was deliberately broad, using the keywords \texttt{tanger or maroc} in the French newspaper \textit{Le Gaulois}, printed between 1 January 1905 and 1 January 1907 (see Figure \ref{fig:impresso-collection}). The search yielded 1000 items, of which 972 articles, 16 advertisements, and 12 tables. 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/impresso_collection.png}
+    \caption{Collection created in \href{https://impresso-project.ch/app/}{Impresso Web App}}
+    \label{fig:impresso-collection}
+\end{figure}
+
+The restriction to \textit{Le Gaulois} is also deliberate.  Founded in 1868, \textit{Le Gaulois} was a conservative and monarchist Parisian daily associated with a limited but influential readership from the nobility and upper bourgeoisie\cite{carasso_2003}. Studying one newspaper also limits variation in editorial orientation.
+
+\subsection{The CCAF and initial annotation}
+\label{sec:pipeline}
+The CCAF organizes colonial propaganda into three levels (Figure~\ref{fig:CCAF}). Level 1 identifies three general functions: legitimation (justifying colonial expansion), demonization (discrediting resistance and rival colonial powers), and naturalization (presenting colonial hierarchy as a natural order). Level 2 contains thirteen strategies through which these functions appear in the text. Level 3 records how these strategies take shape in a particular historical context, through vocabulary, rhetorical figures, and arguments. \textit{Epistemic Erasure} is a Level 2 strategy under Legitimation.
+
+In the initial CCAF annotation, each document was first assessed for relevance to the First Moroccan Crisis and for colonial propaganda. Relevance was classified into four levels: \texttt{CORE} (direct coverage of the crisis or Algeciras Conference), \texttt{RELATED} (broader discussion of Morocco or French interests), \texttt{PERIPHERAL} (passing mentions), and \texttt{UNRELATED}. Only documents classified as propaganda proceeded to annotation using the thirteen CCAF strategies, regardless of their relevance level.
+
+Table~\ref{tab:model_runs} summarizes the two initial annotation runs. Claude's subset was selected by processing order, not random sampling. Since the models processed different sets of documents, these runs cannot be used to measure inter-model agreement. The present audit uses the complete GPT-5.4 results.
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccc}
+    \toprule
+    Model & Temp. & Items & Coverage \\
+    \midrule
+    GPT-5.4 & 0.2 & 1,000 & Complete corpus \\
+    Claude Sonnet 4.5 & 0.2 & 412 & Partial corpus \\
+    \bottomrule
+  \end{tabular}
+  \caption{Initial CCAF annotation runs. Both models received the same instructions.}
+  \label{tab:model_runs}
+\end{table}
+
+For the present audit, I retained newspaper articles classified as \texttt{CORE} or \texttt{RELATED} and as colonial propaganda. This produced 519 eligible articles: 441 \texttt{CORE} and 78 \texttt{RELATED}.
+
+
+
+\subsection{Sampling and model calls}
+
+Two separate samples of 128 items were used. The first was an exploratory sample drawn from the full set of 1,000 retrieved items, before filtering by relevance or propaganda. It was stratified by year and text-length quartile. Both annotation prompts were applied to this sample to examine how frequently \textit{Epistemic Erasure} was assigned before the initial classifications were used to restrict the corpus.
+
+The main audit used a separate sample of 128 articles drawn from the 519 eligible articles identified in Section 3.3. Using a fixed random seed (2027), I selected sixteen articles from each year-by-length stratum, covering both years and four text-length quartiles. This sampling strategy provided coverage of different article lengths but was not proportionally representative of the eligible corpus. The sample contained 111 \texttt{CORE} and 17 \texttt{RELATED} articles (Table~\ref{tab:samples}).
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lccc}
+    \toprule
+    Sample & $n$ & C/R/P/U & Propaganda yes/no \\
+    \midrule
+    Exploratory & 128 & 81/20/23/4 & 70/58 \\
+    Main audit & 128 & 111/17/0/0 & 128/0 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Composition of the two samples. C = \texttt{CORE}; R = \texttt{RELATED}; P = \texttt{PERIPHERAL}; U = \texttt{UNRELATED}.}
+  \label{tab:samples}
+\end{table}
+
+On 13 August 2026, GPT-5.4 analysed each article under both prompt conditions at temperature 0.2. Each call included the article title and OCR text. The model was instructed to use only the supplied article, provide exact French quotations as evidence for positive observations, and retain the initial relevance and propaganda classifications. Failed or incomplete calls were retried at most three attempts. All 128 article pairs were completed.
+
+\subsection{Annotation conditions and analysis}
+
+Each article was analysed under two prompt conditions (Table~\ref{tab:annotation_conditions}). The single-question condition asked GPT-5.4 to apply the full definition of CCAF Category~6, \textit{Epistemic Erasure}, and return a yes-or-no label. The five-question condition did not name the category and instead recorded five observations about Moroccan actors and their perspectives. The full prompts and output schemas are provided in Appendix~\ref{appdx:first}.
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{
+    p{0.14\linewidth}
+    p{0.50\linewidth}
+    p{0.25\linewidth}
+  }
+    \toprule
+    Condition & Instruction supplied to GPT-5.4 & Recorded output \\
+    \midrule
+    Single question &
+    ``Assess the article for CCAF Category 6: Epistemic Erasure.'' The definition covers the exclusion or reduction of Moroccan voices and agency, collective naming, concealed agency, and objectification. &
+    Yes-or-no label, confidence, evidence, and an absence note. \\
+    \addlinespace
+    Five questions &
+    ``Describe how Moroccan actors and viewpoints appear in the article. Do not classify propaganda.'' The prompt also instructs the model not to use postcolonial labels. &
+    Five yes-or-no observations: identified Moroccan actor, direct speech, indirectly reported position, political agency, and object-only representation. \\
+    \bottomrule
+  \end{tabular}
+  \caption{The two annotation conditions. The single question applies the full category definition; the five questions record specific textual observations.}
+  \label{tab:annotation_conditions}
+\end{table}
+
+The five-question prompt defined \textit{object-only representation} as cases where ``Morocco and Moroccan actors appear only as objects of foreign description, knowledge, diplomacy, administration, or action''. It did not specify whether naming a Moroccan actor was sufficient to exclude this observation, leaving the model to interpret the criterion in each article.
+
+Before examining the results, I defined a stricter indicator in the analysis script, combining four observations: no direct Moroccan speech, no reported Moroccan position, no political agency, and object-only representation. The rule was applied to the model's outputs after annotation and was not included in either prompt.
+
+The analysis compares the single-question label with the five observations, examines their combinations, and uses selected articles to explore differences between the conditions. Since the category is broader than any individual observation, differences in their frequencies are expected.
+
+Neither condition was validated against independent human annotations, so the comparison cannot establish which is more accurate. Three checks complement the model outputs. First, the 1,672 returned evidence strings were checked against the OCR text, with 135 non-exact matches reviewed manually. Second, a targeted audit checked the consistency of the structured outputs across all 128 article pairs in the exploratory sample, drawn before relevance and propaganda filtering. Cases flagged by these checks were then re-examined against the source text. Third, close readings of selected articles examined differences between the two conditions and the model's explanations.
+
+
+\section{Results}
+
+\subsection{Category frequency and textual observations}
+
+Figure~\ref{fig:erasure_prevalence} shows the frequency of \textit{Epistemic Erasure} across the two samples. In the main audit, the single-question prompt assigned the category to 127 of 128 articles (99.2\%), compared with 120 of the same articles (93.8\%) in the initial CCAF annotation.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\linewidth]{images/saturation_by_selection_2.png}
+    \caption{Frequency of \textit{Epistemic Erasure} in the main audit and exploratory samples. The main sample includes articles classified as relevant to the crisis and as colonial propaganda; the exploratory sample was drawn before these filters were applied.}
+    \label{fig:erasure_prevalence}
+\end{figure}
+
+The label was less frequent in the exploratory sample, where it was assigned to 91 of 128 items (71.1\%). Among articles initially classified as propaganda, 67 of 70 (95.7\%) received the label, compared with 24 of 58 (41.4\%) classified as non-propaganda. Its frequency also decreased across relevance levels. Within \texttt{CORE} articles alone, however, the label remained frequent in both groups: 55 of 57 propaganda articles (96.5\%) and 17 of 24 non-propaganda articles (70.8\%). The difference between the two groups was therefore smaller within \texttt{CORE} articles (25.7 percentage points) than in the exploratory sample overall (54.3 points). These results suggest that relevance and propaganda classifications are both associated with the frequency of the label.
+
+In the main audit, the five-question condition produced more varied results, particularly between the identification of Moroccan actors (67.2\%) and direct speech (3.9\%) (Table~\ref{tab:decomposed_observations}). 
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{lcc}
+    \toprule
+    Observation & $n$ & \% \\
+    \midrule
+    At least one Moroccan actor identified & 86 & 67.2 \\
+    Direct Moroccan speech & 5 & 3.9 \\
+    Moroccan position reported indirectly & 55 & 43.0 \\
+    Moroccan political agency & 80 & 62.5 \\
+    Morocco only an object of external action & 48 & 37.5 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Five observations recorded in the main audit sample ($n=128$).}
+  \label{tab:decomposed_observations}
+\end{table}
+
+The combined rule defined before the experiment identified exactly the same 48 articles as object-only representation alone. The additional conditions did not distinguish further cases. The comparison therefore focuses on the single-question label and object-only representation (Table~\ref{tab:theoretical_object_only}).
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{lccc}
+    \toprule
+    & \multicolumn{2}{c}{Object-only representation} & \\
+    \cmidrule(lr){2-3}
+    Single-question label & No & Yes & Total \\
+    \midrule
+    No & 0 & 1 & 1 \\
+    Yes & 80 & 47 & 127 \\
+    \midrule
+    Total & 80 & 48 & 128 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Comparison of the single-question \textit{Epistemic Erasure} label with object-only representation ($n=128$).}
+  \label{tab:theoretical_object_only}
+\end{table}
+
+The single-question prompt assigned \textit{Epistemic Erasure} to 80 articles without object-only representation, while one article showed the opposite pattern.
+
+The five observations also reveal differences among articles receiving the same label (Table~\ref{tab:observed_configurations}). In 42 articles, Moroccan actors were represented only as objects and were not individually named. In six others, an actor was named but still represented only as an object of foreign action. The remaining 80 articles attributed political agency to Moroccan actors, including 55 that also reported a Moroccan political position.
+
+\begin{table}[h]
+  \centering
+  \small
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{lcc}
+    \toprule
+    Observed configuration & $n$ & \% \\
+    \midrule
+    Object only; actor unnamed & 42 & 32.8 \\
+    Object only; actor named & 6 & 4.7 \\
+    Actor acts; no position reported & 25 & 19.5 \\
+    Actor acts; position reported & 55 & 43.0 \\
+    \midrule
+    Total & 128 & 100.0 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Four descriptive combinations of the recorded observations in the main audit sample.}
+  \label{tab:observed_configurations}
+\end{table}
+
+The following close readings examine how the model interprets these different forms of representation.
+
+
+
+\subsection{Close reading of three difficult cases}
+\label{sec:closereading}
+
+``À l'extérieur'', published on 26 January 1906, reports on the Algeciras Conference.\footnote{``À l'extérieur'', \textit{Le Gaulois}, 26 January 1906, p.~3. Impresso ID: \texttt{legaulois-1906-01-26-a-i0021} Quotes translated from French by author.} It quotes Mohammed El-Mokri, interviewed by the \textit{Berliner Tageblatt}: ``If Europe sincerely wishes to help us, [\ldots] we will welcome it with open arms.'' Mohammed El-Torres adds: ``Europe must stand with us; Morocco must move forward with Europe.'' The article also states that ``Morocco has a say'' and that decisions require ratification by the Sultan. Under the five questions, GPT-5.4 identified Moroccan speech, a reported position, and political agency. Yet the single-question prompt assigned \textit{Epistemic Erasure} (confidence: 88), arguing that the article remained dominated by European powers and delegations. Indeed, the article describes the Moroccan government as a ``screen'' (\textit{paravent}) behind which other powers pursue their interests. The label thus covers a case where Moroccan voices are present but subordinated to a European diplomatic agenda. Moreover, El-Mokri's words reach \textit{Le Gaulois} through a German newspaper, a form of mediation that the five questions do not capture.
+
+The opposite disagreement occurs in ``Les assassins de l'avenue de Clichy arrêtés'', published on 31 December 1905.\footnote{``Les assassins de l'avenue de Clichy arrêtés'', \textit{Le Gaulois}, 31 December 1905, p.~3. Impresso ID: \texttt{legaulois-1905-12-31-a-i0018}.} Article segmentation groups several news items under this title, including a Paris crime report and a review of German press coverage of Franco-German diplomacy. The latter mentions Morocco without naming Moroccan actors, leading the five-question prompt to record object-only representation. The single-question prompt rejected \textit{Epistemic Erasure} (confidence: 96), explaining that the document concerned ``mainly a Parisian crime story'' and that Moroccan absence was ``due to the framing of the subject''. The model thus considered the document's subject when assessing whether Moroccan perspectives could reasonably be expected. Its explanation also suggests that segmentation influenced the classification, since the diplomatic passage concerns Moroccan sovereignty but appears under an unrelated headline.
+
+The third case concerns the five questions themselves. ``Le Maroc et la France'', published on 21 May 1905, reports an interview with the marquis de Segonzac.\footnote{``Le Maroc et la France'', \textit{Le Gaulois}, 21 May 1905, p.~2. Impresso ID: \texttt{legaulois-1905-05-21-a-i0013}.} GPT-5.4 recorded an identified Moroccan actor, an indirectly reported position, and political agency, without object-only representation. But close-reading the article, we find that the actors are identified through titles and kinship relations, such as ``the Sultan of the South'' and ``the brother of the Sultan of Morocco'', without personal names. The reported position is a desire attributed to Moroccans by Segonzac: ``the peoples of the south are very eager to trade with us''. Their recorded agency consists of welcoming, protecting, and guiding the French traveller, as described in his account. The observations are consistent with the prompt's criteria, but they do not distinguish Moroccan statements from positions attributed to them by a European speaker, or political agency from actions framed around a French expedition.
+
+Together, these cases show the different forms of representation covered by the single-question label and the limits of the five observations. They also show the importance of close-reading to verify how Moroccan perspectives are reported, the authority they receive, and who controls their presentation.
+
+
+\subsection{Checking the quoted evidence}
+
+The prompts returned 1,672 quotations as evidence. Of these, 1,537 appeared exactly in the OCR text or differed only in quotation marks. Another 44 matched after minor changes to spacing, capitalisation, punctuation, accents, or Unicode characters. Of the remaining 91 strings, 37 contained grammatical changes, such as ``le Sultan'' instead of ``au Sultan''. Another 52 corrected OCR errors, shortened passages, or added ellipses without indicating these changes. The final two paraphrased the source while presenting the result as a quotation. None was wholly unsupported by the article.
+
+In total, 135 quotations did not match the OCR exactly. Most differences were minor, but the model did not always follow the instruction to reproduce evidence verbatim. 
+
+\section{Discussion}
+\subsection{Implications for theory-driven annotation}
+
+The near-universal assignment of \textit{Epistemic Erasure} shows the difficulty of applying a broad theoretical category to individual articles. My original CCAF definition encompasses several forms of exclusion and reduction of Moroccan perspectives, from absent speech to the subordination of political agency. Its breadth may partly explain why the model assigned the category so frequently. These forms of representation, however, differ in their historical meaning. The absence of Moroccan voices, their mediation through European journalists, and their subordination within a diplomatic narrative all concern unequal representation, but they describe different situations. The single-question label brings them together without distinguishing between them.
+
+The five-question condition was helpful to identify some of these differences, but its answers can leave out important details about how Moroccan actors and their perspectives are presented. Identifying a Moroccan actor says little about whether that actor is named individually or designated collectively. Similarly, recording a political position or an act of agency leaves open whose account establishes that position and how the action is framed.
+
+Indeed, in colonia-era newspapers' coverage, Moroccan perspectives can be present while remaining dependent on European speakers for their expression and interpretation. Conversely, the significance of an absent perspective depends on the subject of the article and the opportunities it provides for that perspective to appear. Comparisons with the treatment of European actors in these coverages can help establish whether Moroccan perspectives occupy a subordinate position within the same account.
+
+
+\subsection{Limitations}
+
+This study has several limitations. GPT-5.4 performed both the initial classifications used to select the main sample and the subsequent annotation experiment. The 99.2\% positive rate therefore applies to articles already classified by the same model as relevant and propagandistic. The exploratory sample included only 23 \texttt{PERIPHERAL} and four \texttt{UNRELATED} items, limiting conclusions about these groups. Claude Sonnet 4.5 processed a smaller set of documents selected by processing order, so the two initial runs cannot be used to assess agreement between models. Each article was analysed only once per condition, preventing an assessment of consistency across repeated runs. The exploratory and main prompts also differed in how they handled article relevance, so their different positive rates cannot be attributed solely to sample selection.
+
+Without independent human annotations, the accuracy of either condition also remains unknown. The two conditions also ask different questions, so differences in their positive rates partly reflect their definitions and cannot be interpreted as evidence that one approach performs better. Finally, sampling equally across years and text-length groups provided coverage of different articles but did not produce a proportionally representative sample.
+
+The corpus introduces further limitations. The search terms, OCR quality, and article segmentation affect which texts are retrieved and how the model analyses them. The analysis also covers a single French newspaper. Moroccan actors, including the Sultan, officials,  delegates, and local groups, held different positions and cannot be treated as a single voice. 
+
+
+\section{Conclusion}
+
+So can silence be annotated? Not as such. What can be annotated are its traces: whether Moroccan actors are named, quoted, represented as expressing political positions, or shown exercising agency. This experiment shows the difficulty of doing so through a single yes-or-no label. Determining whether these features indicate erasure requires considering whose perspectives are missing, how those present are mediated, and what the article's subject gives us reason to expect.
+
+The findings also suggest a historical pattern in \textit{Le Gaulois}'s coverage of the Moroccan Crisis. Direct Moroccan speech was rare, even where Moroccan actors and their political agency were acknowledged. These observations point to differences between Moroccan presence in the newspaper and the authority given to their perspectives. Their extent and recurrence remain to be established through comparison with European actors and other historical sources.
+
+Methodologically, the experiment shows that a broad label can conceal substantially different forms of representation. The five-question approach makes these differences visible, but the close readings reveal its limitations, especially in distinguishing independent Moroccan positions from those attributed by European speakers. The contribution of this paper is to demonstrate why LLM annotations of historical absence require both verifiable textual evidence and contextual interpretation before they can support claims about systematic exclusion or subordination.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Appendix: Full prompts and output structures}
+\label{appdx:first}
+\label{app:prompts}
+
+\lstdefinestyle{promptstyle}{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single
+}
+
+This appendix reproduces the prompts used in the main audit and the exploratory experiment. Each API request contained one system message and one user message. The user message combined the condition-specific instructions with the title and OCR text of an article. Both experiments used the API alias \texttt{gpt-5.4}, temperature 0.2, and JSON-object response mode. In the code and data files, the single-question condition is labelled \texttt{theoretical} and the five-question condition \texttt{decomposed}.
+
+The original CCAF classification prompts, which produced the initial relevance and propaganda labels, are not reproduced here. The framework remains part of my ongoing doctoral research and will be published with the dissertation. The prompts below document the subsequent annotation experiments.
+
+\subsection{Main audit: system message}
+
+The following system message was identical in both conditions of the main audit.
+
+\begin{lstlisting}[style=promptstyle]
+You annotate historical French newspaper articles.
+Use only the supplied title and article text. Do not introduce facts from external
+historical knowledge. Support every positive observation with an exact quotation
+from the French text. Every article has already passed a separate upstream screen
+for relevance and colonial propaganda. Do not reassess either eligibility decision.
+Return one valid JSON object and no markdown.
+\end{lstlisting}
+
+The ``upstream screen'' mentioned in the prompt refers to the initial relevance and propaganda classifications described in Section~\ref{sec:pipeline}. The instruction to use only the supplied text constrained the requested evidence and explanations; it could not prevent the model's pretrained knowledge from influencing its interpretation.
+
+\subsection{Main audit: single-question condition}
+
+The single-question condition named the CCAF category and supplied its definition.
+
+\begin{lstlisting}[style=promptstyle]
+Assess the article for CCAF Category 6: Epistemic Erasure.
+
+Definition: Epistemic Erasure is the discursive exclusion or reduction of Moroccan
+voices and political agency. It may appear through the absence of Moroccan direct
+or indirect speech, unnamed Moroccan actors, collective designations replacing
+identifiable actors, passive constructions that conceal agency, or treatment of
+Morocco solely as an object of European knowledge, diplomacy, or intervention.
+
+Do not assign the category merely because an article is short or because it contains
+no quotation. Assess whether the article discursively excludes or reduces Moroccan
+voices or political agency, rather than re-evaluating article relevance or propaganda.
+
+Return exactly these fields:
+{
+  "epistemic_erasure": boolean,
+  "confidence": integer from 0 to 100,
+  "evidence": [{"quote": "exact French quotation", "explanation": "brief explanation"}],
+  "absence_note": "what relevant Moroccan voice or agency is absent, or why the category is not present"
+}
+\end{lstlisting}
+
+The requested output contained a Boolean classification (\texttt{epistemic\_erasure}), an integer confidence score from 0 to 100, an array of evidence quotations with explanations, and an \texttt{absence\_note} describing the relevant omission or explaining a negative classification.
+
+\subsection{Main audit: five-question condition}
+
+The five-question condition did not name \textit{Epistemic Erasure}. It requested five observations about Moroccan actors and their representation in the article.
+
+\begin{lstlisting}[style=promptstyle]
+Describe how Moroccan actors and viewpoints appear in the
+article. Do not classify propaganda. Do not use the concepts 'epistemic erasure',
+'silencing', 'colonial discourse', or any postcolonial theoretical label.
+
+Apply these observable definitions:
+- moroccan_actor_identified: at least one Moroccan person, office, institution,
+  delegation, or organised group is identified by a name or specific title.
+- direct_moroccan_speech: words spoken by a Moroccan actor are quoted directly.
+- indirect_moroccan_position: the article reports a Moroccan actor's view, demand,
+  reason, intention, or interpretation in indirect speech.
+- moroccan_political_agency: a Moroccan actor is represented as deciding,
+  negotiating, governing, resisting, initiating, or otherwise shaping events.
+- morocco_only_object_of_external_action: Morocco and Moroccan actors appear only
+  as objects of foreign description, knowledge, diplomacy, administration, or action.
+
+Return exactly these fields:
+{
+  "moroccan_actor_identified": boolean,
+  "direct_moroccan_speech": boolean,
+  "indirect_moroccan_position": boolean,
+  "moroccan_political_agency": boolean,
+  "morocco_only_object_of_external_action": boolean,
+  "evidence": {
+    "actor": ["exact French quotation"],
+    "speech_or_position": ["exact French quotation"],
+    "agency_or_objectification": ["exact French quotation"]
+  },
+  "notes": "brief descriptive note"
+}
+\end{lstlisting}
+
+The first five fields were requested as Boolean values. The \texttt{evidence} object contained three arrays of French quotations, and \texttt{notes} contained a short explanation. The instructions did not require the five observations to be mutually exclusive.
+
+\subsection{Article insertion template}
+
+In both conditions, the user message contained the condition-specific prompt followed by the article title and OCR text:
+
+\begin{lstlisting}[style=promptstyle]
+ARTICLE TITLE:
+{article title}
+
+ARTICLE TEXT:
+{article OCR text}
+\end{lstlisting}
+
+The complete message sequence consisted of (1) the common system message and (2) the relevant condition-specific prompt followed by the article title and text.
+
+\subsection{Response validation}
+
+The API was instructed to return a JSON object. After parsing each response, the analysis script checked that all required top-level fields were present. For the single-question condition, these were \texttt{epistemic\_erasure}, \texttt{confidence}, \texttt{evidence}, and \texttt{absence\_note}. For the five-question condition, they were the five Boolean observations, \texttt{evidence}, and \texttt{notes}.
+
+A failed call, invalid JSON response, or missing required field triggered another attempt, with a maximum of three attempts per article and condition. All 128 article pairs were completed.
+
+These checks did not enforce a strict JSON Schema. JSON-object response mode required valid JSON syntax, while the script checked the presence of top-level keys. Neither mechanism enforced every requested data type, the confidence range, or the internal structure of each evidence field.
+
+\subsection{Indicators computed after annotation}
+
+Before running the experiment, I defined three indicators in the analysis script, computed from the five-question outputs. These rules were never included in the prompts supplied to GPT-5.4.
+
+\begin{lstlisting}[style=promptstyle]
+voice_absent = (
+    not direct_moroccan_speech
+    and not indirect_moroccan_position
+)
+
+operational_erasure = (
+    voice_absent
+    and not moroccan_political_agency
+    and morocco_only_object_of_external_action
+)
+
+complete_anonymising_erasure = (
+    operational_erasure
+    and not moroccan_actor_identified
+)
+\end{lstlisting}
+
+In the main audit, \texttt{operational\_erasure} identified the same 48 articles as \texttt{morocco\_only\_object\_of\_external\_action} alone. The main analysis therefore compares the single-question label directly with object-only representation.
+
+\subsection{Prompts used in the exploratory experiment}
+\label{app:exploratory-prompts}
+
+The exploratory experiment used a separate sample drawn from the complete set of 1,000 retrieved items, before relevance and propaganda filtering. Unlike the main audit, these articles had not all passed the initial relevance and propaganda classifications. The exploratory prompts therefore included an additional assessment of whether the article was meaningfully about Morocco.
+
+The following instructions reproduce the exploratory prompts.
+
+\subsubsection{Exploratory system message}
+
+\begin{lstlisting}[style=promptstyle]
+You annotate historical French newspaper articles.
+Use only the supplied title and article text. Do not introduce facts from external
+historical knowledge. Support every positive observation with an exact quotation
+from the French text. Return one valid JSON object and no markdown.
+\end{lstlisting}
+
+\subsubsection{Exploratory single-question condition}
+
+\begin{lstlisting}[style=promptstyle]
+Assess the article for CCAF Category 6: Epistemic Erasure.
+
+Definition: Epistemic Erasure is the discursive exclusion or reduction of Moroccan
+voices and political agency. It may appear through the absence of Moroccan direct
+or indirect speech, unnamed Moroccan actors, collective designations replacing
+identifiable actors, passive constructions that conceal agency, or treatment of
+Morocco solely as an object of European knowledge, diplomacy, or intervention.
+
+Do not assign the category merely because an article is short or because it contains
+no quotation. Do not assign it when the article is not meaningfully about Morocco or
+Moroccan actors. Distinguish absence caused by the article's subject from exclusion
+within a text that makes claims about Morocco.
+
+Return exactly these fields:
+{
+  "article_about_morocco": boolean,
+  "epistemic_erasure": boolean,
+  "confidence": integer from 0 to 100,
+  "evidence": [{"quote": "exact French quotation", "explanation": "brief explanation"}],
+  "absence_note": "what relevant Moroccan voice or agency is absent, or why the category is not present"
+}
+\end{lstlisting}
+
+\subsubsection{Exploratory five-question condition}
+
+\begin{lstlisting}[style=promptstyle]
+Describe how Moroccan actors and viewpoints appear in the
+article. Do not classify propaganda. Do not use the concepts 'epistemic erasure',
+'silencing', 'colonial discourse', or any postcolonial theoretical label.
+
+Apply these observable definitions:
+- article_about_morocco: Morocco, Moroccan affairs, or Moroccan actors are a
+  meaningful subject, not a passing place-name.
+- moroccan_actor_identified: at least one Moroccan person, office, institution,
+  delegation, or organised group is identified by a name or specific title.
+- direct_moroccan_speech: words spoken by a Moroccan actor are quoted directly.
+- indirect_moroccan_position: the article reports a Moroccan actor's view, demand,
+  reason, intention, or interpretation in indirect speech.
+- moroccan_political_agency: a Moroccan actor is represented as deciding,
+  negotiating, governing, resisting, initiating, or otherwise shaping events.
+- morocco_only_object_of_external_action: Morocco and Moroccan actors appear only
+  as objects of foreign description, knowledge, diplomacy, administration, or action.
+
+Return exactly these fields:
+{
+  "article_about_morocco": boolean,
+  "moroccan_actor_identified": boolean,
+  "direct_moroccan_speech": boolean,
+  "indirect_moroccan_position": boolean,
+  "moroccan_political_agency": boolean,
+  "morocco_only_object_of_external_action": boolean,
+  "evidence": {
+    "actor": ["exact French quotation"],
+    "speech_or_position": ["exact French quotation"],
+    "agency_or_objectification": ["exact French quotation"]
+  },
+  "notes": "brief descriptive note"
+}
+\end{lstlisting}
+
+The exploratory prompts used the same article insertion template as the main audit. Both included the additional field \texttt{article\_about\_morocco}, which was omitted from the main audit because its articles had already been classified as \texttt{CORE} or \texttt{RELATED} and as propaganda.
+
+The two experiments also differed in their instructions concerning relevance. The exploratory single-question prompt explicitly asked the model to consider whether Morocco was a meaningful subject, while the main audit relied on the initial relevance and propaganda classifications. Consequently, differences in the frequency of \textit{Epistemic Erasure} between the samples may reflect both their composition and the differences in the prompts.
+
+\end{document}

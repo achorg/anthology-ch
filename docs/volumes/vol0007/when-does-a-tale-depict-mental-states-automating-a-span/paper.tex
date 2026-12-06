@@ -1,0 +1,673 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{ragged2e}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{anyfontsize}
+\usepackage{array}
+\setlength{\tabcolsep}{10pt}
+\renewcommand{\arraystretch}{1.5}
+
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{When does a Tale Depict Mental States? Automating a Span Labeling Task using LLMs}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  0009-0008-7956-5245
+\author[1]{Jeanne C. Bollée}[
+  orcid=0009-0008-7956-5245
+]
+\author[1]{Thierry Poibeau}[
+  orcid=0000-0003-3669-4051
+]
+
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{LaTTiCe Laboratory, CNRS-ENS-PSL-Université Sorbonne Nouvelle, Paris, France}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{mental states, folktales, span labeling, large language models, interiority}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{743}
+\pageend{768}
+\paperorder{35}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/4ikDKeUIzbFJ}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Accessing other people's minds—even fictional ones—is something only fiction can provide, and has been described as a hallmark of modernity and of the rise of individualism in western literature. Yet few works have attempted to annotate references to mental states, and fewer still outside the western novel: the task spans a wide range of constructions, semantic phenomena and grey zones. This paper introduces a span-labeling scheme for references to characters' mental states, applied to a cross-cultural corpus of folktales by human annotators and by prompting Large Language Models. We describe the scheme, report a small inter-annotator study, and evaluate prompting strategies designed to reduce specific error types and assess how well they transfer across models. In our evaluation, LLM annotations agree with the gold standard at least as well as a briefly trained human annotator does, and their disagreements with experts are frequently informative rather than erroneous. We conclude by discussing the potential roles of LLMs in annotation guidelines creation, testing, refinement and implementation alongside automated and manual techniques, and reflect on future improvements of our annotation scheme for mental states in fictions.
+\end{abstract}
+
+\section{Introduction} 
+\centering
+\begin{minipage}{\textwidth}
+\fontsize{9}{9}
+    \textit{There is a landscape of action on which events unfold. Grendel wreaks destruction on the drinking hall and upon its celebrating warriors in Beowulf. But there is a second landscape, a landscape of consciousness, the inner worlds of the protagonists involved in the action.}
+    (Bruner, 1987, p. 20  \cite{bruner_life_1987})
+\end{minipage}
+
+\vspace{2mm}
+\justifying
+Bruner, along with other authors, argues that this \textit{inner landscape} has taken up more and more space in modern western fiction, cannibalizing the \textit{action landscape}. Although qualitative and quantitative works have provided some support for this argument, the importance of characters' interiority has rarely been studied outside of western novels and few annotation schemes have emerged to detect thought presentation in stories. This work introduces a span labeling scheme for references to mental states in a cross-cultural corpus of folktales and evaluates whether different Large Language Models and prompting strategies allow us to implement it faithfully. We first detail our rationale and the research background that led us to introduce this scheme and to implement it using a Large Language Model (\ref{sec:why}). Next, we present the annotation scheme and its implementation and evaluation in humans and LLMs (\ref{sec:annotation}). We experiment with automatic annotation of folktales using different Large Language Models, resulting in good machine-human agreement rates (\ref{sec:results}). Finally, we discuss the outcomes and the extent to which Large Language Models can be used as annotators in such tasks (\ref{sec:discussion}) and conclude with directions for future work (\ref{sec:conclusion}).
+
+\section{Rationale and background} \label{sec:why}
+
+\subsection{Why annotate mental states?}
+
+Why annotate mental states in fictions? This work is motivated by the observation that (\textit{i})~many---if not all---fictions depict, in various ways, the fictional minds of their characters and (\textit{ii})~how and to what extent they do so varies but (\textit{iii})~ a dedicated automated annotation process allowing us to apprehend this phenomenon precisely is still lacking. Moreover, most works on the topic have focused on classical western literature corpora. 
+
+Indeed, fiction focusing on characters' \textit{inner depths} \cite{prickett_secret_2021} or \textit{inner landscapes} \cite{bruner_life_1987} is deemed one of the hallmarks of the rise of individualism and modernity: the characters' inner transformation is for example at the center of the  Bildungsroman \cite{prickett_secret_2021, bruner_life_1987, taylor_sources_1989}. Being able to track this phenomenon in diverse corpora may help us understand how this rise relates to other literary and cultural phenomena. In this perspective, Semino and Short distinguish \textit{thought presentation} as a specific discourse type and present an annotation scheme making it possible to quantify the prevalence of each discourse type in press, fiction and biographies: among other results, they find that thought presentation's relative frequency is higher in serious (as opposed to popular) categories of texts. 
+
+Why different audiences may differ in their appreciation of stories depicting other people's thoughts is a question that has cultural relevance, but also a psychological and cognitive one. Indeed, Theory of Mind -- the ability to represent others' thoughts -- is one of the many cognitive mechanisms activated when reading fiction and making it attractive \cite{zunshine_secret_2022}. Whose thoughts are represented varies across time and space, as does the kind of thought involved: Zunshine argues for example that Russian ancestral tales involve characters' thoughts mostly in situations of knowledge and power asymmetry, when a character tries to trick another or to read the mind of a more powerful one \cite{zunshine_secret_2022}. Annotating mental states paves the way to testing such predictions on larger and more diverse corpora. Finally, the prevalence of mental states in children's stories and storytelling situations has been found to correlate with developmental outcomes, especially Theory of Mind \cite{devine_family_2018}, leading to attempts to annotate such mental states. A manual annotation task on 160 children's storybooks from four countries found variations in frequency of references to diverse categories of mental states, showing that such fine-grained analysis could prove useful for cross-cultural research in psychology \cite{farkas_childrens_2020}. 
+
+\subsection{Background}
+
+The question of variations in how much and which mental states are represented in fiction has been investigated quantitatively mostly using word-based methods: Latent Semantic Distance \cite{diuk_quantitative_2012}, LIWC \cite{underwood_distant_2019} or sets of verbs \cite{radak_towards_2024}. Our work aims to combine the precision in annotation from stylistic analysis with the mental state categorization carried out in works from cultural history and psychology, two backgrounds that we detail here.
+
+\subsubsection{Mental states annotation schemes}\label{subsec:background_schemes}
+
+Humanities scholars have framed references to mental states in texts and especially fictions as a linguistic category, close to speech and writing but with its own specificity and defined sub-categories according to the type of discourse involved: direct or indirect reporting, free indirect speech, free direct speech, etc. \cite{teske_readers_2021,cohn_transparent_1988,palmer_construction_2002, semino_corpus_2004}. The most advanced work in this regard was led by Semino and Short who annotated a diversified corpus with six subcategories of what they call \textit{thought presentation}: direct thought ``\textit{``What a shame'', thought Eliza}'', indirect thought ``\textit{They all imagined different outcomes of the drama.}'', free direct and indirect thought (equivalents of free indirect speech for thoughts), thought acts ``\textit{In their hearts they were having a good laugh.}'' and internal narration, which ``captures the presentation of mental states and changes which involve cognitive and affective phenomena but which do not amount to specific thoughts'' (\cite{semino_corpus_2004} p. 132) - thus acknowledging that a wide array of mental phenomena cannot be transcribed by ``flow-of-consciousness'' and speech-like thought report. 
+
+The aforementioned works postulate the existence and coherence of a global ``thought'' category and distinguish subcategories according to discourse types or stylistics whereas research in psychology or cultural history focuses its schemes on identifying different types of mental states. Several such typologies exist; here we will discuss three from different realms, and highlight how they converge: NarrCat from \cite{laszlo_narrative_2013, choi_automated_2020}, the list of mental states references from \cite{farkas_childrens_2020,farkas_maternal_2018}, and the dimensions of reader identification from \cite{van_krieken_evoking_2017}. 
+
+With the NarrCat project, Laszlo and others aimed to automatically annotate a broad array of categories in a specific corpus (history books) to study identity, interpersonal and intergroup relations \cite{choi_automated_2020,laszlo_narrative_2013} in the Hungarian context. Their hybrid method relies on word-lists but also grammatical categories, associating psychological and relational constructs to entities (characters, groups, etc.). Their \textit{psycho-thematic hypermodule} includes three categories - Emotion, Cognition and part of the Agency - clearly referring to mental states.
+
+The annotation scheme for mental states language in children's books by Farkas et al. \cite{farkas_maternal_2018, farkas_childrens_2020} proposes nine categories - Desires, cognitions, emotions, psychological attributes (personality), mood states, physiological states, perception, figurative language (ie. figurative ways to express all the others) and ambiguous internal states (e.g.: ``Are you doing well?'') - and was implemented in several experiments and across languages with good consistency.
+The framework remains close to a bag-of-words approach since only the mental-state-related keywords or expressions were to be annotated but with the flexibility to include expressions and polysemous words. The annotators had an agreement rate of 80\% for the words selected and 95\% for the labels, thus showing that such a scheme can be implemented with good consistency over a multilingual corpus of children's books. 
+
+Finally, Van Krieken and others divide the pathways of identification with fictional characters in a similar way \cite{van_krieken_evoking_2017}, distinguishing Cognitive, Emotional, Moral (how they judge others and what they want) and Perceptual viewpoints. This classification adds weight to the distinction we draw between categories: since, according to the authors, they elicit different forms of reader or audience identification, they may appear in different contexts and for different purposes. 
+
+These three schemes or classifications serve very different purposes in different corpora but they have in common two clear-cut categories, corresponding to the Cognition and Emotion categories (see~\ref{subsec:scheme}). All also include a category referring to volition or intentions but diverge in how they define the boundaries of such a category, which proved harder to define and was the one for which implementation was most difficult (see~\ref{sec:results} and~\ref{sec:discussion}).
+
+\subsubsection{Large Language Models, span labeling and prompting strategies}
+
+There have been few attempts to automate mental-state annotation as a span-labeling task. NarrCat combines span labeling with lexical measures to derive composite indices, whereas Semino and Short, and Farkas et al. relied on manual annotation. More generally, Zunshine argued that references to fictional minds—under a more restrictive definition than ours—could not be detected and quantified reliably \cite{zunshine_secret_2022}. \
+Recent advances in Large Language Models (LLMs) challenge this assumption by making complex annotation tasks feasible at low cost. 
+
+LLMs have achieved strong performance on a wide range of literary NLP tasks, including entity and passage classification \cite{bamman_classification_2024,schmitt_enhancing_2026}, as well as span labeling for named entities \cite{wang_gpt-ner_2025}, translation errors \cite{kocmi_gemba-mqm_2023}, propaganda \cite{kasner_llms_2026} and shell language \cite{mulcaire_span_2025}. Semin et al. review the main implementation strategies for span labeling with LLMs \cite{semin_strategies_2026}. In line with Mulcaire et al. \cite{mulcaire_span_2025}, we observed that recent reasoning models produced very few copy errors when annotating text with XML tags, making direct span labeling considerably easier than earlier indexing- or matching-based approaches. \
+Previous work also highlights that span labeling remains challenging because it requires precise annotation boundaries, detailed guidelines and distinctions between closely related labels. Error analyses consistently show a tendency toward over-annotation, partially mitigated by Chain-of-Thought prompting \cite{kasner_llms_2026}. More importantly, they suggest that disagreements are often informative rather than arbitrary and can be used to refine annotation guidelines. We therefore used LLMs as test annotators in an iterative refinement process. Building on previous findings that reasoning models generally outperform other architectures \cite{mulcaire_span_2025,kasner_llms_2026} while few-shot prompting yields inconsistent gains \cite{wang_gpt-ner_2025,kasner_llms_2026}, we evaluate how different prompting strategies improve the implementation of our annotation scheme.
+
+\section{Methods}\label{sec:annotation}
+\subsection{Data}
+
+The target database is an as-yet-unpublished database composed of 1540 folktales transcribed from a wide range of sources and geographical and cultural origins (see Appendix ~\ref{appdx:Cbis} for a thorough description), mostly collected from storytellers between the 19\textsuperscript{th} and 21\textsuperscript{st} centuries by anthropologists, often translated several times before reaching their English version, with varying faithfulness to the original language - although the database includes proxies for translation quality, it remains an important limitation - see ~\ref{sec:discussion}. This variability in translation is double-edged: some translations probably distort the expression of mental states by narrators, as has been observed in contemporary translation of children's books \cite{shatz_culture_2006}. However, it also increases the diversity in style and syntax within the corpus - see examples in Appendix~\ref{appdx:D} - making it an interesting test for the abilities of Large Language Models to treat unusual syntax and style.
+
+Folktales may appear ill-suited for such a study. For example, Max Lüthi, a scholar of European folklore, had identified as a rule of the genre the depthlessness, the absence of any interior world of the characters \cite{luthi_european_1986}. And indeed, the folktales from the database are rather short and action-focused stories, where references to mental states are not ubiquitous,\footnote{Amongst 1785 tales, 384 tales contain no reference to emotion, 340 no reference no cognition and 130 no reference to intention - 48 contain none of the three categories.} most are very short and describe quite simple internal states, far from the complex, intricate inferences about embedded mental states Zunshine describes in novels \cite{zunshine_secret_2022}. We are aware that our scheme \textit{de facto} only allows us to map descriptions of mental states in this context, where they are few and more easily distinguished from other parts of the discourse and would need to be redesigned if applied to modern corpora (see ~\ref{sec:discussion}). However, this does not imply studying mental states in tales is meaningless and only a toy example - on the contrary. For storytellers, words are expensive, the audience's attention must be captivated and kept: when they take the trouble of describing the internal states of a given character, it says something about how much such references matter to their audience. Moreover, it allows us to study such references outside the Western context, comparing the salience of mental states  across cultures, and to consider not only modern so-called \textit{high} literature but also more popular and ancient forms of fiction. This statement has to be nuanced, knowing that not all cultures express mental states in the same way - see discussion in ~\ref{sec:conclusion}.
+
+\subsection{Annotation scheme}\label{subsec:scheme}
+
+We used the following scheme both as instructions for human annotators and as input for LLMs. It defines three categories of mental states to be tagged using XML labels. In Appendix~\ref{appdx:C} we propose an enriched scheme, designed to identify all potential types of mental phenomena more exhaustively and going beyond stereotypical explicit expressions that may bias the measure towards western or westernized translations in the corpus. In the following sections, we will focus on three main categories which we prioritized since \textit{i})~they are the ones best supported by the literature and \textit{ii})~time and resource constraints prevented the full implementation of the eight-category scheme. The version below includes the additions introduced through prompt engineering and skims part of the examples given in the prompts. The original versions of these categories can be found in the prompts in Appendix~\ref{appdx:B}, as $\mathcal{P}_\textsf{Base}$. 
+\vspace{10mm}
+
+\begin{minipage}{0.95\textwidth}
+    \fontsize{9}{9}{\texttt{\textsc{Emotion} - <EMO>: Use this annotation when the text explicitly describes an emotion felt by a character or a group of characters, using words clearly referring to interior emotions such as ``joyful'', ``sad'', ``anger'', etc. Among emotions you will include likes and dislikes, such as love and hate. Do not annotate segments that merely describe a character saying or doing something suggesting they feel an emotion but where no emotion is clearly mentioned, for example a character smiling, screaming or singing. Do not annotate when the emotions are attributed to objects or visible parts of bodies, for example ``happy music'' or ``sad voice''.  
+    \\ \textbf{Examples}: \textit{Her anger led her to bad deeds} should be annotated: <EMO>\textit{Her anger}</EMO>\textit{ led her to bad deeds}; \textit{Relief overcame the warrior} should be annotated <EMO>\textit{Relief overcame the warrior}</EMO>. However, in \textit{He stopped suddenly and went back to ask the girl who she was}  there is no reference to any mental state so the sentence should be left without mark-ups.}}
+    \end{minipage}
+    
+\vspace{5mm}
+
+\begin{minipage}{0.95\textwidth}
+    \fontsize{9}{9}{\texttt{\textsc{Cognition}- <COG>: Use this annotation when the text explicitly describes an interior cognitive process or state using keywords and key expressions such as ``a thought'', ``his mind'', ``say to herself'', ``to know'', ``her belief'', ``they learnt'',``her memory'', etc. This list is far from exhaustive; it encompasses all cognitive processes except emotions, desires, intentions, decisions and perceptions. If the character is thinking about their intentions, desires, perceptions or emotions, you have to annotate the sentence with all relevant labels, not only one. Do not annotate actions or dialogues that do not contain a clear explicit reference to an interior cognitive process (see examples above) even if they seem to imply an underlying cognitive process. Do not annotate perceptions or physical sensations. \\ \textbf{Examples}: \textit{"They won’t come" he said to himself and he left the bar} should be annotated <COG>\textit{"They won’t come" he said to himself}</COG> \textit{and he left the bar}. However, in \textit{Rumors claimed that she became pregnant.} there is no reference to any mental state so the sentence should be left without mark-ups.}}
+\end{minipage}
+
+\vspace{5mm}
+    
+\begin{minipage}{0.95\columnwidth}
+    \fontsize{9}{9}{\texttt{\textsc{Desires, Intentions, Goals} - <DIG>: Use this annotation when the text explicitly describes a desire, an intention or a goal of one or several characters using words like ``to want'', ``to intend to'', ``to decide'', ``will'', ``agreement'', ``refuse'' etc. or expressions such as ``to do X'', ``in order to''. Be aware that these examples are not exhaustive and that there are many ways to express the will, the desire or the goal of a character. Do not annotate statements or announcements that do not contain this type of keywords or expressions, even if they might imply an underlying intention or desire. In particular, do not annotate orders, commands or advice. \\ \textbf{Examples}: \textit{A desire for them was growing in the princess} should be annotated \textit{<DIG>A desire for them was growing in the princess</DIG>}, \textit{"I intend to win the competition" he said to his father.} should be annotated \textit{"<DIG>I intend to win the competition</DIG>" he said to his father}. However, in \textit{And then the king commanded the soldiers: "Here is how you will kill the enemy, how you will win the battle".} there is no reference to any mental state so the sentence should be left without mark-ups.}}
+\end{minipage}
+
+\subsection{Implementation and evaluation}
+
+We carried out first a human inter-annotator agreement study (~\ref{subsec:iaa}) and then a LLM implementation and prompt evaluation (~\ref{subsec:implementation}). We selected randomly a development sample ($n=20$), used to build and refine the scheme, and a test sample ($n=20$), reserved for inter-annotator agreement study and prompt evaluation. We use the test sample exactly once per prompt, for the results reported in~\ref{sec:results}. 
+
+\subsubsection{Development phase}
+During the development phase, A1 and A2 annotated the development sample ($n=20$) and discussed disagreements informally. All guideline revisions, disagreement resolutions and prompt modifications previous to the inter-annotator study were carried out using the development sample only. 
+
+\subsubsection{Inter-annotator study}\label{subsec:iaa}
+
+ The main annotator A1 also took part in the inter-annotator study, annotating the test sample  independently of A3.\footnote{A1 had been exposed at that time to LLM predictions (over the development sample only) while conducting the first steps of prompt refinement.} A3 was provided with the guidelines and 5 examples of annotated texts and then compared with A1 on a sample of 10 texts from the development sample. The inter-annotator agreement study was conducted on the test sample. We provide inter-annotator agreement between A1 and A3 at word-level. Subsequently, disagreements were discussed and solved, providing the gold standard for the prompt evaluation and producing two guideline clarifications. These were incorporated before any prompt evaluation. No model output was consulted at this stage, and the resulting gold was frozen thereafter.
+
+\subsubsection{LLM-assisted implementation of the annotation scheme}\label{subsec:implementation}
+
+Prompt refinement was not conducted as an end in itself, but as a methodological tool to test the robustness of the annotation scheme, identify recurring ambiguities and improve the guidelines before large-scale annotation.
+
+\textsc{Steps}. We first tested different prompt formulations and techniques on Mistral Large 3 and Deepseek V3.2, using the disagreements with the models either to rephrase the prompts or to correct the curated development set. Indeed, as expected, disagreements with LLMs were often informative rather than arbitrary. No other LLM than Deepseek V3.2 and Mistral Large 3 was used during this phase, specifically none of the models evaluated in the test phase. From this exploration phase we identified four main prompting elements which we evaluated formally on Deepseek V4 using the test sample. Finally, we tested the robustness of our findings on other models: Claude Sonnet 4.6 (Anthropic), 4o-mini and frontier models 5.6 Sol both with \texttt{"reasoning\_effort" = "medium"} (OpenAI). 
+
+\textsc{Prompt, input and output structure}. Each model was provided with the annotation scheme presented above, different prompt elements (see Appendix~\ref{appdx:B} for all full prompts), with an introductory paragraph, formatting instructions and the input text. We opted for a tag-based annotation, using XML labels and provided the model with only three sentences at a time to reduce the load on the model and improve performance. In addition, we tested the impact of the amount of text provided (see~\ref{subsec:format})
+
+\textsc{Data processing and evaluation}. Outputs containing hallucinations or text modifications were excluded from the analysis. Although LLMs are often criticized for inducing too much variability in their output format, as they are trained for ``chat'' \cite{wang_my_2024}, reasoning models seem to largely overcome this flaw. First attempts for this annotation scheme were carried out with Mistral Large 3 (non-reasoning) and were indeed hampered by inconsistent output formats and frequent hallucinations that made the annotations invalid (e.g., adding new labels, modifying the text)(see Appendix~\ref{appdx:A}). All the reasoning models we tested successfully adhered to the required output format and rules, enabling smoother data processing and limiting data loss due to unwanted changes. In line with Mulcaire et al. \cite{mulcaire_span_2025}, text modifications were rare: fewer than 2\% of API calls resulted in text modifications across reasoning models and across prompts, and mainly consisted of missing or repeated parts of sentences. We provide Precision, Recall and F1 scores at word-level, as well as annotation-level partial agreement scores - agreement is counted whenever annotations intersect and share the same label, regardless of their respective boundaries.\footnote{As complements, we provide in Appendix~\ref{appdx:E} full annotation-level scores as well as inter-annotator agreements, including gamma measures tailored for span-labeling \cite{mathet_unified_2015,titeux_pygamma-agreement_2021,kasner_llms_2026}.}
+
+\subsubsection{Tests}\label{subsec:tests}
+Using Deepseek V4 in reasoning mode, we used the test sample to evaluate how different prompting techniques affect span-labeling performance, adding to $\mathcal{P}_\textsf{Base}$: \begin{itemize}
+    \item A chain-of-thought process after the guidelines: Prompt $\mathcal{P}_\textsf{CoT}$, Results in~\ref{subsec:cot}
+    \item The notion and examples of keywords, prompting the model to find an explicit word or expression as proof of an explicit reference to mental states: Prompt $\mathcal{P}_\textsf{KW}$, Results in~\ref{subsec:kw})
+    \item Negative instructions (``do-not''): Prompt $\mathcal{P}_\textsf{NI}$, Results in~\ref{subsec:kw}
+    \item Specifications on annotation delimitation: Prompt $\mathcal{P}_\textsf{Front}$, Results in~\ref{subsec:boundaries}
+    \item Combination of all the above: Prompt $\mathcal{P}_\textsf{All}$, Results in~\ref{subsec:combined}
+    \item Changing the input length (full-text \textit{vs} 1-3 sentences): using $\mathcal{P}_\textsf{All}$, Results in~\ref{subsec:format}
+\end{itemize}
+
+Then, we tested whether the prompts developed and evaluated using Deepseek can be transposed to other models and yield similar or better results.
+
+
+\section{Results}\label{sec:results}
+
+\subsection{Inter-annotator study}\label{subsec:interannot}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{ l c c c }
+    \hline
+    \textbf{Category} & \textbf{ $\kappa$} & \textbf{F1-score} & \textbf{Part of content annotated in the corpus} \\
+    \hline
+    \verb|{EMO}|     & {0.69}      & {0.73} & {0.03}      \\
+    \verb|{COG}|     & {0.67}   & {0.67}   &    {0.05}  \\
+    \verb|{DIG}|     & {0.66}   & {0.69}   &    {0.09} \\
+    \verb|Overall|     & {0.66}   & {}   &    {0.17}\\
+    \hline
+  \end{tabular}
+  \caption{Inter-annotator agreement (Cohen's $\kappa$), F1-score and proportion of annotated words per category and for the three categories (over 20 texts and $\sim$15'250 words) }
+  \label{tab:human}
+\end{table}
+
+Although the training of A3 was quick, the inter-annotator agreement is overall satisfactory but moderate according to Krippendorff's interpretation \cite{krippendorff_reliability_2023}. Examining the disagreements allowed us to settle most cases, many simply having been missed by A3 - highlighting the significant time and mental effort required for this task. The study allowed us to settle whether questions about mental states or negations (e.g. ``I don't know'') had to be included, as well as to ascertain already identified grey zones such as characters announcing future events - sometimes counted as intentions, and sometimes not (see~\ref{sec:discussion}).
+
+\subsection{Refining the annotation scheme through LLM-assisted experimentation}
+
+We iteratively modified the guidelines by introducing four families of changes. Prompt effects reported below should be read against the agreement ceiling reported in~\ref{subsec:interannot}: differences in the 0.75–0.85 range fall in a zone where the reference standard is itself uncertain.
+
+\subsubsection{Chain-of-thought impact}\label{subsec:cot}
+
+$\mathcal{P}_\textsf{CoT}$ only improves scores marginally but does so across all categories (see Table~\ref{tab:prompt_engin}), prompting us to check whether this improvement replicates across models (see Appendix~\ref{appdx:G}) and use $\mathcal{P}_\textsf{CoT}$ as the basis for subsequent prompts. Interestingly, the mere addition of a Chain-of-Thought does not significantly reduce the overall number of annotations produced by the model (as it did in \cite{kasner_llms_2026}). Both for $\mathcal{P}_\textsf{CoT}$ and $\mathcal{P}_\textsf{Base}$, the model under-annotates DIG and over-annotates COG and it does so to the same extent ($\sim$15\% for both). However, the subsequent extensions of the prompt ($\mathcal{P}_\textsf{KW}$, $\mathcal{P}_\textsf{NI}$, $\mathcal{P}_\textsf{Front}$ and $\mathcal{P}_\textsf{All}$) tend to have this effect, degrading recall rates. 
+
+A$\mathcal{P}_\textsf{CoT}$ affects how the model fares not only at detecting instances but also at defining correct annotation boundaries. Indeed, for Emotion and Cognition, word-level scores improve with $\mathcal{P}_\textsf{CoT}$ to a greater extent than annotation-level scores (see Table~\ref{tab:prompt_engin_2}) - probably because the Chain-of-Thought gives explicit instructions on boundaries and does not let the model rely solely on the examples provided. However, adding more specifications on boundaries in $\mathcal{P}_\textsf{Front}$ to bridge the remaining gap between detection and word-level results is rather ineffective on its own (see~\ref{subsec:boundaries}) but proves relevant in combination with other prompting elements in $\mathcal{P}_\textsf{All}$ (see~\ref{subsec:combined}).
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{ c | c | c c c c c c }
+    \hline
+    \textbf{Cat.} & \textbf{Measure} & $\mathcal{P}_\textsf{Base}$ & $\mathcal{P}_\textsf{CoT}$ & $\mathcal{P}_\textsf{KW}$ & $\mathcal{P}_\textsf{NI}$ & $\mathcal{P}_\textsf{Front}$ & $\mathcal{P}_\textsf{All}$\\
+    \hline
+    \multirow{3}{4em}{EMO} & \textbf{Prec.} & 0.75 & 0.80 & 0.85 & 0.84 & 0.79 & 0.85 \\ 
+    & \textbf{Recall} & 0.80 & 0.80 & 0.83 & 0.72 & 0.85 & 0.80 \\ 
+    & \textbf{F1} & 0.77 & 0.80 & 0.84 & 0.78 & 0.82 & 0.82 \\ 
+    \hline
+    \multirow{3}{4em}{COG} & \textbf{Prec.} & 0.73 & 0.78 & 0.84 & 0.74 & 0.70 & 0.89 \\ 
+    & \textbf{Recall} & 0.83 & 0.88 & 0.87 & 0.84 & 0.88 & 0.84 \\ 
+    & \textbf{F1} & 0.77 & 0.82 & 0.85 & 0.79 & 0.78 & 0.87 \\
+    \hline
+    \multirow{3}{4em}{DIG} & \textbf{Prec.} & 0.63 & 0.68 & 0.74 & 0.78 & 0.73 & 0.84 \\ 
+    & \textbf{Recall} & 0.72 & 0.74 & 0.79 & 0.67 & 0.68 & 0.82 \\ 
+    & \textbf{F1} & 0.67 & 0.71 & 0.77 & 0.72 & 0.70 & 0.83 \\
+    \hline
+  \end{tabular}
+  \caption{Results for the different prompts tested with Deepseek-reasoner}
+  \label{tab:prompt_engin}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{ c | c | c c c c c c }
+    \hline
+    \textbf{Category} & \textbf{Measure} & $\mathcal{P}_\textsf{Base}$ & $\mathcal{P}_\textsf{CoT}$ & $\mathcal{P}_\textsf{Front}$ & $\mathcal{P}_\textsf{All}$\\
+    \hline
+    \multirow{3}{4em}{EMO} & \textbf{Precision} & 0.82 & 0.85 & 0.91 & 0.90 \\ 
+    & \textbf{Recall} & 0.92 & 0.89 & 0.91 & 0.86 \\ 
+    & \textbf{F1-score} & 0.87 & 0.87 & 0.91 & 0.88 \\ 
+    \hline
+    \multirow{3}{4em}{COG} & \textbf{Precision} & 0.77 & 0.77 & 0.79 & 0.90 \\ 
+    & \textbf{Recall} & 0.85 & 0.88 & 0.88 & 0.85  \\ 
+    & \textbf{F1-score} & 0.80 & 0.82 & 0.83 & 0.87 \\
+    \hline
+    \multirow{3}{4em}{DIG} & \textbf{Precision} & 0.74 & 0.77 & 0.83 & 0.85 \\ 
+    & \textbf{Recall} & 0.69 & 0.74 & 0.67 & 0.81 \\ 
+    & \textbf{F1-score} & 0.71 & 0.75 & 0.74 & 0.83  \\
+    \hline
+  \end{tabular}
+  \caption{Detection results for the different prompts tested with Deepseek-reasoner}
+  \label{tab:prompt_engin_2}
+\end{table}
+
+\subsubsection{Keywords and Negative instructions}\label{subsec:kw}
+Repeated instructions to annotate only explicit references in $\mathcal{P}_\textsf{CoT}$ were not sufficient to prevent the model from over-annotating and over-interpreting. The most frequent and striking case was speech annotated as if it were thoughts. To improve precision, we deploy (separately) two prompting strategies: in $\mathcal{P}_\textsf{KW}$ we introduce the notion of ``keywords'' in the prompt - asking the model to annotate only when a keyword or key expression was present, and providing some examples of such keywords - and in $\mathcal{P}_\textsf{NI}$ we add negative instructions for each category targeting recurring types of errors. \footnote{\begin{itemize} \item for the EMO category: manifestations of emotions - smiles, tears and high-arousal sayings
+\item for the COG category: dialogues and sayings, but also perceptions. The over-inclusion of sayings may reflect the predominance of direct presentation of thoughts in modern literature \cite{teske_readers_2021}.
+\item for the DIG category: orders and predictions of future events unrelated to characters' intentions
+\end{itemize}}
+
+ $\mathcal{P}_\textsf{KW}$ substantially improves Precision overall - which was its intended purpose - but also increases Recall for DIG and Emotions. The impact of $\mathcal{P}_\textsf{NI}$ is rather negative. Although it has a positive effect on Precision scores for Emotions and DIG, it impacts Recall negatively. Overall these negative specifications present several drawbacks: we suspect they are highly specific to a given corpus, since they draw heavily from error analysis. They still appeared relevant for the test set in our case but the models proved unable to generalize these instructions to a whole class of phenomena, beyond explicit examples. For example, we specified not to annotate ``a character smiling, screaming or singing'' (see~\ref{subsec:scheme}) and even though the models tended to annotate these less, they continued to annotate similar instances, for example mourning. Furthermore, they tended to reduce recall, even though the neglected instances do not pertain to the aforementioned categories (e.g. \textit{``You know I have just arrived''} is no longer annotated for COG). Finally, they do not eliminate the patterns completely, suggesting inconsistent application of the annotation guidelines spelled out in the prompt and jeopardizing to some extent the reliability of LLMs as annotators (see~\ref{subsec:limits}).
+
+\subsubsection{Span boundaries}\label{subsec:boundaries}
+
+ Whereas boundary definition was a challenge with our first test model (Mistral Large, see Appendix~\ref{appdx:A}), the gap is largely reduced when using reasoning models and almost disappears for $\mathcal{P}_\textsf{All}$ except for the Emotion category (see Tables~\ref{tab:prompt_engin} and~\ref{tab:prompt_engin_2}). We tested several formulations to explain how boundaries are to be set; this results in an improvement only for Emotions but both at annotation and word levels, remaining inconclusive (see Table~\ref{tab:prompt_engin}), which may incite to re-test such questions in future works using a larger test sample, especially since here Emotions is the least represented category.
+
+\subsubsection{Combined effects}\label{subsec:combined}
+
+Finally, we combine the different prompt modifications into $\mathcal{P}_\textsf{All}$ - including boundary specifications and negative instructions improves scores overall, even though the results were inconclusive when tested in isolation - and this ``full'' prompt provides improved results compared with the basic prompt and the different elements tested separately, with the exception of $\mathcal{P}_\textsf{KW}$ for Emotions. All Precision, Recall and F1-scores exceed .8 and such results are encouraging - especially in the context of a span labeling task with a subtle annotation scheme. In the case of Emotion, improvements are less significant than for the other two, and for Cognition precision improves at the expense of recall. 
+
+\subsubsection{Effect of Input Format}\label{subsec:format}
+
+In addition to prompt specifications, we test whether Deepseek V4 performs better when treating smaller chunks of texts, as was observed for Mistral models (see Appendix~\ref{appdx:A}). We compare the full prompts on chunks of 1-3 sentences and on full texts to see whether input granularity improved results. The only significant change is observed for the Emotion category with recall improving with granularity (see Figure~\ref{fig:input_format}). 
+
+These results suggest a slight benefit but this remains to be further explored, especially since Emotions is the smallest category and thus more likely to exhibit larger effect sizes.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{images/figure_123.png}
+  \caption{Precision, Recall and F1 for different input formats. Here the sample combines development and test set, $n=40$}
+  \label{fig:input_format}
+\end{figure}
+
+\subsection{LLM implementation - Do results apply to other models?}
+
+Prompt engineering with DeepSeek allowed us to run many experiments at little cost (see Pricing in Appendix~\ref{appdx:F}) but we reached a performance ceiling, especially for recall rates, which remain slightly below precision rates. Moreover, during the development phase, examining some of Deepseek's ``errors'' led us to revise the guidelines (see~\ref{subsec:limits}), creating a risk that the gold standard test set annotated subsequently and prompts are specifically attuned to DeepSeek's strengths. 
+
+We tested whether these results transfer successfully to models from different providers: Claude Sonnet 4.6 and 4o-mini, both mid-range models with limited usage costs, as well as frontier 5.6 Sol model (see Table~\ref{tab:comparison}) using $\mathcal{P}_\textsf{All}$.
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{ c | c | c c c c}
+    \hline
+    \textbf{Category} & \textbf{Score} & \textbf{Deepseek} & \textbf{Claude Sonnet 4.6} & \textbf{4o-mini}& \textbf{5.6 Sol}\\
+    \hline
+    \multirow{3}{3em}{EMO} & \textbf{Precision} & 0.85 & 0.82 & 0.86 & 0.86 \\ 
+    & \textbf{Recall} & 0.80 & 0.91 & 0.91 & 0.98  \\ 
+    & \textbf{F1-score} & 0.82 & 0.86 & 0.90 & 0.91  \\ 
+    \hline
+    \multirow{3}{3em}{COG} & \textbf{Precision} & 0.89  & 0.92 & 0.95 & 0.82  \\ 
+    & \textbf{Recall} & 0.84 & 0.82 & 0.79 & 0.87 \\ 
+    & \textbf{F1-score} & 0.87 & 0.87 & 0.86 & 0.85 \\
+    \hline
+    \multirow{3}{3em}{DIG} & \textbf{Precision} & 0.84 & 0.78 & 0.89 & 0.69 \\ 
+    & \textbf{Recall} & 0.82 & 0.83 & 0.76 & 0.92 \\ 
+    & \textbf{F1-score} & 0.83 & 0.81 & 0.82 & 0.79\\
+    \hline
+  \end{tabular}
+  \caption{Results for GPT 4o-mini and 5.6 Sol, Claude Sonnet 4.6 and Deepseek with the best prompt developed with the latter}
+  \label{tab:comparison}
+\end{table}
+
+Performance is quite consistent across models, although Deepseek performs worse than others for the Emotion category and 5.6-Sol obtains very high recall rates. Thus prompt engineering with a model at relatively low cost (see price table in Appendix~\ref{appdx:F}) makes it possible to test numerous options and the prompting strategy transfers well to other similar or higher-performing models. Since this may even open the door to using different models as annotators, we conducted a brief error analysis on the outputs of the four models.
+
+\textsc{Elements neglected by the models}. Models tend to under-annotate by up to 15\% and unfortunately all models tend to neglect the same instances - in other words, only a small proportion of the instances forgotten by Deepseek could be compensated for by using another model as a co-annotator. Among the elements they tend to neglect, unusual constructions (e.g ``Have you been ready to...'' - ``Ture congratulated himself'') remain frequent in spite of an explicit reminder in the prompt, highlighting limits to how much prompting can achieve. Thus, if we were to add more of such reminders in future prompts - such as flagging that ``to become X'' (``to become jealous'', ``to become angry'') should count as a mental phenomenon - on the one hand models are still likely to ignore some of these instances and on the other hand this may inflate evaluation scores by over-fitting the prompt to development samples. 
+
+\textsc{Elements added by the models}. In the DIG category, about half of the errors committed by at least two models are actually correct instances that had been neglected by the expert annotator. However, models also display a common tendency to interpret obligations as DIG, which could motivate an additional negative instruction to a future version of the prompt, but also constitute an unclear boundary: in one story, a character says ``I shall go.'' and a few sentences later ``I must go.''. The verb ``shall'' and to a certain extent ``must'' seem to express an external constraint but also a clear intention to comply with this external constraint. The same could apply to ``promises'' which the expert annotator did not annotate but the models did. The models produce both relevant discrepancies and errors at roughly the same rate for DIG, and tended to agree on both types, making it rather unlikely that combining models would improve performances in this category which still requires refinement. In the other categories, errors were too rare to be properly analyzed.
+
+\subsection{Summary of results}
+
+To summarize, through prompt engineering we manage to obtain good performance from different Large Language Models on a span labeling task with subtle categories. Local improvements tested in isolation combine effectively, yielding a prompt with high precision but lower recall, with higher recall obtained with a frontier model. However, a quick examination of the discrepancies between the different models and the gold standard reveals more similarities than differences - models tend to agree where they disagree with the gold and thus do not seem able to fill in each other's gaps in recall.
+
+These scores can be read against the human reference established in~\ref{subsec:interannot}. Evaluated against the same gold standard, the second human annotator obtained F1 scores of 0.73 (EMO), 0.67 (COG) and 0.69 (DIG), whereas the best prompt yields 0.82–0.91, 0.85–0.87 and 0.79–0.83 across the four models. On this task, LLM annotations therefore agree with the gold at least as well as a briefly trained human annotator does. The comparison is only indicative (the gold is the main annotator's, and parts of it were revised in light of model output during development, see~\ref{subsec:limits}), but it suggests that the residual disagreement is a property of the task rather than of the annotators (see~\ref{subsec:grey}).
+
+\section{Discussion}\label{sec:discussion}
+
+Here we present perspectives for the scheme and the potential role of LLMs in creating and implementing span labeling schemes.
+
+\subsection{LLMs can help identify actual grey zones}\label{subsec:grey}
+
+As perspectivist work in NLP has emphasized, inter-annotator disagreements are not always ``bad'' \cite{aroyo_truth_2015} and can constitute signals rather than noise. In our case, the trial-and-error process with LLMs highlighted aspects of different categories that called the notion of a single ground-truth label into question - and also nuanced how much agreement one could expect for such a task. 
+For the Desires, Intentions, Goals (DIG) category, F1 scores remained quite low until the last prompt combining all elements (see Table~\ref{tab:prompt_engin}). Models tend to annotate as DIG some elements that were clearly irrelevant according to the guidelines - for example 5.6 Sol annotated ``you're staying right here'' - but also elements close to the boundaries of the category, leading us first to merge categories that were originally distinct and to redefine them several times. 
+
+Interestingly, DIG was also the category for which the literature showed the least consensus. All three schemes mentioned earlier include a category referring to volition or intentions, but diverge in how they define its boundaries. NarrCat includes a very broad Intentionality category, covering all cues related to a character’s intentions, including grammatical constructions expressing goals, whereas in children’s books only explicit desires are considered, and in the dimensions of identification they are associated with a broader moral viewpoint rather than treated as a standalone category. The latest version of the guide draws inspiration from the Intentionality category defined in NarrCat, \footnote{\textit{``Intentionality can be expressed not only by intentional auxiliary verbs such as want, will, wish, and so on, but also by intentional nouns (goal, plan), adverbs (goal-mindedly), adjectives (intentional), and postpositions, as well as by some cases of conditional mood and subordinate sentences.''} \cite{laszlo_narrative_2013}} which leaves room for a variety of expressions, but also for disagreement, for example on obligations. 
+
+The guidelines could be further refined based on this error analysis - explicitly excluding or including promises and obligations for example. Nevertheless, these initial errors, as well as the remaining inconsistencies regarding such instances, highlight that the decisions made in the guide remain, to some extent, arbitrary. Tasks involving complex concepts and margins of subjectivity may impose an upper bound on agreement, whether between LLMs or between human annotators, although a future scheme may define more categories, isolating the best-defined aspects of DIG from blurrier ones.
+
+\subsection{LLMs can depart from folk definitions when guidelines are explicit}
+
+Annotating ``references to mental states'' required us to draw a clear boundary - sometimes knowingly arbitrary - for what counted as a reference to a mental state. Broadly speaking, every action or saying of a character can be thought of as reflecting their mental states---it can even be a stylistic choice, when authors deliberately choose to let readers guess the characters' thoughts or emotions \cite{teske_readers_2021}. Here we chose to focus on explicit references to mental states, precisely to assess why narrators choose to tell not only actions but mental phenomena. This proved to be a challenging boundary to implement, but LLM usage allows researchers to quickly test several ways in which a new concept can be explained and implemented. 
+
+For example, the folk concept of emotions is widely shared and emotion recognition is one of the tasks LLMs are most trained for. However, our annotation scheme focuses on explicit descriptions of interior phenomena, thus excluding emotions inferred from high-arousal interactions (e.g. dialogues where characters shout), manifestations of emotions (e.g. crying, smiling) and emotions attributed to objects or sensory phenomena rather than characters (e.g. \textit{a happy tune}). All of these were at first routinely annotated by the models as Emotions but such annotations almost entirely disappeared through prompt engineering, revealing that it is possible for a model to depart from the general definition of a concept and stick to specific guidelines. 
+
+\subsection{LLMs remain sensitive to syntax and linguistic variation}\label{subsec:limits}
+
+Using reasoning models yielded reliably formatted annotations, making the output much closer to human annotations. They consistently annotated precise text spans with XML mark-up, with very little data loss due to text alterations. \footnote{Less than 2\% for all models except Mistral Large.} However, while formatting proved highly reliable, applying the annotation guidelines consistently remained more challenging.
+
+Models consistently struggled with unusual wording and grammatical constructions—common in folktales translated from oral traditions—such as passive descriptions (e.g. ``there was great doubt among them''), negative sentences and interrogatives, despite explicit instructions to annotate them.
+
+Some of these discrepancies reveal genuine grey zones—for example, whether learning describes an internal cognitive process or merely a social interaction. However, others persisted even after the guidelines explicitly required annotation, suggesting limits to prompt-based improvements and a persistent tendency to under-annotate.
+
+Boundary placement also remains less consistent than span detection, reducing word-level agreement even when annotation-level agreement is high.
+
+These limitations nevertheless point toward the usefulness of hybrid workflows. Human-in-the-loop validation could make it possible to favor models with higher recall at annotation-level while filtering false positives and correcting span boundaries.
+
+\section{Conclusion, limitations of the present study and Future Works}\label{sec:conclusion}
+
+We presented a scheme aiming to annotate references to mental states in folktale narratives, a complex span-labeling task with blurred boundaries and room for inter-annotator disagreement. We showed that we could use a Large Language Model to stress-test the guidelines, identify ``grey zones'' and subsequently improve the guidelines, as well as annotation quality, and finally achieve satisfactory agreement with a variety of Large Language Models - albeit on a small sample. Although LLMs still exhibit specific error patterns, a number of strategies may be implemented to reduce their frequency and better accommodate grey zones in the scheme, making it possible in the future to study, at scale, how fictions depict their characters' minds in large corpora. 
+
+Among the potential avenues for improvement, span labeling with LLMs may benefit from applying Automated Error Detection (AED) methods -- although they offer limited control over model behaviour or control on model parameters -- or from introducing a ``human in the loop'' step, having human annotators handle only the most difficult cases, or even relying on another LLM since these models may prove better at spotting errors than at annotating \cite{wang_my_2024}. If we seek greater systematicity, consistency and control over the model's underpinnings, we might want to use the LLM to build a large training corpus, apply AED and use this gold standard to fine-tune a model (e.g. BERT), allowing us to use LLMs only to define boundaries in chunks where the first model determined there was something to annotate - but we might lose part of the LLMs' advantages such as their high plasticity and sensitivity to context. For example, all four LLMs were able to detect that ``I must hear this song'', although it uses ``must'', was indeed a Desire expression rather than an obligation which should have been excluded and such plasticity may be one of the main advantages of using LLMs. 
+
+For the sake of both simplicity and cross-cultural studies, the scheme was designed to annotate folktales, thereby limiting its application to other corpora. If it were to be applied to more modern literary works such as novels, the scheme would need to be redesigned to include all forms of mental states discourse identified in the literature, for example by adding a step to identify focalization levels---a task at which LLMs have been shown to perform well \cite{arnold_says_2025}-- while the original scheme would remain relevant in contexts of external focalization. Applied to folktales, it is still subject to a number of limitations, induced especially by the cross-cultural variability of mental states expression and the quality of translations. On one side, not all cultures express mental states in the same way - the most salient example in this regard may be emotions being described through physical sensations (for example \cite{schieffelin_3_1985}), something that most cultures do to some extent. To control for such variability and encompass a wider range of expressions we could implement the full scheme with a category for sensations and check if it is relatively over-represented in a sub-sample of cultures identified by the philological literature as expressing mental states this way. We could also, when an original version is available, ask experts whether translators kept the original expressions or translated it in mentalizing terms for Western eyes. The database already includes proxies for the quality of translation - whether the story is transcribed from a single narration or several, whether this is a summary or not - but plagued by NAs and lack of precision - reflecting the diversity of methods and backgrounds of the collectors. The main avenue for the future of the database and for automated textual analyses like the one presented in this paper is to improve its robustness to translation issues: including whenever possible original language versions (although many are small-corpus languages) and literal translations made by experts, selecting sources describing their translation process in detail and checking any result remains true when controlling for different proxies of transcription and translation quality.
+
+\section{Data availability statement}
+All data and scripts are available on a public repository: \url{https://osf.io/bc2y9/overview?view_only=97bbc0ee688a4cd6babc5dfaf009981a}. The original database, as well as the annotation data for development and test samples is available for researchers upon demand to the corresponding author. We hope to be able to make it freely accessible as soon as possible and will then provide a corrected version of the article including the links to the data.
+
+\section{Acknowledgments}
+We thank Tobias Hottin and Marius Zarka (Université PSL) for their work as annotators and contributors to the project. We thank Antoine Bourgois (Lattice) for helping with pieces of code. This study benefited from the PSL Research University’s Major Research Program CultureLab, implemented by the ANR (reference ANR-10-IDEX-0001). Jeanne Bollée's PhD is funded by a Contrat Doctoral Spécifique Normalien from ENS-PSL. Thierry Poibeau’s research is partially funded by the French State, managed by the Agence Nationale de la Recherche, under the France 2030 program (grant reference ANR-23-IACL-0008) and by the European Union through the European Research Council  (ERC, CANON, 101265457). Views and opinions expressed are however those of the authors only and do not necessarily reflect those of the European Union or the European Research Council. Neither the European Union nor the granting authority can be held responsible for them. 
+
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Pre-processing decisions} \label{appdx:A}
+
+The first phases towards elaborating the scheme and prompts were realized using Mistral Large 3 and led to basic choices such as the format options and testing primarily on smaller chunks. Indeed the improvement observed when providing only one sentence VS the full text were much higher in Mistral than in Deepseek (see Figure~\ref{fig:input_format} for the impacts on Deepseek), both in performance figures and in observance of format constraints and absence of unwarranted modifications. It also determined the choice to keep prompting models with the full annotation guidelines and not proceeding category-by-category. Mistral Large especially badly on Precision rates, prompting us to look primarily for improvements on this side. Below we present a few results obtained using Mistral Large 3 (2407 version), at the annotation-level. Indeed, when considering detection regardless of boundaries (i.e. agreement was counted whenever the gold and model annotations overlapped, even though they began and ended at different places), Mistral Large obtained satisfactory results; however, when measuring at the word level, scores dropped, even when prompting the model to pay attention to boundaries. Thus these results are to be compared with the annotation-level results presented in Appendix~\ref{appdx:E}. We present the results for the predecessors of our final prompts - their general content and structure was similar to those finally tested. We include results for $\mathcal{P}_\textsf{CatByCat}$, a set of prompts isolating each category and $\mathcal{P}_\textsf{Dict}$ where the prompt included a warning when the sentence included a keyword from a list of mental-states related words in order to try to improve recall. F1-scores could not be retrieved from the archived results.
+
+\begin{table}[ht]
+ \centering
+  \begin{tabular}{ c | c | c c c c}
+    \hline
+    \textbf{Category} & \textbf{Score} & $\mathcal{P}_\textsf{Base}$ & $\mathcal{P}_\textsf{CoT}$ & $\mathcal{P}_\textsf{CatByCat}$ & $\mathcal{P}_\textsf{Dict}$\\
+    \hline
+    \multirow{2}{4em}{EMO} & \textbf{Precision} & 0.53 & 0.55 & 0.42 & 0.64 \\ 
+    & \textbf{Recall} & 0.72 & 0.64 & 0.68 & 0.85  \\ 
+    \hline
+    \multirow{2}{4em}{COG} & \textbf{Precision} & 0.64  & 0.46 & 0.25 & 0.56  \\ 
+    & \textbf{Recall} & 0.46 & 0.66 & 0.77 & 0.84 \\ 
+    \hline
+    \multirow{2}{4em}{DIG} & \textbf{Precision} & 0.26 & 0.42 & 0.3 & 0.68 \\ 
+    & \textbf{Recall} & 0.41 & 0.59 & 0.79 & 0.57 \\ 
+    \hline
+  \end{tabular}
+  \caption{Results for a few attempts with Mistral Large 3 at annotation-level on development sample}
+  \label{tab:mistral}
+\end{table}
+
+\section{All prompts} \label{appdx:B}
+
+All prompts start with the following introduction: 
+\vspace{2mm}
+
+\small{'Hello ! Your task today is to spot the parts that talk about characters’ mental states in the following segment of text and annotate these with the relevant mark-ups. Be aware that many segments contain no part to be annotated and that you should just return them without annotation.
+\textsc{If Chain-of-Thought} [I will first describe the different categories of mental states you have to identify and then describe step by step how you will annotate the texts:] \textsc{else}[Here are the different categories you have to annotate:]
+} 
+
+\vspace{2mm}
+
+\normalsize{Then enumerate the categories:} 
+
+\small{
+\begin{itemize}
+    \item Emotion - <EMO>: Use this annotation when the text explicitly describes an emotion felt by a character or a group of characters \textsc{If $\mathcal{P}_\textsf{KW}$}[, using words clearly referring to interior emotions such as ``joyful,'' ``sad,'' ``anger'', etc.]. Among emotions you will include likes and dislikes, such as love and hate. \textsc{If $\mathcal{P}_\textsf{NI}$}[Do not annotate segments that merely describe a character saying or doing something suggesting they feel an emotion but where no emotion is clearly mentioned, for example a character smiling, screaming or singing. Do not annotate when the emotions are attributed to objects or visible parts of bodies, for example ``happy music'' or ``sad voice''. ]. \textsc{else} [Only annotate when the text explicitly depicts an interior emotion]. 
+    
+    Examples: \begin{itemize} 
+        \item ``She did not feel joy or sadness'' should be annotated ``<EMO>She did not feel joy or sadness</EMO>.'' \item ``He was affected by this loss.'' should be annotated ``<EMO>He was affected by this loss</EMO>.'' 
+        \item``The bird was a harbinger of misfortune'' should NOT be annotated as it does not explicitly describe an emotion. 
+        \end{itemize}
+    \item Desires, Intentions, Goals - <DIG>: Use this annotation when the text explicitly describes a desire, an intention or a goal of one or several characters. \textsc{If $\mathcal{P}_\textsf{KW}$}: [using words like ``to want'', ``to intend to'', ``to decide'', ``will'', ``agreement'', ``refuse'' etc. or expressions such as ``to do X'', ``in order to''. Be aware that these examples are not exhaustive and that there are many ways to express the will, the desire or the goal of a character.] \textsc{If $\mathcal{P}_\textsf{NI}$}: [Do not annotate statements or announcements that do not contain this type of keywords or expressions, even if they might imply an underlying intention or desire. In particular, do not annotate orders, commands or advice.] 
+    \textsc{else}: [Only annotate explicit descriptions of desires, goals or intentions]. 
+    
+    Examples: \begin{itemize} 
+        \item ``I want to escape from here.'' should be annotated ``<DIG>I want to escape from here</DIG>.'' 
+        \item ``She intended to visit her friend.'' should be annotated ``<DIG>She intended to visit her friend</DIG>.''
+        \item ``He said, ``Fight with him !''.'' should NOT be annotated as there is no desire or intention mentioned explicitly, only an order.
+        \end{itemize}
+    \item Cognition - <COG>: Use this annotation when the text explicitly describes an interior cognitive process or state \textsc{if $\mathcal{P}_\textsf{KW}$} [using keywords and key expressions such as `` a thought'', ``his mind'', ``say to herself'', ``to know'', ``her belief'', ``they learnt'',``her memory'', etc. ] \textsc{else} [beliefs, reasoning, memories, thinking, knowledge, etc.] This list is not exhaustive, the category encompasses all cognitive processes except emotions, desires, intentions, decisions and perceptions. If the character is thinking about their intentions, desires, perceptions or emotions, you have to annotate the sentence with all relevant labels, not only one. \textsc{If $\mathcal{P}_\textsf{NI}$}: [Do not annotate actions or dialogues that do not contain a clear explicit reference to an interior cognitive process (see examples above) even if they seem to imply an underlying cognitive process. Do not annotate perceptions or physical sensations.]
+    \textsc{else} [Only annotate explicit descriptions of cognitive processes].
+    
+    Examples: \begin{itemize} 
+        \item ``She realized that she had made a mistake'' should be annotated ``<COG>She realized that she had made a mistake</COG>.'' 
+        \item ````I will kill them all'' thought the warrior'' should be annotated ``<COG>``<DIG>I will kill them all</DIG>'' thought the warrior</COG>.''
+        \item ``She wondered if she had locked the door'' should be annotated ``<COG>She wondered if she had locked the door</COG>.''
+        \item ``They say she ran to the store.'' should NOT be annotated as it does not describe a cognitive process. \end{itemize}
+\end{itemize}}
+
+
+
+\normalsize{After the categories, the prompts either feature a chain-of-thought:} 
+
+\vspace{2mm}
+
+\small{
+\textsc{If Chain-of-Thought}[Now that you know all these categories, think carefully before annotating: 
+First identify \textsc{if $\mathcal{P}_\textsf{KW}$}: [the word(s) or expression that can indicate the description of either a cognitive process, an emotional process, an intention or desire or a perception. For example verbs such as ``say to himself'', ``want'', or nouns such as emotion names. You must identify one or several keywords before deciding to annotate the text.] 
+\textsc{else}: [the interior phenomena at play: cognitive, emotional or intentional process. You must identify one or several processes before deciding to annotate the text.]
+
+\textsc{If $\mathcal{P}_\textsf{NI}$}: [Be careful when characters ask questions to others: even though asking a question implies one has doubts or ignores something, as long as the question does not explicitly mention a mental state please do not annotate it.] 
+\textsc{else}: [Only annotate when the text explicitly describes an interior phenomenon: emotion, desire, intentions, goal or cognitive process.]
+
+Second, make sure to include instances with specific syntactic constructions, for example the ones used to describe the mental states of a group rather than those of an individual: ``There was a great anger in the village.''. 
+
+Third, decide on the exact content of the annotation, surrounding \textsc{if $\mathcal{P}_\textsf{KW}$}[the keyword] \textsc{else} [the phenomena] you identified earlier. 
+
+\textsc{if $\mathcal{P}_\textsf{Front}$} [In addition to \textsc{if $\mathcal{P}_\textsf{KW}$}[the keyword] \textsc{else} [the phenomena], you have to annotate 
+\begin{itemize} 
+\item the content of the mental state, for example what one thinks about, what one feels sad or happy about and what one wants or intends.
+\item the name or pronoun of the person(s) having the mental state only if it is close to the mental state (do not include other things in between). 
+\end{itemize}
+
+Do not annotate the actions caused by the mental states or that surround it and do not annotate connectors (such as but, then, now, after…) or any element other than content and pronoun as defined above. Examples: \begin{itemize} 
+\item in ``He thought ``I have been through a lot of things lately'' and started to cry.'' you cannot annotate the whole sentence and you cannot annotate just ``<COG>He thought</COG>``I have been through a lot of things lately'' and started to cry.''. You have to annotate ``<COG>He thought ``I have been through a lot of things lately''</COG> and started to cry.''.
+\item in ``He did not find the treasure and thus intended to go back home but got lost.'' you have to annotate ``He did not find the treasure and thus <DIG>intended to go back home</DIG> but got lost.''. 
+\item in ``He felt embarrassed by the behaviour of his mother and dragged her out of the crowd.'' you have to annotate ``<EMO>He felt embarrassed by the behaviour of his mother</EMO> and dragged her out of the crowd.''.
+\item in ``She caught the rat in order to eat it.'' you cannot annotate the whole sentence, you have to annotate ``She caught the rat <DIG>in order to eat it</DIG>.''] 
+\end{itemize}
+
+\textsc{else} [You have to annotate the content of the mental state. For example in ``He thought ``I have been through a lot of things lately'' and started to cry.'' you cannot annotate the whole sentence and you cannot annotate just ``<COG>He thought</COG>``I have been through a lot of things lately'' and started to cry.''. You have to annotate ``<COG>He thought ``I have been through a lot of things lately''</COG> and started to cry.''.] Finally
+} 
+
+\vspace{2mm}
+
+\normalsize{Or just feature the constrains on output format:} 
+
+\vspace{2mm}
+
+\small{Return the segment and only the segment, without any additional text, reasoning or justification. The segment must not be modified in any way, apart from your annotations, if there are any. The segment for which you have to give an answer is: \textit{test\_text}}
+
+\section{Corpus description} \label{appdx:Cbis}
+
+\subsection{General description}
+Anansi is a global database of folktales developed by Manvir Singh(UC Davis) and Tian Chen Zeng (Harvard University), see a short description here \url{https://www.integrativeanthro.org/projects}. It aims at spanning the widest possible variety in human cultures by spanning all continents and all subsistence means and by limiting closely related groups. The first aim of the database is to be annotated by humans - it was started in 2019 - but recent advances in NLP and especially Large Language Models led us to investigate whether this particular material was suited for studies employing such techniques. 
+Anansi includes 1540 tales,20 from each of 77 societies, selected on several criteria: geographical dispersion, diversity of subsistence modes, little relatedness between each and finally data availability. The tales were extracted from a diversity of sources: monographs, scientific journals, children's books, etc. all with the condition that the tales were originally told orally. The database includes a wide array of metadata, including proxies for translation quality and transcription process. The database is to be released in the future, along with a full analytic paper.
+
+\subsection{List of ethnic groups the tales come from}
+Here we provide a full list of the ethnic groups (or societies) the tales were collected from.
+
+\begin{table}[ht]
+    \centering
+    \begin{tabular}{ | m{3cm} | m{10cm} | }
+        \hline
+        Region & List of societies \\ [0.5ex]
+        \hline\hline 
+        Africa & {Azande, Fellahin, Hausa, Lamba, Maasai, Mbuti, Shluh, Somali, Wolof, /Xam}\\
+          \hline
+         Asia & Abaza, Ainu, Chukchee, Circassians, Garo, Iban, Ifugao, Koryak, Lepcha, Miao, Santal, Tibetans\\
+          \hline
+         Europe & Albanians, Basque, Czech, Denmark, Dutch, French, Germans, Irish, Lithuanians, Russians, Saami, Scots, Serbs, Sicilians\\
+          \hline
+         Middle America and the Caribbean & Aztec, Haitians, Huichol, Island Caribs, Jicaque, Talamancans, Tarahumara, Tzeltal, Tzotzil, Zapotec\\
+          \hline
+         Middle East & Kurds, Palestinians\\
+          \hline
+         North America & Blackfoot, Cherokee, Chinook, Hopi, Inuit, Iroquois, Ojibwe, Pawnee, Tlingit, Zuni\\
+          \hline
+         Oceania & Arapesh, Euahlayi, Hawaiians, Kewa, Maori, Marshallese, Tongans, Ulithi, Wiilman\\
+         South America & Aymara, Bororo, Canela, Goajiro, Kogi, Mataco, Mundurucu, Ona, Quechua, Yanoama\\
+         \hline
+    \end{tabular}
+    \caption{Full list of the ethnic groups (or societies) the tales included in Anansi were originally collected from, ordered by continent}
+    \label{tab:placeholder}
+\end{table}
+
+
+\section{Full annotation scheme} \label{appdx:C}
+
+\subsection{Scheme}
+\normalsize{In addition to the three categories presented earlier, the full annotation guide elaborated includes the following section:} 
+
+\vspace{2mm}
+
+\small{
+``Here we mention types of sentences or words that may refer to mental states but less explicitly and directly: personality traits are not constant mental states, perceptions and sensations are important to make the audience take a character’s perspective but are less “interior” than previous categories, explanations are instances where an intentionality and a mental representation are not explicitly indicated but inferred and manifestations are clues of the emotions felt but these clues are not always faithful. To sum up, these types of sentences are indicators of the importance granted to the interior landscape of the characters but less faithful than the first circle since they don’t refer as much to the subjective and interior character of the state. They may also be sources of confusion for annotators or Large Language Models when asked to identify the previous categories. This second circle thus also aims at helping to draw the limits of the first one.
+
+\begin{itemize}
+\item \textbf{Perception} - <PERC>: instances where the narrator refers to a character’s perception, to what they see, hear, smell, taste notice through their senses. You must include what the character sees or hears, the content of their perception.
+Examples: “They saw the approaching storm and ran away” should be annotated “<PERC>They saw the approaching storm</PERC> and ran away”. “He heard a strange noise and listened carefully.” should be annotated “<PERC>He heard a strange noise</PERC>, and <PERC>listened carefully</PERC>.”.
+
+\item \textbf{Personality} - <PERS>: Reference to general traits of a character’s mind and not to a specific mental states they currently have in the story. “was very cowardly”, “ He does not like the towering cliff, the standing tree, or living man”, “was not one of those people who have a passion to stick their noses in the kitchen” are Personality. Be careful not to include simple behavioural considerations: “was in the habit to do X”, “is a smoker”, “is a loud talker” are not to be included.
+
+\item \textbf{Physiological states} - <PHY>: instances when characters experience a physiological sensation such as hunger, cold or physical pleasure. For example: “get completely drunk, completely intoxicated”, “was exhausted from the night before” are Physiological States. If their state is mentioned as objective, not as a subjective sensation (e.g. “he is sick” rather than “she feels sick”), do not annotate.
+
+\item \textbf{Manifestation} - <MAN>: Instances where a character seemingly expresses a recognizable emotion through body language or expression, such as smile, laugh, joyful singing, cries, etc. For example: ”mourned”, “sneers of the women”, “were skipping about” are Manifestation
+
+\item \textbf{Explanation (Reason)} - <EXPR>: any instance of explanation of a behaviour or event. This category aims at widening the scope of the “intention” and “cognition (reasoning)” category with instances where intentionality is not explicitly spelled out or referred to but the character is explicitly doing something for a reason. Includes all expressions introduced by “since”, etc. For example: “Because of that” is Explanation (Reason)
+\end{itemize} ''
+}
+\subsection{Cross-cultural differences in mental states expressions}
+\normalsize{The scheme tested in the article intentionally restricts itself to fully-fledged explicit expressions of mental states and phenomena, according to a western definition. Other languages and cultures may have different ways of expressing emotions, for example, by referring to specific physical sensations, and using the restricted version scheme would ignore such references---or categorize them as physical sensations in the full version. Paying specific attention to whether references to physical sensations co-vary with references to other interior phenomena may help uncover potential answers to this question.
+
+\section{Annotated excerpts} \label{appdx:D}
+
+\subsection{Expert annotator}
+\begin{itemize}
+    \item \textbf{The mantis tries to save the hartebeest} ``<COG>The people at the hut do not yet know that the man has shot a hartebeest</COG>. The Mantis is the one who tells them that man has shot a hartebeest. The Mantis is making the hartebeest's skin ache with the things that he shows, because <DIG>he wants the hartebeest to live</DIG>.''
+    \item \textbf{Bonepa and Misipa},``<DIG>Misipa was meditating vengeance upon Bonepa Jarepa</DIG>. Just when Misipa and Bonepa met again next time <DIG>with set purpose to wrangle with each other</DIG>, a holy band of celestial brothers, namely, Misi Susime, Khatchi Biari and Aijangga incidentally came by and seeing them at logger-heads, said to them: ``Thou, Misipa, forgive Bonepa Jarepa, and, Thou, Bonepa Jarepa, <COG>think no evil of Misipa any more</COG>.''''
+    \item \textbf{ORIGIN OF THE MEDICINE PIPE},``Then <COG>he knew that Thunder had stolen her</COG>, and he went out on the hills alone and mourned. When morning came, he rose and wandered far away, and he asked all the animals he met <COG>if they knew where Thunder lived</COG>. They laughed, and <DIG>would not answer</DIG>.''
+\end{itemize}
+
+\subsection{Second annotator}
+\begin{itemize}
+    \item \textbf{The mantis tries to save the hartebeest}  ``<COG>The people at the hut do not yet know that the man has shot a hartebeest. </COG>The Mantis is the one who tells them that man has shot a hartebeest. The Mantis is making the hartebeest's skin ache with the things that he shows, <DIG>because he wants the hartebeest to live</DIG>.''
+    \item \textbf{Bonepa and Misipa}, ``<COG>Misipa was meditating vengeance upon Bonepa Jarepa</COG>. Just when Misipa and Bonepa met again next time <INT>with set purpose to wrangle with each other</INT>, a holy band of celestial brothers, namely, Misi Susime, Khatchi Biari and Aijangga incidentally came by and seeing them at logger-heads said to them: ``Thou, Misipa, forgive Bonepa Jarepa, and, Thou, Bonepa Jarepa, think no evil of Misipa any more. ''''
+    \item \textbf{ORIGIN OF THE MEDICINE PIPE}, ``Then <COG> he knew that Thunder had stolen her,</COG> and he went out on the hills alone and mourned. When morning came, he rose and wandered far away, and he asked all the animals he met if <COG>they knew where Thunder lived. </COG>. They laughed, and would not answer.'' 
+\end{itemize}
+
+
+\subsection{Deepseek V.4}
+
+\begin{itemize}
+    \item \textbf{The mantis tries to save the hartebeest}, ``<COG>The people at the hut do not yet know that the man has shot a hartebeest.</COG> The Mantis is the one who tells them that man has shot a hartebeest. The Mantis is making the hartebeest's skin ache with the things that he shows, because <DIG>he wants the hartebeest to live</DIG>.''
+    \item \textbf{Bonepa and Misipa},``<COG><DIG>Misipa was meditating vengeance upon Bonepa Jarepa</DIG></COG>. Just when Misipa and Bonepa met again next time <DIG>with set purpose to wrangle with each other</DIG>, a holy band of celestial brothers, namely, Misi Susime, Khatchi Biari and Aijangga incidentally came by and seeing them at logger-heads, said to them: ``Thou, Misipa, forgive Bonepa Jarepa, and, Thou, Bonepa Jarepa, think no evil of Misipa any more.''''
+    \item \textbf{ORIGIN OF THE MEDICINE PIPE}, ``Then <COG>he knew that Thunder had stolen her</COG>, and he went out on the hills alone and <EMO>mourned</EMO>. When morning came, he rose and wandered far away, and he asked all the animals he met if they knew where Thunder lived. They laughed, and <DIG>would not answer</DIG>.``
+\end{itemize}
+
+\subsection{GPT 5.6 Sol}
+
+\begin{itemize}
+    \item \textbf{The mantis tries to save the hartebeest}  ``<COG>The people at the hut do not yet know that the man has shot a hartebeest</COG>. The Mantis is the one who tells them that man has shot a hartebeest. The Mantis is making the hartebeest's skin ache with the things that he shows, because <DIG>he wants the hartebeest to live</DIG>.''
+    \item \textbf{Bonepa and Misipa}, ``<COG><DIG>Misipa was meditating vengeance upon Bonepa Jarepa</DIG></COG>. Just when Misipa and Bonepa met again next time <DIG>with set purpose to wrangle with each other</DIG>, a holy band of celestial brothers, namely, Misi Susime, Khatchi Biari and Aijangga incidentally came by and seeing them at logger-heads, said to them: ``Thou, Misipa, forgive Bonepa Jarepa, and, Thou, Bonepa Jarepa, think no evil of Misipa any more.'''' 
+    \item \textbf{ORIGIN OF THE MEDICINE PIPE},``Then <COG>he knew that Thunder had stolen her</COG>, and he went out on the hills alone and <EMO>mourned</EMO>. When morning came, he rose and wandered far away, and he asked all the animals he met if <COG>they knew where Thunder lived</COG>. They laughed, and <DIG>would not answer</DIG>.''
+\end{itemize}
+
+
+\subsection{GPT 4o-mini}
+
+\begin{itemize}
+    \item \textbf{The mantis tries to save the hartebeest}, ``<COG>The people at the hut do not yet know that the man has shot a hartebeest</COG>. The Mantis is the one who tells them that man has shot a hartebeest. The Mantis is making the hartebeest's skin ache with the things that he shows, because <DIG>he wants the hartebeest to live</DIG>.'' 
+    \item \textbf{Bonepa and Misipa}, ``<COG>Misipa was meditating vengeance upon Bonepa Jarepa</COG>. Just when Misipa and Bonepa met again next time with <DIG>set purpose to wrangle with each other</DIG>, a holy band of celestial brothers, namely, Misi Susime, Khatchi Biari and Aijangga incidentally came by and seeing them at logger-heads, said to them: ``Thou, Misipa, forgive Bonepa Jarepa, and, Thou, Bonepa Jarepa, think no evil of Misipa any more. Be ye not at daggers drawn.''''
+    \item \textbf{ORIGIN OF THE MEDICINE PIPE}, ``Then <COG>he knew that Thunder had stolen her</COG>, and he went out on the hills alone and <EMO>he mourned</EMO>. When morning came, he rose and wandered far away, and he asked all the animals he met if they knew where Thunder lived. They laughed, and would not answer.''
+\end{itemize}
+
+\subsection{Claude Sonnet 4.6}
+
+\begin{itemize}
+    \item \textbf{The mantis tries to save the hartebeest},``<COG>The people at the hut do not yet know that the man has shot a hartebeest</COG>. The Mantis is the one who tells them that man has shot a hartebeest. The Mantis is making the hartebeest's skin ache with the things that he shows, because <DIG>he wants the hartebeest to live</DIG>.'' 
+    \item \textbf{Bonepa and Misipa},``<COG>Misipa was meditating <DIG>vengeance upon Bonepa Jarepa</DIG></COG>. Just when Misipa and Bonepa met again next time <DIG>with set purpose to wrangle with each other</DIG>, a holy band of celestial brothers, namely, Misi Susime, Khatchi Biari and Aijangga incidentally came by and seeing them at logger-heads, said to them: ``Thou, Misipa, forgive Bonepa Jarepa, and, Thou, Bonepa Jarepa, think no evil of Misipa any more.''''
+    \item \textbf{ORIGIN OF THE MEDICINE PIPE},``Then <COG>he knew that Thunder had stolen her</COG>, and he went out on the hills alone and <EMO>mourned</EMO>. When morning came, he rose and wandered far away, and he asked all the animals he met if they knew where Thunder lived. They laughed, and <DIG>would not answer</DIG>.''
+\end{itemize}
+
+\section{Detection scores and inter-annotator agreements for all models} \label{appdx:E}
+Below you will find annotation-level partial agreement scores (ie. agreement is counted whenever annotations intersect and share the same label, regardless of their respective boundaries), as well as inter-annotator agreement measures, treating the Large Language Models as annotators. We provide two measures: Cohen's kappa at word-level and gamma agreement, a measure tailored to evaluate agreement in span-labeling tasks \cite{mathet_unified_2015,titeux_pygamma-agreement_2021,kasner_llms_2026}.
+\begin{table}[H]
+  \centering
+  \begin{tabular}{ c | c | c c c c}
+    \hline
+    \textbf{Category} & \textbf{Score} & \textbf{Deepseek} & \textbf{Claude Sonnet 4.6} & \textbf{4o-mini}& \textbf{5.6 Sol}\\
+    \hline
+    \multirow{3}{4em}{EMO} & \textbf{Precision} & 0.91 & 0.89 & 0.93 & 0.86 \\ 
+    & \textbf{Recall} & 0.82 & 0.88 & 0.86 & 0.95  \\ 
+    & \textbf{F1-score} & 0.87 & 0.88 & 0.89 & 0.90  \\ 
+    \hline
+    \multirow{3}{4em}{COG} & \textbf{Precision} & 0.89  & 0.92 & 0.97 & 0.84  \\ 
+    & \textbf{Recall} & 0.80 & 0.74 & 0.73 & 0.92 \\ 
+    & \textbf{F1-score} & 0.84 & 0.82 & 0.83 & 0.88 \\
+    \hline
+    \multirow{3}{4em}{DIG} & \textbf{Precision} & 0.88 & 0.83 & 0.88 & 0.71 \\ 
+    & \textbf{Recall} & 0.79 & 0.76 & 0.68 & 0.90 \\ 
+    & \textbf{F1-score} & 0.83 & 0.79 & 0.78 & 0.79\\
+    \hline
+  \end{tabular}
+  \caption{Detection results for GPT 4o-mini and 5.6 Sol, Claude Sonnet 4.6 and Deepseek with $\mathcal{P}_\textsf{All}$}
+  \label{tab:annot_comparison}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{ c | c | c c c c}
+    \hline
+    \textbf{Category} & \textbf{Score} & \textbf{Deepseek} & \textbf{Claude Sonnet 4.6} & \textbf{4o-mini}& \textbf{5.6 Sol}\\
+    \hline
+    \multirow{2}{4em}{$\mathcal{P}_\textsf{Base}$} & \textbf{$\kappa$} & 0.71 & 0.71 & 0.76 & NA \\ 
+    & \textbf{$\gamma$} & 0.75 & 0.74 & 0.76 & NA  \\ 
+    \hline
+    \multirow{2}{4em}{$\mathcal{P}_\textsf{CoT}$} & \textbf{$\kappa$} & 0.75  & 0.70 & 0.74 & NA  \\ 
+    & \textbf{$\gamma$} & 0.76 & 0.73 & 0.74 & NA \\ 
+    \hline
+    \multirow{2}{4em}{$\mathcal{P}_\textsf{All}$} & \textbf{$\kappa$} & 0.83 & 0.82 & 0.84 & 0.81 \\ 
+    & \textbf{$\gamma$} & 0.82 & 0.81 & 0.84 & 0.81 \\ 
+    \hline
+  \end{tabular}
+  \caption{Inter-annotator agreements for GPT 4o-mini and 5.6 Sol, Claude Sonnet 4.6 and Deepseek with several prompts}
+  \label{tab:inter_annot}
+\end{table}
+
+We did not test other prompts than $\mathcal{P}_\textsf{All}$ on GPT 5.6-Sol. Indeed, we switched to using it with $\mathcal{P}_\textsf{All}$ instead of GPT 5.4 due to surprisingly low scores of the latter with $\mathcal{P}_\textsf{CoT}$ (see Appendix~\ref{appdx:G}).
+
+
+\section{Pricing} \label{appdx:F}
+You will see below the pricing for the different models, for the full corpus we aim at annotating in the future. The prices make the most of cache usage, except for GPT 5.4 for which it was unavailable at the time of the tests. The output is in all cases the most expensive part with a high cost of reasoning tokens for OpenAI models.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{images/pricing.png}
+  \caption{Prices of running $\mathcal{P}_\textsf{CoT}$ on all models tested and different reasoning levels, in \$, July 2026}
+  \label{fig:pricing}
+\end{figure}
+
+\section{Chain-of-thought} \label{appdx:G}
+Since prompt guidance tends now to emphasize step-by-step prompting and chain-of-thought less (see GPT reasoning models presentation page) and since the improvements observed for a simple Chain-of-Thought VS none were modest (see Table~\ref{tab:prompt_engin}) 
+
+Figure~\ref{fig:cotnocot} shows the improvements were at most modest for a simple Chain-of-Thought and most important for the original Deepseek model, but the full prompt developed with Deepseek replicated successfully on both other models, as shown in Table~\ref{tab:comparison}.}
+
+
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\linewidth]{images/cot_no_cot.png}
+  \caption{Precision and Recall with and without Chain-of-Thought ($\mathcal{P}_\textsf{CoT}$ and $\mathcal{P}_\textsf{Base}$) for different models, computed on both test and development samples, $n=40$}
+  \label{fig:cotnocot}
+\end{figure}
+
+\end{document}

@@ -1,0 +1,1082 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+% \documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+% additional packages GS likes to use 
+\usepackage{csquotes}
+\usepackage{paralist}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Quantifying Visual Complexity of Late Medieval Manuscript Page Layouts}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Gleb Schmidt}[
+  orcid=0000-0001-6925-551X
+]
+
+\author[2]{Daria Korop}[
+  orcid=0009-0000-8010-0922
+]
+
+\author[2]{Jan Hajič jr.}[
+  orcid=0000-0002-9207-567X
+]
+
+\author[3,4]{Martin Roček}[
+    orcid=0000-0001-7802-7252
+]
+
+\author[2]{Elena Šikudová}[
+  orcid=0000-0003-4572-4064
+]
+\author[3]{Lucie Doležalová}[
+    orcid=0000-0003-2722-3370
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Radboud University, Faculty of Arts, Humanities Lab, Nijmegen, The Netherlands}
+\affiliation{2}{Charles University, Faculty of Mathematics and Physics, Prague, Czech Republic}
+\affiliation{3}{Charles University, Faculty of Arts, Prague, Czech Republic}
+\affiliation{4}{Institut für Mittelalterforschung, Österreichische Akademie der Wissenschaften, Wien, Austria}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{visual complexity, medieval manuscripts, layout analysis, semantic segmentation, object detection, pairwise comparison, pairwise ranker, historical documents, Elo rating, ViT, DINOv2}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{861}
+\pageend{895}
+\paperorder{40}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/XaJDiNW61OgO}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper examines the visual complexity of late medieval manuscript page layouts---an attribute that viewers subjectively
+assess (or, rather, perceive) based on a holistic impression produced by a range of physical, aesthetic, functional, and
+content-related characteristics. It introduces a dataset which ranks late medieval page layouts according to their visual
+complexity score computed from pairwise judgements using an Elo rating system. Making recourse to a number of geometric
+features inspired by quantitative codicology, the paper shows that the resulting scores are highly interpretable
+and correlate strongly with some relevant aspects of the layouts' physical appearance.
+Finally, it demonstrates that these scores can be predicted with a high degree of confidence using a ranker that combines
+a pre-trained vision transformer with geometric layout features. Taking the corpus of the scribe Crux of Telč (1434--1504) as a case study, it further
+showcases the effectiveness of visual complexity as a metric for exploratory analysis and \textquote{distant viewing}.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+The page layout of a medieval handwritten book is inseparable from the evolving needs of its readers. The
+\emph{mise-en-page} thus visually embodies the ways in which readers interacted not only with texts but also the knowledge they carry
+\cite{martin_mise_1990, kwakkel_decoding_2015}. It has been abundantly documented \cite{parkes_influence_2010,
+rouse_statim_1982, hamesse_scholastic_2003} that, from the twelfth century onward, readers' needs were
+transformed---first within learned circles and later among a broader readership---prompting the development of
+increasingly sophisticated layouts designed to support more selective, targeted, pragmatic
+\cite{keller_pragmatische_1992, clanchy_memory_2013}, and personal uses of the book. By the fifteenth century, devices
+once associated with erudite reading---indices, diagrams, and navigational aids to name but a few---had spread well beyond the scholarly
+genres in which they originated \cite{rouse_preachers_2000, duncan_index_2022, even-ezra_lines_2021,
+kupfer_visualization_2020}. This coincided with rising literacy across increasingly diverse social and cultural contexts
+and with the growing production of manuscripts for personal use \cite{neddermeyer_von_1998, buringh_medieval_2011,
+nichols_whole_1996, boffey_anthologies_1989, kwakkel_new_2003, dolezalova_kriz_2020}, whose highly customised
+organisation could make them virtually impenetrable to outsiders. The resulting unprecedented and striking diversity in
+page layouts\footnote{This \textquote{diversity}, however, runs in both directions---as humanist book designs, for example, might embrace radical
+simplification \cite{davies_humanism_1996}.} can be viewed against the background of a hypothesised crisis in knowledge
+management \cite{blair_too_2010, blair_reading_2003, rosenberg_early_2003} and perhaps even an \textquote{identity
+crisis} within handwritten book production \cite{adner_old_2010, stallybrass_printing_2008,nafde_replicating_2020,
+mckitterick_print_2003, crick_uses_2004}, as the manuscript book sought new niches and assumed new forms in response to
+the spread of print and the challenge it posed to its traditional, centuries-old \emph{raison d'être}.
+
+Because we do not share the reading culture that shaped these pages and cannot interpret their layouts intuitively and naturally
+from within that culture, we often resort to an impressionistic vocabulary: one page is \textquote{busy},
+\textquote{cluttered}, or \textquote{chaotic}; another is \textquote{plain}, \textquote{neat}, or \textquote{ordered}.
+Such perceptions may strongly shape our observations, yet they vary from viewer to viewer and cannot be measured or compared, let alone studied at
+scale. What is missing is a method for turning these perceptions into something that can be quantified, systematically interpreted, used for formulating and testing hypotheses.
+
+\subsection{Visual complexity}
+
+How can the holistic impression that a page makes on a viewer be transformed into measurable, comparable, and
+interpretable evidence? This problem is not new \cite{attneave_physical_1957, snodgrass_standardized_1980}. Similar
+challenges have been addressed in perceptual psychology, empirical aesthetics, and computer vision
+\cite{donderi_visual_2006,van_geert_order_2020,akca_comprehensive_2021}, all of which seek, for different purposes, to
+quantify an image attribute believed to play a sometimes significant role in particular processes or tasks involving
+that image, such as visual comprehension, computer-assisted processing, or aesthetic appreciation. This attribute is
+operationalised through the concept of visual complexity, generally understood as the quantity and variety of
+information present in an image, though the definitions are varying and even conflicting in specific realisations and
+applications \cite{machado_computerized_2015,saraee_visual_2020,kravchenko_multiscale_2026}. The visual complexity
+research commonly focuses on \emph{perceived} visual complexity, which is, first of all,  captured by eliciting large
+numbers of human judgments \cite{saraee_savoias_2018,feng_ic9600_2022, kyle-davidson_characterising_2023}. Subsequently, depending on
+the research question, those judgments are either correlated with the factors that may contribute to complexity
+\cite{shen_simplicity_2024, saritas_complexity_2025}, or used to explore broader phenomena of interest that are possibly influenced by
+that perception---aesthetic appreciation \cite{van_geert_order_2020, van_geert_order_2023}, ease of image understanding
+\cite{harper_toward_2009}, search difficulty \cite{rosenholtz_measuring_2007,nagle_predicting_2020} among many others.
+
+Although this literature has focused mostly on photographs of (natural) scenes or objects, it has also been applied to
+designed and information-bearing objects whose explicit function is to organise content for a viewer: graphical user
+interfaces \cite{akca_comprehensive_2021}, web pages \cite{tuch_visual_2009}, and maps \cite{schnur_measured_2018}, etc.
+These are somewhat comparable to the manuscript page, since in each case visual complexity results from human
+decisions about how zones, density, content, and navigation cues are distributed over the information-bearing surface.
+Obviously, the resemblance between a folio on the one hand and GUI or photographs of scenes or maps on the other hand is
+quite superficial and should not be overstated. Yet we believe that the intuition behind the use of visual complexity remains relevant to page layouts and
+justifies transferring this concept to a new context.
+
+The remainder of this paper reports the first results of such transfer.  
+The article first details how we adapted the concept of visual complexity to late-medieval
+manuscript page layouts. It then presents a dataset that quantifies the perceived visual complexity of manuscript page layouts
+and ranks the pages accordingly. We explain in detail how the dataset was constructed from pairwise judgments and how
+these were converted into complexity scores using the Elo rating system. The validity of the resulting metric is explored by
+checking whether its scores capture interpretable characteristics of page layout. Finally, discussing
+possible applications of the metric, we demonstrate its analytical value for large-scale exploratory analysis and
+\textquote{distant viewing} \cite{arnold_distant_2019, arnold_distant_2023}  by applying it to the manuscript corpus of
+the scribe Crux of Telč (1434--1504) as a case study. 
+
+At a broader conceptual level, our approach may be understood as a minor extension of the programme of quantifying the
+manuscript page inaugurated by quantitative codicology \cite{bozzolo_pour_1980,ornato_codicologie_1991,
+ornato_lhistoire_1997, maniaci_trends_2021}. By treating perceived visual complexity as a measurable attribute, it
+provides an additional variable that can be compared to or correlated with numerical data describing the material and
+other characteristics of individual leaves and entire manuscripts.
+
+\section{Dataset}\label{sec:dataset}
+\subsection{Rating versus comparison}
+Research on visual complexity has generally employed two methods for constructing benchmark datasets of perceived
+complexity: rating images on a predefined scale \cite{feng_ic9600_2022} and eliciting pairwise forced-choice comparisons
+\cite{saraee_savoias_2018,saritas_complexity_2025}. The latter draws on Thurstone's law of comparative judgement
+\cite{thurstone_law_1927}, according to which subjective comparisons can be converted into a quantitative interval
+scale. A related principle underlies rating systems used in competitive activities such as chess
+\cite{bradley_rank_1952,elo_rating_1978}.
+
+The choice between these methods depends both on the intended size of the dataset---pairwise comparison is less scalable
+because of its labour intensity---and on how visual complexity is conceptualised
+\cite{mantiuk_comparison_2012,perez-ortiz_practical_2017,miller_magical_1956}. Existing research frequently decomposes
+visual complexity into predefined dimensions.\footnote{For example: complexity, connectedness, depth, orientation,
+repetitiveness,
+and structure for textures \cite{heaps_similarity_1999}; quantity of objects, clutter, openness,
+symmetry, organisation, and variety of colours for scenes \cite{oliva_identifying_2004}; feature
+congestion, subband entropy, and edge density as measures of clutter
+\cite{rosenholtz_measuring_2007}; clutter, symmetry, entropy, and openness \cite{kyle-davidson_characterising_2023};
+number of segments and number of semantic classes \cite{shen_simplicity_2024}; multi-scale
+structure, colour, and surprise \cite{saritas_complexity_2025}.} Arguably the most common distinction is between
+complexity, understood as the quantity or variety of information, and order, understood as its structure or arrangement.
+We instead sought to capture complexity holistically, as perceived by present-day viewers familiar with medieval book
+production. Annotators received no guidance about which features to consider beyond the meanings and connotations of the
+term \textquote{visual complexity} itself. This design deliberately defers the interpretation of the judgements, the
+identification of their latent dimensions, and the refinement of the concept to a post-hoc stage.
+
+This decision is supported by existing findings. Oliva et al. found that giving observers an additional
+instruction---e.g., that complexity concerned the structure of the image---changed the features they reported to have
+attended to \cite{oliva_identifying_2004}. Predefining a set of features would therefore embed theoretical assumptions
+in the data. They also found that observers working under identical instructions ranked images consistently, which
+suggests that judgements left to the annotators' own criteria can still be informative.
+
+At a broader theoretical level, our reliance on such judgements can be situated within Polanyi's notion of tacit
+knowledge \cite{polanyi_tacit_2009, collins_tacit_2019}---\textquote{we can know more than we can tell}
+\cite[4]{polanyi_tacit_2009}---on which manuscript studies have long relied
+\cite{ginzburg_clues_1979,sirat_writing_2006}. Digital palaeography has sought to make such judgements reproducible and
+open to scrutiny \cite{stokes_computer-aided_2009}. Our procedure follows a similar logic: judgements are first
+collected and only afterwards analysed to determine which attributes of page layout may account for them.
+
+We therefore adopted pairwise comparison as the method best suited to our bottom-up approach. Although less scalable
+than direct rating, it enables relative judgements without requiring predefined dimensions or an externally imposed
+scale. We omitted even the common distinction between complexity and order from the task; such dimensions can be added
+later as annotations or interpretative layers.
+
+\subsection{Composition}\label{sec:composition}
+
+The dataset was designed to reflect the geographical and chronological scope of the \textquote{Innovation and
+Inertia: The End of Medieval Scribes}\footnote{Funded by ERC-CZ (Czech Ministry of Education, Youth and Sports),
+    grant \href{https://scribes.ff.cuni.cz/theend/}{LL2408}, PI Prof. Dr. Lucie Doležalová, 1 October 2024--30 September 2026.}
+project and consists predominantly of Latin manuscripts produced in
+fifteenth-century Central Europe. It comprises 397 images drawn from 128 manuscripts across several categories
+(Table~\ref{tab:dataset_categories}). The images were manually selected by experts of the region and period to represent a
+broad range of literary genres, codicological features, scribal practices, and levels of production quality. They
+include single- and double-column layouts, various forms of rubrication, marginalia, decoration, initials, and other
+visual elements. For each image, we automatically detected the folio boundaries\footnote{All images in the dataset represent only single folios.}
+applying Otsu's threshold to the CIELAB lightness and fitting the largest bright component with a quadrilateral.
+We carried out layout analysis identifying written lines, their associated polygonal boundaries, and semantic regions in the images.
+To this end, a combination of \texttt{kraken} \cite{kiessling_kraken-universal_2019,kiessling_version_2025}, a YOLO object detector trained by William
+Mattingly\footnote{\href{https://huggingface.co/small-models-for-glam/medieval-manuscript-yolov11}{https://huggingface.co/small-models-for-glam/medieval-manuscript-yolov11}.} on segmentation
+data of the CATMuS dataset \cite{clerice_catmus_2024} was
+used.\footnote{\href{https://huggingface.co/datasets/CATMuS/medieval-segmentation}{https://huggingface.co/datasets/CATMuS/medieval-segmentation}.}
+\begin{table}[htbp]
+  \centering 
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Category} & \textbf{Manuscripts} & \textbf{Images} & \textbf{Share} & \textbf{Mean} & \textbf{Median [range]} \\
+\midrule
+A — Handbooks \& manuals & 27 & 78 & 19.6 & 2.9 & 2 [1–8] \\
+B — Religious/theological & 61 & 171 & 43.1 & 2.8 & 2 [1–6] \\
+C — Other scholarly & 25 & 109 & 27.5 & 4.4 & 4 [1–11] \\
+D — Legal & 5 & 12 & 3.0 & 2.4 & 2 [1–6] \\
+E — Secular/literary & 8 & 17 & 4.3 & 2.1 & 2 [1–4] \\
+F — Administrative & 2 & 10 & 2.5 & 5.0 & 5 [3–7] \\
+\midrule
+Total & 128 & 397 & 100.0 & 3.1 & 3 [1–11] \\
+\bottomrule
+\end{tabular}
+  \caption{\textbf{Structure of the dataset}. Composition of the corpus by text category: number of manuscripts, number of annotated images, each category's share, and the
+  mean and median number of images per manuscript (range in brackets). Of the
+  128 manuscripts, 126 are held at two institutions in Prague: the National Library of the Czech Republic
+  (Národní knihovna České republiky, 123 manuscripts) and the National Museum Library
+  (Knihovna Národního muzea, 3 manuscripts). The Research Library in
+  Olomouc (Vědecká knihovna v Olomouci) and the Batthyaneum Library of
+  the National Library of Romania in Alba Iulia  hold one manuscript from the dataset each.
+    The categories were assigned based on catalogue records by Vojtěch Večeře and Gleb Schmidt.
+    Dataset is available at Zenodo:\href{https://doi.org/10.5281/zenodo.24157484}{10.5281/zenodo.24157484}.}
+  \label{tab:dataset_categories}
+\end{table}
+
+\subsection{Data annotation: infrastructure and workflow}
+
+To create our benchmark dataset of the perceived visual complexity of page layouts, we collected pairwise forced-choice
+judgements. Annotators were shown two manuscript page reproductions and asked: \textquote{Which of the two presented
+layouts do you find more visually complex?} They responded by clicking on the image they considered more visually
+complex. Judgements were collected through a custom web application developed following some existing examples
+\cite{salesses_collaborative_2013, goodspeed_research_2017} for this purpose and colloquially called
+\textquote{Manuscript Tinder}. To encourage intuitive, impression-based judgements and reduce biases from longer
+consideration of particular manuscript features, each pair was displayed for no more than five seconds
+\cite{lindgaard_attention_2006, tuch_role_2012, reinecke_predicting_2013}, and each session was limited to 20
+comparisons. Figure~\ref{fig:annotation_interface} shows the minimalist interface used by the annotators.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{images/annotation_interface.png}
+  \caption{The \textquote{Manuscript Tinder}. Each task presents two single-page reproductions resized to a uniform height. The timer in the upper-left corner counts down the five seconds allocated to each pair, and each session is limited to 20 comparisons. Regardless the reasons, non-responses are recorded as draws but excluded from the calculation of complexity scores.}
+  \label{fig:annotation_interface}
+\end{figure}
+
+Judgements were collected in three campaigns. As of 29 June 2026, the dataset holds 6,796 judgements, of which only 5,562 are published in the first release of the dataset.
+The following were excluded from both the release and this study:
+
+\begin{inparaenum}[(1)]
+    \item Judgements submitted by the visitors of the exhibition organised by the project, since these annotators were mostly not experts;
+    \item Judgements of the very first pair of images shown to every annotator to test the application;
+    \item Pairs skipped or not answered in time are not counted.
+\end{inparaenum}
+Although the annotation graph has a density of only 4.8\% (or 6\%, if all 6,796 are taken into account), it is fully connected through a set of shared anchor images. This is
+important for the ranking algorithm \cite{ford_solution_1957}, otherwise successive annotation batches would not have
+shared a common scale (Figure~\ref{fig:comparison_graph}).  101 annotators participated, all of whom held
+at least an MA in Medieval Studies, five of them made 59.5\% of the judgements.
+Annotators showed no overall preference for either side (see Figure~\ref{fig:position_bias_funnel} in Appendix~\ref{app:position_bias}).
+For agreement regarding
+pairs evaluated by at least two annotators, see Table~\ref{tab:reliability_by_elo_gap}.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{images/comparison_graph.png}
+  \caption{\textbf{The comparison graph.} Each node represents one of the 397 images. Node size reflects the number of
+  comparisons: from 12 to 122 with median 18. Edges join images judged against each other: 3,787 distinct pairs in 5,562 judgements,
+    which amounts to 4.8\% of the 78,606 possible pairs. Ringed nodes highlight the 45 anchor images, compared more than
+    three times the median number of comparisons. The graph is fully connected. (a) Each image is coloured by batch, in which
+    it was first judged. The pairs judged in the bridging sessions, in which images across batches were evaluated
+    (1,000 judgements in total), are in vermillion; (b) Nodes are coloured by final Elo score.}
+  \label{fig:comparison_graph}
+\end{figure}
+
+\subsection{Ranking}
+
+The collected pairwise judgements were converted into visual complexity scores and a ranking using the Elo rating system
+\cite{elo_rating_1978, clark_why_2018}. Each image was treated as a player and assigned a visual complexity score, with
+all images given the same initial score by default (1500). Each pairwise judgement constituted the outcome of one match:
+the image whose layout was judged more visually complex \textquote{won}, while the other image \textquote{lost}.
+
+Closely related to the Bradley--Terry model \cite{bradley_rank_1952}, the Elo system assumes that each player has a
+latent strength that influences match outcomes. In our case, this latent strength corresponds to perceived visual
+complexity. Each comparison is treated as a random sample from a Bernoulli distribution whose parameter depends on the
+difference between the two images' scores. In simpler terms, score difference is the only source informing our
+expectation about the outcome. Individual comparisons may deviate from this underlying tendency because of annotators'
+subjective preferences, accidental misclicks, etc. As comparisons accumulate, however, the scores increasingly reflect
+the overall pattern of judgements and reveal the underlying visual complexity.
+
+The expected outcome probabilities and updated scores are calculated as follows:
+
+\begin{align}
+E_A &= \frac{1}{1 + 10^{(R_B-R_A)/400}}, &
+E_B &= 1-E_A, \nonumber\\
+R'_A &= R_A + K(S_A-E_A), &
+R'_B &= R_B + K(S_B-E_B),
+\label{eq:elo}
+\end{align}
+
+where $E_A$ and $E_B$ are the predicted probabilities that images $A$ and $B$, respectively, will win the comparison;
+$R_A$ and $R_B$ are their visual complexity scores before the comparison; $R'_A$ and $R'_B$ are their updated scores;
+$K$ is an adjustable parameter controlling the magnitude of the update (in our implementation, $K=100$); and $S_A$ and
+$S_B$ encode the observed outcome. When $A$ wins, $S_A=1$ and $S_B=0$, and vice versa.
+
+After each comparison, the scores of both images are updated to reflect the difference between the observed and expected
+outcomes. The more unexpected the result---for example, a lower-scoring image \textquote{defeating} a much
+higher-scoring one---the larger the adjustment. Comparisons therefore do not all have the same effect: defeating an
+image with a high score has a greater impact than defeating one with a low score.
+
+Because Elo scores are updated sequentially, the order of comparisons can affect their final values. Suppose that images
+$A$ and $B$ have visual complexity scores of 1450 and 1750, respectively, and let $K=100$. Their initial probabilities
+of winning are $E_A=0.151$ and $E_B=0.849$. If $A$ wins the first comparison, its unexpected victory produces an
+adjustment of $84.90$ points, raising its score to $1534.90$ and lowering that of $B$ to $1665.10$. If $B$ then wins,
+the smaller adjustment of $32.09$ points leaves the final scores at $1502.81$ for $A$ and $1697.19$ for $B$. If the same
+outcomes occur in the opposite order, the expected initial victory of $B$ produces an adjustment of only $15.10$ points,
+after which the unexpected victory of $A$ produces an adjustment of $87.00$ points. The resulting scores are $1521.90$
+for $A$ and $1678.10$ for $B$. Thus, the same set of outcomes produces different final scores when processed in a
+different order.
+
+To reduce this order effect, we repeated the calculation over $M$ random permutations (we used $M=1000$) of the pairwise judgements order
+\cite{clark_why_2018}. For each image $i$, we retained both the distribution of final scores obtained across all
+permutations and its mean:
+
+\begin{equation}
+\mathcal{R}_i
+=
+\left\{R_i^{(m)} \mid m=1,\ldots,M\right\},
+\qquad
+\bar{R}_i
+=
+\frac{1}{M}\sum_{m=1}^{M}R_i^{(m)},
+\label{eq:elo_distribution}
+\end{equation}
+
+where $R_i^{(m)}$ is the final visual complexity score of image $i$ obtained from permutation $m$. We use $\bar{R}_i$ as
+the image's aggregate visual complexity score and retain $\mathcal{R}_i$ as its empirical score distribution. We report
+these distributions as violin plots (see Figure~\ref{fig:elo_score_bands}), allowing the mean scores to be considered alongside
+their variability across different orderings of the comparisons. With $M=1000$, order-sensitive Elo and order-insensitive Bradley–Terry
+rank the pages almost identically with Spearman 0.994 between their scores. In general, the ranking does not depend on choices of constants, which only
+ control the scale and the speed of updates.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{images/elo_score_bands.png}
+  \caption{\textbf{Visual complexity scores.} Computed as Elo scores over 1,000 random judgement order permutations.
+  Images ordered by mean score from the lowest to the highest. Solid line shows the median. Dark and light blue bands
+  indicate the middle half (25th to 75th percentiles) and the middle 90\% (5th to 95th percentiles), respectively.
+  The ten pages highlighted in vermillion and chosen near evenly spaced ranks represent possible layout kinds around the
+  given complexity value. Page images provided by Manuscriptorium (CC BY-NC 4.0).}
+  \label{fig:elo_score_bands}
+\end{figure}
+
+\section{Validation}
+\subsection{Data quality: consistency, annotator agreement, and reliability}\label{sec:data_quality}
+
+Table~\ref{tab:reliability_by_elo_gap} presents three indicators of data quality derived from the dataset's internal statistics:
+consistency, cross-annotator agreement, and reliability.
+
+\subsubsection{Consistency}
+This property of the dataset---already used for the same purpose by \cite{clark_why_2018}---is particularly important
+since annotators were not explicitly instructed which features to consider. Consistency reflects how often
+the final Elo-derived visual complexity score agrees with the original human choices. In other words, it indicates how often, given two layouts
+with known scores, the higher-scoring one is the one selected by the annotator.
+
+As Table~\ref{tab:reliability_by_elo_gap} shows, consistency is strongly tiered, and score difference becomes meaningful when it is larger than 100;
+below this threshold, consistency is just 0.604, suggesting that such pairs are hardly distinguishable given
+the formulation of the task and the encouraged subjectivity. It is noteworthy that even in the
+highest tier consistency only reaches 0.944. A plausible interpretation is that the data are also affected by other forms of noise: misclicks, carry-over effect,
+and changes in annotators' understanding or interpretation of the task over time.
+
+\subsubsection{Annotator agreement}
+Annotator agreement measures how often different annotators made the same choice when presented with the same pair of
+images. Across all 989 rejudged pairs, annotators agreed in 70.0\% of cases, and agreement also increases with the difference between the images' visual complexity scores.
+This finding supports  the pattern already observed for consistency.
+
+\subsubsection{Reliability of the scores}
+Unlike consistency and agreement that focus on single judgements, reliability reflects how much the scores computed from a set of pairwise judgements
+would change if another annotation campaign were organised. We split the annotators randomly into two halves ensuring that the split provides each part with
+a roughly similar number of judgements. Then, Elo visual complexity scores are computed separately for each part, and the scores of the images judged in both parts are correlated with each other.
+The values are then corrected by the Spearman–Brown formula $2\rho/(1+\rho)$, resulting in the reliability measure, $r$. For the collected data, median $r$ over 100 splits equals 0.793 [0.760, 0.832].
+
+\subsection{Evaluation}\label{sec:evaluation}
+
+Every method is evaluated using ten-fold cross-validation by manuscript, repeated ten times. The same 100 folds serve all evaluations.
+A judgement is used in training or in testing only if both its pages belong to the same side of a fold.
+Except for the ViT ranker and the ensemble (Section~\ref{sec:estimating}), each method feeds its features to a linear
+  pairwise-ranking model. Each feature is clipped to the 1st and 99th percentiles of its values on the fold's
+  training pages and standardised with the mean and standard deviation of the clipped training values; the test pages
+  are clipped and standardised with the same numbers. A logistic regression without intercept, with L2 regularisation,
+  then predicts from the difference between two pages' features which one was chosen. A page's \emph{predicted score}
+  is the sum of its features weighted by the coefficients. The predicted scores are standardised in each fold with the
+  mean and standard deviation of the training pages' scores, and a page's \emph{out-of-fold score} is the mean of its
+  standardised scores in the ten folds in which it is tested.
+
+\subsubsection{Metrics} Our primary metric is the accuracy of the predicted pairwise judgements: the share of a fold's
+test judgements in which the page that was actually chosen by the annotator receives the higher predicted score, averaged over the 100 folds.
+We also report Spearman's rank-order correlation (SROCC, $\rho$) between the pages' out-of-fold scores and their Elo scores.
+On several occasions, accuracy is also expressed as the share of the \textquote{learnable signal}, i.e., the distance between chance and the reference value (see Paragraph~\ref{par:reference}), a method
+recovers: $(\text{accuracy}-0.5)/(\text{reference}-0.5)$.
+
+\subsubsection{Uncertainty} Intervals are 95\% bootstrap intervals from 1,000 resamples of the manuscripts.
+Methods are compared in pairs on the same folds and the same resamples, and we call a
+difference beyond chance when its interval excludes zero.
+
+\subsubsection{Reference}\label{par:reference} The noise in the data limits what any method can reach. We established therefore a reference for both metrics.
+For accuracy, it is consistency: a method that reproduced the final scores exactly
+  would agree with the test judgements only as often as the scores do, $0.812$~[$0.782$, $0.836$] on average over the
+  folds. For $\rho$, it is the index of reliability $\sqrt{r}$ \cite{lord1968statistical}: a method that predicted the
+  noise-free complexity exactly would correlate with our scores, whose reliability is $r$, only at $\sqrt{r}=0.891$~[$0.872$,
+  $0.912$].
+
+\begin{table}[htbp]
+  \centering
+
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    Score $\Delta$ & Possible pairs & Pairs judged & Judgements & Consistency & Pairs rejudged & Agreement \\
+    \midrule
+    $<$100 & 20,726 & 918 & 1,294 & 0.604 & 238 & 0.479 \\
+    100--200 & 18,772 & 888 & 1,269 & 0.777 & 220 & 0.653 \\
+    200--300 & 15,034 & 735 & 1,013 & 0.872 & 177 & 0.713 \\
+    300--400 & 10,866 & 530 & 783 & 0.918 & 136 & 0.808 \\
+    $\geq 400$ & 13,208 & 716 & 1,203 & 0.944 & 218 & 0.829 \\
+    \midrule
+    Overall & 78,606 & 3,787 & 5,562 & 0.810 & 989 & 0.700 \\
+    \midrule
+    Reliability & \multicolumn{6}{c}{$r$ = 0.793 [0.760, 0.832]; ceiling for $\rho$: $\sqrt{r}$ = 0.891 [0.872, 0.912]} \\
+    \bottomrule
+  \end{tabular}}
+  \caption{\textbf{Quality of the data.} Consistency, annotator agreement, and reliability of the judgements by visual complexity score difference ($\Delta$).
+  \emph{Possible pairs}: all theoretically possible pairs of the 397 images whose scores differ by $\Delta$;
+  \emph{Pairs judged}: distinct pairs actually judged at least once;
+  \emph{Judgements}: how often they were judged; a pair judged two times counts twice.
+  \emph{Pairs rejudged}: are the pairs judged by at least two different annotators;
+%  \emph{Consistency}: is the share of judgements that chose the image with the higher final score.
+%  \emph{Agreement}: how often two of their judgements by different annotators chose the same image.
+%  \emph{Reliability}: how well another annotation would reproduce the scores.
+  }
+  \label{tab:reliability_by_elo_gap}
+\end{table}
+
+\subsection{Learnable signal in the data}\label{sec:learnable_signal}
+
+  A sceptic might object that fast annotation cannot yield valuable data: with at most five
+seconds per pair, annotators cannot engage with the material in any meaningful way, and their
+judgements can at best reflect something obvious, such as how dense the page is or how much
+dark ink it carries. This section therefore shows
+\begin{inparaenum}[(1)]
+    \item that the judgements contain a signal that can be learned, and
+    \item that simple, domain-agnostic descriptions of a page, the amount of ink among them,
+    capture only part of it.
+\end{inparaenum}
+
+To this end, we define a range of methods:
+some established in studies of visual complexity, others operationalising notions from
+manuscript studies, such as the distribution of ink or the geometry of the layout. Each method
+in this section comprises one or more \emph{measures}, each computed by its own procedure and
+yielding one or more \emph{features}, the values the model takes as input. We arrange the
+methods into six \emph{levels} according to the kind of information
+they use:
+\begin{inparaenum}[(1)]
+    \item the \emph{Trivial} level uses two quantities that can be read from virtually any digital reproduction of a handwritten page:
+    how much ink it carries and how many lines of text it has;
+    \item the \emph{Image-only} level uses established measures of visual complexity, computed from the image alone,
+    without specialised preprocessing, e.g., segmentation, or training;
+    \item the \emph{Ink} level aims at capturing in a more nuanced way how the ink is distributed over the page;
+    \item the \emph{Colour}, \emph{Layout} and \emph{Learned} levels require specialised processing: sophisticated preprocessing, layout analysis, or a vision transformer.
+\end{inparaenum}
+Following the procedure described in Section~\ref{sec:evaluation}, this section evaluates the methods of the first three levels, which are the most naïve baselines.
+
+\subsubsection{Preparing the page} The measures discussed in this section work with the folio crop resized so that its longer edge measures 1,400
+pixels. Uneven lighting is addressed by dividing the CIELAB lightness by a smooth surface fitted to the brightness of
+the parchment. The ink measures share one ink layer: Sauvola's local threshold \cite{sauvola2000adaptive}, with
+$k=0.18$ and a window of 6.5\% of the shorter edge, applied to the flattened lightness, with specks removed. Their
+scales are given in line heights, the median spacing of the page's text lines, so that they describe the same
+structures whatever the size of the page and its script.
+
+\subsubsection{Trivial level: ink coverage and text lines} \emph{Ink coverage} is the share of the folio covered by ink.
+The \emph{number of text lines} counts the lines found by \texttt{kraken} \cite{kiessling_kraken-universal_2019}
+whose baseline's midpoint lies on the folio.
+
+\subsubsection{Image-only level: generic image measures} Six measures established for the visual complexity of images
+in general, each for one of the dimensions such measures commonly address:
+\begin{itemize}
+    \item \emph{Edge-orientation entropy} \cite{redies2017high}: the Shannon entropy of the orientations of the
+    10,000 strongest edges, in 24 bins over $180^\circ$, weighted by the gradient's magnitude. It is computed on images
+    of 120,000 pixels, the size its authors used: at 1,400 pixels on the longer edge it hardly varied between pages.
+    \item \emph{Multi-scale structural complexity} (MSSC) \cite{kravchenko_multiscale_2026}: the mean squared
+    difference between the lightness and its $2 \times 2$ mean-pooled counterpart, kept separately for each of seven
+    successive poolings.
+    \item \emph{Lossless compressibility}: the raw size of the lightness, quantised to 16 levels, over its size as a
+    PNG file.
+    \item \emph{Feature congestion} \cite{rosenholtz_measuring_2007}: the local variability of colour, luminance
+    contrast and orientation, on a three-level image pyramid.
+    \item \emph{Colourfulness} \cite{hasler2003measuring}: the spread and mean of the opponent colour channels.
+    \item \emph{Patch-codebook variety}: how many kinds of patches a page contains. One codebook of 32 patch colour
+    histograms is learned by $k$-means on the dataset's pages, without their judgements, so that each codeword means
+    the same on every page; a page's variety is the number of codewords used by at least 1\% of its patches, and the
+    entropy of their use.
+\end{itemize}
+
+\subsubsection{Image-only level: Kyle--Davidson} Kyle-Davidson et al. \cite{kyle-davidson_characterising_2023}
+characterise the visual complexity of scenes along four dimensions: clutter, symmetry, entropy and openness. We
+compute the first three as they are published from the folio crop resized to 700 pixels on its longer side:
+\begin{itemize}
+    \item \emph{Clutter}: the number of regions left by a normalised cut \cite{shi2000normalized} of the region
+    adjacency graph of SLIC superpixels \cite{achanta2012slic}.
+    \item \emph{Symmetry}: the mean left--right and top--bottom mirror symmetry within patches of 100, 50 and 25
+    pixels, stepped by half their side.
+    \item \emph{Entropy}: the Shannon entropy of each HSV channel over a four-level Gaussian pyramid.
+\end{itemize}
+The fourth dimension suggested by Kyle-Davidson et al., openness, i.e., the extent of open space in a scene, does not have a straightforward counterpart
+in the context of manuscript studies and codicology; it was therefore left out.
+
+\subsubsection{Ink level} Five measures describe how ink is spread over the page:
+\begin{itemize}
+    \item \emph{Coverage}, see above.
+    \item \emph{Lacunarity} \cite{plotnick1996lacunarity}: how many gaps the ink-covered surface of a page has at a given scale,
+    $\Lambda(s)=\mathbb{E}[M_s^2]/\mathbb{E}[M_s]^2$, where $M_s$ is the ink mass in a square box of side $s$ gliding
+    over the folio, for boxes 1, 2, 4, 8 and 16 line heights wide.
+    \item \emph{Fragmentation}: how many separate blocks of writing the page holds. The ink layer is closed with a
+  disc one line height across, which joins letters into words, words into lines and lines into blocks wherever the
+  gaps between them are narrower than a line height; the separate masses that remain are counted, and their number is
+  divided by the folio's area in square line heights, so that pages of different sizes and scripts can be compared.
+    \item \emph{Chromatic share}: the share of the ink whose CIELAB chroma reaches 25 once the parchment's colour has
+    been made neutral. Ink of hue $60^\circ$--$110^\circ$ is not considered chromatic; in most cases, this is the colour of the main writing.
+    \item \emph{Hue classes}: the shares of the ink that are red ($330^\circ$--$60^\circ$), green
+    ($110^\circ$--$200^\circ$) and blue ($200^\circ$--$330^\circ$), and the number of classes present.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{images/baselines_by_information_each_measure.png}
+  \caption{\textbf{Accuracy and Spearman's $\rho$ by method and measure.} The methods are grouped by the information they need (trivial, image only and Kyle--Davidson, ink, colour, layout, learned).
+  Filled dots: all method's measures combined in one model; hollow dots: one measure alone. Reference, evaluation procedure, and metrics as described in Section~\ref{sec:evaluation}. Methods are described in Sections~\ref{sec:learnable_signal} and \ref{sec:estimating}.}
+  \label{fig:baselines_by_information_each_measure}
+\end{figure}
+
+\subsubsection{Results} The upper part of Figure~\ref{fig:baselines_by_information_each_measure} shows the accuracy and
+$\rho$ of the naïve baselines. The trivial and image-only levels capture little: none of their
+methods recovers more than a third of the learnable signal. The ink level does best: ink
+distribution reaches an accuracy of $0.644$~[$0.600$, $0.682$] against the reference of
+$0.812$, recovering 46\% of the learnable signal, with a solid $\rho=0.563$.
+At first glance, this might seem to bear out the sceptic's doubts: perhaps the annotators
+responded to little more than ink. Yet the amount of ink alone does barely better than chance
+($0.539$). The ink level's signal rests largely on lacunarity, which alone recovers 50\% of the
+learnable signal. Lacunarity measures how unevenly ink and blank space alternate, from the
+scale of a line to that of the page, a property that is readily interpretable in codicological
+terms. Some baseline measures thus capture a meaningful part of what the annotators responded
+to, but more than half of the learnable signal remains for methods that describe the layout or
+learn from the judgements directly.
+
+\section{Estimating visual complexity}\label{sec:estimating}
+
+This section turns to the levels that require specialised processing (Section~\ref{sec:learnable_signal}): the
+layout level, whose features are extracted from an automatic layout analysis of the page; the learned level, whose
+method learns from the judgements which parts of a page matter; and the colour level, which exploits the colour and
+texture of the ink and the written lines.
+
+\subsection{Methods}
+
+\subsubsection{Layout level: geometric features}\label{sec:geometry}
+
+The first method, Layout (geometry), uses geometric layout features loosely inspired by quantitative codicology.
+The features are designed to be extracted from an automatic layout analysis and therefore depend on the segmentation
+models employed. Nevertheless, they provide \textit{ad hoc} proxies for the kind of layout properties that
+quantitative codicology measures.
+
+The features are extracted from segmentation described in Section~\ref{sec:composition}. They fall into two
+families: area-based features, describing shapes, areas and proportional relationships, and line-based features,
+describing properties such as line spacing, length, inclination, parallelism and alignment. Most properties are
+represented by several summary statistics. Region-level measurements are aggregated to the folio level, generally by
+the median, although those of additive zones (decoration and drop capitals) are summed. Each page is thus represented
+by 83 features, which the linear pairwise-ranking model combines. The feature design is summarised in
+Appendix~\ref{app:features}.
+
+A second method at this level, Layout (Kyle-Davidson), adapts the dimensions of Kyle-Davidson et al.\ to the
+page: 22 features of clutter, symmetry, regularity, balance, entropy and blank space, measured on the written space and
+on the ink (Appendix~\ref{app:features}). Added to the geometric features, they do not improve accuracy ($0.713$
+against $0.720$), so the ensemble below keeps the 83 geometric features alone.
+
+\subsubsection{Learned level: the ViT ranker}\label{sec:vit}
+
+This method builds on the work of Celona et al.~\cite{celona_leveraging_2026} and combines a frozen pretrained vision
+transformer (ViT) for feature extraction with a trainable local scoring head. Each page is passed through a DINOv2
+ViT-S/14 encoder~\cite{oquab_dinov2_2023}. The input is the folio crop, resized so that its longer edge
+measures 518 pixels and each side holds a whole number of $14 \times 14$-pixel patches: 37 patches along the longer
+edge, and 962 in all on a page of median proportions. We keep the patch tokens of the final transformer block, after
+its final layer normalisation, scale them to unit length, and discard the class token; every patch is used.
+
+A $384\text{--}128\text{--}1$ multilayer perceptron with a ReLU hidden activation produces a scalar value for each
+patch. A softplus transformation turns this value into a non-negative patch score, and the mean of the patch scores
+is the page's predicted score. The head is trained on the pairwise judgements with RankNet's logistic
+loss~\cite{burges_learning_2005},\footnote{Celona et al.\ report that the RankNet loss outperforms the more common
+mean squared error.} using full-batch Adam for 180 epochs (learning rate 0.002, weight decay 0.001), while the
+encoder stays frozen. We call this method ViT. Because a page's score is the mean of its patch scores, the head also
+shows where on the page it finds complexity.
+
+The learned level has a baseline of its own: the linear pairwise-ranking model of Section~\ref{sec:evaluation},
+fitted on the mean of the page's patch tokens. It works with the same tokens as the head, but scores them linearly
+and only through their average.
+
+\subsubsection{Ensemble}
+
+The ensemble averages, fold by fold, the standardised predicted scores of Layout (geometry) and ViT with equal
+weights (\emph{Ensemble: Layout (geometry) and ViT}). Weights fitted on each fold's training judgements do no better
+($0.740$ against $0.743$), nor does adding Layout (Kyle-Davidson) ($0.736$).
+
+\subsubsection{Colour level}
+
+The methods of the colour level were designed to capture what the baselines and the layout level underrepresent.
+\emph{Line texture} uses 38 features describing the texture of the text lines (Appendix~\ref{app:colour}).
+\emph{Ink colour} describes the colour of the ink, measured on the ink layer of Section~\ref{sec:learnable_signal}
+after the parchment's colour has been neutralised: the chromatic share, the hue classes, the entropy of the hues,
+saturation, colour by kind of zone and across the lines, and coloured initials (Appendix~\ref{app:colour}).
+
+\subsection{Results}\label{sec:estimating_results}
+
+Figure~\ref{fig:accuracy_by_elo_gap} gives the methods' accuracy and $\rho$ by the absolute difference ($\Delta$)
+between the final Elo scores of the two pages in a pair. Layout (geometry) and ViT both outperform every baseline:
+they recover 71\% and 74\% of the learnable signal, against 46\% for ink distribution, and their ensemble recovers
+78\%. Yet the two methods do not differ beyond chance. The ensemble's advantage over each lies in ranking, where it
+gains $0.062$~[$0.029$, $0.099$] in $\rho$ over Layout (geometry) and $0.037$~[$0.008$, $0.070$] over ViT.
+
+What the methods capture seems to be largely spatial. ViT, which works with general-purpose visual features and
+ignores where its patches are located, does not outperform the interpretable description of the layout that the
+geometric features provide; the strongest of these features describe how regular the text lines are and how the
+written mass is balanced (see Figure~\ref{fig:geometry_feature_correlations} in Appendix~\ref{app:features}).
+The importance of scoring the patches individually is confirmed by the mean ViT token baseline, which falls well
+below both methods (Figure~\ref{fig:baselines_by_information_each_measure}).
+
+The colour level adds nothing to the layout level. Added to Layout (geometry), neither line texture nor ink colour
+improves it, either across or within manuscripts, and ink colour alone does no better than chance
+(Appendix~\ref{app:colour}).
+
+Because ViT scores each patch, it is possible to inspect where on the page it finds complexity
+(Figure~\ref{fig:local_complexity_maps}): the margins score low, the written block and the marginal notes high, and
+on the most complex page, high scores cover most of the surface. A more systematic analysis of whether illumination
+and decoration drive the scores is a promising direction for future work.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/accuracy_by_elo_gap.png}
+  \caption{\textbf{Method comparison.} Pairwise accuracy on the test judgements by the absolute difference ($\Delta$) between the two pages' final Elo scores. }
+  \label{fig:accuracy_by_elo_gap}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/local_complexity_maps.png}
+  \caption{\textbf{Local complexity maps.} Where does the ViT head find complexity on pages of low, middle and high predicted complexity?}
+  \label{fig:local_complexity_maps}
+\end{figure}
+
+\section{Applications and case study}
+Having shown that the constructed dataset captures a meaningful signal, and that a substantial part of this signal can
+be explained by annotators' responses to spatial relationships within the page, we can now consider possible
+applications of the metric.
+
+Visual complexity could support dataset auditing by providing a perceptually meaningful image descriptor.
+It could, for example, help identify pages likely to present particular challenges for layout segmentation or
+   HTR. Our early experiment involving CREMMA dataset has shown: the more complex a page, the harder it is to segment into lines and to
+   transcribe end to end (see Appendix~\ref{app:difficulty}). The distribution
+and variance of visual complexity scores might also serve as one of the indicators of a dataset's visual diversity. Such
+applications would require a more representative training dataset than ours, which is specific to a particular period
+and region; nevertheless, both the annotation procedure and the underlying concept appear transferable to such tasks.
+
+The proposed study design could also be used to investigate the reception of medieval visual culture by contemporary
+audiences. Subjective perceptions of visual complexity could be compared across different groups of annotators and
+related to semantically rich descriptions of folio layout and content. Such comparisons could clarify how different
+audiences perceive and interpret manuscript layouts.
+
+Visual complexity may also offer a useful observable for the history of textual transmission. The distribution and
+variation of complexity scores among manuscripts preserving a particular text could reveal patterns associated with its
+modes of transmission, uses, and reading history.
+
+The most obvious application, however, lies in \textquote{distant viewing} and heuristic exploration. Inferring visual
+complexity across a large image collection may reveal broad patterns in its internal structure and help identify
+promising case studies. To demonstrate this potential, we turn to the corpus of Crux of Telč, which offers a
+well-controlled test case: a single, securely identified scribe, at least fifty-two manuscripts, and more than 150 dated
+colophons \cite{dolezalova_kriz_2020}, spanning the decades on either side of the arrival of print in Bohemia. Of these,
+23 manuscripts were retained for this study and were provided with rich contextual metadata, signalling variation in
+date, hands, genre, use, intended audience, and production quality.
+
+\subsection{Crux of Telč's corpus}
+Crux of Telč (1434--1504) was one of the most prolific scribes of late-medieval Bohemia and, thanks to his consistent
+documentation of his own work, one of the best known. After teaching at parish schools in Telč, Žďár, Soběslav,
+Roudnice, and Vyšehrad during the 1450s and spending a brief period at the University of Prague in 1459, he was
+ordained a priest. He subsequently served as vicar at Prague Castle and preached in Plzeň, Planá, and other Bohemian
+towns before entering the Augustinian canonry at Třeboň in 1478, where he remained until his death in 1504
+\cite{kadlec_oldrich_1956,dolezalova_kriz_2020}.\footnote{Kadlec wrongly gives the scribe's first name as Oldřich, for
+refutation, see \cite{dolezalova_kriz_2020}.}
+
+His biography has been reconstructed almost entirely from the paratexts of his own books: more than 160 colophons and
+personal notes distributed across the fifty-two codices in which his hand has been identified
+\cite{dolezalova_kriz_2020}. These books are personal miscellanies rather than commissioned copies---instances of the
+highly customised manuscripts discussed above \cite{nichols_whole_1996,boffey_anthologies_1989}. Crux abridged,
+compiled, interpolated, revised his exemplars with unusual consistency and freedom as well as created tables of
+contents, indices, and explanatory notes for them \cite{dolezalova_passionate_2020}. Their \textit{mise-en-page}
+therefore provides a particularly rich witness of late medieval compilation and reading practices.
+
+Here, we examine a subset of his corpus, twenty three manuscripts, most of which are now held by the National Library of the Czech Republic in
+Prague and described in \cite{dragoun_stredoveke_2021}. They comprise approximately 7,000 folios and contain more than 150
+colophons or scribal additions. Between 2 and 29 hands have been identified in each codex
+\cite{dragoun_stredoveke_2021}, yet the corpus as a whole is unified by the presence and interventions of Crux.
+
+Page images for the 23 codices were retrieved through their IIIF manifests, at 2,000 pixels on their longer edge:
+   14,138 pages, rectos and versos. Four of the codices contributed five pages to the visual complexity dataset
+   described in Section~\ref{sec:dataset} (XIII G 10, I E 36, I A 29a and I A 38); to keep the case study out of
+   sample, the models used here were trained on the dataset without those manuscripts' pages (392 pages and 5,160
+   judgements). Each page was processed as described in Sections~\ref{sec:dataset} and~\ref{sec:estimating} and scored by the
+ensemble of Layout (geometry) and ViT; the scores are expressed on the Elo scale of the dataset.\footnote{A
+page's predicted score is $1{,}500 + 168\,z$, where $z$ is its ensemble score; the conversion was obtained by
+regressing the dataset pages' Elo scores on their out-of-fold ensemble scores.}
+
+\subsubsection{Heuristics and manuscript structure}
+Page-level scores can be aggregated into profiles of entire manuscripts, making their overall complexity, internal
+   variation, and internal similarities visible. The complexity profile of manuscript I D 18
+   (Figure~\ref{fig:manuscript_profile_id18}), a New Testament with prologues, is largely stable. Pages score around 1,200 for most
+   of the volume. Its few higher stretches and its most complex pages correspond to heavily glossed and rubricated
+   openings. A stable profile does not, however, make a volume uniform: the catalogue describes I D 18 as two parts
+   written by five hands \cite{dragoun_stredoveke_2021}, and by the spread of its pages' scores it lies in the middle of
+   the corpus.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/manuscript_profile_id18.png}
+  \caption{Prague, National Library of the Czech Republic, I D 18, paper, 310 leaves, early 15th century and second half of the 15th century: [Novum testamentum].}
+  \label{fig:manuscript_profile_id18}
+\end{figure}
+
+By contrast, manuscript XI C 1 (Figure~\ref{fig:manuscript_profile_xic1}), a composite legal and theological
+   miscellany, encompasses a wide variety of page layouts, and its profile fluctuates accordingly across the length of
+   the volume, between plateaus from about 1,200 to 1,700; by the spread of its pages' scores, it is the most varied of
+   the 23 codices.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/manuscript_profile_xic1.png}
+  \caption{Prague, National Library of the Czech Republic, XI C 1, paper, 444 leaves, 1502, mid-15th century (a part dated 1436), late 15th century (parts dated 1477, 1478, 1479 and 1484) and early 15th century: Textus varii. }
+  \label{fig:manuscript_profile_xic1}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/crux_overview.png}
+  \caption{Each manuscript's mean predicted score (horizontal) against the interquartile range of its pages' predicted scores (vertical): how complex its pages are on average, and how much they vary. Points are coloured by the number of hands the catalogue identifies and sized by its number of folios; each is labelled with its shelfmark and, in brackets, the number of texts it holds (counted finely). The dashed lines are the medians of the manuscripts' means and ranges. The whiskers are 95\% intervals from 1,000 resamples of each manuscript's pages. Plain and uniform manuscripts lie towards the lower left, complex and varied ones towards the upper right; plain but varied ones towards the upper left, complex but uniform ones towards the lower right. A page's predicted score is its expected Elo score: the regression of the dataset's Elo scores on the ensemble's out-of-fold scores, 1,500 + 168 $\times$ $z$, $z$ being the page's score under the ensemble of the Layout (geometry) and ViT rankers (equal weights). The rankers were trained without the dataset's pages from XIII G 10, I E 36, I A 29a and I A 38, so every score is out of sample. The 362 leaves on which Kraken finds fewer than 5 text lines (blank or nearly blank) are left out. Catalogue facts from Dragoun, Ebersonová and Doležalová (2021).}
+  \label{fig:crux_overview}
+\end{figure}
+
+\subsubsection{Corpus overview}
+Plotting all 23
+   codices along two axes (Figure~\ref{fig:crux_overview}) provides a comparative overview of the corpus. The horizontal axis, showing the
+mean page score, can be thought of as answering the question \textquote{How visually complex is the manuscript on
+average?} The vertical axis, showing the interquartile range of page scores, indicates the degree of the manuscript's
+internal heterogeneity. Visually plain and uniform manuscripts tend towards the lower-left quadrant, whereas complex and
+internally heterogeneous manuscripts occupy the upper-right.
+
+Colouring the points by the number of identified hands reveals a positive association: codices written by more
+   hands tend to exhibit greater visual complexity ($\rho=0.44$~[$0.03$, $0.74$] over the 23 codices) and, especially,
+   greater internal differentiation ($\rho=0.63$~[$0.22$, $0.87$]). The distinction between uniform and composite
+   production, usually established through detailed codicological description, is thus perceptible in the corpus
+   overview: the interquartile range of the composite codices' scores exceeds that of the homogeneous ones by 53
+   [$10$, $96$] Elo points (13 composite codices, 9 homogeneous). The same approach could be used to identify candidates for closer study in collections that have
+not been described in comparable detail.
+
+\section{Conclusion}
+The contribution of this paper is, and was intended to be, mostly instrumental. We have not established how, or indeed
+whether, the visual complexity of the handwritten page changed over the fifteenth century; we have built and validated
+the means by which such a question might eventually be addressed---quantitatively and at scale. The experience of
+dataset construction, the annotation and ranking schemes, and the prediction models together open the way to addressing
+impressionistic hypotheses through a traceable research design, even though our own dataset, chronologically and
+geographically restricted as it is, cannot address all of them.
+
+The case study nevertheless shows that the measure has clear potential for exploring image collections and revealing
+relevant structures within them. The distinction between unitary and composite codices, for example, proves legible across the corpus: composite
+   codices vary more in complexity than homogeneous ones, although a single volume's profile does not by itself reveal
+   its composition. This suggests that perceived visual complexity may function as an observable for how
+books were made and used, and not merely as a descriptive statistic attached to their images.
+A first test of another application is encouraging: on transcribed pages of another corpus, predicted complexity
+   anticipates where automatic line segmentation and end-to-end transcription fail (Appendix~\ref{app:difficulty}).
+
+Several limitations should be acknowledged. Our unit of analysis is the single page, whereas the historical
+reader---like the modern scholar---encounters the opening; a bifolium-level metric, or at least a protocol working with
+bifolia, would come closer to the perceptual object. Similarly, uniform resizing discards the physical dimensions of the
+leaf, which almost certainly influence how it is perceived.
+
+Although we consider the decision to offer annotators minimal guidance to have served its purpose, the identification of
+the latent dimensions underlying their judgements now appears to be one of the most promising directions for further work.
+This is all the more important because pages that look quite different may nonetheless receive similar complexity
+scores, and a single score cannot distinguish the routes by which they arrived there. Such an analysis could proceed
+either through exploring the patterns within the internal structure of the collected judgements or through post-hoc
+annotation of a subsample of images.
+
+At a broader level, our approach does not make tacit expertise explicit but it renders unarticulated judgement
+measurable, comparable, and---crucially---open to disagreement at the level of the individual comparison.
+It thus meets the criteria that digital palaeography has proposed for computational treatments of expert
+   judgement: that they be reproducible, debatable, and interpretable rather than authoritative
+   \cite{stokes_computer-aided_2009}. The
+impressionistic vocabulary with which we began has not been replaced; it has been quantified, given a scale, and
+therefore a means of being checked.
+
+\section*{Declaration on Generative AI}
+The authors used GPT-5.6 and Claude Opus 5 to summarise related works, proofread their own original writing, correct,
+modify, and check \LaTeX\space syntax. Subsequently, the authors reviewed and edited the content and assume full
+responsibility for the publication.
+
+
+\printbibliography
+
+
+\appendix
+
+\section{Data and code availability}\label{app:codedata}
+   \begin{itemize}
+       \item \emph{Dataset}: \href{https://doi.org/10.5281/zenodo.24157485}{doi:10.5281/zenodo.24157485}.
+       \item \emph{Code}: the Python package \texttt{layout-visual-complexity} available on GitHub: \href{https://github.com/glsch/layout-visual-complexity}{github.com/glsch/layout-visual-complexity}.
+       \item \emph{Models}: the trained ViT head, the Layout (geometry) ranker and their ensemble ship with the package.
+   \end{itemize}
+
+\section{Position bias}\label{app:position_bias}
+Figure~\ref{fig:position_bias_funnel} demonstrates how the position of the image influences the judgements.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=9.20cm]{images/position_bias_funnel.png}
+  \caption{\textbf{Image position bias.} The chart shows each annotator's share of judgements,
+in which the image on the left is chosen, against their total number of judgements (on a logarithmic scale). By chance
+alone, i.e.\ with no preference for either side, the share falls within the bounds of the grey funnel 95\% of the time:
+one half $\pm\ 1.96\sqrt{1/4n}$ for $n$ judgements. The funnel narrows as the number of judgements increases.
+An annotator outside the funnel (in vermillion) leans to one side more than chance alone would explain. The solid line is
+the overall share (0.488 [0.475, 0.501]), the dashed one---one half (0.5). Eight of the 101 annotators lean beyond chance,
+whereas chance would expect about five; the two most prolific lean in opposite directions: one chose the left image in
+46.4\% of 1,549 judgements, the other in 54.5\% of 982.}
+  \label{fig:position_bias_funnel}
+\end{figure}
+
+%\section{Baseline measures}\label{app:baselines}
+%
+%Table~\ref{tab:baseline_measures} defines the baseline measures of Section~\ref{sec:learnable_signal}, with their
+%parameters and sources. Figure~\ref{fig:baselines_by_information_each_measure} evaluates each measure alone, with the
+%same pairwise model and the same folds as the groups (Section~\ref{sec:evaluation}), beside the groups themselves and
+%the methods of Section~\ref{sec:estimating}.
+%
+%Within each group, the signal rests on few measures. Lacunarity alone reaches an accuracy of 0.656 [0.617, 0.695] and
+%$\rho=0.562$, slightly more in accuracy than the five ink measures together (0.644, $\rho=0.563$): the group's other
+%measures add nothing to it. Among the Kyle--Davidson measures, symmetry alone (0.609, $\rho=0.434$) does as well as the
+%three together (0.596, $\rho=0.439$), while clutter carries no signal (0.504). The generic image measures reach
+%0.55--0.57 each, patch-codebook variety aside, and 0.600 together.
+%
+%Three measures fall below one half: patch-codebook variety, 0.466 [0.437, 0.503]; the chromatic share, 0.462 [0.420,
+%0.503]; and the hue classes, 0.473 [0.435, 0.513]. None does so beyond its interval, and the values show the absence
+%of a consistent relation rather than a reversed one. The folds divide a fixed set of pages, so a measure that
+%correlates with the judgements by chance on a fold's training pages tends to correlate the opposite way on its test
+%pages, and a model fitted on it predicts the test judgements slightly worse than chance. For the two colour measures,
+%the relation also changes sign between levels: within a manuscript, the more colourful pages are judged more complex;
+%across manuscripts, the more colourful manuscripts less complex (Section~\ref{sec:estimating}).
+%
+%Table~\ref{tab:baseline_differences} compares each baseline group, and the linear model on the mean ViT token, with
+%Layout (geometry) and with the ensemble of Section~\ref{sec:estimating}, on the same folds and resamples. Every one
+%falls below both beyond chance, in accuracy and in $\rho$. The smallest gap is the one between ink distribution and
+%Layout (geometry): $-0.076$ [$-0.110$, $-0.034$] in accuracy and $-0.197$ [$-0.301$, $-0.111$] in $\rho$.
+%
+
+\section{Layout features}\label{app:features}
+
+\subsection{Segmentation and feature extraction}
+
+The images are preprocessed as described in Section~\ref{sec:composition} and saved as ALTO-XML. In total, segmentation information
+records 13 kinds of zone and 5 kinds of line and their coordinates in the processed images. Extraction of geometric features also requires
+some notion of relationships between different zones: containment, overlap, etc. With minor adaptations, we rely on \texttt{kraken} to establish such relationships
+through a simple heuristic.
+
+Line features are computed within each text zone that has at least three lines and then aggregated per page.
+When no zone has three lines, all lines of the folio are used together, if sufficient in number.
+Area features also require three lines on the folio, and baselines shorter than 7.5\% of their zone's width
+are left out. No conversion from pixels to physical units is made: line lengths and offsets are relative to their
+zone, interlinear distances to the folio's diagonal, and areas to the folio's area, while angles, measured in degrees
+on the page, similarities, proportions and counts keep their natural form. A feature that cannot be measured on a page
+is missing; the pairwise model fills such features with the median of the training pages.
+
+\subsection{Feature hierarchy}
+
+Geometric features are organised into a hierarchy reflected by their identifiers:
+\[
+\texttt{Family\_\_Measure\_\_Flavour},
+\]
+where the \emph{family} is the broad domain (\texttt{AreaFeature}, \texttt{LineFeature} or \texttt{Layout}), the
+\emph{measure} the measured property, and the \emph{flavour} its particular definition or statistical summary: for
+example, \texttt{LineFeature\_\_LineLength\_\_var\_coef} is the coefficient of variation of the lines' lengths.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lrp{0.66\linewidth}@{}}
+\toprule
+Measure & Features & Definition and flavours \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Layout (geometry): area family}} \\
+Written space & 2 & Line-polygon union relative to folio area; union relative to its convex hull. \\
+Rectangularity & 2 & Area outside an equal-area ideal rectangle; ideal-rectangle perimeter relative to convex-hull
+perimeter. \\
+Line similarity & 8 & Pairwise IoU and Dice similarity of centroid-aligned line polygons, each summarised by mean,
+median, SD and range. \\
+Graphic zones & 7 & Total area ratio, component count, and mean, minimum, maximum, SD and range of component-area
+ratios. \\
+Drop capitals & 7 & The same seven quantities for drop-capital zones. \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Layout (geometry): line family}} \\
+Line length & 7 & Baseline length relative to zone width: mean, median, minimum, maximum, SD, range and coefficient
+of variation. \\
+Interlinear distance & 24 & Six distance definitions, each summarised across consecutive lines by mean, median, SD
+and range. \\
+Zigzag score & 18 & Left- and right-margin offsets, significant shifts, direction reversals, and their normalised
+proportions. \\
+Parallelism & 8 & Line angles and absolute pairwise angle differences, each summarised by mean, median, SD and
+range. \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Layout (Kyle--Davidson)}} \\
+Clutter & 3 & Number of zones on the folio, of zone types, and of line types. \\
+Symmetry & 4 & Overlap of the written mass, or of the ink, with its mirror image about the text block's vertical and
+horizontal axes. \\
+Regularity & 4 & Highest autocorrelation peak of the mass, or of the ink, beyond its central lobe, vertically and
+horizontally. \\
+Balance & 4 & Distance of the centre of the mass, or of the ink, from the text block's and the folio's centres,
+relative to the folio's diagonal. \\
+Entropy & 1 & Shannon entropy of the zone types' shares of the zones' area. \\
+Blank space & 6 & Unwritten share of the folio; largest empty rectangle; the four margins around the text block. \\
+\midrule
+\textbf{Total} & \textbf{83 + 22} & \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{The layout features.}}
+\label{tab:layout_feature_hierarchy}
+\end{table}
+
+\paragraph{Interlinear-distance flavours}
+Consecutive baselines are linearly interpolated to 50 points. The six distance definitions are: the minimum and
+maximum pairwise Euclidean distances; the mean vertical separation of corresponding interpolated points; the vertical
+separation of the baselines' mean coordinates; the 25th percentile of all pairwise vertical separations; and the mean
+corresponding-point separation adjusted for the average fitted slope.
+
+\paragraph{Layout (Kyle--Davidson)}
+The family is an attempt to adapt Kyle-Davidson's fourfold model of visual complexity (openness, clutter, entropy, and symmetry) to
+page layouts. It comprises six measures: symmetry, regularity, balance, clutter, entropy, and unoccupied space.
+The first three are measured on two layers of folio-level information: the occupied written space (i.e., union of line polygons,
+the drop-capitals, graphic, and music zones) and the ink. Clutter and entropy are operationalised through zones and their semantic labels.
+The exact definitions are available in the released code.
+
+
+
+Figure~\ref{fig:geometry_feature_families} presents a schematic depiction of layout features: the nine groups of geometric features of Layout (geometry) and the six measures of Layout (Kyle--Davidson).
+(a) WrittenSpaceRatio: the union of the line polygons (blue) and its convex hull (dashed);
+(b) WrittenSpaceRectangularity: the written space (blue), the rectangle of its area and the folio's proportions centred on it, and the written space outside it (vermillion);
+(c) LineSimilarity: each line coloured by its median Dice similarity with the other lines, their polygons centred on each other: blue where it is like most others, vermillion where it is unlike them;
+(d) GraphicZoneArea: the graphic zones (vermillion; drop capitals dotted grey);
+(e) DropCapitalArea: the drop capitals (vermillion; graphic zones dotted grey);
+(f) LineLength: the baselines measured (blue) and their zones' widths;
+(g) InterlinearDistance: the baselines and, for every third pair, the distance between them;
+(h) ZigzagScore: the lines' left (blue) and right (vermillion) ends, from line to line;
+(i) LineParallelism: each baseline's direction, drawn across the folio;
+(j) Clutter: the zones, outlined by type;
+(k) Symmetry, Regularity and Balance: the written mass's text block with its axes of symmetry, the mass's centre (dot) and the folio's (cross);
+(l) Entropy: the zones, filled by type;
+(m) BlankSpace: the largest empty rectangle and the margins around the text block.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{images/geometry_feature_families.png}
+  \caption{\textbf{Layout features.}}
+  \label{fig:geometry_feature_families}
+\end{figure}%
+
+\subsection{Individual features \textit{versus} visual complexity}
+
+Figure~\ref{fig:geometry_feature_correlations} shows, for each measure, its feature that correlates most strongly with
+the Elo scores, suggesting that annotators' judgements---whether consciously or not---were influenced, at least in
+part, by spatial properties of the layouts. Most of the strongest associations concern the regularity of the text
+lines. The variation of the lines' lengths correlates most, $\rho=0.649$~[$0.573$, $0.706$]: pages whose lines differ in
+length are judged more complex. The similarity of the line polygons' shapes follows, $\rho=-0.631$~[$-0.704$,
+$-0.544$]: pages whose lines are alike are judged simpler. The variation of the shortest distance between consecutive
+lines ($0.591$), of the lines' right ends ($0.575$) and the mean angle between lines ($0.553$) point the same way:
+irregularity in line length, spacing, alignment and direction contributes substantially to perceived complexity.
+
+The written space's convexity, the area of the line polygons' union relative to its convex hull, correlates
+negatively, $\rho=-0.297$~[$-0.392$, $-0.199$]: written space that fills its overall envelope less compactly or
+continuously tends to be perceived as more complex. Among the features of Layout (Kyle--Davidson), the symmetry of the
+written mass between the top and the bottom of the page ($\rho=-0.522$) and the largest empty rectangle ($-0.418$)
+show the same from the other side: perceived visual complexity depends not only on local irregularity but also on the
+broader organisation of written and unwritten space.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/geometry_feature_correlations.png}
+  \caption{Spearman's correlation ($\rho$) between each feature and the pages' Elo scores. }
+  \label{fig:geometry_feature_correlations}
+\end{figure}
+
+\section{Colour level: line texture and ink colour}\label{app:colour}
+
+\subsection{Line texture} These features describe the tonal transitions around written strokes within each text line,
+decomposed by colour channel; they do not measure colour in the codicological sense. Each line found by \texttt{kraken}
+is cropped from the gamma-corrected image, a vertical
+Sobel operator is applied to each of its red, green and blue channels, and the crop is divided into about 50
+superpixels by SLIC \cite{achanta2012slic}. From the superpixels' sizes, positions and Sobel responses,
+38 features are computed for each line, in the five families of
+Table~\ref{tab:line_texture_families}, and averaged over the page's lines, each line counting equally.
+
+\begin{table}[htbp]
+  \centering
+  \caption{The families of line-texture measures. For each text line, an axis-aligned crop of the gamma-corrected page image, the vertical Sobel response of its red, green and blue channels, partitioned into superpixels by SLIC on a min--max-normalised copy; the measures come from the raw responses and are averaged over the folio's lines. They describe tonal transitions around the strokes, not hue or saturation. Columns are named \texttt{LineTextureFeature\_\_LineSuperpixels\_\_<measure>}.}
+  \label{tab:line_texture_families}
+  \begin{tabular}{lcp{0.6\linewidth}}
+    \toprule
+    Family & $N$ & Measurements \\
+    \midrule
+    Partition size & 1 & Number of connected superpixels. \\
+    Superpixel area & 5 & Mean, standard deviation, minimum, maximum and Shannon entropy of relative superpixel areas. \\
+    Spatial distribution & 8 & Means and standard deviations of horizontal and vertical centroid coordinates and radial distances, together with area-weighted centroids. \\
+    Channel statistics & 18 & Six summaries for each Sobel-transformed RGB channel: local mean and variation, extrema, and pixel-weighted mean and standard deviation. \\
+    Spatial--colour association & 6 & Pearson correlations between horizontal or vertical centroid position and mean superpixel response in each RGB channel. \\
+    \midrule
+    Total & 38 &  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Ink colour} These measures read the colour of the ink itself, on the ink layer of
+Section~\ref{sec:learnable_signal}, once the parchment's colour has been made neutral. Ink counts as chromatic from a
+chroma of 25, unless its hue lies between $60^\circ$ and $110^\circ$, where it is mostly brown iron-gall writing. The
+seven measures, 17 features in all, are: the chromatic share of the ink; the shares of red, green and blue ink and the
+number of these classes present; the entropy of the chromatic ink's hues; its saturation, the median chroma and its
+spread; the chromatic share within each kind of zone (main text, margins, numbering and running titles, decoration,
+headings, the rest); the share of text lines written mostly in colour, the rubric lines, and the spread of the lines'
+chromatic shares; and the number of coloured initials. Figure~\ref{fig:ink_colour_on_page} shows them on three pages.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/ink_colour_on_page.png}
+  \caption{Ink colour on three pages: each page's ink as the ink colour measures see it, the parchment made neutral (plain ink brown; chromatic ink, of chroma at least 25 and hue outside 60°--110°, in the colour of its hue class: red, green or blue), beside the classes' shares of the ink. (a) xxiiid157\_101v: 6.7\% of the ink chromatic (red 6.7\%), 1.01 bits of hue entropy, 15\% rubric lines, no coloured initials; (b) xviif31\_27r: 2.0\% of the ink chromatic (red 2.0\%), 0.77 bits of hue entropy, 0\% rubric lines, one coloured initial; (c) xviie15\_127v: 6.1\% of the ink chromatic (red 3.9\%, blue 2.2\%), 1.78 bits of hue entropy, 4\% rubric lines, two coloured initials. Ink within stamps, left out of the measures, is light grey. Page images provided by Manuscriptorium (CC BY-NC 4.0).}
+  \label{fig:ink_colour_on_page}
+\end{figure}
+
+\section{Visual complexity and automatic difficulty}\label{app:difficulty}
+
+We tested whether predicted complexity helps predict where automatic layout analysis and transcription would struggle.
+To this end, we used CREMMA dataset \cite{clerice2023cremma}: 400 images from 35
+French and Latin manuscripts originating from the twelfth to the sixteenth century, which is broader chronologically than our dataset.
+Visual complexity of each page was scored by the ensemble model described in Section~\ref{sec:estimating}. Then, they were transcribed by \texttt{kraken} using the CATMuS Medieval model.
+As clear from Figure~\ref{fig:difficulty_against_complexity}, the more complex a page, the harder it
+is to process: both F1 scoring correct identification of lines and character error rate, that reflects transcription quality, deteriorate as visual complexity increases.
+From the least to the most complex quarter of the pages, the F1 score of the lines found falls from $0.98$ to $0.81$, and the character error rate (CER) end to end
+rises from 4.0\% to 25.1\%.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=15.00cm]{images/difficulty_against_complexity.png}
+  \caption{Automatic difficulty against predicted complexity on CREMMA's pages, each dot a page: (a) the character error rate (CER) of Kraken with CATMuS Medieval's model end to end, on Kraken's own lines, on a log axis; (b) line F1 of Kraken's lines against the ground truth's text lines. (a) shows the 412 pages with a CER, (b) all 418. The CER leaves out 5 pages whose ground-truth texts don't fit their lines: at least 3 text lines read, on Kraken's line matched to them, as the text of the line just before or after (a CER over 50\% against their own text, under 25\% against the neighbour's), or read as empty through their own polygon while Kraken's line reads text. Each panel's line is a robust LOWESS trend over all its pages, each local fit over half of them with three robustifying iterations; in (a) it is fitted to the log of the CER, pages read without error drawn at 0.001. Vermillion: the 23 pages, from 4 manuscripts, in CATMuS's test split, which CATMuS Medieval's model didn't train on; it trained on the other 395. Predicted complexity is the expected Elo score of the shipped ensemble: a prediction, for nobody judged these pages. Line F1 is the F1 score of Kraken's lines against the ground truth's text lines (default, heading and interlinear), matched one to one by the IoU of polygons (from 0.5), a found line matching a drop capital's or music's counting neither way. The end-to-end CER adds the missed lines' characters and the invented lines'; texts in NFC, with whitespace runs as one space.}
+  \label{fig:difficulty_against_complexity}
+\end{figure}
+
+\end{document}

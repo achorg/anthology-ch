@@ -1,0 +1,385 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % camera-ready
+%\documentclass{anthology-ch}         % for the anonymous submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Friends on the Page, Neighbours on the Stage:\\GNN Models for GerDraCor Relation Types}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Anna Moskvina}[
+  orcid=0009-0004-1315-3281
+]
+
+\author[2]{Ulrich Heid}[
+  orcid=0000-0003-2641-2946
+]
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Department of Information Science and Natural Language
+Processing, University of Hildesheim, Hildesheim, Germany}
+\affiliation{2}{Department of Information Science and Natural Language
+Processing, University of Hildesheim, Hildesheim, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{German drama, relation types, graph neural networks, GerDraCor}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1088}
+\pageend{1097}
+\paperorder{51}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/SM9ujoO2WXRY}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Kinship, marriage, and friendship between dramatic characters are well-documented in the dramatis personae of German plays \cite{Wiedmer2020aa}. We formulate a theory-driven computational experiment to answer the following question: do scene co-presence networks, independent of relation labels, predict these relation types? Comparing logistic and graph-neural models on 133 German plays (525 annotated relation edges) under a strict play hold-out, we find a clear asymmetry: co-presence predictions whether a relation exists functions well (F1 up to 0.75), but predictions which of seven types it is, are much less reliable (macro-F1 0.49–0.54). Frequent categories (associated\_with, parent\_of, spouses) are learned well, while kinship and association labels are systematically confused with one another. We argue that this ranked error pattern is itself informative, bridging statistical evaluation and interpretation of how the GerDraCor schema categorises relationships.
+\end{abstract}
+
+\section{Introduction}
+
+Personal relationships between dramatic characters such as who is married to whom, which characters are siblings, and who counts as a friend, are usually treated as facts stated once in the dramatis personae. Still, these relationships leave a trace on stage. Characters who are related tend to share scenes more often than strangers do. This idea has been studied in works modelling dramatic texts as character co-presence networks \cite{trilcke2016small, fischer2018catch}, and extracting social networks and relationships directly from literary texts \cite{elson2010extracting, labatut2019extraction}. Previous work has also shown that specific relation types (romantic relationships, for example) can be caught computationally from distributional hints in dramatic dialogue \cite{karsdorp2015love}.
+
+All this brings up a simple question: is the structural signal of ``who appears with whom'' alone strong enough to recover ``what kind of relationship'' connects them, across the full range of relation types annotated in a corpus?
+
+Wiedmer, Pagel, and Reiter described a semi-automatic pipeline that extracted figure relations from the wording of dramatis personae entries (e.g.\ \textit{Romeo, Freund des Mercutio}, \enquote{Romeo, friend of Mercutio}), tested them on held-out data, and integrated them as TEI annotations within the wider GerDraCor corpus \cite{Wiedmer2020aa, fischer2020gerdracor, dracor2019}. Those annotations are the relation types our models learn to predict.
+
+Scene structure creates a co-presence network in which characters are linked whenever they share a scene, with no reference to the relation annotations. GerDraCor therefore offers two independently derived layers over the same characters (annotated relation types and observed co-presence).
+
+This paper asks whether co-presence and character metadata can predict which relation types exist between pairs of characters. %Additionally, we split co-presence into the early and the late half of each play, so that ties introduced in the exposition can be distinguished from ties that appear later. A relational graph convolutional network (R-GCN, \cite{schlichtkrull2018rgcn}) can treat those slices as different edge types on the same characters.
+
+If co-presence predicts relation type well, categories such as ``kinship'' and ``friendship'' are staged in a way that scene composition can predict. If it predicts existence but not type, \textit{having} a relation is staged more consistently than \textit{what kind }of relation it is.
+
+We treat this as a case where quantitative evaluation and interpretation of categories can inform one another.
+Our contributions are:
+\begin{itemize}
+    \item an open, reproducible pipeline from GerDraCor TEI to relation edges, temporal co-presence graphs, and play-level hold-out benchmarks Figure~\ref{fig:pipeline};
+    \item a comparison of logistic and graph-neural models that formally evaluates both relation existence and seven-way relation type prediction, including a hierarchical model for imbalanced categories;
+    \item an error analysis that ranks misclassifications to connect model behaviour to interpretive questions about the GerDraCor relation schema.
+\end{itemize}
+
+\section{Data and Evaluation design}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=\linewidth]{images/pipeline-3.pdf}
+  \caption{Pipeline overview. Dramatis personae relations \cite{Wiedmer2020aa} and scene co-presence. Relation types are the prediction target and are not used as graph edges.}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{Relation types and corpus resolution}
+
+We use personal relations from GerDraCor as extracted and published by \cite{Wiedmer2020aa}. These include seven labels: \texttt{associated\_with}, \texttt{friends}, \texttt{lover\_of}, \texttt{parent\_of}, \texttt{related\_with}, \texttt{siblings}, and \texttt{spouses}. As Table~\ref{tab:textexamples} illustrates, the labels follow the wording of the dramatis personae: kinship and social ties are often stated explicitly (e.g.\ \textit{ihr Mann}, \enquote{her husband}) and then normalised to a fixed type. Antagonistic ties such as \texttt{enmity} are not among them as conflict is rarely stated in the character lists and is left to the dialogue. 
+
+Relations are mapped onto a character table that already contains themes, speech, and other features, by normalised name matching within each play (Section~\ref{sec:methods}). Out of 653 relation rows, 525 (80.4\%) were resolved to character pairs across 133 plays. Unresolved cases are mostly collective roles (e.g.\ \enquote{the servants}) and unmatched name variants.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{p{2.6cm}p{4.6cm}l}
+    \toprule
+    Play & Dramatis personae phrase & Type \\
+    \midrule
+    \emph{Clavigo} & Carlos, \emph{dessen Freund} & \texttt{friends} \\
+    \emph{Clavigo} & Guilbert, \emph{ihr Mann} & \texttt{spouses} \\
+    \emph{Atalanta} & Dam\"otas, \emph{ihr alter Vater} & \texttt{parent\_of} \\
+    \emph{Atalanta} & Amaryllis, \emph{ihre Schwester} & \texttt{siblings} \\
+    \emph{Atalanta} & Corydon, \emph{z\"artlicher Liebhaber der Atalanta} & \texttt{lover\_of} \\
+    \emph{Bookesbeutel} & Charlotte, \emph{Freundin der Susanna} & \texttt{friends} \\
+    \emph{Bookesbeutel} & Gutherz, \emph{des Grobians Schwager} & \texttt{related\_with} \\
+    \emph{Canut} & Ulfo, \emph{Estrithens Gemahl} & \texttt{spouses} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Textual cues in GerDraCor cast lists that motivate relation types (italics mark the relational phrase).}
+  \label{tab:textexamples}
+\end{table}
+
+\subsection{Co-presence versus relation labels}
+\label{sec:copresence}
+The central idea of this paper is to keep two edge layers over the same set of characters strictly separate (Figure~\ref{fig:chargraph}).
+
+\textbf{Co-presence} is the model's input. It is an undirected, weighted graph: two characters are linked when they speak in the same scene, and the edge weight is the number of shared scenes. A graph neural network updates each character by pooling the features of the characters it is linked to, so those links are the only edges it can use. \textbf{Labels} are what the model predicts. These are the annotated personal relations treated as the target for training and evaluation. 
+
+The layers are built independently. In Klinger's \emph{Die Zwillinge}, Camilla shares many scenes with the Guelfo family and has no personal-relation annotation with any of them. Treating co-presence itself as a relation would invent a relationship the cast list does not record.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{images/character_graph.pdf}
+  \caption{Klinger, \emph{Die Zwillinge}: co-presence vs.\ labels.
+    Left (\textbf{co-presence}): scene sharing; line width represents shared scenes.
+    Right (\textbf{labels}): GerDraCor personal relations.}
+  \label{fig:chargraph}
+\end{figure}
+
+\subsection{Temporal graph variants}
+
+Additionally to the play-wide co-presence graph, we build early and late variants, to test whether using only part of a play changes what can be predicted (Appendix~\ref{appdx:temporal}, Figure~\ref{fig:temporal}). The idea is that relationships established early in a play (e.g. family ties introduced in the
+exposition) may leave a different co-presence signature than relationships that emerge later.
+
+For plays with two or more acts, acts are sorted and split at the midpoint: with $n$ acts, the first $\lfloor n/2 \rfloor$ acts form the early half and the remainder the late half (a five-act play yields Acts~1--2 as early and Acts~3--5 as late). For single-act plays the same rule is applied to scenes, with $\text{mid} = \max(1, \lfloor n_{\text{scenes}}/2 \rfloor)$, so the early half always contains at least one scene. The ``whole'' condition uses every scene. The R-GCN (Section~\ref{sec:methods}) treats whole, early, and late co-presence as three edge types on the same characters.
+
+\subsection{Tasks, splits, and metrics}
+\label{sec:tasks}
+
+The evaluation was performed on two tasks. Existence of a relation is a binary edge-classification task that distinguishes annotated relation pairs from
+randomly sampled unrelated pairs within the same play.\footnote{For each annotated pair we draw one negative pair inside the same play. A draw is discarded if either of the two characters is already among the resolved relations. The negative label means that the pair is absent from the annotation. Relations the extractor missed, and the 128 of 653 rows we could not match to the character table, can therefore fall into the negative class.} Relation Type is a seven-way decision, restricted to annotated pairs.
+
+Entire plays are held out for testing (25\% of plays) (see Table~\ref{tab:split}), so a model cannot see the rest of a test play's cast during training. Splitting individual edges instead would leak that context.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    Split & Plays & Existence edges & Type edges \\
+    \midrule
+    Train & 99 & 740 & 370 \\
+    Test  & 34 & 310 & 155 \\
+    \midrule
+    Total & 133 & 1050 & 525 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Play-level hold-out (25\% of plays)}
+  \label{tab:split}
+\end{table}
+
+\section{Methods}
+\label{sec:methods}
+
+Figure~\ref{fig:pipeline} summarises the overall workflow. Hyperparameters and training details are given in Appendix~\ref{appdx:hparams}. All models share the same underlying character metadata (themes, speech, and categorical features). The only difference across the models is how much of the co-presence graph structure they are allowed to use.
+
+\subsection{Logistic baseline}
+
+The baseline treats relation prediction as pairwise classification and does not see the co-presence graph. For a character pair $(u, v)$ we build $[x_u; x_v; |x_u - x_v|]$ from character metadata and fit a logistic regression. The metadata comes from an existing character table, joined by the name matching above, and is not re-extracted in this pipeline. Seven columns are semantic-field scores from the dictionaries of \cite{WillandReiter2017}: love, family, reason, war, religion, politics, and economy (theme features). Five are speech statistics: tokens, types, utterances, mean utterance length, and type--token ratio. Three columns are integers representing different values for gender, age group, and social status, following earlier GerDraCor character tables \cite{Krautter2018eponymous, Pagel2020aa}. For gender 0 encodes male and 1 encodes female characters. Age and status use 0, 1, 2 for young, middle, old and for low, middle, high. Theme scores are mostly proportions of a character's tokens. The baseline measures what those attributes predict when it is unknown who shares a scene.
+
+\subsection{GNN edge predictor}
+
+The graph-neural models use the same character metadata as node features, but additionally let each character's representation be shaped by who they share scenes with, via message passing over the co-presence graph (Section~\ref{sec:copresence}). Concretely, for a character $u$, a GNN layer aggregates the metadata of $u$'s co-presence neighbours (weighted by shared-scene count) and combines this with $u$'s own features to produce a learned embedding $h_u$. Stacking layers lets information propagate across multiple hops of the co-presence network before any relation is predicted. The same character can receive a different representation depending on the co-presence graph around them, even though their raw metadata is unchanged.
+
+We implement this in two variants. The first uses GraphSAGE \cite{hamilton2017graphsage} over the whole-play co-presence graph as a single edge type. The second is a shallow R-GCN \cite{schlichtkrull2018rgcn}, which treats whole, early, and late co-presence (Section~\ref{sec:copresence}) as three edge types on the same characters and learns a separate aggregation for each slice. In both variants, the prediction for a pair $(u, v)$ comes from a decoder over $[h_u; h_v; |h_u - h_v|]$ concatenated with pair features gender/age combination, co-presence strength, appearance gaps, and name-token overlap. 
+
+Training has two stages, matching Section~\ref{sec:tasks}. The decoder is first trained on relation existence, annotated pairs against the sampled negatives. A separate decoder is then trained on relation type, using annotated pairs only.
+
+\subsection{Hierarchical type cascade}
+
+The seven relation types are highly imbalanced (Table~\ref{tab:perclass}): on 525 resolved positive pairs, \texttt{parent\_of} (182; 35\%) and \texttt{associated\_with} (161; 31\%) together account for almost two thirds of labels, while types such as \texttt{siblings} (41; 8\%), and \texttt{lover\_of} (19; 4\%) and friends (19; 4\%) are comparatively rare. A single flat seven-way softmax forces frequent and sparse types to be seen as equals, which tends to disadvantage rare classes. To address this, we implement a three-tier hierarchical classifier:
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    Relation type & Train cases & F1 (whole-graph GNN) \\
+    \midrule
+    \texttt{parent\_of}       & 133 & 0.82 \\
+    \texttt{associated\_with} & 112 & 0.82 \\
+    \texttt{spouses}          &  44 & 0.70 \\
+    \texttt{siblings}         &  33 & 0.26 \\
+    \texttt{related\_with}    &  22 & 0.34 \\
+    \texttt{lover\_of}        &  15 & 0.37 \\
+    \texttt{friends}          &  11 & 0.45 \\
+    \midrule
+    Total                     & 370 & --- \\
+    \bottomrule
+  \end{tabular}
+  \caption{Per-class training counts and relation type F1 (GraphSAGE, whole co-presence; mean over three seeds).}
+  \label{tab:perclass}
+\end{table}
+
+\begin{enumerate}
+  \item \texttt{associated\_with} vs.\ \textsc{Other};
+  \item within \textsc{Other}: kinship vs.\ social vs.\ \texttt{related\_with}
+  \item within kinship and social tiers: the individual fine-grained relation types ((\texttt{parent\_of}, \texttt{siblings}, \texttt{spouses}) and (\texttt{friends}, \texttt{lover\_of}))
+\end{enumerate}
+
+Each tier is trained as a separate classification head, conditioned on the previous tier's decision. This formalises the intuition that frequent, high-confidence predictions (e.g.\ \enquote{is this generic association or something more specific?}) should not compete in the same softmax as rare, fine-grained ones (e.g.\ \enquote{sibling or spouse?}), and lets us evaluate whether coarse-to-fine hierarchy predicts some of the accuracy lost to imbalance in the flat classifier.
+
+\section{Results}
+
+Table~\ref{tab:main} reports play hold-out scores.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    Model & Existence F1 & Type macro-F1 \\
+    \midrule
+    Logistic (pair features) & 0.722 & 0.488 \\
+    GNN GraphSAGE (whole co-presence) & 0.726{\scriptsize$\pm$.010} & 0.538{\scriptsize$\pm$.071} \\
+    GNN multi-rel R-GCN + pair feats & 0.748{\scriptsize$\pm$.006} & 0.490{\scriptsize$\pm$.009} \\
+    \quad + three-tier hierarchical cascade & 0.749{\scriptsize$\pm$.008} & 0.440{\scriptsize$\pm$.075} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Main results on the relation types (play hold-out; graph-model rows: mean$\pm$std over three seeds).}
+  \label{tab:main}
+\end{table}
+
+\paragraph{Relation Existence.}
+The models detected that some annotated relation is likely (F1 up to 0.75), supporting the hypothesis that stage co-presence aligns with dramaturgically meaningful relationships. The gain from the co-presence graph is small, and it is flat across the graph variants (0.726--0.749), including the hierarchical cascade. Whether two characters are annotated as related is an easier signal than which type applies.
+
+\paragraph{Type of Relation}
+Macro-F1 (about 0.44--0.54) hides a split by class (Table~\ref{tab:perclass}). Frequent types reach a F1 of about 0.70--0.82, while \texttt{siblings} and \texttt{lover\_of} stay weak. Somewhat surprisingly, added model complexity (GNN multi-rel R-GCN with hierarchical cascade) does not perform better for type prediction. The model scores worse than the simpler GraphSAGE model over a single whole-play graph. The three-tier hierarchical cascade, designed specifically to relieve competition between frequent and sparse classes in a flat softmax, performs worse still, despite matching the flat R-GCN on existence. We take this as evidence that the type-prediction bottleneck is not only an architectural or a class-imbalance problem that additional model capacity or task decomposition can solve.
+
+\paragraph{Error analysis.}
+We rank mistaken true-to-predicted pairs from the flat R-GCN ($n{=}404$ test edges, 163 errors). We use this model rather than the cascade because its errors are directly comparable to the error structure a flat classifier would otherwise produce, and because per-tier error attribution for the cascade would require a separate analysis beyond the scope of this paper.
+
+Table~\ref{tab:confusions} lists the ten most frequent confusions. Kinship types are often predicted as \texttt{associated\_with} or \texttt{related\_with}. Of the pooled \texttt{friends} cases, 27\% (7 pairs) are predicted as \texttt{associated\_with}. These confusions show which distinctions this model fails to catch. They fit an overlap between kinship and association, and they fit equally well a sample in which rare labels are absorbed by the two frequent classes. Seven pairs is too small a count to decide between those performances.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{llrrr}
+    \toprule
+    True label & Predicted as & Count & \% errors & \% of true class \\
+    \midrule
+    \texttt{parent\_of}       & \texttt{associated\_with} & 17 & 10.4 & 13.3 \\
+    \texttt{spouses}          & \texttt{related\_with}      & 12 &  7.4 & 20.0 \\
+    \texttt{related\_with}    & \texttt{associated\_with}   & 11 &  6.7 & 34.4 \\
+    \texttt{siblings}         & \texttt{related\_with}      &  9 &  5.5 & 28.1 \\
+    \texttt{parent\_of}       & \texttt{related\_with}      &  9 &  5.5 &  7.0 \\
+    \texttt{spouses}          & \texttt{siblings}           &  9 &  5.5 & 15.0 \\
+    \texttt{associated\_with} & \texttt{parent\_of}       &  8 &  4.9 &  7.0 \\
+    \texttt{spouses}          & \texttt{parent\_of}         &  7 &  4.3 & 11.7 \\
+    \texttt{friends}          & \texttt{associated\_with}   &  7 &  4.3 & 26.9 \\
+    \texttt{parent\_of}       & \texttt{lover\_of}          &  6 &  3.7 &  4.7 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Top ten true-to-predicted errors (flat R-GCN, three seeds pooled). The last column is the share of that true class predicted as the column label.}
+  \label{tab:confusions}
+\end{table}
+
+Table~\ref{tab:charexamples} lists \emph{character pairs} for the most frequent error types.
+
+\begin{table}[t]
+  \centering
+  \scriptsize
+  \begin{tabular}{p{3.2cm}p{1.6cm}p{1.6cm}ll}
+    \toprule
+    Play & Character A & Character B & True & Predicted \\
+    \midrule
+    \multicolumn{5}{l}{\textit{parent\_of} $\to$ associated\_with} \\
+    Der Gwissenswurm & bauer & natzl & parent\_of & associated\_with \\
+    Der Gwissenswurm & bäuerin & hans & parent\_of & associated\_with \\
+    \addlinespace
+    \multicolumn{5}{l}{\textit{spouses} $\to$ related\_with} \\
+    Amphitryon & alkmene & amphitryon & spouses & related\_with \\
+    Der Spieler & Frau v.\ Wallenfeld & Herr v.\ Wallenfeld & spouses & related\_with \\
+    \addlinespace
+    \multicolumn{5}{l}{\textit{related\_with} $\to$ associated\_with} \\
+    Der Spieler & Hofrath & Geheimerath & related\_with & associated\_with \\
+    Das Manuscript & august & gehrmann & related\_with & associated\_with \\
+    \addlinespace
+    \multicolumn{5}{l}{\textit{siblings} $\to$ related\_with} \\
+    Die beiden Klingsberg & henriette & stein & siblings & related\_with \\
+    Der Wildschütz & Baronin & Graf & siblings & related\_with \\
+    \addlinespace
+    \multicolumn{5}{l}{\textit{parent\_of} $\to$ related\_with} \\
+    Atalanta & damötas & atalanta & parent\_of & related\_with \\
+    Leonce und Lena & könig & leonce & parent\_of & related\_with \\
+    \addlinespace
+    \multicolumn{5}{l}{\textit{spouses} $\to$ siblings} \\
+    Die Hermannsschlacht & Hermann & Thusnelda & spouses & siblings \\
+    Canut & Estrithe & Ulfo & spouses & siblings \\
+    \addlinespace
+    \multicolumn{5}{l}{\textit{friends} $\to$ associated\_with} \\
+    William Ratcliff & lesley & ratcliff & friends & associated\_with \\
+    Die Freunde machen den Philosophen & strephon & mezzotinto & friends & associated\_with \\
+    \bottomrule
+  \end{tabular}
+  \caption{Example character pairs with wrong relation-type predictions (pooled test set).}
+  \label{tab:charexamples}
+\end{table}
+
+\section{Discussion}
+
+The results correspond to the previously described asymmetry. Having an annotated relation is predicted more consistently than the type of that relation. The errors are compatible with a stronger performance, in which kinship and generic association are graded in dramaturgic practice. They are equally compatible with rare types being absorbed by frequent ones: \texttt{parent\_of} and \texttt{associated\_with} already account for about two thirds of the 525 edges, and \texttt{friends} has 11 training cases in the split of Table~\ref{tab:perclass}. The cascade's weaker type score fits the second interpretation as well as the first. We do not treat that negative result as evidence that the schema distinctions are unlikely. A larger corpus, or a check that holds class frequency fixed, would be needed before the errors could be attributed to the categories rather than to the sample.
+
+\paragraph{Limitations.}
+Resolution succeeds for 80\% of relation rows, so some dramatis personae relations never become pairs. Negative pairs are random unannotated pairs in the same play, one per positive pair, with known relations blocked. They are not pairs a reader has judged unrelated, and a relation missed by the extractor can be labelled as a negative. Macro-F1 weights rare and frequent types equally. The per-class scores are given in Table~\ref{tab:perclass}. GraphSAGE sees co-presence only as adjacency, and the R-GCN sees both adjacency and the counts themselves. Because the metadata logistic already reaches an existence F1 of 0.722, against 0.726 and 0.748 for the two graph models, most of that signal is in the character attributes.
+
+\section{Conclusion}
+
+Using GerDraCor personal relations, we tested whether scene co-presence predicts relation types under strict play hold-out. Co-presence reliably supports whether a relation exists, but only partially supports which of seven types applies. This gap could not be closed by additional model complexity or a schema-aware hierarchical cascade. Quantitative evaluation and error analysis link this result to interpretive questions about dramatic categories. We can assume that some GerDraCor relation-type boundaries reflect graded distinctions in literary practice.
+The same two tasks can be repeated on any corpus that publishes both co-presence and dramatis personae relations. For example, FreDraCor: it is a larger data pool, once its labels have been aligned with the seven types used here.
+
+\section*{Use of generative AI}
+A generative model was used for editing of the camera-ready version. The data, research questions, experiment design, and the experimental results were not created by a generative model.
+
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+\section{Model hyperparameters}
+\label{appdx:hparams}
+
+Unless noted otherwise, all models use the same evaluation procedure: play-level hold-out (25\% test; 99 train / 34 test plays), three random seeds (0, 1, 2), and, for the \textbf{existence} task, one negative character pair sampled per positive pair within each play (\texttt{neg\_ratio}${=}1.0$).
+
+\paragraph{Logistic baseline}
+We use \texttt{sklearn.linear\_model.LogisticRegression} with \texttt{max\_iter}${=}2000$ and \texttt{class\_weight=\enquote{balanced}}. The input is a concatenated pair vector $[x_u; x_v; |x_u - x_v|]$ built from 15 character features per node: seven semantic-field scores (Liebe, Familie, Ratio, Krieg, Religion, Politik, Wirtschatz), five speech statistics (tokens, types, utterances, mean utterance length, and TTR), and integer codes for gender, age, and status. Columns are standardised with \texttt{StandardScaler}. Gender is 0/1 (male/female); age and status are 0/1/2 (young/middle/old and low/middle/high).
+
+\paragraph{GNN models: shared settings}
+All GNN variants use the same 15-dimensional, \texttt{StandardScaler}-normalised character table as node features. The edge decoder takes $[h_u; h_v; |h_u - h_v|]$, optionally concatenated with 26 additional pair features (\texttt{StandardScaler} fit on training pairs only): gender/age match, co-presence weights and their logs (whole/early/late), appearance-gap statistics, and name-token overlap. All models are optimised with Adam (learning rate $10^{-3}$, weight decay $10^{-4}$) for up to 120 epochs, with early stopping on validation F1 (patience 20 for \textbf{existence}, 25 for \textbf{type}) and the best checkpoint restored. The \textbf{existence} decision threshold is set to 0.5. The type loss is weighted cross-entropy, with class weights set to inverse label frequency on the training split, to counter class imbalance.
+
+\paragraph{GraphSAGE (whole co-presence)}
+The encoder is a 4-layer GraphSAGE network (hidden/embedding dimension 128, dropout 0.3, residual skip connections) applied to the undirected, whole-play co-presence graph only (edge weight = shared scene count). The edge decoder is a 3-layer MLP with ReLU activations and dropout. Training follows the two-stage pipeline described in Section~\ref{sec:methods}: \textbf{existence} first, then \textbf{type} on training positives only. The reported GraphSAGE run does not include the additional pair features.
+
+\paragraph{Multi-relational R-GCN with pair features}
+The encoder is a 2-layer R-GCN (kept shallow to limit oversmoothing), with hidden/embedding dimension 128, dropout 0.3, residual connections, and \texttt{num\_bases}${=}4$. The graph has three relation types over the same character nodes (whole, early, and late co-presence) treated as separate edge types within a single multi-relational graph. The edge decoder is a 3-layer MLP with the full 26-dimensional pair-feature vector appended. Training again follows the two-stage existence-then-type pipeline.
+
+\paragraph{Three-tier hierarchical cascade.}
+This variant uses the same R-GCN backbone and pair features as above, but replaces the flat type classifier with a cascade of three specialists, each trained with the same Adam and early-stopping settings:
+\begin{itemize}
+    \item a binary head separating \texttt{associated\_with} from \textsc{Other};
+    \item a three-class router on \textsc{Other}, distinguishing kinship, social, and \texttt{related\_with};
+    \item two downstream specialists --- a kinship specialist over \texttt{parent\_of}, \texttt{siblings}, and \texttt{spouses}, and a social specialist over \texttt{friends} and \texttt{lover\_of}
+\end{itemize}
+Category \texttt{related\_with} is assigned directly from tier~2. At inference time, predictions are composed by routing through the cascade based on each tier's predicted class, with no confidence threshold applied.
+
+\paragraph{Implementation.}
+All models are implemented in PyTorch and PyTorch Geometric, run on CPU by default.
+
+\section{Temporal co-presence split}\label{appdx:temporal}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{images/temporal_split.pdf}
+  \caption{Whole vs.\ early/late co-presence for a five-act play.
+    \textbf{Split rule:} with $n\geq 2$ acts, set mid$=\lfloor n/2\rfloor$;
+    \emph{early} uses acts $1..\mathrm{mid}$ and \emph{late} the remaining acts
+    (here early $=$ Acts~1--2, late $=$ Acts~3--5).
+    One-act plays apply the same midpoint rule to sorted scene indices.
+    \emph{Whole} aggregates all scenes into one graph.}
+  \label{fig:temporal}
+\end{figure}
+
+\end{document}
+

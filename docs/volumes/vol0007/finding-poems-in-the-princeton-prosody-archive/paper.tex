@@ -1,0 +1,222 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+% \documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{csquotes}
+\usepackage[only,llbracket,rrbracket]{stmaryrd}
+
+% TITLE OF THE SUBMISSION
+\title{Finding Poems in the Princeton Prosody Archive}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations
+% (next section) and ORCID-ID for each author.
+\author[1]{Rebecca Sutton Koeser}[
+  orcid=0000-0002-8762-8057
+]
+\author[1]{Laure Thompson}[
+  orcid=0000-0001-5752-054X
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[1,2]{Meredith Martin}[
+  orcid=0000-0003-0214-8757
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors.
+\affiliation{1}{Center for Digital Humanities, Princeton University, Princeton, New Jersey, USA}
+\affiliation{2}{Department of English, Princeton University, Princeton, New Jersey, USA}
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{poetry, poetry excerpts, text annotation, text reuse}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1582}
+\pageend{1592}
+\paperorder{78}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/GKhsA3TVtGZn}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+%TC:ignore
+\begin{abstract}
+Detecting and identifying poetry within a text may seem straightforward, but in practice it is challenging whether performed manually or approached computationally. The task of detecting poetry becomes significantly more difficult when we move from targeting full poems to excerpts of poetry which are represented in a variety of ways, including inline quotes that are not visually distinct from the surrounding prose. Similarly, identifying the source of a particular poem or excerpt can be difficult for a variety of reasons including editorial variation, intentional modification, obscurity, and literary intertextuality. In this paper, we share our efforts to create a ``found poems'' dataset of 1.2 million poetry excerpts detected and identified within the Princeton Prosody Archive (PPA). PPA collects over 7,000 English-language works (1532--1930) on the subject of English-language prosody (pronunciation and versification), and the texts deploy poetic excerpts as illustrations, exemplars, and for teaching. A dataset of those excerpts thus provides new ways to study the discourse of the PPA.
+In this paper, we provide our conceptualization of the task space, and put our work in conversation with related efforts by comparing the granularity of input text, output text, and label set. Our approach results in fine-grained outputs: specific lines of identified poems linked to specific lines of PPA texts, which is justified by the research questions motivating the work. Because our goal was to create a research dataset, not develop the best model or tool, we used a mixed-methods approach which combined: manual annotation; text reuse via passim; extracting based on XML tags; and heuristic text searching.  The results were then aggregated and consolidated, which offers an opportunity to compare and assess  the methods. The granularity and mixed methods both result in increased complexity, which we argue must be justified by the research questions motivating the work.
+\end{abstract}
+%TC:endignore
+\section{Introduction}
+
+In 2024, we began an effort to find poetry within the \href{https://prosody.princeton.edu/}{Princeton Prosody Archive (PPA)}.\footnote{\href{https://prosody.princeton.edu/}{https://prosody.princeton.edu/}} We wanted to create a research dataset of poem excerpts (``found poems'') for answering questions relating to how and why poetry is deployed, which poems and poets operate as exemplars for prosodic terms or poetic forms, and how those choices change over time. In what follows, we explain how we went about this work, our formulation of the conceptual task space, the research questions motivating our work, and the results of these efforts.\footnote{Published dataset: \cite{thompson_princeton_2026}; primary codebase \cite{rebecca_sutton_koeser_corppa_2025}.}
+
+\subsection{Context and Complications}
+Princeton Prosody Archive (PPA) is a long-running research project founded and led by Meredith Martin which curates over 7,000 English-language works (1532--1929), nearly 2 million pages, on the subjects of prosody and versification.  PPA is available as both web application and published dataset with metadata, text, and page images \cite{ppa-jca-eop-dataset-essay, martin_princeton_2026}.
+
+Researchers have long known that prosodists use poetry for a variety of purposes: education, elocution, examples of prosodic concepts, and even for national identity \cite{martin_rise_2012}.  Searching for lines of poetry in the PPA web interface is effective for small-scale investigation of specific poets or poems \cite{martin_elizabeth_2019}. But to answer larger questions about how prosodists deployed poems, and how those poems circulated, a computational approach is required. Questions such as the following require not just detecting but identifying specific poems by specific poets at scale: How quickly does a poet become canonical enough to be an exemplar? How do examples of particular concepts or prosodic features circulate within the corpus, and when do examples change? Can the presence of poems in prosody writing help us understand ``how poetic authority is made and sustained'' \cite{haverals-quotable-canon} and analyze trends of poetic quotation over time?
+
+Working with poetry and PPA also involves complexity beyond scale. Poetry excerpts can be quite short, in many cases just a few lines of a stanza or even an inline quote; like other literary quotation, this is a challenge for most reuse detection tools \cite{arnold_novel_2024}.  High-frequency quotations, such as lines from Shakespeare or the Bible, are as common as, or even the source for, prevalent idioms which need to be captured.  Another factor is intentional modification and invented examples, some of which circulate within the corpus.  There are also the familiar difficulties with text quality due to OCR, which is compounded by prosodic notation such as that in the PPA Typographically Unique collection \cite{hostetler_typographically_2023}.
+
+Another major complication is the degree of reuse within our poetry corpus. T. S. Eliot famously wrote that ``immature poets imitate; mature poets steal'' \cite{eliot_sacred_1920}, and we find substantial evidence of this as well as more mundane duplications: multiple translations of the same text, or poems reprinted and revised in multiple editions. In what follows, we describe our approach to balancing these complications and complexities to arrive at a defensible research dataset of poem excerpts.
+
+\section{Defining the Task}
+To articulate and contextualize our approach, we share our conceptualization of the larger problem space (Figure \ref{fig:task-space}).  Different research questions require varying specificity of information, which we conceptualize as two different axes of granularity: the text to be labeled, and the label to be applied. We further distinguish between the granularity of the input and output text, since they differ for some methods.  Different combinations of granularity can be used depending on the task.
+
+%TC:ignore
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth,trim={0 2in 0 0}]{images/finding-poetry-conceptual-space.pdf}
+    \caption{Tasks related to finding poetry can operate at a number of different levels of granularity both, from binary classification at page or work level, to identifying specific lines of a specific poem.\newline
+    Left: 3-dimensional space of input text, output text, and label granularity (input and output text granularity may vary but often do not).\newline
+    Right: Finer-grained labels and text can nearly always be relaxed into the more coarse-grained case. }
+    \label{fig:task-space}
+\end{figure}
+%TC:endignore
+
+The research questions (§\ref{sec:research-qs}) motivating our work require fine-grained results (lower right corner of the task space): identifying poetry by titles, authors, and lines; and identifying the passages of quotation within a PPA work. One benefit of targeting fine-grained analysis is that it can nearly always be aggregated into coarser labels and textual units (Figure \ref{fig:task-space}); the presence of specific lines of a poem on a specific portion of a page is also evidence of a poem or poet being cited in that work and evidence of poetry.\footnote{We say \textit{nearly} always because poem identification may not translate easily into poetic form, if the form is unknown or the poem is not in a specific form.}
+
+In this project, we formalize finding poetry as a labeling task and differentiate between two different modes of operation:
+\begin{itemize}
+    \item \texttt{detection}  : poetry is present in a particular section of text
+    \item  \texttt{identification} : poetry is present and we know which poem it comes from
+\end{itemize}
+Because we employed a combination of methods (§\ref{sec:path-taken}), not all our results are fully identified but all detected poetry excerpts are linked to character-level spans within PPA pages.
+
+\subsection{Related Work}
+We are not unique in our desire to find poetry within a corpus.  Many researchers have tackled variations of this task, but in spite of ongoing interest in this problem, there were no existing tools that met the needs of our research.
+
+A common version occurs within corpus-level genre analysis, such as work by Underwood for English-language literature \cite{underwood_emergence_2012, Underwood2013MappingMG, underwood_page-level_2014}, where poetry is treated as one genre among others at various levels of textual granularity (works, volumes, pages).
+Another version uses classification to detect poetry within a corpus. Early approaches used textual \cite{tizhoosh2006poem, tizhoosh2008poetic} or poetic features such as meter and rhyme \cite{Tanasescu2016AutomaticCO}. Similarly, Audenaert and Houston studied the visual features of printed poetry \cite{inproceedings}. More recently, Foley developed a tool that used textual and page position information from OCR \cite{foley2019thesis} and Liu et al. leveraged both image- and text-based features to classify articles as poetry \cite{liu_integrating_2025}. A third version, student researchers affiliated with PPA investigated rule-based methods \cite{taylor_looking_2025}. A final version uses text reuse, as seen in the Viral Texts project, to discover poems in newspapers by surfacing clusters of frequently reprinted poems \cite{5672173f-c656-3d96-ad6c-3a138cacef5a}.
+
+Other approaches focus on detecting poetic forms, since the formal quality of poetry offers distinctive features. Some work focuses on a single form, such as Abdibayev et al. with the limerick \cite{abdibayev-etal-2021-automating, abdibayev-etal-2021-bpomp} and Long and So with the English-language haiku \cite{long_literary_2016}. Other work focuses on classifying texts for several poetic forms \cite{10760453, tizhoosh2006poem}.
+Recently, Walsh et al. tested the ability for large language models (LLMs) to recognize a range of fixed and unfixed poetic forms \cite{walsh-etal-2024-sonnet}.  Most of these efforts take a single work as input, which is assumed or known to be a poem, and then classify it as a specific poetic form.
+
+%TC:ignore
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/related_work_problem_space.pdf}
+    \caption{Our efforts and other related work, within the conceptual problem space showing input, output, and label granularity. }
+    \label{fig:relatedwork-task-space}
+\end{figure}
+%TC:endignore
+
+To map these varied efforts, we plot some of these works into our conceptual task space based on input, output, and label granularity in Figure \ref{fig:relatedwork-task-space}.  In most cases, input and output granularities are identical, providing a label for a given page or work. For some of our methods, a page or full work is provided but the output is span-level information.
+
+\subsection{Research Questions Require Fine-Grained Data}\label{sec:research-qs}
+
+Most previous poetry detection efforts have approached the problem as a page-level classification or labeling task, but that does not fit our goals.  Many of the excerpts we seek are short and surrounded by prose discussing the poem and related prosodic concepts. Earlier work found that Underwood's page-level classification only labels pages as ``poetry'' when they are substantially or fully poetry \cite{koeser_unstable_2026}; a small-scale comparison with Foley's classifier \cite{foley2019thesis} on our evaluation dataset resulted in scores with no correlation with the number of known excerpts. Page-level classification is not even useful as a filtering step, since it misses most of the excerpts we want to find.
+
+More importantly, page-level detection does not provide the evidence needed for the research questions motivating this work. Finding poem excerpts in PPA is a first step towards answering a number of research questions, many of which require identification of poem and poet as well as which portion of a poem is quoted. Poem excerpt data can help us determine which portions of poems are most quoted (Figure \ref{fig:line-level-quotation}) and whether memorable or famous lines are more frequent examples even if they are not the best exemplar of the poetic concept discussed in the text. Line-level excerpts allow us to test how much of a poem is quoted at once; we know that stanzas, partial stanzas, and couplets operate as movable units but we also know that those units change. Analyzing those variations could provide insight into how poetry operates as prosodic evidence and what claims it can support.  Another research question relates to changes in excerpt length over time; our intuition is that excerpts should get noticeably shorter later in the time period covered by PPA: as poetry gets shorter with the rise of the lyric, and as published books get shorter there is less space for quotation and less poetry to quote.  Without span-level poetry quotations, this would be impossible to measure.
+
+Prioritizing fine-grained poetry identification does not preclude broader analysis. Work and page-level identification provide powerful ways to track trajectories and trends, popularity and canonicity \cite{haverals-quotable-canon}. For this kind of analysis, aggregating to a poem-page relationship is a productive way to reduce the noisiness of span-level data.
+
+%TC:ignore
+\begin{figure}
+    \centering
+    \includegraphics[width=1\textwidth]{images/poem_linelevel_quotation.pdf}
+    \caption{Frequency of line-level quotation for several long poetic works. Total number of pages in PPA with poetry excerpts (y-axis) that have any overlap with each line of poetry (x-axis). All axes are independent, since works have different length and frequency of citation.}
+    \label{fig:line-level-quotation}
+\end{figure}
+%TC:endignore
+
+\section{The Path Taken}\label{sec:path-taken}
+
+The scale and heterogeneity of PPA and the kinds of poetry excerpts we know circulated within it inspired a workflow that incorporates results from multiple methods into a cohesive dataset. We made identification fields optional, and added fields to track the methods used to detect and identify a particular excerpt. We could use this mixed-method approach because our goal was to create the research dataset, not the best model or tool.
+
+Our detection methods include: manual annotation (§\ref{sec:manual-annotation}); text reuse via Passim (§\ref{sec:passim}); and leveraging TEI XML tags (§\ref{sec:xml}).  Identification methods include: Passim, which detects and identifies concurrently; a custom script named ``refmatcha'' which uses simple heuristics to match unlabeled excerpts to poems in our reference corpora (§\ref{sec:refmatcha}); and manual identification for a small evaluation dataset. Text reuse is the only method that operates at the full scale of PPA.
+
+The poetry excerpts from all methods were aggregated, consolidating excerpts found by multiple methods into a single, cohesive poem reference (§\ref{sec:consolidation}).  This was more challenging than anticipated due to the scale of the data and the difficulty of aligning excerpts from disparate methods.
+
+\subsection{Reference Corpus}\label{sec:ref-corpus}
+
+Identifying poems at scale requires a dataset of known poetry; ideally, a full-text corpus which can be used by text reuse methods to identify specific lines of poetry. Since there is currently no standard, open full-text corpus of English-language poetry, we turned to the \textit{Chadwyck-Healey English Poetry Database} (\textit{CH}) \cite{chadwyck-healey_publishing_2020}, like many researchers before us.\footnote{For more details on the CH corpus and how it was used, refer to \cite{haverals-quotable-canon}.}  We needed to both supplement and subset \textit{CH}. We supplemented \textit{CH} with additional works known to be present in PPA or encountered during manual annotation  (§\ref{sec:manual-annotation}), including most significantly Shakespeare's verse plays, which appear only as excerpted ``poems'' within \textit{CH}.
+
+We subset \textit{CH} in multiple passes: first excluding works published after PPA coverage ends (1929), then filtering conservatively for duplication. Due to the moving window of publication dates within PPA and unreliable publication metadata for \textit{CH},\footnote{Available metadata is typically the printed edition, not necessarily the first printing of a text; this is particularly problematic for classical works.} additional filtering is needed on the resulting poetry excerpts.
+
+\subsection{Manual Annotation}\label{sec:manual-annotation}
+We began our project by running a manual annotation task to create a high-quality dataset for evaluating other methods.  Designing the task forced us to articulate clearly what we wanted to capture in order to provide explicit guidelines to the annotators. It also gave us more exposure to how poetry surfaces within the pages of PPA and the types of problems we were likely to encounter.
+
+We implemented the annotation task using a custom Prodigy\footnote{https://prodi.gy/} recipe which combined text and image annotation. We captured information about poetry on a page as text spans and image regions. Displaying images also helped annotators make sense of the text, particularly for pages with poor OCR. We selected representative pages including lines with prosodic notation, block and inline quotes, poetry in languages other than English, and non-poetic content that might be mistaken for poetry.  These pages were annotated by undergraduate and graduate students without expertise in English poetry, with multiple annotators per page.\footnote{Two annotators wrote about this experience; their essays include annotation guidelines and screenshots of the Prodigy interface \cite{roslansky_what_2025, nathan_26_exploring_2025}.} These annotations were aggregated and adjudicated by an expert to arrive at high-confidence annotations for evaluation. Even our expert adjudicator stressed the difficulty of the task: she often needed to reference external sources to determine if an excerpt was poetry; thus identifying as a means to confirm detection.
+
+\subsection{Text Reuse}\label{sec:passim}
+To scale up our efforts to detect poetry excerpts and align them with specific lines of specific poems, we turned to text reuse tools.  We opted to use Passim%
+\footnote{We used version 2.01 of the Passim Python package (https://github.com/dasmiq/passim)}
+ \cite{smith_2014_passim,Smith2015ComputationalMF,Wilkerson2015TracingTF} which is built to scale to large collections of documents with a filtering step to identify likely candidates before running calculating alignments.
+
+To evaluate Passim's results and configure it for our use case, we constructed an evaluation dataset from a subset of our adjudication annotations by manually linking excerpts to poems in our reference corpus and selecting pages without poetry.  We conducted a parameter sweep and determined that 15-character n-grams, 25-character minimum alignment, and 300-character gap size worked best for our content.  These are all smaller than Passim's defaults (\texttt{ngram-size}: 25; \texttt{min-align}: 50; \texttt{gap}: 600), reflecting the shorter nature of the poetry excerpts we want to find. We also adjusted the maximum document frequency setting to a much higher value (10,000; default \texttt{df} : 100) to account for the sheer scale of PPA.
+
+We ran Passim using a custom pipeline to format input content, clean text to improve the likelihood of matching, and then post-processing identified spans to convert them into our dataset structure  and re-align them with the original texts.\footnote{We use an interim Passim output rather than the clustered results, since we want to identify all reuse and not only the clusters of circulating texts which originally motivated the tool \cite{smith_2014_passim, Smith2015ComputationalMF}}
+
+\subsection{XML as Annotation}\label{sec:xml}
+
+PPA includes a small set of works from Early English Books Online Collection (EEBO) from the Text Creation Partnership (TCP) \cite{ppa-jca-eop-dataset-essay}. We leveraged the semantic information encoded in the XML tags, treating it as another kind of manual annotation.\footnote{We are not the first to try this for poetry \cite{duhaime_identifying_2014} or other semantic markup \cite{ladd_imaginative_2021}.} We wrote a script to extract quoted poetry based on the presence of \texttt{l}  or \texttt{lg} within a \texttt{q} tag, and converted them into our excerpt data structure. Because this method iterates over pages within a work, it reports when a poem continues across pages, context not present in other methods.
+
+EEBO-TCP content is less than 1\% of PPA (66 volumes, 14k pages). This results in a correspondingly small set of poetry: 3,241 excerpts, 0.3\% of 1.2 million consolidated excerpts; 188 (5.5\%) were merged with Passim excerpts (§\ref{sec:consolidation}). Work-level counts show wide disagreement in the poetry found by these two methods (Figure \ref{fig:xml-passim-diff}). It is tantalizing to treat existing XML as annotation, but without a clear understanding of the tagging guidelines we are left guessing what they actually encode.
+
+
+%TC:ignore
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{images/xml-passim-diff.pdf}
+    \caption{Difference in the number of excerpts found by XML and Passim for each of the EEBO-TCP works in PPA. (More Passim excerpts is negative; more XML excerpts is positive.)}
+    \label{fig:xml-passim-diff}
+\end{figure}
+%TC:endignore
+
+
+\subsection{Heuristic Poem Identification}\label{sec:refmatcha}
+
+The mixed-methods approach resulted in a set of detected but unidentified poem excerpts, and manual identification was laborious and slow. To automate this, we developed \texttt{refmatcha}. \texttt{refmatcha} uses the Python library Polars\footnote{https://pola.rs} to compile reference poetry texts into an efficiently searchable format, then does the same for excerpts to identify, creating a searchable version of the text with simplified whitespace and punctuation, removing common PPA metrical notation. Matches are made in order by full excerpt, first line, or last line. Only high confidence matches are returned: unique results or one of multiple matches (due to corpus duplication) when poem title and author agree.
+
+We ran \texttt{refmatcha} on the 5,938 unlabeled excerpts from manual annotation and XML. Of those, it found identifications for 1,295 excerpts (22\%). The majority of identifications were based on single matches for first line (470) or full text (439).  We suspect that some poem identifications generated by \texttt{refmatcha} are unreliable, particularly those made on the basis of short texts and last lines.  The low success rate of this method underscores the difficulty of this task.
+
+\subsection{Consolidation}\label{sec:consolidation}
+
+Our mixed-methods approach required consolidating discrete evidences of detected and (possibly) identified poetry. To solve this, we wrote a script to merge raw poetry excerpts into a consolidated found poems dataset. Consolidation is intentionally conservative, merging excerpts with exactly matching spans on the same PPA page into a single excerpt. Even after multiple rounds of pruning, our reference corpus still has enough duplication that we allow merged excerpts to disagree on poem identification, and preserve a list of alternate ids; poems that should be considered equivalent poems (either wholly or in part) are  now tracked with a poem \texttt{cluster\_id} in our data.\footnote{Inspired by the curated clusters in PPA \cite{hostetler_23_streamlining_2023}.}
+
+Since Passim is the most robust method of the current set, merging logic privileges Passim results over others, and privileges Passim results with longer character alignment. Merge logic does not handle cases of substantial overlap or nested excerpts; the logic used to match Passim spans to adjudication data can be used to find excerpts with significant overlap, but determining the bounds and priority in these cases non-trivial. The high degree of intertextuality in our reference corpus results in cases where excerpts nest like matryoshka dolls. Rather than risk prioritizing the wrong match, we leave these unconsolidated.
+
+\section{Results, Limitations, and Potential}
+
+Our efforts resulted in a dataset of 1.2 million poetry excerpts, accompanied by metadata for PPA works and poems. The data is known to include temporally implausible excerpts, such as erroneous quotations of Ezra Pound's Canto LXXX where Pound references Shakespeare's \textit{Julius Caesar}. It also includes many overlapping spans caused by near-duplicate recognition of similar poems, making raw counts particularly fraught. The data's scale makes it difficult to explore; most analysis requires further filtering.
+
+Our mixed-methods approach sets the stage for expansion and refinement. Visual analysis could be used to find block quotation, even of invented examples. XML detection (§\ref{sec:xml}) could be applied to ECCO-TCP texts present in PPA. We could also run Passim on an other reference corpora.  It would also be valuable to test LLMs on these tasks; earlier anecdotal testing indicated that detection is possible but identification was unreliable, but current models would undoubtedly be more successful. We imagine further work exploring intertextuality across and within poems, using our reference corpus to understand how poets borrow and steal across time.  One recent effort \cite{haverals-quotable-canon}  proves the richness of the data and the new kinds of questions it allows us to ask of English literary history.
+
+Our mixed-methods and fine-grained textual approach also comes at the cost of additional complexity. Results from different methods must be aggregated, aligned, and combined where possible, which requires additional processing and makes simple counting of excerpts a difficult proposition.  Aggregating fine-grained results into higher-level information likewise requires additional decision making and processing. These are both powerful approaches, but should only be undertaken when warranted and required by the research goals motivating the work.
+
+%TC:ignore
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+\printbibliography
+
+% You can include an appendix using the following command
+%\appendix
+
+%\section{First Appendix Section} \label{appdx:first}
+
+%Optional appendix sections can be included after the references section.
+
+%TC:endignore
+\end{document}

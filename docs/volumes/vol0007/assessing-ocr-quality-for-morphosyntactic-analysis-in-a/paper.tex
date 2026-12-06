@@ -1,0 +1,716 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+% \documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{makecell}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{threeparttable}
+\usepackage{multirow}
+\usepackage{cleveref}
+\usepackage{xurl}
+
+\lstdefinelanguage{conllu}{
+    morecomment=[l]{\#},
+}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    columns=fullflexible,
+    keepspaces=true,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=none,
+}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Assessing OCR Quality for Morphosyntactic Analysis in a French Corpus: Methodology and Application}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+
+\author[1]{Qi Wang}[
+  orcid=0009-0006-0650-0972
+]
+
+\author[1]{Mélanie Barret}[orcid=]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[2,3]{Astrid Chevance}[
+  orcid=0000-0002-0852-4322
+]
+
+\author[1]{Frédérique Mélanie-Becquet}[
+  orcid=0000-0002-8216-9437
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Lattice (CNRS \& ENS-PSL \& Université Sorbonne Nouvelle), Montrouge, France}
+\affiliation{2}{Université Paris Cité and Université Sorbonne Paris Nord, Inserm, INRAE, Center for Research in Epidemiology and StatisticS (CRESS), Paris, France}
+\affiliation{3}{Centre d’Épidémiologie Clinique, AP-HP, Hôpital Hôtel Dieu, Paris, France}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{OCR quality assessment, post-OCR correction, ground-truth-free evaluation, digital humanities}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1836}
+\pageend{1849}
+\paperorder{92}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/saemGib8U87w}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Digitized historical collections produced through OCR have varying output quality which can affect downstream linguistic analysis. Assessing that quality at scale is challenging without gold standard transcriptions. We present an evaluation pipeline for a French corpus, defining OCR quality in terms of fitness for morphosyntactic analysis rather than transcription accuracy. Using a post-OCR correction model as an aid to manual annotation and as a basis for feature extraction, we constructed a manually annotated sample and trained and evaluated logistic regression and random forest classifiers using two ground-truth-free indicators, with logistic regression as the final model. Applied to documents with a comparable number of extracted examples, the classifier reveals substantial variation in predicted noise rates across and within historical periods, and a moderate correlation with the document-level OCR scores provided by the BnF. Our error analysis further shows that post-OCR correction can mask transcription errors by producing fluent but unfaithful text, limiting the effectiveness of ground-truth-free surface metrics. These findings highlight the importance of assessing OCR quality at the level of individual extracted examples rather than relying solely on document-level scores.\footnote{The code is available at \url{https://github.com/wq2021/ocr_quality_for_morphosyntactic_analysis}.}
+\end{abstract}
+
+\section{Introduction} 
+
+The development of Optical Character Recognition (OCR) technology has enabled advanced techniques to be applied to historical printed collections held in libraries and archives~\cite{strobel2022evaluationhtrmodelsground}. However, aging documents and sub-optimal scanning conditions, including water stains, ink and fire damage, as well as irregular fonts and complex layouts, can damage transcription quality~\cite{article_pardo, Gupta2015AutomaticAO}. Reliable transcriptions are essential for cultural heritage preservation and downstream research, as OCR errors can degrade parsing, named entity recognition and other NLP tasks~\cite{kanerva2025ocrerrorpostcorrectionllms, vanStrien2020AssessingTI, todorov2022assessmentimpactocrnoise}.
+
+Post-OCR correction has advanced considerably, most recently through LLM-based tools like OCRonos~\cite{langlais2026commoncorpuslargestcollection}, which aim to improve OCR output without requiring full manual re-transcription~\cite{Nguyen2021SurveyOP}.\footnote{OCRonos is a multilingual OCR post-correction model targeting segmentation errors and broken text structure; it is reported to preserve the source text faithfully, restore degraded passages, and rarely modify correct words. See \url{https://huggingface.co/PleIAs/OCRonos}.} However, it remains a challenge to decide whether a given text is reliable enough to analyze and to verify at this scale without a pre-existing gold-standard~\cite{Booth2022ALM}. Importantly, linguistic well-formedness does not necessarily imply transcription fidelity: a text can be linguistically fluent and morphosyntactically analyzable while still being an inaccurate representation of the source.
+
+This study addresses two questions: Can the quality of individual OCR examples be estimated without gold-standard transcriptions, and does it remain consistent across examples from the same document? We define transcription quality as fitness for morphosyntactic analysis\footnote{In this article, we use the term ``morphosyntactic analysis'' in a non-standard sense. It refers to tagging, syntactic analysis, and lemmatization — and not simply to the tagging resulting from a morphological analysis outside of context.} rather than transcription accuracy. Our pipeline combines manual annotation of OCRonos-corrected examples by two annotators, two ground-truth-free indicators (out-of-vocabulary rate~\cite{vanStrien2020AssessingTI} and perplexity~\cite{strobel2022evaluationhtrmodelsground}), and a classifier~\cite{Schneider_2022} to predict analyzability at both example and document levels.
+
+% Finally, the model enables automatic classification at scale, which we demonstrate on a subset of documents.
+
+\section{Material and Methods}
+
+This work is part of the GénéAlgoPsy project,\footnote{See the project protocol (\url{https://zenodo.org/records/7845152}) and its designation as a 2023 BnF DataLab winning project (\url{https://www.bnf.fr/fr/les-projets-laureats-de-lappel-projets-pour-une-residence-de-recherche-bnf-datalab-huma-num\#bnf-ann-es-pr-c-dentes}).} which compiled approximately three million concordance examples centered on the pivot term \textit{douleur} (pain) and its derivatives from Gallica, the BnF digital library. As Gallica texts are produced using OCR,\footnote{\url{https://www.bnf.fr/sites/default/files/2018-11/ref_num_ocr_v2.pdf}} the corpus contains varying levels of transcription noise. Originally created to distinguish physical from mental pain and support classification and syntactic dependency analyses, the corpus revealed numerous OCR errors that compromised analytical results. This study therefore aims to assess transcription quality, discard poorly transcribed examples, and retain reliable data for downstream analysis, prioritizing quality over quantity.
+
+% We first provide a brief description of our corpus, including the textual data and the associated metadata, as well as the linguistic analyses we aim to conduct. We then present the methodology developed to identify erroneous OCR transcriptions from the corpus. Finally, we apply this methodology to a set of documents in order to investigate whether transcription quality remains consistent throughout a given document.
+
+\subsection{Corpus and Metadata}
+Our corpus is a concordance built around the word \textit{douleur} (pain) and its derivatives, \textit{douloureux} (painful) and \textit{douloureusement} (painfully). We created a processing pipeline to enrich, correct, and quantify this data. 
+
+Each example contains a 1,200-character context (600 characters before and after the pivot). The corpus was converted to CoNLL-U format~\cite{de_marneffe2021universal}, with metadata associated with each example.\footnote{The metadata in our CoNLL-U files is encoded in comment lines and follows project-specific conventions.} Sentence segmentation, tokenization and morphosyntactic annotation (POS tagging, lemmatization and dependency parsing) are performed using spaCy~\cite{spacy}.\footnote{We use the French spaCy model \texttt{fr\_core\_news\_lg}; see \url{https://spacy.io/models}.} The sentence containing the pivot is then extracted for further analysis. An illustrative example is provided in Appendix~\ref{appdx:first}.
+
+% This pipeline will not be detailed here; instead, we will focus on data quality and the post-correction work involved.
+
+% The corpus is countable by documents (file name) or by examples, divided by four pre-defined historical periods.\footnote{The four periods were predefined in the project protocol.} Table~\ref{tab:period_distribution} shows the distribution of examples and documents across each period. The majority of documents (97.79\%) contain fewer than 100 examples, while 52 documents exceed 1,000 examples (Table~\ref{tab:examples_per_document}).
+
+The corpus is distributed across four historical periods and can be quantified by both documents and concordance examples.\footnote{The four periods were predefined in the project.} Most documents (97.79\%) contain fewer than 100 examples, while 52 documents contain over 1,000 examples. Detailed distributions are provided in Appendix~\ref{appdx:second}. %(Tables~\ref{tab:period_distribution}.--\ref{tab:examples_per_document}).
+% At this stage, we have not yet been able to quantify the number of affected examples.
+
+\subsection{Morphosyntactic Analysis and the Limits of Automatic Transcription}
+\label{sec:morphosyntactic-analysis}
+
+Our corpus supports several linguistic analyses: detection of recurrent patterns (the ``douleur de N'' pattern, e.g. \textit{une douleur de tête}, ``a headache''; the ``verb + douleur'' pattern, e.g. \textit{ressentir une douleur}, ``to feel pain''); an inventory of the verbs for which \textit{douleur} is subject or object; and extraction of the adjectives modifying \textit{douleur}. 
+
+We found that some automatic annotation errors stem from transcription noise. For instance, the list of adjectives modifying the noun \textit{douleur} contains over 10,000 distinct lemmas, most of which are genuine adjectives. We observe few errors among the most frequent terms, and a markedly higher error rate among the least frequent ones; a selection is shown in Appendix~\ref{appdx:third}. Similarly, the list of verbs for which \textit{douleur} is a direct object contains both valid verbs and erroneous annotations.
+% , for instance, verbs that are intrinsically intransitive and therefore cannot grammatically take \textit{douleur} as a direct object.
+
+Discarding low-frequency terms is not an option, as they are often highly domain-specific (e.g. medical or poetic vocabulary). Our goal is therefore to remove erroneous examples, rather than examples containing rare vocabulary. 
+
+% Given the nearly three million examples available, discarding a few thousand is an acceptable trade-off.
+
+We currently use manually built dictionaries to clean and filter these lists. We therefore seek to automate this process, hypothesizing that  upstream transcription correction could improve dependency analysis.
+
+% We built dictionaries to manually sort, clean, and filter the noisy lists obtained from these analyses. 
+
+% For example, sentence segmentation is sometimes too broad, extending beyond a single sentence, and sometimes too narrow, producing incomplete sentence fragments. These segmentation errors can consequently affect the morphosyntactic analysis of the extracted sentence.
+
+
+\subsection{Applying a Post-OCR Correction Tool}
+
+To investigate and reduce transcription noise, we pursued two complementary tasks: using OCRonos to generate post-OCR corrections for manual annotation and automatically classifying examples by morphosyntactic analyzability.
+
+To this end, we randomly selected a set of 1,000 examples, stratified across the four periods. For each example, we applied OCRonos, the automatic transcription-correction model, then manually annotated the quality of the post-corrected transcription on the original/corrected pivot sentence pairs.\footnote{Class 1: the pivot sentence is sufficiently reliable for the intended morphosyntactic analysis after OCR correction.
+Class 0: the pivot sentence remains too noisy, incomplete, or potentially unfaithful to the source to be considered reliable for this analysis.} The data were independently annotated by two annotators, yielding a Cohen's $\kappa$ of 0.680, which corresponds to substantial agreement according to~\textcite{PMID:843571}. After resolving annotation disagreements and assigning a final label to each example, we obtained a set of 1,000 examples, of which only 15.3\% were labeled class 0. To further balance the data, we added 134 additional examples (128 of class 0), also randomly selected, bringing the proportion of class-0 examples to 25\%. Because class-0 examples were deliberately oversampled, precision in particular should not be extrapolated to the full corpus.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Period} & 
+\textbf{Selection 1} & 
+\textbf{Selection 2} & 
+\textbf{Total} \\
+\midrule
+1650--1779 & 300 & 76 & 376 \\
+1780--1840 & 200 & 27 & 227 \\
+1841--1913 & 225 & 18 & 243 \\
+1914--2020 & 275 & 13 & 288 \\
+\midrule
+\textbf{Total} & \textbf{1000} & \textbf{134} & \textbf{1134} \\
+\bottomrule
+\end{tabular}
+\caption{Distribution of the manually annotated data across periods.}
+\label{tab:manually_annotated_data}
+\end{table}
+
+In addition, we annotated the quality of each original transcription example, in order to obtain an overview of quality of the pivot sentence before post-OCR correction by OCRonos. Comparing the quality of the original transcription with the post-corrected transcription shows that post-correction does not entirely resolve the problem. Table~\ref{tab:post-correction-quality} shows that 456 examples (40\% of the sample) were originally poorly transcribed. Of these, 201 (44\%) were corrected, while 255 (56\%) remained poor: OCRonos proposes a correction, but the resulting sentence is still not analyzable. For some of these, reconstructing the source text is impossible even for a human reader. More problematic, among the 678 examples (60\%) originally transcribed correctly, 26 (4\%) were degraded by the correction.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{l cc c}
+\toprule
+ & \multicolumn{2}{c}{Post-corrected transcription} & \\
+\cmidrule(lr){2-3}
+Original transcription & 0 & 1 & Total \\
+\midrule
+0 & 255 & 201 & 456 \\
+1 & 26  & 652 & 678 \\
+\midrule
+Total       & 281 & 853 & 1{,}134 \\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\begin{minipage}{0.9\textwidth}
+\footnotesize
+\textit{Note:} 0 = the pivot sentence is too noisy to be morphosyntactically
+analyzable; 1 = the pivot sentence is analyzable.
+\end{minipage}
+
+\caption{Original vs.\ post-corrected transcription quality ($n = 1{,}134$).}
+\label{tab:post-correction-quality}
+\end{table}
+
+The comparison between original and post-corrected transcriptions reveals several recurring issues, including missing pivot words, overcorrection, incorrect substitutions, hallucinated coherence and segmentation errors. Illustrative examples are provided in Appendix~\ref{appdx:fourth}.% (Table~\ref{tab:ocronos_postcorrection_problems}).
+ 
+% We observed that some pivot sentences are extended after OCRonos correction, as we observed in example (b). One likely explanation lies in a hyperparameter choice: we set \texttt{TEMPERATURE = 0.0}, corresponding to fully deterministic generation, in which the model always selects the sequence with maximum probability (greedy decoding). This choice is reasonable for OCR correction, a task that requires essentially no output diversity. However, because the model always selects the single most probable token at each step, it can either enter a loop in which a group of words is repeated, or over-generate its response, continuing to produce text as it is more probable at each step than ending generation with the end-of-sequence (\texttt{<eos>}) token \cite{holtzman2020curiouscaseneuraltext}.
+
+\subsection{Sentence Analyzability Prediction Approach}
+\label{sec:sentence-analyzability}
+
+We aim to train a classifier that can automatically detect, at relatively low computational cost, whether a sentence is morphosyntactically analyzable. This classifier will finally be applied to the full unannotated corpus in order to separate examples into noisy (non-analyzable) and clean (analyzable) subsets.
+
+\subsubsection{Metric Selection and Model Training}
+\label{sec:metric-selection}
+
+We first characterize each annotated example using two metrics: out-of-vocabulary (OOV) rate and perplexity. OOV rate measures the proportion of words in a text that are not found in a reference dictionary. This metric can be computed without any externally corrected text; however, the choice of reference dictionary and vocabulary can influence its computation, and it treats a word with a single mistaken character the same as a word with many mistakes~\cite{vanStrien2020AssessingTI}. Perplexity (PPL) measures how well a language model predicts a given sequence of tokens. In OCR evaluation, high perplexity can provide a signal of potential transcription errors.
+% Low perplexity indicates that the sequence is relatively expected by the model, whereas high perplexity indicates that the sequence is less predictable. 
+
+Despite these limitations, OOV rate and PPL together provide a reliable indication of a digitized text's transcription quality: lexical features are a strong predictor of OCR quality~\cite{vanStrien2020AssessingTI, Strange2014OCR}, and language-model-based scores such as perplexity have been shown to provide effective indicators of transcription quality~\cite{strobel2022evaluationhtrmodelsground, Booth2022ALM}. For OOV rate, we use the Python package \texttt{pyspellchecker}.\footnote{\url{https://pypi.org/project/pyspellchecker/}} For
+perplexity, we use a small GPT-2 model for French.\footnote{Available on HuggingFace: \url{https://huggingface.co/dbddv01/gpt2-french-small}. This model was trained on a small (190MB) sample of contemporary French Wikipedia and may not fully represent the historical periods present in our corpus
+(1650--2020); we return to this limitation in Section~\ref{sec:discussion}.}
+
+% \begin{table}[ht]
+% \centering
+% \caption{Distribution of annotated data across training and test sets.}
+% \label{tab:annotated_data_distribution}
+% \begin{tabular}{lrrr}
+% \toprule
+% \textbf{Label} 
+% & \textbf{Training set} 
+% & \textbf{Test set} 
+% & \textbf{Total} \\
+% \midrule
+% 0 
+% & 225
+% & 56
+% & 281 \\
+
+% 1 
+% & 682 
+% & 171  
+% & 853 \\
+% \midrule
+% \textbf{Total} 
+% & \textbf{907} 
+% & \textbf{227} 
+% & \textbf{1134} \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+We trained two standard machine learning algorithms, logistic regression and random forest, using \texttt{scikit-learn} version 1.9.0, both with balanced class weights to account for class imbalance in the training data. Among all annotated examples, 80\% were used for training and 20\% for test-set evaluation, stratified by class label to preserve the original class balance. We tested three combinations of the two metrics as input features:
+
+\begin{enumerate}
+    \item OOV rate and PPL computed on the post-corrected pivot sentence;
+    \item the \emph{gain} in OOV rate and PPL, computed as the value on the original sentence minus the value on the post-corrected sentence
+    (original $-$ corrected), for each original/post-corrected pair;
+    \item all four features combined.
+\end{enumerate}
+
+Each algorithm was trained on the training set using each of the three feature groups. The performance of all classifiers was measured on the same test set, using balanced accuracy and F1-score (class~0 and class~1 separately).
+
+\subsubsection{Results and Error Analysis}
+
+The results in Table~\ref{tab:classification_features_models} show that the combination of all four features achieves the highest score on balanced accuracy and class-0 F1-score while matching the best class-1 F1-score, with both algorithms performing comparably.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Algorithm} 
+& \textbf{Feature set} 
+& \makecell{\textbf{Balanced}\\\textbf{Accuracy}} 
+& \textbf{F1 (0)} 
+& \textbf{F1 (1)} \\
+\midrule
+
+\multirow{3}{*}{Logistic Regression}
+& OOV + PPL 
+& 0.57 & 0.39 & 0.73 \\
+
+& OOV Gain + PPL Gain 
+& 0.69 & 0.53 & 0.81 \\
+
+& All four features 
+& \textbf{0.70} & \textbf{0.54} & \textbf{0.81} \\
+
+\midrule
+
+\multirow{3}{*}{Random Forest}
+& OOV + PPL 
+& 0.59 & 0.39 & 0.77 \\
+
+& OOV Gain + PPL Gain 
+& 0.68 & 0.51 & 0.78 \\
+
+& All four features 
+& 0.70 & 0.54 & 0.78 \\
+
+\bottomrule
+\end{tabular}
+\caption{Classification performance by algorithm and feature set.}
+\label{tab:classification_features_models}
+\end{table}
+
+% Based on these results, we select logistic regression trained on all four features as our final model for full corpus classification.
+
+Given the small test set (56 class~0 examples), we select logistic regression with all four features as the final model for its simplicity and interpretability. While the model performs moderately well overall, its performance on class 0 remains considerably weaker than on class 1. The confusion matrix in Table~\ref{tab:logistic_regression_all_features} distinguishes two error types with different costs. False negatives for class~0 (20 noisy examples were incorrectly classified as clean) are the more costly error, since they allow noise to remain undetected in the filtered corpus and would continue to impact downstream morphosyntactic analyses. False positives for class~0 (41 clean examples were incorrectly classified as noisy) are comparatively low-cost, since the corpus is large enough to tolerate the loss of some well-transcribed examples, although with a class~0 precision of 0.47 this loss is not negligible.
+
+% This is the central limitation of the model; we attribute this gap primarily to the heterogeneity of class-0 errors. As Table~\ref{tab:ocronos_postcorrection_problems} illustrates, transcription, correction and sentence segmentation failures take various forms: missing pivot words, hallucinated content, incorrectly modified terms, fluent but unfaithful text, incomprehensible text, and segmentation artifacts. Separating these heterogeneous error types is inherently more difficult for our model than identifying the relatively homogeneous class-1 examples.
+
+
+
+% However, the precision on class~0 (0.47) means roughly half of all examples flagged as noisy are in fact well-transcribed. This could discard considerably more good data than the ``few thousand examples'' anticipated in \cref{sec:morphosyntactic-analysis}, and this tradeoff deserves explicit discussion.
+Since class~0 is the class the classifier is designed to detect, it is important to examine the false negatives in order to identify recurring patterns among the missed noisy examples. In almost all cases, the post-corrected sentence is orthographically and syntactically well-formed while remaining unfaithful to the source. Two error types recur: (i)~real-word substitutions, in which an unreadable token is replaced by a plausible but incorrect word --- the medical terms \textit{vessie} and \textit{flatuosités} rendered as \textit{Veille} and \textit{latences}; and (ii)~fragments left by incorrect spaCy segmentation, which OCRonos does not repair --- \textit{fert loin de toi, et qui serait morte de douleur sans ton frère}, where \textit{fert} is the truncated chunk of \textit{souffert}. Because our classifier's input features capture only lexical validity and sequence probability, they are inherently insensitive to errors of this kind: post-correction removes the surface irregularities that OOV rate and perplexity detect, while preserving or introducing errors that can only be identified by comparison with the source image. 
+
+% More generally, these cases illustrate a fundamental limitation of ground-truth-free evaluation: ground-truth-free metrics can measure linguistic plausibility without measuring source fidelity.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{2}{c}{\textbf{Confusion matrix}}
+& \multicolumn{4}{c}{\textbf{Classification report}} \\
+\cmidrule(lr){2-3}
+\cmidrule(lr){4-7}
+\textbf{Class}
+& \textbf{Pred. 0}
+& \textbf{Pred. 1}
+& \textbf{Precision}
+& \textbf{Recall}
+& \textbf{F1-score}
+& \textbf{Support} \\
+\midrule
+0
+& 36
+& 20
+& 0.47
+& 0.64
+& 0.54
+& 56 \\
+
+1
+& 41
+& 130
+& 0.87
+& 0.76
+& 0.81
+& 171 \\
+
+\bottomrule
+\end{tabular}
+\caption{Classification results of the Logistic Regression model using all four features.}
+\label{tab:logistic_regression_all_features}
+\end{table}
+
+
+\section{Assessing OCR Quality at the Document Level}
+\label{sec:assessement-doc-level}
+
+We apply the trained classifier at the document level, aiming to examine the quality of a number of examples from the same document rather than a single example in isolation: whether transcription quality remains consistent across examples extracted from the same document.
+
+Since the distribution of the number of examples per document is unbalanced (Table~\ref{tab:examples_per_document}), we select an interval that contains a sufficiently large number of examples per document, and in which every period is represented by at least some documents. We therefore chose the 800--899 interval, which covers all four periods while providing the largest per-document sample among such intervals, comprising 34 documents and 28,488 examples (Table~\ref{tab:selected_documents_examples}).
+
+% As shown in Table~\ref{tab:examples_per_document}, the distribution of the number of examples per document is unbalanced, due to the original length of the document, its domain, and other factors. We therefore select an interval that contains a sufficiently large number of examples per document, and in which every historical period is represented by at least some documents. Unlike documents with more than 1,000 examples, which include none from the earliest period (1650--1779), the 800--899 interval includes documents across all four periods. We therefore selected this interval with 34 documents and a total of 28,488 examples (Table~\ref{tab:selected_documents_examples}).
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{}
+& \textbf{1650--1779}
+& \textbf{1780--1840}
+& \textbf{1841--1913}
+& \textbf{1914--2020}
+& \textbf{Total} \\
+\midrule
+Documents
+& 2
+& 10
+& 18
+& 4
+& \textbf{34} \\
+
+Examples
+& 1,667
+& 8,379
+& 15,044
+& 3,398
+& \textbf{28,488} \\
+
+\bottomrule
+\end{tabular}
+\caption{Distribution of the selected documents and examples containing the pivot word, 
+restricted to documents with 800--899 examples.}
+\label{tab:selected_documents_examples}
+\end{table}
+
+BnF provides an OCR quality score for most corpus documents, based on average word-level confidence within a defined ``guaranteed quality'' scope.\footnote{\url{https://www.bnf.fr/sites/default/files/2018-11/ref_num_ocr_v2.pdf}.} However, this score is only an estimated indicator, as no ground truth is available. Moreover, document-level averages may conceal substantial variation between passages. Since our extracted examples represent only a small portion of each document, their transcription quality may differ from the overall BnF score. This limitation motivates our example-level evaluation pipeline.
+
+% The score is based on a word-confidence average: each recognized word is assigned a confidence score (wc, ranging from 0 to 1) by the OCR engine, and the document-level score is computed as the mean of per-word scores across all words within a defined ``guaranteed quality'' scope, rather than as an average of per-page scores. This scope excludes non-French-language text and disqualified content such as illegible passages, handwritten text, and unsupported fonts. It also excludes a defined set of non-guaranteed character types: digits, punctuation, and diacritics.
+
+% This score should be treated as a reference indicator only. First, since no ground truth is available at the scale of mass digitization, the BnF score is an estimated quality indicator rather than an actual accuracy measurement. Second, the metric is a single average over the entire document and may mask substantial variation within a document: sections with poor recognition can be offset by sections with high-quality recognition. Since the examples we extract from a given document represent only a small portion of its full text, their quality may differ substantially from the document-level BnF score. This limitation motivated the development of our own evaluation pipeline.
+
+
+We apply the same methodology to examine whether example-level transcription quality remains consistent within documents: we extract all examples from the 800--899 interval, apply OCRonos to each example to obtain a post-corrected version, and then apply the trained classifier chosen in Section~\ref{sec:sentence-analyzability}. For each document, we compute the proportion of its examples classified as class 0 (noisy) versus class 1 (clean).
+
+% assess whether transcription quality is homogeneous within a document or varies substantially across its extracted examples.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{images/noise_rate.png}
+\caption{Proportion of pivot sentences predicted as class~0 (noisy) for each of the 34 documents in the 800--899 interval, ordered by publication year and colored by period. The dashed line indicates the sample average (14.4\%).}
+\label{fig:class0_by_document}
+\end{figure}
+
+Figure~\ref{fig:class0_by_document} shows the predicted noise rate for each of the 34 documents. First, predicted quality varies with period: the mean class-0 rate falls from 41.9\% for 1650--1779 to 19.8\%, 9.8\% and 7.7\% for the three later periods, although it should be interpreted with caution given the limited number of documents in the earliest and latest periods (two and four, respectively). This pattern may reflect differences in typography, printing conditions, and source-material quality across periods. Second, variation within a single period is noticeable: among the 10 documents from 1780--1840, predicted noise rates range from 6.9\% to 47.5\%, and among the 18 documents from 1841--1913 they range from 3.3\% to 22.6\%. Transcription quality is therefore not homogeneous across documents of comparable date and comparable length of extracted examples.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{images/corr.png}
+\caption{BnF OCR score vs. the predicted class-0 rate for each
+document ($n = 31$; three documents have no BnF score).}
+\label{fig:ocr_vs_class0}
+\end{figure}
+
+Figure~\ref{fig:ocr_vs_class0} compares our predicted noise rate with the OCR score provided by the BnF, which provides an external reference for our evaluation. The two measures show a moderate negative correlation: documents with higher BnF OCR score tend to contain fewer sentences predicted as noisy. The association is observed with Pearson's correlation (Pearson $r = -0.56$, $p = 0.001$, $n = 31$) and Spearman's rank correlation ($\rho = -0.51$, $p = 0.004$, $n = 31$).\footnote{We report both coefficients because the BnF scores are strongly left-skewed, with most documents scoring above 90\%. Pearson's $r$ measures the strength of a linear association and can be influenced by extreme observations, whereas Spearman's $\rho$ evaluates the corresponding rank-based monotonic association and is less sensitive to the absolute scale of the scores. } 
+
+% The agreement in sign and statistical significance between the two coefficients therefore provides evidence for a consistent negative association between the BnF document-level OCR score and our predicted noise rate.
+
+% We compute Pearson's correlation coefficient ($r$) and Spearman's rank correlation coefficient ($\rho$) between the predicted noise rate and the BnF OCR score. Pearson's $r$ quantifies the strength of their linear association, whereas Spearman's $\rho$ assesses their rank-based monotonic association. 
+
+However, the correlation is not perfect, and the outlying cases are informative. Document \texttt{5831702} (1758) has a BnF score above 90\% (90.4\%) but also the highest predicted noise rate in the sample (57.3\%). This illustrates a limitation of document-level evaluation: a single average score can mask localized recognition errors in the passages from which our examples are extracted. By contrast, \texttt{5835495} (1790) has the lowest BnF score (40.3\%) and a high predicted noise rate (47.5\%). These results therefore underline the importance of evaluating OCR quality at the level of individual examples rather than relying solely on document-level scores.
+
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+
+Assigning a transcription quality score to individual examples remains challenging. Although ground-truth-free indicators combined with a lightweight classifier can predict morphosyntactic analyzability, the classifier performs less reliably on class~0, the target of the filtering pipeline. This limitation appears partly structural rather than solely classifier-dependent: post-correction can produce fluent, orthographically and syntactically well-formed sentences that nevertheless fail to faithfully reproduce the source text, so the surface irregularities captured by OOV rate and perplexity may already have been removed by the correction tool. Class~0 also contains heterogeneous errors, including missing pivot words, hallucinated content, incorrectly modified terms and segmentation artifacts (Table~\ref{tab:ocronos_postcorrection_problems}), whereas class~1 is more homogeneous and therefore easier to identify. Furthermore, transcription quality varies across documents, making document-level indicators, such as BnF's average word-confidence score, unreliable for the quality of individual examples.
+
+Other limitations relate to the corpus itself. Although it spans several historical periods, contemporary NLP models were used by default, since most of the corpus consists of modern French, without distinguishing between classical and modern French. This may affect annotation reliability for earlier texts. The corpus was also designed to provide large-scale textual data for external NLP processing rather than image-based OCR correction: it consists of textual concordances without their corresponding images, although each reference is linked to its source document through an ARK identifier. This prevents direct verification of transcription errors against the original pages and limits the possibility of re-running OCR. Moreover, the annotated dataset contains only 1{,}134 examples, which may restrict the classifier's ability to learn less frequent error types.
+
+Finally, OCRonos may hallucinate content or generate fluent text from unreadable passages (Table~\ref{tab:ocronos_postcorrection_problems}); its output is therefore never used as a substitute for the original transcription, but only as an aid to manual annotation and as the basis for the classifier's input features.
+
+% Assigning a transcription quality score to individual examples is possible, but remains imperfect. Ground-truth-free indicators combined with a lightweight classifier predict morphosyntactic analyzability, although performance differs between the two classes. Moreover, transcription quality varies across documents. Document-level scores such as BnF's word-confidence average are unreliable for the quality of individual extracted examples. 
+
+
+% The main limitation is the classifier's relatively weak performance on class~0, the target of the filtering pipeline. False negatives suggest that that this limitation is primarily structural rather than classifier-dependent: post-correction can produce fluent, orthographically and syntactically well-formed sentences that do not faithfully reproduce the source text. Consequently, the surface irregularities measured by OOV rate and perplexity may have already been removed by the post-OCR correction tool, making these features ineffective for detecting such errors.
+
+% Another factor is the heterogeneity of class~0 errors, which include missing pivot words, hallucinated content, incorrectly modified terms and segmentation artifacts (Table~\ref{tab:ocronos_postcorrection_problems}). In contrast, class~1 is more homogeneous and therefore easier to learn.
+
+% Two additional limitations concern OCRonos and the annotated dataset. OCRonos may hallucinate content or generate fluent text from unreadable passages (Table~\ref{tab:ocronos_postcorrection_problems}), so we use it only as an aid to manual annotation. Furthermore, the annotated dataset contains just 1{,}134 examples, potentially limiting the model's ability to learn less frequent error types.
+
+\section{Future Work}
+Since ground-truth-free surface metrics are insensitive to fluent but unfaithful corrections, future work should first investigate features that capture transcription quality beyond surface well-formedness. For instance, segmentation-related indicators, such as spans beginning or ending mid-token or lacking a finite verb in their syntactic context, could help identify error types that OOV rate and perplexity fail to detect. Evaluating alternative French spaCy models and other segmentation tools could also reduce the number of problematic fragments passed to the classifier.
+
+The existing metrics could also be improved. The OOV lexicon could be expanded with domain-specific and historical French vocabulary, and perplexity could be computed with language models covering the historical periods of the corpus rather than models trained primarily on contemporary French. Since OCR quality may also vary across document genres, the available metadata could support a genre-stratified analysis of whether genre-specific patterns affect classification performance.
+
+Another direction concerns the diachronic variation of French. Distinguishing between classical and modern French would make it possible to evaluate whether period-specific NLP models improve morphosyntactic annotation, and whether historical texts should undergo orthographic modernization before POS-tagging or instead be annotated directly using models adapted to the corresponding historical varieties. \textcite{renwick} investigate both the transferability of existing NLP tools across historical language states and the potential benefits of orthographic modernization to improve annotation with contemporary models. In our case, orthographic modernization would ideally follow improved OCR transcription, since normalizing an already noisy text could introduce additional errors. However, modern deep-learning-based models may already generalize relatively well across historical varieties, making direct annotation a viable alternative. Comparing these strategies for classical and modern French would help identify the most reliable approach for our corpus.
+
+Finally, a more fundamental direction would be to improve transcription quality directly from the original document images through re-OCR, rather than relying exclusively on post-correction of existing OCR output. Recent developments at the BnF are promising in this respect. The Mezanno project,\footnote{See the BnF presentation of the project: \url{https://www.bnf.fr/fr/mezanno-liberer-les-donnees-des-archives-numerisees-echos-de-recherche}.} which includes the Corpusense interface, combines OCR technologies and large language models (LLMs) to process digitized historical documents and extract structured information. Based on standards such as IIIF,\footnote{International Image Interoperability Framework, a set of open standards for accessing and manipulating digitized images.} Corpusense provides access to document images and supports new OCR processing. Retrieving the original pages through their ARK identifiers and exploring this approach could improve transcription fidelity and sentence segmentation, thereby benefiting subsequent morphosyntactic analysis. However, its feasibility, including its cost in time and computational resources, and the reliability of LLM-generated transcriptions would first need to be assessed, given the risk of hallucinated content generated by LLMs.
+
+\section{Conclusion}
+
+We present an evaluation pipeline that defines OCR quality as fitness for morphosyntactic analysis without gold-standard transcription. Using a post-OCR correction model as an annotation aid, two annotators labeled 1{,}134 examples, from which we trained a classifier on two ground-truth-free metrics. The model is imperfect, particularly for noisy examples, but its computational cost is sufficiently low to allow application to a large corpus. Applied at the document level, the classifier reveals substantial variation in example-level analyzability across historical periods and a moderate correlation with the document-level OCR scores provided by the BnF. For projects relying on syntactic analysis of digitized historical texts, these findings highlight the importance of assessing example-level analyzability rather than relying solely on document-level OCR scores.
+
+\section*{Acknowledgements}
+
+This publication has received support from the UROP@PSL internship program, which funded the recruitment of Mélanie Barret, and from the GénéAlgoPsy project, which benefits from methodological and financial support from the Bibliothèque nationale de France (BnF) through the Huma-Num DataLab call for proposals.
+
+We warmly thank the Bibliothèque nationale de France (French National Library — BnF), and in particular the BnF DataLab team — Marie Carlin, Sébastien Cretin, Louise-Anne Charles and Séverine Dupuch-Garnier — for their help in designing and building the French corpus. We are also grateful to Amal Guha, Thierry Poibeau, Laure Sarda, and Anaëlle Dielen-Touboul for valuable discussions and insightful exchanges related to the GénéAlgoPsy project.
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% \end{document} = 3277 words
+
+\clearpage
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Corpus Example Instance} \label{appdx:first}
+
+The example below illustrates a typical example from our corpus. The \texttt{context} field is presented as extracted, illustrating the transcription quality produced by BnF's OCR pipeline for this document. It contains irregular spacing around punctuation, a common artifact of historical typesetting, as well as intrusions from non-body-text elements such as running headers and page numbers, visible here as ``52 LA MÉMOIRE DU CŒUR''.
+
+\begin{tcolorbox}[
+    % title=Corpus example instance,
+    colback=white,
+    colframe=black,
+    boxrule=0.5pt,
+    left=4pt,
+    right=4pt,
+    top=4pt,
+    bottom=4pt,
+    fontupper=\footnotesize,
+    label={ex:annotated-instance}
+]
+
+\textbf{File:} 0933123.json
+
+\textbf{Author:} Corday Michel
+
+\textbf{Date:} 1915
+
+\textbf{Corrected Date:} 1915
+
+\textbf{ARK:} ark:/12148/cb31967626b, ark:/12148/bpt6k933123h
+
+\textbf{OCR:} 88.93
+
+\textbf{OCR range:} 80-89
+
+\textbf{Domaine:} Roman
+
+\textbf{Clément Classification:} Y2
+
+\textbf{Original Clément Shelfmark:} 8-Y2-61886 (21)
+
+\textbf{Directory:} Livres\_1851-1950
+
+\textbf{nbEx:} 17
+
+% \medskip
+
+\textbf{Context:}
+é , qu’un de ces chalets déserts où les gens de montagne ont coutume de loger leur fourrage . Une fontaine , dont le jet tombait bruyamment dans une auge de pierre , s’adossait à la maisonnette . Et j’en serais encore à chercher le mot de l’énigme si je n’avais découvert , appuyée à la muraille de bois de la cabane , la canne ferrée du galant compagnon . Frappé d’un choc brutal qui lui retentit jusqu’aux entrailles , Adrien se représentait avec une netteté aiguë , déchirante , la scène cachée aux yeux de Robert . 52 LA MÉMOIRE DU CŒUR Il sentait sur lui le regard de Mariette . \textit{L’orgueil triompha de la douleur : il ne cria pas.}  11 put rassembler les muscles de son visage , qui se décrochaient et dansaient sous la peau . Mais déjà l’espoir , l’espoir qui ne cesse qu’avec la vie , lui soufflait : «Il ne les a pas vus . Rien n’est sûr !» Il dit , dans un pauvre rictus qui voulait être un sourire : — Et après? — Après? Mais je continuai discrètement mon chemin , en songeant aux dangers des ascensions en montagne . . . Car pou ,r moi , vous savez , il n’y a pas d’erreur . Inconscient , Adrien articula : — C’est possible , en effet . Je vous remercie . Mariette s’approcha de lui . Ses yeux sombres , toute sa face n’exp
+% \begin{quote}
+% \small
+
+% \end{quote}
+
+\textbf{Pivot:} douleur
+
+\textbf{PivotPosition:} 124
+
+\textbf{PivotPositionInSent:} 6
+
+\textbf{PivotSent:}
+L'orgueil triompha de la douleur : il ne cria pas.
+
+\medskip
+
+\textbf{CoNLL-U Annotation:}
+
+\begin{lstlisting}[language=conllu]
+1	L'	le	DET	Definite=Def|Number=Sing|PronType=Art	2	det
+2	orgueil	orgueil	NOUN	Gender=Masc|Number=Sing	3	nsubj
+3	triompha	triompher	VERB	Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin	0	root
+4	de	de	ADP	_	6	case
+5	la	le	DET	Definite=Def|Gender=Fem|Number=Sing|PronType=Art	6	det
+6	douleur	douleur	NOUN	Gender=Fem|Number=Sing	3	obl
+7	:	:	PUNCT	_	3	punct
+8	il	il	PRON	Gender=Masc|Number=Sing|Person=3	10	nsubj
+9	ne	ne	ADV	Polarity=Neg	10	advmod
+10	cria	crier	VERB	Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin	3	parataxis
+11	pas	pas	ADV	Polarity=Neg	10	advmod
+12	.	.	PUNCT	_	3	punct
+\end{lstlisting}
+
+\end{tcolorbox}
+
+% Optional appendix sections can be included after the references section. 
+
+% Here is an example of the first section of the paper. All standard LaTeX
+% formatting commands work as expected, such as \textit{italic},
+% \textbf{bold}, \texttt{code}, and \textsc{small caps}. 
+
+\clearpage
+
+\section{Corpus Distribution} \label{appdx:second}
+
+% Here is an example of the first section of the paper. All standard LaTeX
+% formatting commands work as expected, such as \textit{italic},
+% \textbf{bold}, \texttt{code}, and \textsc{small caps}. 
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Period & Examples & \% Examples & Documents & \% Documents \\
+\midrule
+1650--1779 & 319,803   & 10.9\% & 15,691  & 9.1\% \\
+1780--1840 & 675,127   & 23.0\% & 27,605  & 16.0\% \\
+1841--1913 & 1,242,425 & 42.3\% & 50,371  & 29.2\% \\
+1914--2020 & 697,353   & 23.8\% & 78,853  & 45.7\% \\
+\midrule
+Total      & 2,934,708 & 100.0\% & 172,520 & 100.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Distribution of examples and documents by historical periods.}
+\label{tab:period_distribution}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+\makecell[c]{Examples\\ per document}
+& 1650--1779
+& 1780--1840
+& 1841--1913
+& 1914--2020
+& Total
+& \% \\
+\midrule
+$<100$    & 15,197 & 26,565 & 48,474 & 78,475 & 168,711 & 97.79\% \\
+$100-199$  & 340    & 642    & 1,149  & 265    & 2,396   & 1.39\%  \\
+$200-299$  & 80     & 197    & 342    & 59     & 678     & 0.39\%  \\
+$300-399$  & 35     & 81     & 161    & 19     & 296     & 0.17\%  \\
+$400-499$ & 19     & 40     & 78     & 9      & 146     & 0.08\%  \\
+$500-599$ & 8      & 24     & 38     & 6      & 76      & 0.04\%  \\
+$600-699$    & 8      & 15     & 36     & 6      & 65      & 0.04\%  \\
+$700-799$    & 2      & 8      & 29     & 4      & 43      & 0.02\%  \\
+$800-899$     & 2      & 10     & 18     & 4      & 34      & 0.02\%  \\
+$900-999$     & 0      & 7      & 12     & 4      & 23      & 0.01\%  \\
+$>1000$   & 0      & 16     & 34     & 2      & 52      & 0.03\% \\
+\midrule
+Total     & 15,691 & 27,605 & 50,371 & 78,853 & 172,520 & 100.00\% \\
+\bottomrule
+\end{tabular}
+\caption{Distribution of documents by the number of examples, broken down by historical period.}
+\label{tab:examples_per_document}
+\end{table}
+
+
+\section{Selected Adjective Lemmas Modifying the Pivot Word} \label{appdx:third}
+
+% The full list contains more than 10,000 distinct lemmas tagged as adjectives modifying the pivot word. 
+
+The list below provides selected examples, including frequent lemmas and lemmas occurring only once. Terms incorrectly tagged by spaCy are shown in bold. These POS-tagging errors may result from parsing errors or transcription noise.
+
+\begin{quote}
+\small
+vif (89,598), grand (33,422), violent (26,708), profond (16,758), aigu
+(13,695), fort (10,558), physique (9,914), rhumatismal (9,295), imaginaire
+(282), solennel (281), \textbf{irradier} (280), caractéristique (280),
+\textbf{toucher} (279), quelconque (279), \textbf{tuméfier} (278), énorme
+(278), \textbf{passionner} (276), pongitif (228), national (228), sévère
+(227), \textbf{engorger} (226), symptomatique (226), momentané (209),
+\textbf{ressentir} (209), surhumain (209), \textbf{troubler} (208),
+respectueux (208), religieux (207), irritant (207), \textbf{laissaitun} (1),
+transformable (1), \textbf{fréquentai} (1), plexalgique (1),
+\textbf{persistentet} (1), \textbf{tstoraeiquo} (1), trigémellaire (1),
+\textbf{jpjlorsqu} (1).
+\end{quote}
+
+\section{OCRonos Correction Errors}
+\label{appdx:fourth}
+
+Shown in Table~\ref{tab:ocronos_postcorrection_problems}, the original transcription refers to the transcription delivered by BnF, while the post-corrected transcription corresponds to the output generated by OCRonos. Boldface highlights the relevant differences between the two versions. We observe the following recurring problems:
+\begin{itemize}
+    \item[(a)] the pivot word \textit{douleur} is no longer present in the post-corrected version;
+    \item[(b)] the correction is not limited to the identified sentence;
+    \item[(c)] a correctly transcribed term is incorrectly modified;
+    \item[(d)] sentence-level coherence is introduced where none was present
+    in the original transcription;
+    \item[(e)] the resulting sentence remains incomprehensible;
+    \item[(f)] the sentence is incomplete, because spaCy segmented it wrongly.
+\end{itemize}
+
+
+\begin{table}[ht]
+\centering
+\small
+\begin{threeparttable}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} &
+\textbf{Original transcription} &
+\textbf{Post-corrected transcription} \\
+\midrule
+
+(a) &
+Sc \textbf{douleur} aux reins, 6c un long feiour dans la priion, 
+dans la miière êc dans la captiuitd 12. &
+Scandale aux reins, et un long souvenir dans la prison, 
+dans la misère et dans la captivité. \\
+
+(b) &
+! de douleur piquante \& de fièvre. &
+La douleur piquante et la fièvre 
+\textbf{sont des symptômes courants des infections bactériennes.} \\
+
+(c) &
+Ma \textbf{fœur}, par un cri de douleur, rompit 
+\textbf{la} premi\textbf{ère} ce \textbf{morne} silence. &
+Ma \textbf{fille}, par un cri de douleur, rompit 
+\textbf{le} prem\textbf{ier} ce \textbf{matin} silence. \\
+
+(d) &
+\textbf{)encfçaurois me souvenir qu'}avec douleur du mauvaisviageque jay flut 
+des bonnes inclinations que noitre Seigneur m'avoit don nées.&
+\textbf{Je me souviens} avec douleur du mauvais voyage que j'ai fait 
+des bonnes inclinations que notre Seigneur m'avait données. \\
+
+(e) &
+\textbf{Tuineui} et douleur dans l’hypoehondre droit ; &
+\textbf{Tuineui} et douleur dans l'hypochondre droit ; \\
+
+(f) &
+\textbf{-}tu gagner au prix de ta douleur ?\tnote{1} &
+-tu gagner au prix de ta douleur ? \\
+
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\footnotesize
+\item[1] The complete sentence in extended context is: 
+\textit{Qu’espères-tu gagner au prix de ta douleur ?}
+\end{tablenotes}
+\caption{Examples of problems from original transcription and OCRonos post-correction.}
+\label{tab:ocronos_postcorrection_problems}
+\end{threeparttable}
+\end{table}
+
+\end{document}

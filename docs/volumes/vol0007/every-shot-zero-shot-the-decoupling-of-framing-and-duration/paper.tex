@@ -1,0 +1,857 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\ExecuteBibliographyOptions{maxbibnames=99}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Every Shot, Zero-Shot: The Decoupling of Framing and Duration in Sound-Era Hollywood and Prestige Film}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations
+% (next section) and ORCID-ID for each author.
+\author[1]{Taylor Arnold}[
+  orcid=0000-0003-0576-0669
+]
+
+\author[2]{Lauren Tilton}[
+  orcid=0000-0003-4629-8888
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors.
+\affiliation{1}{Department of Data Science, University of Richmond, Richmond, Virginia, USA}
+\affiliation{2}{Department of Rhetoric and Communication, University of Richmond, Richmond, Virginia, USA}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{cinemetrics, historical film analysis, zero-shot classification, visual pacing, shot duration, shot scale, film style}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1}
+\pageend{32}
+\paperorder{1}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/1qSdmDiMkqLW}
+\customhead{}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+\begin{abstract}
+How long a shot is held and how it is framed are two of the main ways a film decides what a viewer sees and for how long. We measure both for every shot in 1,309 feature films from three overlapping lists: the Academy Award Best Picture nominees (1927--2009), the ten highest-grossing live-action films in the United States in each year of the same period, and the British Film Institute's 2022 Sight and Sound poll of the greatest films. Fine-tuned models tag the scale of each shot and the number of people on screen. The link between how a shot is framed and how long it is held is weak in the silent films, forms with synchronized sound, and erodes steadily after the late 1940s. At its peak in the Hollywood films of the late 1940s, a shot at a given scale typically runs about 31\% longer or shorter than the film's own average over all scales, and a shot with a given number of people about 46\%. By 2009 these differences fall to 11\% and 12\%. The decline holds inside individual films, so it does not come from films that still tie duration to framing but no longer agree on how. It appears in all three lists, in every genre we can follow, and in slow films as well as fast ones, and the prestige films decouple while slowing down. The link keeps between a quarter and a third of its classical strength. A cut to a close-up was once also a change of tempo, and is now increasingly only a change of view. The code and data are available online.
+\end{abstract}
+
+\section{Introduction}
+
+Shot length has been central to the production of film since the medium's inception. Soviet montage theory as practiced by filmmakers such as Eisenstein and Pudovkin held that the boundaries between shots are the principal way that cinema constructs meaning \cite[38]{stam1999film}. Yasujir\={o} Ozu went as far as designing a special device for marking the length of each shot, and made its use central to the way he taught his students \cite{bordwell2007mynamedavidimframeBW}. Original patterns of shot lengths became one of the defining features of the Nouvelle Vague \cite[272]{mitry1965esthetique}, and the slow cinema genre is defined almost entirely by long uninterrupted shots coupled with an equally slow narrative flow \cite{stevens2022filmCh22}.
+
+Shot length is, of course, only one of many formal elements of concern in film theory and cinematographic practice. Among the others, shot framing is one of the most prominent in film studies. Its most codified aspect, shot scale (also known as shot distance), corresponds roughly to the relative size of the people on screen at any given time \cite[189--190]{bordwell2016film}. Nearly every film studies textbook includes a visualization of (semi) standard terminology such as ``medium close-up'' and ``long shot.'' Scale can be combined with other elements such as the number of people visible to widen the vocabulary to include ``two-shots,'' ``over-the-shoulder'' shots, and other increasingly specific configurations. We use \textit{shot framing} throughout this paper as a collective term for these two measurable aspects of the shot, its scale and the number of people it contains. A close analysis of a scene will often rely on this terminology, with the assumption that the choices shape how the film is experienced. Close shots, the theory goes, convey emotion. Medium shots suit dialog. Long shots provide a sense of place, movement, and relationships \cite[99]{metz1990film}.
+
+Shot duration and shot framing can both be measured on a granular scale within any available film, and the two interact at every level of filmmaking. They can be used locally to highlight (or hide) a specific shot, action, or object. Steadily picking up the pace and tightness of shots across a scene or act can build suspense toward a dramatic reveal or climax. They can also establish entire genre conventions or the authorial style of a director or region. Both are also deeply affected by technological changes and financial realities. All of this makes a computational, corpus-based exploration of these features well-situated to provide new ways of thinking about film style and narrative structure, as similar work has done for the study of literature and music. For shot duration this is demonstrably true. Sustained computational research on shot lengths, described in the following section, has been ongoing since the 1970s, and its findings have been largely integrated into film studies. Shot framing is a different matter. Despite several disjoint datasets, there exist few computational analyses of shot scale across a large film corpus, let alone studies looking at the relationship between the two. This is where our study sits. We ask how the scale of shots and the number of people in them changed across the sound era in widely seen and critically honored films, and whether the relationship between a shot's framing and its duration changed with them. A third, methodological question is whether zero-shot models measure framing reliably enough, and evenly enough across eight decades of film, to answer the first two.
+
+In this paper, we present a computational study of shot framing and duration over 1,309 feature-length films taken from three overlapping, well-defined corpora. We show that a strong relationship between framing and duration, with medium and long shots and shots of two or more people tending to run longer, forms with synchronized sound, peaks in the late 1940s, and erodes to between a quarter and a third of that peak by 2009, and that the erosion appears in all three corpora. Section~\ref{sec:background} situates the study within existing scholarship. Section~\ref{sec:methods} introduces the corpora, the annotation methods, and three independent validations of them. Sections~\ref{sec:results} and~\ref{sec:discussion} present the results and what they mean for how we read modern films. We are not able to distribute the complete corpus of films due to copyright protections as well as the data size (over 4TB). The code and data are available at \url{https://github.com/taylor-arnold/replication}.
+
+\section{Background} \label{sec:background}
+
+\subsection{Shot Duration}
+
+Barry Salt initiated the formal computational study of shot duration in film in his 1974 article ``Statistical Style Analysis of Motion Pictures'' \cite{salt1974statistical}. Using hand-tagged data, Salt showed how average shot length (ASL) could both describe the unique style of certain directors and document the historic trend of decreasing shot length over time. The approach was developed further in a series of essays and case studies eventually collected into two monographs \cite{salt2006moving, salt2009filmstyle}. A broadly U-shaped curve summarizes the general story for Hollywood feature films. Typical cutting rates halved with the transition from silent to sound film in the late 1920s, steadily increasing back to the silent-era rates by 2000, and have remained generally static through today \cite{salt2021speedup}. David Bordwell and Kristin Thompson further theorized and incorporated this pattern of shot lengths into a broader history of film style. Their assertion that editing practices have intensified the pacing of continuity principles without fully breaking from them has been generally accepted in the broader community of film studies scholars \cite{bordwell2002intensified}.  Other features such as shot scale and camera movement are continually mentioned by Salt, Bordwell, and Thompson, and even studied in small examples, but none has been treated with the computational rigor given to ASL.
+
+Expanding on this work and collaborating with Salt, in 2005 Yuri Tsivian and Gun\={a}rs Civjans launched \textit{Cinemetrics}, a grant-funded research project providing a tool to assist in the manual coding of shot breaks and a collaborative database for collecting measurements. The project's larger dataset prompted a lengthy line of statistical modeling papers on log-normal distribution assumptions and autocorrelation, whose most durable result is that the median shot length (MSL) summarizes a feature film's shot distribution more stably than the mean. The impact on film studies has been minimal, however, compared to Salt's first wave of results.
+
+Several cognitive-science labs also took up the study of shot duration and film perception shortly after the launch of Cinemetrics. Most notably, Cutting's work on perception and film has argued that the decrease in ASL/MSL over the sound era can be modeled as a convergence to certain established patterns in human attention \cite{cutting2005attention, cutting2010quicker}. Whether the mechanism is a deep connection between cognition and editing practices or a power-law convergence common to many natural phenomena is debated \cite{cutting2021movies}, but the pattern itself is well established. Eye-tracking studies of how viewers perceive shot breaks \cite{BreedenHanrahan2017GazeData, CostelaEtAl2019HollywoodGaze, MitalEtAl2011ClusteringGaze} find that refocusing after a break takes roughly 600ms, a gap that shrinks, even below conscious detection, when the shots are visually similar \cite{SmithHenderson2008EditBlindness}. Together, these studies hint that the steady shot duration statistics since 2000 may be due to approaching a natural limit in human perception.
+
+\subsection{Shot Scale}
+
+The extension of shot duration studies to the study of shot scale has a peculiar history. Salt's 1974 essay elaborated at length on the power of scale to distinguish between directors and time periods \cite{salt1974statistical}, and film scholars such as Bordwell and Thompson treat the scale of a shot as one of the most important formal features of film \cite{bordwell2016film}. Yet the systematic study of shot scale within the Cinemetrics-adjacent group has been limited to relatively small studies. Cutting and Iricinschi showed that a set of 24 hand-tagged Hollywood films had an increasing proportion of close shots and restricted longer shots to scene boundaries \cite{cutting2015representations}. Salt tagged focused samples of 20 films each from 1999 and 1959 \cite{salt2006movingCh37, salt2009shape, salt2016remake}, and Redfern tagged 121 Hollywood and German films from 1910 to 1939, showing a general shift from distant toward tighter shots over both sets \cite{redfern2009shotscales}. The collective film-level distributions for 387 films are available through the Cinemetrics website, but the differences in measurement methods, limited granularity, and inconsistent collection do not lend themselves to a direct large-scale analysis.
+
+A parallel line of work has hand-tagged the films of individual directors, primarily to characterize or classify authorial style. It covers roughly a dozen films by Antonioni \cite{benini2016shotscale}, a later expansion to 120 films from six directors \cite{svanera2019director, savardi2021cinescale}, and thirty Kurosawa films \cite{wu2026kurosawa}. Separately, the MovieNet/MovieShots dataset provides shot scale tags over frames sampled from around eight thousand movie trailers, structured primarily as a training benchmark \cite{huang2020movienet, rao2020unified}.
+
+Finally, several recent studies deserve mention for their methodological relevance. Song et al. used object detection to find ``voids'' in film where no humans were present across a collection of 2,464 films \cite{song2025visual}. From the computational humanities community, one recent paper paired face detection with shot boundary detection to study diversity in Hollywood films \cite{bamman2024measuring}, and Arnold et al. used shot, face, and speech-to-text models to study pacing in American sitcoms \cite{arnold2025sitcomformfunctionACH}. Closest to our study in structure and goals, Li et al. applied face and keypoint detection to study the distribution of shot scale over 1,585 films from mainland China, reporting a long-term increase in close-ups and extreme close-ups, decreases in full and medium shots, and a relatively stable long shot proportion \cite{li2026empirical}. They do not look at the relationship between scale and duration, but their headline summary can be compared directly to our findings on Hollywood cinema.
+
+Collectively, this scholarship established both the analytic value of these formal features and the methods for measuring them. What has changed is that recent advances in zero-shot computer vision, together with the U.S. Copyright Office's exemptions permitting text and data mining of lawfully acquired films, now make such analysis possible at a corpus scale that was not feasible for earlier studies \cite{dombrowski2024access}.
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Period & Box Office & Best Picture & Sight and Sound \\
+\midrule
+Silent & 22 & 3 & 20 \\
+1920s & 10 & 6 & 0 \\
+1930s & 98 & 89 & 12 \\
+1940s & 101 & 70 & 24 \\
+1950s & 100 & 50 & 35 \\
+1960s & 100 & 50 & 47 \\
+1970s & 99 & 51 & 44 \\
+1980s & 100 & 49 & 27 \\
+1990s & 100 & 50 & 22 \\
+2000s & 99 & 52 & 16 \\
+2010s+ & --- & --- & 12 \\
+\midrule
+\textbf{Total} & \textbf{829} & \textbf{470} & \textbf{259} \\
+\bottomrule
+\end{tabular}
+\caption{The films the study measures from each list, by period. The two industry lists stop at 2009.}
+\label{tab:corpus}
+\end{table}
+
+\section{Data, Methods, and Validation} \label{sec:methods}
+
+\subsection{Film Corpora}
+
+Our film dataset consists of 1,309 unique films taken from the union of three lists: (1) Academy Award Best Picture nominees from 1927--2009, (2) the ten highest-grossing live-action films at the U.S. box office in each year from 1927--2009, and (3) the British Film Institute's ``The Greatest Films of All Time'' list from 2022. Animated films, among which we count the largely computer-generated \textit{Avatar} (2009), are excluded from the study. Most films were scanned from DVDs or Blu-ray discs. A number of out-of-copyright early films were downloaded directly. All films were standardized to one of four sizes (SD, HD, FHD, UHD), using window boxes to preserve aspect ratios. Only 42 films required resizing. In our analyses, we separate silent films from sound films, and then split sound films by decade, collapsing the 1920s into the 1930s and the 2010s into the 2000s due to the data sizes. Films that are partially or largely silent, such as Chaplin's \textit{Modern Times} (1936), are considered silent. All films post-1950 are considered sound films, even those such as \textit{The Artist} (2011) that largely lack synchronized sound.
+
+The Best Picture nominees start with the first Academy Awards, held in 1929 for films released in 1927 and 1928. The field held roughly 10 nominees a year through the films of 1943 and 5 a year from 1944 through 2008. It grew to 10 for the films of 2009, the last year we include, and its size has varied since. Our collection holds every live-action nominee from these years except \textit{The Patriot} (1928), which is lost, and \textit{The White Parade} (1934), which we could not obtain. \textit{The Godfather Part III} (1990) is represented by its 2020 recut. While 22 foreign-language films have been nominated across the award's history, the list consists predominantly of Hollywood-based films. Top U.S. Box Office films are aggregated from Wikipedia, which draws from a variety of sources prior to 1960 and IMDb afterward. Where an animated film, or one of a few others we could not include, sits in a year's top ten, the next film down the chart takes its place. One film, \textit{Hitch} (2005), is excluded due to availability. The Sight and Sound poll is not stratified by year and we include the whole set where possible. We exclude only the three animated Miyazaki films, Jarman's \textit{Blue} (1993) consisting of narration over a single blue frame, and David Lynch's \textit{Twin Peaks: The Return} (2017) which is a 17-hour television series. Table~\ref{tab:corpus} shows the total counts on each list by decade, with silent films listed separately. The overlap between lists is shown in Table~\ref{tab:overlap} in the appendix. Generally, the Best Picture and Box Office lists provide good coverage for Hollywood films that had critical and/or popular appeal. The Sight and Sound poll serves as a comparison to show the possibilities of experimental films and films from other national contexts.
+
+\subsection{Annotations}
+
+Our first step is to automatically annotate the shot boundaries, using the TransNetV2 algorithm with the same settings found to work well on a variety of film and television datasets in recent studies \cite{soucek2020transnetv2, chang2024subversivecharactersCHR, arnold2025sitcomformfunctionACH}. Next, we sample a frame every two seconds, along with the mid-point frame of any shot that holds none of these, and read each shot at the sampled frame nearest its mid-point, which avoids biasing feature detection toward longer shots. Two algorithms are applied to each sampled frame. SigLIP2 \cite{tschannen2025siglip2} embeds an image in a 1,152-dimensional latent space where it can be scored against the embeddings of short textual captions, with high similarity when a caption describes the image. Grounding DINO \cite{liu2023groundingdinomarryingAX} is an open-vocabulary object detector that takes an image together with a text prompt and returns bounding boxes linked to words or phrases from it. While person and face tags are common in fixed-vocabulary models such as YOLO, head as an object is not, and we found head detection the most accurate way to measure shot scale. To detect heads over every sampled frame, we fine-tuned a YOLO26 detector to reproduce the head boxes that Grounding DINO returns on 250,000 frames drawn from the Sight and Sound films, and ran the fine-tuned detector on the whole corpus.
+
+Next we needed to flag frames that were title cards, blank screens, logos, or other material external to the main film. We compared each frame's SigLIP2 embedding against 22 positive triggers describing such material and 20 negative triggers describing ordinary scene content, with the negatives deliberately including diegetic text such as newspapers, letters, and street signs so that text inside the world of the film is not mistaken for a title. The full prompt sets are given in Appendix~\ref{appdx:phrases}. Each group is scored by its best-matching trigger, and a frame is classified as a ``card'' rather than a ``still'' when the positive group wins the comparison or when the best positive trigger on its own is assigned a matching probability of at least 0.01 by the model. Cards account for 8.2\% of detected shots and are excluded from the scale and people measurements that follow.
+
+Then, on the shots classified as stills, we estimated the shot scale and the number of visible people from the detected head boxes, the two measurements that together make up shot framing in our results. A box enters the measurements only if it clears the confidence, size, and aspect-ratio filters collected in Table~\ref{tab:gdino-cuts} in the appendix. The number of people in a shot is the number of surviving head boxes, banded into none, one, two, and three or more people. A frame in which no box survives is read as containing nobody, so the people estimate always comes from the head detector. Shot scale is read off the height of the tallest head box as a share of the frame height and mapped onto the standard seven rungs: extreme close-up (ECU), close-up (CU), medium close-up (MCU), medium shot (MS), medium long shot (MLS), long shot (LS), and extreme long shot (ELS). The cutpoints between rungs are placed by quantile matching, so that each rung receives the share of shots that a tagged reference sample gives it (Section~\ref{sec:validation}). When a frame yields no head box, which occurs in 16.7\% of the still shots, we instead assign the scale category whose caption prompts best match the frame under SigLIP2, centering each caption's similarity against the mean embedding of the corpus. The 44 captions are given in Appendix~\ref{appdx:phrases}. Example frames tagged as each of these categories, along with the detected head boxes, are shown in Figure~\ref{fig:stills}.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{images/img1.png}
+\caption{The estimator's evidence on eleven frames from the data. One frame for each rung of the shot scale (top two rows) and each people band (bottom row), spanning the corpus's nine eras. The boxes are the heads the estimator scored, under its own score and shape filters. The rung follows the tallest head's share of the frame height, and the people count follows the boxes. Every frame shown carries the same tag from the estimator and from both Sonnet readings. The rungs run from extreme close-up (ECU) through close-up (CU), medium close-up (MCU), medium shot (MS), medium long shot (MLS), and long shot (LS) to extreme long shot (ELS).}
+\label{fig:stills}
+\end{figure}
+
+\subsection{Analysis Methods}
+
+Our analysis combines straightforward summary statistics with a within-film analysis of variance followed year by year, standardizing each output so that comparisons are consistent across films and time. The first measurements look at the overall proportion of each of the seven-rung shot scale classifications and four-category people tags, bucketed by decade with silent films treated as their own set. The proportions are computed over each film, after filtering out the non-stills, and then averaged over all films within a bucket, so every film carries equal weight regardless of runtime. We show the proportions over each of the three corpora separately, with films that are in multiple lists counted once in each list. Next, we compute the median shot length (MSL) for each scale and people tag within a film and then take the median over all films within each decade-by-list bucket. Cells resting on fewer than 10 films are not reported.
+
+The third and final analysis asks how much a shot's duration, its temporal scale, depends on its framing, its physical scale. The outcome is the duration of each shot, and the predictor is its category, either its rung on the scale or its people band. Each film is compared only with itself. This is the design of a repeated-measures analysis of variance, with the film as the subject and the category as the within-subject factor. A film that cuts quickly and a film that cuts slowly are both asked only whether, by their own standard, their wide shots run longer than their close ones. If framing told us nothing about duration, every category in a film would run at the film's own average and the measures below would be zero. Durations are logged before any averaging, because shot lengths are strongly skewed and on a log scale a ratio such as ``half again as long'' becomes a difference. The results are mapped back to percentages by exponentiating. Writing $\bar\ell_{ij}$ for the mean log shot length in category $j$ of film $i$, we measure each category against the film's own equal-weight center,
+\begin{equation}
+d_{ij} = \bar\ell_{ij} - \frac{1}{J}\sum_{k=1}^{J} \bar\ell_{ik},
+\end{equation}
+where $J$ is seven for the shot scale and four for the people bands. Centering on the unweighted mean of the category means, rather than on the film's average shot, keeps the film's own shot mixture out of the reference, so a film built of close-ups and a film built of long shots are held to the same standard. A film enters once it holds at least two shots in every category, which excludes 9.7\% of films from the scale analysis and 0.2\% from the people analysis. A random-effects model would keep the excluded films by drawing each film's category means toward the shared profile. That shrinkage is strongest in the films with the fewest shots. Because those films are concentrated in the slower classical eras, it would lower the measures below by more in some eras than in others and bias the comparison between eras that the analysis is built to make. It would also treat the films as draws from a wider population, which the three lists are not. Raising the floor from two shots per category to twenty leaves the results unchanged (Section~\ref{sec:results}), so the excluded films do not drive them.
+
+Over the $n$ films of a group, the departures obey the sum-of-squares identity of that analysis. Writing $\beta_j$ for the mean of $d_{ij}$ over the films,
+\begin{equation}
+\underbrace{\frac{1}{J}\sum_{j=1}^{J}\frac{1}{n}\sum_{i=1}^{n} d_{ij}^{2}}_{\mathrm{RMS_{total}^{2}}}
+= \underbrace{\frac{1}{J}\sum_{j=1}^{J}\beta_j^{2}}_{\mathrm{RMS_{shared}^{2}}}
++ \underbrace{\frac{1}{J}\sum_{j=1}^{J}\mathrm{Var}_i(d_{ij})}_{\mathrm{RMS_{divergent}^{2}}},
+\end{equation}
+where each term is reported as the root of its mean square, in percent. $\mathrm{RMS_{total}}$ is how strongly a film ties duration to framing in its own right, whichever categories it holds longer or shorter. $\mathrm{RMS_{shared}}$ is the size of the profile the films hold in common, the $\beta_j$, with a value of zero meaning that knowing a shot's category tells us nothing about how long the average film holds it. $\mathrm{RMS_{divergent}}$ is how far the films sit from that profile, the term that would grow if films still coupled framing to duration firmly but no longer agreed on how. Because the departures are averaged before any norm is taken, films that couple equally firmly in opposite directions cancel in the shared term but not in the total. Centering each film on its own categories is what lets the two be told apart. The ratio $\eta^2 = \mathrm{RMS_{shared}^2}/\mathrm{RMS_{total}^2}$ is the share of a film's own coupling that is the convention rather than the film's. It is the eta-squared of the within-subject factor \cite{hays1963} in its partial form \cite{olejnik2003}, since centering each film on its own categories leaves the differences between films out of the denominator, and it is a relative effect size, bounded by zero and one. None of the terms is a share of the variance of shot length. They are sizes of departure, measured in the same percentage units as the categories themselves. Reading the identity as a division of variation into components, rather than as a test of the factor, follows generalizability theory, in which one measurement per object under each condition estimates how much of the variation belongs to each facet of the design \cite{cronbach1972}. Here the films are the objects and the category is the facet.
+
+A film with only a few shots in some category will show departures even if framing has nothing to do with duration, so each term has a baseline taken out before the root. This is the observed mean square less its expected noise, the estimator of variance components given by Henderson \cite{henderson1953} and applied by DerSimonian and Laird to studies whose noise is known \cite{dersimonian1986}. Our noise is defined without any appeal to sampling. Shuffling a film's shot lengths among its categories, with the number of shots in each held fixed, gives the departures the film would show if framing told us nothing about duration, and the expected mean square of those departures has the exact value $b_i = (1-1/J)\,S_i^2\,\frac{1}{J}\sum_{j} 1/k_{ij}$, where $S_i^2$ is the variance of the film's log shot lengths and $k_{ij}$ the number of its shots in category $j$. We subtract $b_i$ from each film's mean square. From the shared term we subtract the films' mean baseline divided by $n$, the value that term would take if every film were shuffled in this way.
+
+Rather than bucket the films by decade, we follow the three terms year by year. A film released in year $t_i$ receives the weight $w_i(t) = \exp\{-(t_i - t)^2 / 2\sigma^2\}$ at year $t$, the means over films in the identity become weighted means, and the shared term's baseline becomes $\sum_i w_i^2 b_i / (\sum_i w_i)^2$. The width $\sigma$ is chosen by cross-validation. Each film's departures are predicted by the weighted mean of the films released more than two years from it, and the squared error is averaged over films. On shot scale the error is smallest at 2.25 years. Because neighboring films predict each other well, the error favors a narrow kernel. We therefore take the widest width whose error is within one standard error of the minimum, the rule commonly used to choose the penalty of the lasso \cite{hastie2009elements}. This gives $\sigma = 3$ years. The same rule applied to the people bands gives 6.75 years. That kernel reaches from the silent films well into the early sound films and blurs the change between them. After 1940 the two widths give curves within three points of each other, so we use three years for both. A curve is drawn wherever its effective number of films, $(\sum_i w_i)^2 / \sum_i w_i^2$, is at least 20. The same terms by decade, with each era's films weighted equally, are tabulated in Appendix~\ref{appdx:tables}.
+
+The three lists are closed corpora, chosen rather than sampled, so the figures and tables are exact descriptions of the films the lists hold and not estimates for some wider population of films. For that reason we report no p-values, confidence intervals, or standard errors. At the size of this corpus nearly any difference would test as significant, and a test would add nothing to the size of the difference, which we report directly. The size of a change does not show how large it is against the spread of the films. Within a group of films, $\eta^2$ gives this for the convention. Between eras we use the common-language effect size of McGraw and Wong \cite{mcgraw1992common}, the share of pairs, one film from each of two groups, in which the film from the first group has the larger $\mathrm{RMS_{total}}$, with ties counted as half. A value of 50\% means the two groups cannot be told apart and 100\% means they do not overlap. The appendix tables add the balanced rate at which linear discriminant analysis with equal priors, evaluated by leave-one-out cross-validation, tells the films of 1927--49 from the films of the 2000s by their departures $d_{ij}$ alone. This rate also has 50\% as the point at which the two eras cannot be told apart, and it registers a change in the direction of the films' profiles as well as in their size.
+
+\begin{table}[t!]
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Ours vs.\ LLM} & \multicolumn{3}{c}{Ours vs.\ Human} & \multicolumn{3}{c}{Human vs.\ LLM} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+Era & N & Exact & $\pm$1 & N & Exact & $\pm$1 & N & Exact & $\pm$1 \\
+\midrule
+\multicolumn{10}{l}{\textit{Shot scale}} \\
+Silent & 67 & 53.9 & 95.5 & 23 & 52.5 & 82.8 & 23 & 52.2 & 95.7 \\
+1927--39 & 218 & 61.0 & 92.2 & 73 & 59.0 & 82.1 & 73 & 52.0 & 86.2 \\
+1940s & 234 & 64.5 & 91.9 & 78 & 53.8 & 88.4 & 78 & 51.2 & 87.0 \\
+1950s & 245 & 58.8 & 93.9 & 83 & 48.2 & 85.5 & 83 & 50.6 & 90.3 \\
+1960s & 362 & 54.7 & 90.3 & 122 & 50.0 & 84.4 & 122 & 59.0 & 93.4 \\
+1970s & 342 & 60.5 & 91.2 & 113 & 52.3 & 83.2 & 113 & 51.3 & 86.8 \\
+1980s & 328 & 54.3 & 89.9 & 110 & 50.1 & 86.4 & 110 & 54.6 & 85.5 \\
+1990s & 322 & 59.0 & 87.9 & 107 & 59.8 & 86.0 & 107 & 64.5 & 91.6 \\
+2000+ & 445 & 58.7 & 88.8 & 141 & 49.0 & 79.4 & 141 & 54.6 & 88.7 \\
+\textbf{All} & \textbf{2563} & \textbf{58.5} & \textbf{90.6} & \textbf{850} & \textbf{52.4} & \textbf{84.1} & \textbf{850} & \textbf{55.1} & \textbf{89.0} \\
+\midrule
+\multicolumn{10}{l}{\textit{People in the shot}} \\
+Silent & 67 & 61.1 & 89.5 & 23 & 52.5 & 91.4 & 23 & 65.3 & 95.7 \\
+1927--39 & 218 & 76.6 & 91.7 & 73 & 63.1 & 83.7 & 73 & 78.0 & 93.2 \\
+1940s & 234 & 82.5 & 94.0 & 78 & 83.3 & 97.5 & 78 & 88.4 & 97.3 \\
+1950s & 245 & 80.8 & 93.9 & 83 & 78.3 & 96.4 & 83 & 88.0 & 100.0 \\
+1960s & 362 & 75.7 & 93.4 & 122 & 76.2 & 95.9 & 122 & 89.3 & 99.2 \\
+1970s & 342 & 71.9 & 92.7 & 113 & 64.6 & 91.2 & 113 & 85.0 & 98.2 \\
+1980s & 328 & 72.5 & 91.8 & 110 & 69.1 & 90.0 & 110 & 82.8 & 96.4 \\
+1990s & 322 & 74.2 & 95.3 & 107 & 69.3 & 94.4 & 107 & 73.9 & 96.3 \\
+2000+ & 445 & 71.4 & 94.2 & 141 & 65.2 & 92.2 & 141 & 81.5 & 100.0 \\
+\textbf{All} & \textbf{2563} & \textbf{74.7} & \textbf{93.3} & \textbf{850} & \textbf{70.1} & \textbf{92.7} & \textbf{850} & \textbf{82.8} & \textbf{97.8} \\
+\bottomrule
+\end{tabular}
+\caption{How often two readings of the same shot agree, exactly and allowing a neighboring rung or band ($\pm$1), as a percentage of the corpus's shots over N frames weighted by the inverse of their inclusion probability, for the estimator against Sonnet's first pass and, on the third of those frames the human annotator also read, against the human and the two references against each other. Every tagged frame from a film whose print is unchanged since the sample was drawn enters, so N totals 2563 of the 3001 annotated frames. The later rows therefore include films released past the 2009 cut the other tables apply.}
+\label{tab:validation}
+\end{table}
+
+\subsection{Validation} \label{sec:validation}
+
+We ran several validations of the accuracy of the methods above. For the TransNetV2 shot detection, an inspection of 120 randomly selected transitions, along with the entire shot on either side, found no false negatives and only two false positives, one falling between two title cards and one on a cross-fade. For the title-card detector, a hand-tagged sample of 150 frames from each class contained no misclassified stills, four title cards mixing text with still images, and one false positive on a shot showing a detailed sign.
+
+To measure the shot scale and number of people detections, we created a set of 3001 frames stratified over era and number of detected heads by the Grounding DINO model. Each image was passed to the Sonnet 5 VLM with a prompt asking for a short description and structured tags of the shot scale and number of people. The prompt is included in Appendix~\ref{appdx:prompt}. Then, taking a stratified sample of those frames, 1001 examples were hand-tagged by a human annotator. Table~\ref{tab:validation} compares each pair of readings, our estimator against the first Sonnet pass and, on the frames the human annotator also read, our estimator against the human and the human against Sonnet. The estimator's reading is that of the shot holding the tagged frame, and the comparison covers the 2563 frames, 850 of them hand-tagged, from films whose print has not changed since the sample was drawn. The three pairings land close together. Exact agreement with the VLM on scale runs from 54\% to 65\%, rising to between 88\% and 96\% when a neighboring rung is allowed. Agreement with the human annotator is similar in pattern, running a few points lower. On scale the human-versus-VLM rates fall between the two. On people all three rates are higher, and the human and the VLM agree with each other more closely than either agrees with the estimator. Neither task shows a strong signal relative to the time period. The one exception is the people count on the silent films, where the estimator matches the human annotator on 52.5\% of the 23 hand-tagged frames. For comparison, we reran the VLM with the same prompt and inputs. The model's exact agreement with its own first pass was only 80\% on scale and 96\% on people. We read this as evidence that the boundaries between shot scales are fluid rather than fixed, so any pair of careful readers will split on frames that sit near a cut point. Counting people has edge cases of its own, but many more frames fall clearly inside a single band and the agreement is correspondingly higher.
+
+As a final check on both the shot detection and shot scale annotations, we compare our results to the published shot length and shot scale statistics from Barry Salt, matched to our corpus by title and year. The agreement, detailed in Appendix~\ref{appdx:validations}, is in line with the inter-rater rates of Table~\ref{tab:validation}.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{images/img2.png}
+\caption{Where each list puts its shots, by era: the mean over an era's films of the percentage of the film's shots at each rung of the shot scale (top) and holding each number of people (bottom). A film on more than one list is drawn on each, the silent films sit apart on the shaded band, and cells resting on fewer than 10 films are not drawn.}
+\label{fig:composition}
+\end{figure}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{images/img3.png}
+\caption{How long each kind of shot is held, by era: the median over an era's films of the film's own median shot length at each rung of the shot scale (top) and on each number of people (bottom), in seconds, drawn as in Figure~\ref{fig:composition}.}
+\label{fig:msl}
+\end{figure}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{images/img4.png}
+\caption{The coupling of framing and duration year by year in the mainstream corpus, under a Gaussian kernel in release year with a standard deviation of three years. Left, the three terms of the identity in percent: how strongly a film ties duration to framing in its own right (total), the profile the films hold in common (shared), and the films' spread around it (divergent). Right, $\eta^2$, the share of a film's own coupling that is the shared profile. The dotted line marks 1927. The shared term is marked at its peak and at 2009, $\eta^2$ likewise.}
+\label{fig:arc}
+\end{figure}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{images/img5.png}
+\caption{$\mathrm{RMS_{shared}}$ year by year for each list on its own (top), for the three lists pooled and cut by the film's own median shot length (middle), and for the three lists pooled and split by the film's first TMDb genre tag (bottom). Each line is drawn where it rests on an effective 20 films or more and is marked at its peak and at its last year.}
+\label{fig:cuts}
+\end{figure}
+
+\section{Results} \label{sec:results}
+
+Figure~\ref{fig:composition} displays the distribution of shot scale and number of people by era and corpus. From the 1950s through the 2000s, the two Hollywood-centric corpora move steadily toward tighter framing. The pooled ECU, CU, and MCU shots rise from 33--37\% of shots in the 1950s to a peak of 60--62\% in the 1990s, easing to 57--60\% in the 2000s, while MS shots fall from a high of just over 30\% to 17--19\% and the MLS and LS shots decline by smaller margins. The 1940s break the pattern, with framing tighter in almost every cell than in the 1950s that follow. The prestige films show the same clear decrease in MS shots and follow the rising pattern in the ECU and CU shots. The remaining categories show more noise, with a sharp rise in longer shots in the 2000s.
+
+The distribution of the number of people on screen shows a clearer story. Shots with nobody in them roughly double in the Box Office films, from under 9\% in the 1940s to over 20\%, while rising more gently in the Best Picture films. Shots with two people fall in all three corpora from about a quarter of all shots to under a fifth. The large movement is the trade between the other two bands. One-person shots begin at just over one-third of shots in the 1930s and group shots at just under 30\%, after which the one-person rate climbs to nearly half while the group shots fall below 20\%. The Sight and Sound films show the same trade, with one-person shots rising to 47\% and group shots falling to 12\%.
+
+Figure~\ref{fig:msl} shows how the MSL at each scale and people band changes over time. For the Hollywood corpora, the slowest shots sit in a 1940s--50s plateau, with the MS and MLS rungs held longest and durations tapering toward both extremes of the ladder. From there, every category declines toward a minimum (or near minimum for the ECUs) in the 2000s. The people bands behave the same way, with a slow decrease from the 1940s in the zero- and one-person shots and a sharp decrease, more than halving, in the two-person and group frames. The prestige films instead move together in the slower direction. Read across the panels, the MSL values of all 11 categories collapse to similar values in the 2000s within each corpus, though the three corpora settle at different levels. The effect is strongest for the Hollywood films, with all Best Picture categories falling between 2.8 and 3.9 seconds and the Box Office films between 1.8 and 2.8 seconds. The prestige buckets range from around 5 to 9 seconds. Appendix~\ref{appdx:tables} tabulates the same distributions and shot lengths pooled over the two Hollywood lists, which we call the mainstream corpus.
+
+Figure~\ref{fig:arc} follows the three terms of the identity through the century for the mainstream corpus. On shot scale, $\mathrm{RMS_{shared}}$ stands at 10\% among the silent films around 1920, climbs with synchronized sound to a peak of 31\% in 1947, and falls from the early 1950s to 11\% in 2009, about a third of its peak. The people bands follow the same course at a higher level, from 18\% among the silent films to a peak of 46\% in 1948 and down to 12\% in 2009, about a quarter of the peak. The relationship between a shot's framing and its length therefore forms with sound, is strongest in the late studio era, and erodes over the following sixty years. The signs of the departures behind it match Figure~\ref{fig:msl}, and Table~\ref{tab:departure} in the appendix gives them by decade. In every sound era the ECU rung runs short and the MS and LS rungs run long, the CU rung running short until the 2000s, and in every era shots with zero or one person run faster than those with two or more.
+
+Because $\mathrm{RMS_{shared}}$ measures a profile the films hold in common, it leaves open a second reading of the same curve. Films may still tie duration to framing as firmly as ever and have only stopped agreeing on how, the individual patterns canceling in the average. The other two terms separate the readings. $\mathrm{RMS_{total}}$, how strongly each film ties duration to framing in its own right, falls from a peak of 41\% in 1941 to 16\% in 2009 on scale and from 51\% in 1948 to 14\% on people. $\mathrm{RMS_{divergent}}$, the term that would have to rise for the cancellation reading to hold, falls as well, from 24\% to 11\% on scale and from 18\% to 8\% on people. The films' own profiles flattened, and the part they held in common flattened fastest. On scale $\eta^2$ rises from 0.28 among the silent films to 0.80 in 1950 and falls to 0.49 in 2009, and on people it falls from 0.87 in 1942 to 0.66. Nor is the fall carried by a handful of flat films. Drawing one film from 1927--49 and one from the 2000s, the classical film is the more strongly coupled of the two in 81\% of pairs on scale and 94\% on people, and Table~\ref{tab:within} in the appendix follows this share decade by decade. Measured as the angle between a film's profile and the pooled 1927--49 profile, the average cosine falls from 0.71 to 0.41 on scale and from 0.93 to 0.79 on people. Late films are therefore both flatter and less canonical, and the flattening is the larger of the two movements. Raising the floor from two shots per category to five, ten, and twenty, which costs most of the classical films but leaves the recent ones nearly untouched, changes none of this.
+
+Figure~\ref{fig:cuts} repeats $\mathrm{RMS_{shared}}$ for each list on its own, for three groups of films cut by their own median shot length, and for three groups by genre. The Box Office and Best Picture lists peak within a decade of each other, at 33\% in 1937 and 29\% in 1942 on scale and at 45\% and 47\% in the late 1940s on people, and both end between 10\% and 12\% in 2009. The Sight and Sound list has too few films under the kernel before 1940 and after 2000 to be drawn there. Over the decades it covers, it falls from 39\% to 15\% on scale and from 49\% to 18\% on people by 1990, rising again on the few films that follow. The prestige films decouple even though they slow down over the same decades, so the erosion is not a simple consequence of faster cutting. The split by pace says the same. Fast, medium, and slow films each peak in the late 1930s or 1940s and then fall, the fast films from 33\% to 11\% on scale and from 46\% to 11\% on people. The slow films keep more of the coupling, ending near 21\% on scale and 27\% on people in the mid-1980s, after which too few slow films remain to draw. Genre, taken as each film's first TMDb tag, does not explain the arc either. Drama, comedy, and the remaining films each rise into the classical period and fall away from it. Comedy carries the strongest coupling, peaking in the early 1950s at 48\% on scale and 57\% on people, and all three groups end between 10\% and 16\%. The tags are a present-day vocabulary applied backward, so a genre here is a fixed partition of the films rather than a stable historical category.
+
+Finally, the films moved toward closer framing over the same decades, as Figure~\ref{fig:composition} shows, and the fall in shot length might be only the mix of shots changing. Centering each film on the unweighted mean of its categories already keeps the mix out of the departures. The fall in shot length itself also splits exactly into a part due to the lengths within each category and a part due to the shares of the categories \cite{kitagawa1955}. Taking the geometric mean of each era's mainstream median lengths at each rung, weighted by the era's rung shares, the typical shot falls from 5.97 seconds in the 1940s to 2.68 seconds in the 2000s. Of that change, 92\% comes from shots held shorter at every rung and 8\% from the shift in the mix. On the people bands the split is 89\% and 11\%.
+
+\section{Discussion} \label{sec:discussion}
+
+Bordwell characterizes the trajectory of camerawork and editing across the sound era as moving toward ``rapid editing, bipolar extremes of lens lengths, reliance on close shots, and wide-ranging camera movements'' \cite[121]{bordwell2006way}. Rapid editing through decreased shot durations is well documented and clearly evident in our data. The trend toward more close-up shots has been previously shown in the relatively small Hollywood datasets discussed in Section~\ref{sec:background} and at scale in Chinese cinema by Li et al. \cite{li2026empirical}. Our study shows that this pattern holds over larger sets of Hollywood films and transnational prestige films. All of these sources also show roughly similar numeric patterns, with the three closest categories increasing from around a third to over half of shots while the share of medium shots sharply diminishes. Our annotations cannot speak to the claims about lens lengths or camera movements, but, having enough data to estimate marginal effects, we have discovered a fifth characterization of editing in the sound era: \textit{reduced coupling between visual scale and temporal scale}. Classical-era films tend to hold shots in proportion to how much space and how many people they contain. In modern films the shared relationship stands at about a third of its classical peak on scale and a quarter on people. The decoupling extends Bordwell's characterization with an element visible only when framing and duration are measured jointly across a large corpus.
+
+Bordwell draws his four observations together into a theory of modern
+editing that he calls intensified continuity \cite{bordwell2006way}. The
+claim is that the faster cutting and closer framing of recent decades
+continue the classical goal of giving viewers a continuous and intelligible
+view of the story world, but reach that goal through new devices such as
+over-the-shoulder framing, longer lenses, held eye lines, and camera
+movement within the shot. Our results offer novel empirical support for
+this characterization. Within the Hollywood corpora, the increasing share
+of close framings and the converging MSL across shot scales align with the
+movement toward new, faster editing patterns for establishing continuity.
+Our study also suggests a refinement. The weakening
+of the classical relationship between scale and duration continues in a
+collection of prestige films beyond the Hollywood system, despite this
+set showing a gradual increase in shot duration, so the decoupling need
+not be read as a simple consequence of intensified cutting. The other four
+components describe devices that modern editing intensifies. The fifth
+describes a convention it has largely relaxed. Throughout, we use
+decoupling in the relative sense of an association that weakens by a
+factor of about three to four without disappearing, leaving a residual coupling
+in 2009, after the permutation baseline is taken out, of about 11\% on
+scale and 12\% on people.
+
+One interpretation is that part of the work once performed jointly by
+framing and duration has shifted to the other devices on Bordwell's list.
+In a classically edited conversation, slow establishing shots showing both
+people in context alternate with shorter reaction close-ups. A more modern
+treatment limits the establishing shots to the boundaries of the scene, a
+pattern documented directly by Cutting and Iricinschi
+\cite{cutting2015representations}, and bounces between the two characters
+with shot/reverse-shot cutting, continuity being maintained by eye lines,
+camera movement, and lens choice rather than by the durations themselves.
+Nothing in this grammar requires speed. It works as well for slow dialog in
+an art house film as for a big-budget Hollywood one. Our composition data
+are consistent with the reading, as the group shots that classical films
+held longest give way to one-person shots that rise to nearly half of all
+shots by the 2000s. The measurements themselves establish the pattern
+rather than the mechanism. Namely, the historical tie between temporal
+and visual scale weakens even where cutting does not intensify, but we do
+not observe the eye lines, lenses, or camera movements that we suggest
+have absorbed the continuity work. The redistribution is therefore a
+film-theoretically plausible account that fits our data, not a
+demonstrated result. Richer annotations of camera movement, lens length,
+scene structure, and shot/reverse-shot patterns could test it directly.
+
+Two films from the corpus make the pattern concrete. \textit{Gone with the Wind} (1939) has a scale $\mathrm{RMS_{total}}$ of 36.3\% and a people $\mathrm{RMS_{total}}$ of 47.1\%, placing it close to the average for its era. Duration tracks framing steeply throughout. The film cuts its close work short, with ECU shots running 33.5\% below the film's own center and CU shots 36.2\% below, while MS shots run 64.7\% long. The people panel tells the same story, with two-person shots running two-thirds again as long as the center and one-person shots running short, so the two-hander is where the film parks. \textit{Brokeback Mountain} (2005) is the opposite case. Its people $\mathrm{RMS_{total}}$ is 12.6\% and its scale $\mathrm{RMS_{total}}$ is 0\%. Once the permutation baseline is taken out, nothing measurable is left of the coupling on scale. No rung departs more than 10\% from the center, and the people panel holds only a rise on two-person shots and a dip on empty ones. The two films also differ in what they shoot, in the direction our reading of the redistribution predicts. Over a fifth of the shots in \textit{Gone with the Wind} hold three or more people against one tenth in \textit{Brokeback Mountain}, which gives well over half of its shots to a single person. The two films cut at nearly the same pace. The median shot in \textit{Gone with the Wind} runs 5.46 seconds and in \textit{Brokeback Mountain} 4.84 seconds, and both are epics built from sweeping landscapes and intimate interiors. The contrast is in how they distribute duration across framings, not in how fast they cut. In \textit{Gone with the Wind}, a cut to a close-up is also a change of tempo, and the framing tells a viewer how long they are about to be held there. In \textit{Brokeback Mountain}, which withholds nothing in the way of vistas or intimacy, the same cut is only a change of view.
+
+\subsection{Limitations}
+
+Three features of the study design deserve comment. First, modern films contain far more camera movement than classical ones, so a single mid-point frame could become a noisier measure of scale over time, and rising noise would mimic a weakening relationship. Two checks, detailed in Appendix~\ref{appdx:validations}, argue against this reading. The estimator agrees with the Sonnet and human references at essentially the same rate in every era, and where a shot carries readings at several frames, the midpoint tracks the median rung of the whole shot at rates that hold across the century, with a rebuild of the analysis on shot-level median rungs leaving the decline in place. A worst case, also in Appendix~\ref{appdx:validations}, spends each era's whole disagreement with the human annotator, together with the boundary errors of the shot detector, in the direction that flattens the arc. It leaves the arc in place but weaker. On scale the peak falls from 31\% to 28\% and the 2009 value rises from 11\% to 18\%, and on people the peak falls from 46\% to 42\% and the 2009 value rises from 12\% to 16\%. Second, we report no p-values, confidence intervals, or standard errors, for the reasons set out in Section~\ref{sec:methods}, and measure each change against the spread of the films instead. Third, the kinds of films that top the box office or earn nominations have changed over eight decades, and a trend in our tables could in principle reflect which films get made and listed rather than how films are edited. The appearance of the same erosion across three lists with very different selection logics, and inside each of the largest genres, shown in Figure~\ref{fig:cuts}, makes this explanation less compelling as a general account. More broadly, our figures describe these three lists exactly, and the lists hold films that were widely seen or critically honored. Carrying the finding to film production as a whole, including the many films that were neither, is an interpretive step that the measurements do not take on their own. A limit we cannot design around is that our data describe the films and not their viewers. The cognitive work discussed in Section~\ref{sec:background} allows a reading in which nothing in production migrated at all. Audiences simply became fast enough at parsing any framing that the old reason to hold wide shots longer disappeared on the reception side. The survival of the coupling among the slowest films hints at such a floor effect, but it cannot account for the prestige films, which decouple while slowing down. Separating the mechanisms would require measuring the new devices directly, and we leave this for future work.
+
+\section{Conclusion} \label{sec:conclusion}
+
+We have shown that the coupling between framing and duration that organized classical film formed with synchronized sound, peaked in the late 1940s, and has weakened steadily since, to between a quarter and a third of its peak, and that this holds across three corpora. We have argued that the decoupling can be read as a redistribution of continuity work in film editing practices, compatible with intensified continuity but not dependent on it. Further establishing the mechanics of the effect will require annotations beyond those in our study, such as camera motion, lens length, and explicitly tagged compositional features like over-the-shoulder shots and shot/reverse-shot patterns. Establishing a general pattern further across time and national contexts requires an expanded corpus, ours containing only a limited prestige set of non-Anglophone films and few silent-era films. We leave both for future work. The code and data are available at \url{https://github.com/taylor-arnold/replication}. A film's own $\mathrm{RMS_{total}}$ can be calculated for any film in isolation.
+
+%TC:ignore
+
+\clearpage
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+\printbibliography
+
+\clearpage
+
+\appendix
+
+% Validation material moved from the main text: the comparison against
+% Salt's published statistics and the midpoint-frame stability check
+\section{Further Validations} \label{appdx:validations}
+
+\subsection{Comparison with Published Cinemetrics Statistics} \label{appdx:salt}
+
+Salt publishes the ASL (not MSL) for a large set of films, along with the distribution of shot scales for a smaller set, normalized so that every film holds a nominal 500 shots. Over the 954 films matched to our corpus by title and year with a published ASL, our estimate differs from his by a median of 4.3\%, and the median signed difference of +1.3\% shows our shots running slightly longer. Because the published scale counts are shares rather than tagged shots, the two sets of measurements cannot be paired shot by shot. We instead compute the smallest fraction of a film's shots that the two measurements must classify differently, which has a median of 28.0\% over the 42 matched films with scale data. This gap is in line with the rate of exact disagreement between our estimator and its own references in Table~\ref{tab:validation}, on a seven-rung scale whose boundaries different taggers draw differently.
+
+\subsection{Stability of the Midpoint Frame} \label{appdx:midpoint}
+
+A single mid-point frame could become a noisier measure of scale as camera movement increases over the century, and rising noise would mimic a weakening relationship between framing and duration. The validation results in Table~\ref{tab:validation} argue against this reading. The estimator agrees with the Sonnet and human references at essentially the same rate in every era, which is difficult to square with error that grows across the century. All three of those readings, however, answer what the scale of the midpoint frame is rather than whether that frame speaks for the shot around it, and a shot traveling from a long shot to a close-up can have a midpoint that every reader tags the same way. Because the detector reads a frame every two seconds, we can put the second question to the 548,723 shots that carry a reading at the midpoint and at least one other frame, 48\% of the still shots in the mainstream corpus. The midpoint's rung is the median rung of the whole shot in 84.5\% of them and within one rung of it in 98.9\%, and both rates hold across the century, running 87.7\% and 99.3\% in the 1930s against 82.5\% and 98.8\% in the 2000s. Shots do travel, and among those running sixteen seconds or longer the frames span two rungs or more in a third, but the midpoint still lands on the median rung in 83.3\% of those. Rebuilding the analysis on the median rung over all of a shot's frames leaves the decline in place. By decade, $\mathrm{RMS_{shared}}$ falls from 33.9\% in the 1940s to 11.4\% in the 2000s on scale and from 50.1\% to 14.2\% on people, against 31.8\% to 11.4\% and 45.5\% to 12.7\% at the midpoint.
+
+\subsection{A Worst Case for Measurement Error} \label{appdx:worst}
+
+Annotation errors that are larger in some eras than in others could produce an arc in films that have none. We bound this by giving an adversary every error the validation allows and letting it spend them in the direction that flattens the arc in the mainstream corpus. A share of each cell's shots may belong to another rung or band, set era by era to one minus the rate at which the estimator and the human annotator land within one rung or band of each other in Table~\ref{tab:validation}, which runs from 12\% to 21\% on scale and from 3\% to 16\% on people. A share of 3.3\% of shots may be halves of one shot the detector cut in two, twice the rate of the two false cuts among the 120 transitions inspected in Section~\ref{sec:validation}, and a share of 4.3\% may be two shots read as one, the median size of the gap between our average shot lengths and Salt's. Each misread shot is taken to come from the film's most extreme category in the direction the adversary wants, and each split or merge to halve or double a shot. For each film the adversary aims at a common level, pulling the eras above it down and those below it up, and moves each cell's mean log length toward or away from the film's center by as much as the budget allows and no further than the target. It tries thirteen levels between the lowest and highest decade values and keeps the one that leaves the flattest profile across the decades.
+
+Figure~\ref{fig:worst} shows the result. The arc survives in both measures. On scale the peak falls from 31\% to 28\% and moves from 1947 to 1941, while the 2009 value rises from 11\% to 18\%, so the fall from the peak shrinks from 2.8 times to 1.5. On people the peak falls from 46\% to 42\% and the 2009 value rises from 12\% to 16\%, a fall of 2.7 times in place of 4.0. The bound is deliberately severe. The disagreement it spends is between two readers, and the human annotator and the Sonnet reference also land more than one rung apart on 11\% of frames, so much of it is uncertainty about where a rung boundary lies rather than error by the estimator.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{images/img6.png}
+\caption{$\mathrm{RMS_{shared}}$ year by year in the mainstream corpus as observed and after the adversary of Appendix~\ref{appdx:worst} has spent each era's full error budget to flatten it.}
+\label{fig:worst}
+\end{figure}
+
+% The exact numbers behind the two figures, and the overlap of the lists.
+% The heading and its paragraph sit on the page before the \clearpage so
+% that the [t!] tables cannot float above their own section title.
+\section{Additional Tables} \label{appdx:tables}
+
+Tables~\ref{tab:departure} through~\ref{tab:within} give the departures and the terms of the identity by decade, with each era's films weighted equally, in place of the kernel in year. Table~\ref{tab:overlap} gives the overlap between the three lists. Tables~\ref{tab:ladder-era} through~\ref{tab:people-length} hold the numbers behind Figures~\ref{fig:composition} and~\ref{fig:msl} for the mainstream corpus, the two Hollywood lists pooled. Table~\ref{tab:gdino-cuts} collects the cut-offs the estimator applies to the head boxes.
+
+\clearpage
+
+\begin{table}[t!]
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Era & Films & \multicolumn{7}{c}{Departure from the film's own center, percent} & $\mathrm{RMS_{shared}}$ \\
+\midrule
+\multicolumn{10}{l}{\textit{Shot scale}} \\
+ &  & ECU & CU & MCU & MS & MLS & LS & ELS &  \\
+\cmidrule(lr){3-9}
+Silent & 21 & -19.9 & -1.9 & -1.4 & +12.4 & +15.2 & +10.8 & -10.2 & \textbf{12.5} \\
+1927--39 & 129 & -34.0 & -12.4 & +12.8 & +40.7 & +26.0 & +7.8 & -19.8 & \textbf{28.0} \\
+1940s & 120 & -39.2 & -8.0 & +10.5 & +45.1 & +29.5 & +9.6 & -21.4 & \textbf{31.8} \\
+1950s & 85 & -32.6 & -14.1 & +6.8 & +35.0 & +25.7 & +10.2 & -13.5 & \textbf{25.2} \\
+1960s & 108 & -34.0 & -16.2 & +4.8 & +27.3 & +18.3 & +15.2 & -0.7 & \textbf{23.4} \\
+1970s & 120 & -28.9 & -14.6 & +0.6 & +17.4 & +10.4 & +13.3 & +11.4 & \textbf{18.6} \\
+1980s & 133 & -26.5 & -10.1 & +1.6 & +19.2 & +7.4 & +9.5 & +6.3 & \textbf{16.0} \\
+1990s & 131 & -21.9 & -3.0 & +1.1 & +11.9 & +3.5 & +5.7 & +6.6 & \textbf{11.5} \\
+2000+ & 144 & -22.6 & +2.5 & +3.4 & +7.9 & +0.0 & +4.0 & +8.6 & \textbf{11.4} \\
+All & 991 & -29.6 & -9.0 & +4.8 & +23.7 & +13.7 & +9.1 & -3.1 & \textbf{18.6} \\
+\midrule
+\multicolumn{10}{l}{\textit{People in the shot}} \\
+ &  & 0 & 1 & 2 & 3+ &  &  &  &  \\
+\cmidrule(lr){3-6}
+Silent & 23 & -21.7 & -7.3 & +22.0 & +12.9 &  &  &  & \textbf{18.8} \\
+1927--39 & 165 & -37.2 & -19.3 & +47.7 & +33.6 &  &  &  & \textbf{42.3} \\
+1940s & 142 & -40.2 & -18.4 & +47.1 & +39.2 &  &  &  & \textbf{45.5} \\
+1950s & 116 & -35.0 & -20.6 & +45.5 & +33.2 &  &  &  & \textbf{40.4} \\
+1960s & 119 & -27.2 & -15.7 & +31.4 & +24.0 &  &  &  & \textbf{28.4} \\
+1970s & 121 & -21.0 & -14.8 & +23.2 & +20.6 &  &  &  & \textbf{22.1} \\
+1980s & 133 & -22.3 & -13.3 & +21.7 & +22.0 &  &  &  & \textbf{22.3} \\
+1990s & 132 & -18.4 & -9.1 & +16.4 & +15.7 &  &  &  & \textbf{16.6} \\
+2000+ & 144 & -16.6 & -3.4 & +12.0 & +10.8 &  &  &  & \textbf{12.7} \\
+All & 1095 & -27.9 & -14.3 & +30.0 & +24.4 &  &  &  & \textbf{28.2} \\
+\bottomrule
+\end{tabular}
+\caption{How far the shots in each category run from the film's own center, by decade in the mainstream corpus, in percent, summarized by $\mathrm{RMS_{shared}}$. The center is what the film's average shot would be if it spent equal time in every category. A film enters once it holds at least two shots in every category, and Films counts those that do.}
+\label{tab:departure}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Era & \multicolumn{3}{c}{List} & \multicolumn{3}{c}{The film's own pace} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+ & Box Office & Best Picture & Sight and Sound & Fast & Medium & Slow \\
+\midrule
+\multicolumn{7}{l}{\textit{Shot scale}} \\
+Silent & 12.1 & --- & 20.1 & 11.7 & 17.3 & --- \\
+1927--39 & 29.4 & 26.9 & 37.6 & 32.3 & 25.3 & 33.6 \\
+1940s & 31.9 & 29.8 & 28.4 & 30.2 & 29.0 & 34.1 \\
+1950s & 26.0 & 20.5 & 28.6 & 21.9 & 23.2 & 31.5 \\
+1960s & 23.5 & 24.2 & 25.3 & 18.7 & 25.8 & 28.6 \\
+1970s & 18.7 & 19.9 & 21.0 & 18.3 & 19.0 & 22.2 \\
+1980s & 15.3 & 19.3 & 19.0 & 15.0 & 19.5 & 21.5 \\
+1990s & 11.6 & 11.3 & 13.2 & 11.0 & 12.6 & 15.9 \\
+2000+ & 12.1 & 10.5 & 16.2 & 11.3 & 12.6 & 20.4 \\
+All & 18.9 & 19.1 & 22.3 & 14.4 & 21.3 & 28.1 \\
+\cmidrule(lr){2-7}
+Pairs & 82.5 & 80.1 & 63.3 & 83.9 & 73.7 & 67.2 \\
+LDA & 86.3 & 83.5 & 69.9 & 86.3 & 77.9 & 68.4 \\
+\midrule
+\multicolumn{7}{l}{\textit{People in the shot}} \\
+Silent & 19.4 & --- & 16.1 & 13.5 & 22.8 & --- \\
+1927--39 & 40.5 & 43.8 & 44.1 & 46.0 & 39.4 & 45.9 \\
+1940s & 44.4 & 47.2 & 37.6 & 41.2 & 39.9 & 49.8 \\
+1950s & 40.8 & 37.2 & 36.0 & 31.8 & 36.8 & 44.3 \\
+1960s & 27.9 & 26.5 & 31.4 & 24.2 & 27.1 & 40.3 \\
+1970s & 22.8 & 21.9 & 24.9 & 22.9 & 21.7 & 23.8 \\
+1980s & 22.6 & 21.7 & 23.0 & 21.3 & 22.3 & 28.8 \\
+1990s & 17.4 & 14.9 & 21.0 & 15.8 & 18.2 & 26.8 \\
+2000+ & 13.8 & 10.8 & 22.4 & 12.4 & 12.5 & 31.6 \\
+All & 28.1 & 29.3 & 27.8 & 19.8 & 29.9 & 40.4 \\
+\cmidrule(lr){2-7}
+Pairs & 93.3 & 96.6 & 72.9 & 96.3 & 89.9 & 72.0 \\
+LDA & 91.3 & 94.8 & 66.7 & 90.4 & 90.1 & 69.3 \\
+\bottomrule
+\end{tabular}
+\caption{$\mathrm{RMS_{shared}}$ by decade for each list on its own and for the three lists pooled and cut by the film's own median shot length at 4 and 6 seconds, with cells resting on fewer than 10 films left as rules. Pairs is the share of pairs, one film from 1927--49 and one from the 2000s, in which the earlier film has the larger $\mathrm{RMS_{total}}$, and LDA is the balanced leave-one-out rate at which discriminant analysis tells the films of the two eras apart by their departures.}
+\label{tab:departure-cuts}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Era & Films & $\mathrm{RMS_{total}}$ & $\mathrm{RMS_{shared}}$ & $\mathrm{RMS_{divergent}}$ & $\eta^2$ & Median film & Pairs \\
+\midrule
+\multicolumn{8}{l}{\textit{Shot scale}} \\
+Silent & 21 & 20.4 & \textbf{12.5} & 15.4 & 0.40 & 15.7 & 75.1 \\
+1927--39 & 129 & 35.2 & \textbf{28.0} & 19.0 & 0.67 & 31.3 & 52.7 \\
+1940s & 120 & 39.9 & \textbf{31.8} & 21.0 & 0.68 & 35.3 & 47.2 \\
+1950s & 85 & 29.0 & \textbf{25.2} & 12.9 & 0.78 & 27.1 & 61.7 \\
+1960s & 108 & 30.5 & \textbf{23.4} & 17.6 & 0.63 & 25.9 & 58.9 \\
+1970s & 120 & 23.8 & \textbf{18.6} & 13.7 & 0.64 & 21.4 & 69.3 \\
+1980s & 133 & 22.1 & \textbf{16.0} & 14.3 & 0.55 & 19.8 & 72.3 \\
+1990s & 131 & 16.4 & \textbf{11.5} & 11.2 & 0.51 & 14.9 & 80.8 \\
+2000+ & 144 & 16.6 & \textbf{11.4} & 11.5 & 0.49 & 15.0 & 80.6 \\
+All & 991 & 26.9 & \textbf{18.6} & 18.1 & 0.51 & 20.6 & --- \\
+\midrule
+\multicolumn{8}{l}{\textit{People in the shot}} \\
+Silent & 23 & 22.8 & \textbf{18.8} & 11.8 & 0.70 & 19.0 & 86.9 \\
+1927--39 & 165 & 47.1 & \textbf{42.3} & 16.9 & 0.84 & 43.9 & 51.4 \\
+1940s & 142 & 49.7 & \textbf{45.5} & 16.1 & 0.86 & 43.2 & 48.4 \\
+1950s & 116 & 44.5 & \textbf{40.4} & 15.3 & 0.85 & 37.8 & 55.8 \\
+1960s & 119 & 32.5 & \textbf{28.4} & 13.7 & 0.79 & 28.4 & 73.8 \\
+1970s & 121 & 26.1 & \textbf{22.1} & 12.5 & 0.74 & 23.6 & 83.4 \\
+1980s & 133 & 25.9 & \textbf{22.3} & 11.8 & 0.76 & 22.6 & 83.6 \\
+1990s & 132 & 19.7 & \textbf{16.6} & 9.8 & 0.73 & 16.3 & 91.3 \\
+2000+ & 144 & 16.4 & \textbf{12.7} & 9.8 & 0.62 & 12.8 & 94.4 \\
+All & 1095 & 34.2 & \textbf{28.2} & 17.1 & 0.71 & 26.5 & --- \\
+\bottomrule
+\end{tabular}
+\caption{The three terms of the identity by decade in the mainstream corpus, in percent, with $\eta^2 = \mathrm{RMS_{shared}^2}/\mathrm{RMS_{total}^2}$. $\mathrm{RMS_{shared}}$ repeats Table~\ref{tab:departure}. Each term has the permutation baseline taken out, and the three satisfy the identity of Section~\ref{sec:methods} in logs, before the conversion to percent. Median film is the middle film's own $\mathrm{RMS_{total}}$. Pairs is the share of pairs, one film from the era and one from 1927--49, in which the 1927--49 film has the larger $\mathrm{RMS_{total}}$.}
+\label{tab:within}
+\end{table}
+
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+List & Box Office & Best Picture & Sight and Sound \\
+\midrule
+Box Office & \textbf{829} & 202 & 30 \\
+Best Picture & 202 & \textbf{470} & 33 \\
+Sight and Sound & 30 & 33 & \textbf{259} \\
+\bottomrule
+\end{tabular}
+\caption{The films each pair of lists share, with the list's own total in bold on the diagonal.}
+\label{tab:overlap}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ &  & \multicolumn{7}{c}{Shot scale} \\
+\cmidrule(lr){3-9}
+Era & Films & ECU & CU & MCU & MS & MLS & LS & ELS \\
+\midrule
+Silent & 23 & 2.3 & 3.6 & 25.3 & 25.5 & 9.9 & 23.1 & 10.4 \\
+1927--39 & 165 & 1.7 & 3.9 & 30.1 & 29.2 & 10.0 & 18.1 & 6.9 \\
+1940s & 142 & 1.8 & 5.2 & 35.3 & 29.8 & 7.9 & 13.3 & 6.6 \\
+1950s & 116 & 2.1 & 4.0 & 28.4 & 29.9 & 9.9 & 16.2 & 9.5 \\
+1960s & 119 & 4.1 & 7.0 & 32.6 & 25.0 & 8.0 & 13.9 & 9.4 \\
+1970s & 123 & 6.7 & 9.9 & 33.7 & 20.3 & 6.8 & 13.0 & 9.6 \\
+1980s & 133 & 6.9 & 12.6 & 37.3 & 18.8 & 5.9 & 11.4 & 7.1 \\
+1990s & 132 & 8.1 & 13.6 & 38.3 & 17.4 & 5.6 & 10.4 & 6.5 \\
+2000+ & 144 & 7.8 & 10.4 & 39.8 & 17.2 & 5.7 & 11.3 & 7.7 \\
+\midrule
+\textbf{All} & \textbf{1097} & \textbf{4.8} & \textbf{8.2} & \textbf{34.3} & \textbf{23.6} & \textbf{7.6} & \textbf{13.7} & \textbf{7.9} \\
+\bottomrule
+\end{tabular}
+\caption{Where the mainstream corpus puts its shots on the seven-rung scale, by era, as the mean over an era's films of the percentage of the film's shots at each rung.}
+\label{tab:ladder-era}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+ &  & \multicolumn{4}{c}{People in the shot} \\
+\cmidrule(lr){3-6}
+Era & Films & 0 & 1 & 2 & 3+ \\
+\midrule
+Silent & 23 & 15.6 & 38.5 & 22.1 & 23.9 \\
+1927--39 & 165 & 11.3 & 35.1 & 25.4 & 28.2 \\
+1940s & 142 & 9.0 & 35.1 & 27.0 & 28.9 \\
+1950s & 116 & 11.2 & 34.1 & 25.1 & 29.6 \\
+1960s & 119 & 13.4 & 38.3 & 22.2 & 26.1 \\
+1970s & 123 & 17.5 & 43.3 & 18.5 & 20.6 \\
+1980s & 133 & 16.1 & 43.8 & 19.0 & 21.2 \\
+1990s & 132 & 16.8 & 46.8 & 18.3 & 18.1 \\
+2000+ & 144 & 18.3 & 46.5 & 17.8 & 17.5 \\
+\midrule
+\textbf{All} & \textbf{1097} & \textbf{14.1} & \textbf{40.3} & \textbf{21.8} & \textbf{23.8} \\
+\bottomrule
+\end{tabular}
+\caption{How many people the mainstream corpus's shots hold, by era, as the mean over an era's films of the percentage of the film's shots in each band.}
+\label{tab:people-era}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ &  & \multicolumn{7}{c}{Median shot length in seconds, by scale} \\
+\cmidrule(lr){3-9}
+Era & Films & ECU & CU & MCU & MS & MLS & LS & ELS \\
+\midrule
+Silent & 23 & 3.32 & 3.48 & 3.24 & 4.07 & 4.62 & 4.22 & 3.90 \\
+1927--39 & 165 & 2.75 & 3.97 & 4.83 & 6.52 & 6.42 & 5.34 & 4.10 \\
+1940s & 142 & 3.00 & 4.51 & 5.07 & 7.72 & 7.23 & 6.47 & 4.52 \\
+1950s & 116 & 3.26 & 4.44 & 4.88 & 6.51 & 6.55 & 5.75 & 4.69 \\
+1960s & 119 & 2.63 & 3.50 & 4.20 & 5.12 & 5.17 & 4.92 & 4.38 \\
+1970s & 123 & 2.75 & 3.25 & 3.77 & 4.62 & 4.12 & 4.29 & 4.38 \\
+1980s & 133 & 2.63 & 3.21 & 3.42 & 4.15 & 3.68 & 3.80 & 3.92 \\
+1990s & 132 & 2.49 & 3.04 & 3.11 & 3.37 & 3.22 & 3.39 & 3.46 \\
+2000+ & 144 & 2.03 & 2.71 & 2.73 & 2.79 & 2.56 & 2.72 & 2.91 \\
+\midrule
+\textbf{All} & \textbf{1097} & \textbf{2.63} & \textbf{3.44} & \textbf{4.05} & \textbf{4.92} & \textbf{4.63} & \textbf{4.54} & \textbf{3.98} \\
+\bottomrule
+\end{tabular}
+\caption{How long the mainstream corpus holds a shot at each rung, by era, as the median over an era's films of the film's own median shot length at that rung.}
+\label{tab:ladder-length}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+ &  & \multicolumn{4}{c}{Median shot length in seconds, by people} \\
+\cmidrule(lr){3-6}
+Era & Films & 0 & 1 & 2 & 3+ \\
+\midrule
+Silent & 23 & 3.04 & 3.65 & 5.20 & 4.50 \\
+1927--39 & 165 & 3.48 & 4.04 & 7.57 & 6.92 \\
+1940s & 142 & 3.81 & 4.30 & 8.09 & 7.99 \\
+1950s & 116 & 3.71 & 4.19 & 7.95 & 7.24 \\
+1960s & 119 & 3.46 & 3.80 & 5.75 & 5.63 \\
+1970s & 123 & 3.34 & 3.58 & 5.05 & 4.89 \\
+1980s & 133 & 2.85 & 3.25 & 4.50 & 4.30 \\
+1990s & 132 & 2.67 & 2.90 & 3.71 & 3.50 \\
+2000+ & 144 & 2.29 & 2.59 & 2.96 & 2.84 \\
+\midrule
+\textbf{All} & \textbf{1097} & \textbf{3.21} & \textbf{3.63} & \textbf{5.54} & \textbf{5.28} \\
+\bottomrule
+\end{tabular}
+\caption{How long the mainstream corpus holds a shot on each number of people, by era, as the median over an era's films of the film's own median shot length in that band.}
+\label{tab:people-length}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lll}
+\toprule
+Filter & Boxes & Value \\
+\midrule
+Minimum height & head & 0.02 of the frame height \\
+Aspect ratio (width over height) & head & 0.40--1.60 \\
+Minimum score, scale measurement & head & 0.50 \\
+Minimum score, people count & head & 0.50 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1em}
+
+\begin{tabular}{lrrrrrrr}
+\toprule
+Rung & ECU & CU & MCU & MS & MLS & LS & ELS \\
+\midrule
+Center & 0.955 & 0.731 & 0.559 & 0.210 & 0.205 & 0.138 & 0.048 \\
+Lower bound & 0.836 & 0.639 & 0.343 & 0.207 & 0.168 & 0.081 & --- \\
+\bottomrule
+\end{tabular}
+\caption{The cut-offs of the shot scale and people estimator. A head box enters the measurements only if it passes the filters in the upper table. The lower table gives the head-height centers that define the seven rungs, as shares of the frame height, where a rung's lower bound is the geometric mean of its center and the center below it and ELS takes everything smaller.}
+\label{tab:gdino-cuts}
+\end{table}
+
+\clearpage
+
+% The system prompt from zshot/codebook.py, transcribed by hand: a change
+% there must be copied here
+\section{Validation Prompt} \label{appdx:prompt}
+
+The two Sonnet runs described in Section~\ref{sec:validation} used the codebook below as the system prompt. Each request carried a single frame as an image together with the user message ``Tag this film still.'' The response was constrained to a structured output holding a free-text description, which the model is instructed to write before committing to the tags, and the two tags drawn from the vocabularies in the codebook.
+
+\begin{quote}\small
+You are an expert film annotator building a validation set for a computational film-studies project. You will be shown a single still frame from a feature film.
+
+The corpus runs from the 1920s to the 2020s, so expect black and white, silent-era, low-resolution, and soft or damaged frames. Many frames are letterboxed or pillarboxed by the transfer. Ignore the black bars and judge only the picture area.
+
+Describe the composition of the shot first, then assign both tags from the vocabularies below, and nothing outside them. The description is where you work the answer out. Set down where the figures sit in the frame, how much of each one you can see, and how much space surrounds them, and the two tags will follow from it. Judge only what is visible in this one frame. Do not reason from what a film of this era would probably show.
+
+Every frame gets a people tag and a framing tag. When a frame is dark, blurred, damaged, or otherwise hard to read, commit to the reading the evidence best supports rather than hedging, and say in the description that it was a close call.
+
+\textbf{1. \texttt{people} --- how many people are visible in the frame}
+
+Count every person you can pick out as a person, wherever they sit in the frame. Someone standing in the background, seated at a table behind the action, or walking past outside a window counts exactly as much as the figure in front. The question is how many people the frame contains, not how many the scene is about, so do not drop a figure for being out of focus, small, turned away, or incidental to the story.
+
+Partial views count. An over-the-shoulder shot is two people --- the near figure whose shoulder or back of the head frames the edge is a person in the frame even though you cannot see their face.
+
+Count a person only where you can see enough of them to be sure of them. A face, a head, or a body you can make out as one. A fragment at the edge does not count even when you can plainly tell it is human, such as a hand or an arm reaching in, a stray elbow, a sliver of a cheek or an ear cut off by the frame. Nor does a shape too blurred, too dark, or too small to resolve. Where a smear in the background could be one person or three, leave it out rather than guess at a number.
+
+A frame with a crowd in it is \texttt{three\_plus}, however far back the crowd sits.
+
+Do not count photographs, paintings, posters, statues, mannequins, or people shown on a screen inside the frame.
+
+\begin{itemize}
+\item \texttt{none}: nobody visible
+\item \texttt{one}: exactly one person
+\item \texttt{two}: exactly two people
+\item \texttt{three\_plus}: three or more people
+\end{itemize}
+
+\textbf{2. \texttt{framing} --- shot scale, on the standard seven-point scale}
+
+\begin{itemize}
+\item \texttt{ecu}: extreme close-up --- part of a face (eyes, mouth) or a detail of hands or an object filling the frame
+\item \texttt{cu}: close-up --- a face, or face and shoulders, filling the frame
+\item \texttt{mcu}: medium close-up --- a person from roughly the chest up
+\item \texttt{ms}: medium shot --- a person from roughly the waist up
+\item \texttt{mls}: medium long shot --- a person from roughly the knees up, the figure filling most of the frame height
+\item \texttt{ls}: long shot --- whole bodies visible with a clear amount of the surrounding space
+\item \texttt{els}: extreme long shot --- a wide establishing view, a vast landscape, a panorama, or figures tiny in a large space
+\end{itemize}
+
+When the frame holds people at different distances, judge the scale by the figure the shot is composed around --- the one in focus that the framing is built on, not simply the body nearest the camera or the largest head in the frame.
+
+For frames with no people, judge the same scale by how much space the shot takes in. A filled detail of an object is ecu, a room seen wall to wall is ls, a sweeping landscape or cityscape is els.
+\end{quote}
+
+% Generated from input/phrases.csv: regenerate rather than hand-edit if the
+% prompts change. As with Appendix B, no \clearpage before the heading, so
+% that the [t!] prompt tables do not float above their own section title.
+\section{SigLIP Comparison Prompts} \label{appdx:phrases}
+
+The three SigLIP2 tasks score each frame against the caption prompts below, with a category taking the score of its best-matching prompt. The people prompts are in Table~\ref{tab:phrases-people}, the shot scale prompts in Table~\ref{tab:phrases-framing}, and the title-card prompts in Table~\ref{tab:phrases-text}. The people prompts are retained in the released pipeline, though the estimates reported in this paper take the people count from the box detector alone.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Category & Prompt \\
+\midrule
+0 & \textit{an empty scene with no people} \\
+ & \textit{a landscape with no people} \\
+ & \textit{an empty room with no one in it} \\
+ & \textit{an empty street with no people} \\
+ & \textit{scenery with no human figures} \\
+ & \textit{a close-up of an object with no people} \\
+ & \textit{a film still of an empty scene without people} \\
+ & \textit{a movie scene with no people visible} \\
+ & \textit{a screenshot from a film, an empty scene with nobody in it} \\
+\addlinespace
+1 & \textit{a single person alone} \\
+ & \textit{one person alone in the frame} \\
+ & \textit{a portrait of one person} \\
+ & \textit{a lone figure by themselves} \\
+ & \textit{exactly one person in a scene} \\
+ & \textit{one person talking to someone off screen} \\
+ & \textit{a film still of a single person} \\
+ & \textit{a movie scene with one person alone} \\
+ & \textit{a screenshot from a film, a single person on screen} \\
+\addlinespace
+2 & \textit{two people together} \\
+ & \textit{exactly two people in a scene} \\
+ & \textit{two people talking to each other} \\
+ & \textit{a conversation between two people} \\
+ & \textit{two people facing each other} \\
+ & \textit{a couple, two people side by side} \\
+ & \textit{a film still of two people} \\
+ & \textit{a movie scene with two people talking} \\
+ & \textit{a screenshot from a film, two people on screen} \\
+\addlinespace
+3+ & \textit{three or more people together} \\
+ & \textit{a group of people} \\
+ & \textit{a small group of people standing together} \\
+ & \textit{several people in a scene} \\
+ & \textit{a crowd of many people filling the frame} \\
+ & \textit{a large crowd in a public space} \\
+ & \textit{a film still of a group of people} \\
+ & \textit{a movie scene with a crowd of people} \\
+ & \textit{a screenshot from a film, three or more people on screen} \\
+\bottomrule
+\end{tabular}
+\caption{The 36 caption prompts for the people task, grouped by band.}
+\label{tab:phrases-people}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Category & Prompt \\
+\midrule
+ECU & \textit{an extreme close-up of a face filling the entire frame} \\
+ & \textit{a macro shot of eyes or a mouth} \\
+ & \textit{a tight detail shot of an object} \\
+ & \textit{an extreme close-up shot} \\
+ & \textit{eyes filling the frame} \\
+ & \textit{a huge face in extreme close-up} \\
+ & \textit{a detail of hands or an object filling the frame} \\
+\addlinespace
+CU & \textit{a close-up of a person's face} \\
+ & \textit{a face and shoulders filling the frame} \\
+ & \textit{a close-up shot of a face} \\
+ & \textit{a portrait of a face in close-up} \\
+ & \textit{a person's face seen from very near} \\
+ & \textit{a close-up portrait shot} \\
+\addlinespace
+MCU & \textit{a person framed from the chest up} \\
+ & \textit{a medium close-up of a person} \\
+ & \textit{a bust shot of a person from the chest up} \\
+ & \textit{the head and shoulders of a person} \\
+\addlinespace
+MS & \textit{a person framed from the waist up} \\
+ & \textit{a medium shot of one or two people} \\
+ & \textit{a medium shot of a person} \\
+ & \textit{two people from the waist up} \\
+ & \textit{a half-body shot of a person} \\
+\addlinespace
+MLS & \textit{a person shown from the knees up} \\
+ & \textit{full figures occupying most of the frame height} \\
+ & \textit{a three-quarter shot of a person from the knees up} \\
+ & \textit{people standing, visible from the knees up} \\
+\addlinespace
+LS & \textit{a full body visible with surrounding environment} \\
+ & \textit{people small within a large space} \\
+ & \textit{a person standing with their whole body visible} \\
+ & \textit{figures seen from a distance in a room or street} \\
+ & \textit{a full-length view of people in their surroundings} \\
+ & \textit{an entire room seen from wall to wall} \\
+ & \textit{the full width of a street} \\
+ & \textit{an interior seen end to end} \\
+\addlinespace
+ELS & \textit{a wide establishing shot} \\
+ & \textit{a vast landscape with tiny or no human figures} \\
+ & \textit{an aerial or panoramic view} \\
+ & \textit{a very distant view of a city or landscape} \\
+ & \textit{a panorama with no people visible} \\
+ & \textit{a landscape stretching to the horizon} \\
+ & \textit{a city seen from far away} \\
+ & \textit{a wide view of open country} \\
+ & \textit{a building seen whole from a distance} \\
+ & \textit{a distant view across open ground} \\
+\bottomrule
+\end{tabular}
+\caption{The 44 caption prompts for the shot scale task, grouped by rung.}
+\label{tab:phrases-framing}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Category & Prompt \\
+\midrule
+card & \textit{an intertitle from a silent film} \\
+ & \textit{a silent film intertitle with printed text} \\
+ & \textit{a title card with text} \\
+ & \textit{a title card with printed text on a plain background} \\
+ & \textit{a full screen of printed text} \\
+ & \textit{white text on a black background} \\
+ & \textit{a dialogue card from a silent movie} \\
+ & \textit{printed words on a card with a decorative border} \\
+ & \textit{a sentence of text filling the screen} \\
+ & \textit{film credits, a list of names on the screen} \\
+ & \textit{the end credits of a movie} \\
+ & \textit{rolling film credits, white text on a black background} \\
+ & \textit{a movie title displayed on the screen in large letters} \\
+ & \textit{text listing the names of actors and filmmakers} \\
+ & \textit{a film studio logo} \\
+ & \textit{a movie studio logo on screen} \\
+ & \textit{the logo of a film production company} \\
+ & \textit{a company logo and emblem} \\
+ & \textit{a completely black frame} \\
+ & \textit{a black screen} \\
+ & \textit{an abstract blurry image} \\
+ & \textit{a blank frame of a single solid colour} \\
+\addlinespace
+still & \textit{a film still of actors in a scene} \\
+ & \textit{a scene from a movie} \\
+ & \textit{an interior scene with people} \\
+ & \textit{an outdoor scene} \\
+ & \textit{a landscape} \\
+ & \textit{a close-up of a person's face} \\
+ & \textit{people talking in a room} \\
+ & \textit{a close-up of a newspaper page} \\
+ & \textit{a handwritten letter} \\
+ & \textit{a printed sign on a building or street} \\
+ & \textit{a shop sign in a street scene} \\
+ & \textit{a book held open in a scene} \\
+ & \textit{a screenshot from a film} \\
+ & \textit{a film still} \\
+ & \textit{a movie scene} \\
+ & \textit{a dark dimly lit scene} \\
+ & \textit{a foggy hazy scene} \\
+ & \textit{a night scene} \\
+ & \textit{a crowd of people} \\
+ & \textit{a movie scene with subtitles at the bottom of the frame} \\
+\bottomrule
+\end{tabular}
+\caption{The 22 positive (card) and 20 negative (still) caption prompts for the title-card task.}
+\label{tab:phrases-text}
+\end{table}
+
+%TC:endignore
+
+\end{document}

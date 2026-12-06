@@ -1,0 +1,546 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+% ADD your own packages using \usepackage{}
+\usepackage{fontspec}
+\newfontfamily{\medievalfont}{Junicode}[Path=fonts/Junicode/, Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic, BoldFont=*-Bold, BoldItalicFont=*-BoldItalic]
+\usepackage{newunicodechar}
+\newunicodechar{ꞇ}{{\medievalfont ꞇ}}
+\newunicodechar{ꝼ}{{\medievalfont ꝼ}}
+\newunicodechar{ꝺ}{{\medievalfont ꝺ}}
+\newunicodechar{ꝛ}{{\medievalfont ꝛ}}
+\newunicodechar{ꝩ}{{\medievalfont ꝩ}}
+\newunicodechar{ʜ}{{\medievalfont ʜ}}
+\newunicodechar{ı}{{\medievalfont ı}}
+\newunicodechar{ſ}{{\medievalfont ſ}}
+
+
+% ANVÄND XELATEX VID KOMPILERING, INTE PDFLATEX ELLER LuaLaTeX. Denna template är gjord för XelaTex, så andra compilers ger fel typsnit och struktur!
+% I Overleaf: File --> Settings --> Compiler --> XelaTeX 
+% Till @eva, vi ksk borde sätta upp en länkad integration till GitHub för detta papper, bara utifall att något händer (bara ägaren av dokumentet kan göra det), dvs Integrations --> GitHub --> Sync with GitHub
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Alexander and Alexandri: Diplomatic Entity Clustering in the Old Icelandic Alexanders Saga}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Pontus Henningsson}[
+  orcid=0009-0002-8956-7312
+]
+
+\author[2]{Alexandra Petrulevich}[
+  orcid=0000-0002-8478-2040
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[3]{Eva Pettersson}[
+  orcid=0000-0002-1447-4501
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{AI-Lab, Swedish National Archives (Riksarkivet), Stockholm, Sweden}
+\affiliation{2}{Department of Scandinavian Languages, Uppsala University, Uppsala, Sweden}
+\affiliation{3}{Department of Linguistics and Philology, Uppsala University, Uppsala, Sweden}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+% Detta handlar ju egentligen om klustring och inte länkning (till exempelvis en extern knowledge base), så jag tror det är bättre att vi vinklar det mot "Entity clustering" snarare än "entity linking" samt Old Icelandic snarare än Old Norse så vi är explicita med scope
+\keywords[eng]{Old Icelandic, named entity clustering, named entity linking, named entity recognition, digital philology, digital humanities, place names, personal names, ethnonyms}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{669}
+\pageend{691}
+\paperorder{32}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/YD2NCgxA6Dwl}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Named Entity Recognition (NER) and Named Entity Linking (NEL) allows for the identification and linking of entities to external knowledge bases, but neither of them addresses a question that researchers in the humanities spend hours upon hours resolving manually: how the many orthographic and morphological variants of names and common words in pre-modern texts relate to each other. This paper proposes automated Named Entity Clustering (NEC) as a step following NER but preceding NEL, where all the variant forms of the same entity are grouped into a single cluster. We develop a NEC tool that combines traditional string similarity measures, neural embeddings, and density-based clustering, complemented by a custom graphical user interface (GUI) to allow for human-in-the-loop correction. Preserving the orthographic and morphological variation without normalisation, we apply the developed NEC tool to the diplomatic digital edition of the 13th century Old Icelandic \textit{Alexanders saga} (AM 519 a 4to) which comprises 519 types of place names, personal names and ethnonyms, and evaluate its performance using \(B^3\) metrics and splitting/lumping errors against a gold standard test set manually annotated by a domain expert. The NEC tool reproduces the expert’s clustering well for place names and personal names, while processing ethnonyms remains a challenge. The ablation comparing string and embedding approaches shows that the lexical string signal drives the overall clustering performance, while the embeddings often add small but noticeable gains, except for ethnonyms where contextual embeddings outperform the traditional string similarity approach throughout. The error analysis reveals that the tool clusters conservatively, and is more likely to split rather than group variants when unsure. The developed NEC tool offers a practical and interpretable way of automating the mapping and grouping of variant forms in a diplomatic digital edition of a medieval text while allowing for human-in-the-loop compatibility, and the tool, data, and code are openly released to allow for further development and refinement.
+\end{abstract}
+
+\section{Introduction} \label{introduction}
+The linking task in Named Entity Recognition (NER) and Named Entity Linking (NEL) conventionally targets linking each entity attestation or occurrence in a text to an external, structured knowledge base such as Wikidata that offers unique identifiers for unambiguous identification of places and persons. What NER and NEL do not yet typically do, but what humanities researchers spend hundreds of hours to uncover, systematise, and synthesise, is how these occurrences, especially of proper names, are linked to each other, that is how they are \textit{clustered}. How many unique names are there in a text, and are there any corresponding clusters of  variants such as spelling and lemma variants linked to one common name? Despite their seeming triviality, these questions illuminate two fundamental conceptual problems in understanding and modelling names and name use in unstructured text: 1) names and name variants as linguistic items can be interrelated, and these relations can uncover non-trivial connections between the referents which is of critical significance for archaeological and historical investigations \cite{albris2023} or genre preferences in name use \cite{petrulevich2023}; 2) the referents can — and usually do — bear more than one name or name variant, which makes mapping this variation and describing the relations between the variants meaningful in many domains, from philological research to name dictionaries and place name standardisation \cite{petrulevich2023, gammeltoft2023}. 
+
+This paper presents an automatic way to cluster variants of place names, personal names, and ethnonyms, i.e., designations referring to ethnic groups, tribes or peoples, e.g., \textit{grikkr} ``Greeks'', in a single medieval text, the Old Icelandic \textit{Alexanders saga}, by developing, utilising, and evaluating a novel Named Entity Clustering tool.\footnote{Using traditional NER terms, this means location = place names, person = personal names, people (less commonly used in NER) = ethnonyms.} The propriality of ethnonyms has been a much debated issue in the English-language onomastics for a long time \cite{coates2021some}.\footnote{In Nordic onomastics, ethnonyms are generally referred to as designations (Swedish \textit{benämningar}) and are not considered proper names. However, it is acknowledged that these words, e.g., \textit{Greek}, \textit{Swede}, etc., showcase higher degree of propriality compared to, e.g., other appellatives such as \textit{horse}, if propriality is seen as a continuous variable rather that a discrete variable with only two values, a name vs. a non-name, respectively.} The article includes them into the study for two reasons. First, the available annotation of the source text distinguishes ethnonyms as a separate entity. Second, it has been considered of interest to investigate if established proper names, i.e., place names and personal names, and ethnonyms behave differently in the context of name clustering. The paper thus answers the following research questions (RQs):
+
+\begin{enumerate}
+    \item To what extent can a clustering tool reproduce variant clusters for place names, personal names, and ethnonyms as suggested by a domain expert?
+    \item Does the entity type, i.e., place name, personal name, and ethnonym, impact the performance of the clustering tool?
+    \item How do lexical signals (string matching) and neural signals (embedding) contribute to the performance of the tool?
+\end{enumerate}
+
+%In the paper, we use a single Old Icelandic text, \textit{Alexanders saga} \cite{leeuw2009} (Section \ref{data}), with the text belonging to a larger corpus of Old Norse-Icelandic literature, written down in the Middle Ages mainly in Iceland and to some degree in Norway \cite{odonoghue2024}.
+
+The article analyses a single Old Icelandic text, \textit{Alexanders saga} in the version preserved in Copenhagen, the Arnamagnæan collection, AM 519 a 4to, that belongs to a larger corpus of Old Norse-Icelandic literature (Section \ref{data}). Methodologically, we propose the concept of automated Named Entity Clustering (NEC) to complement the existing work on NER and NEL and to meet the need for automatic clustering tools for named entities identified above. The approach is inspired by the methodology pioneered in Norse World \cite{norseworld}, a spatial research infrastructure (SRI) developed to facilitate interdisciplinary research on world views and spatiality in Old Swedish and Old Danish medieval literature (Section \ref{related_work}). We propose automatic methods which still allow for a  human-in-the-loop approach, as opposed to the fully manual efforts underlying the Norse World architecture. NEC offers a way to map variation in name and ethnonym use, uncovering whether the available occurrences constitute different spellings, morphological forms or lemmas of the same name or word. These aspects are of importance for humanities research on pre-modern corpora and for the design of research infrastructures and knowledge bases.
+
+%The corpus consists mostly of vernacular compositions, but includes some 
+%translations, to which the selected text belongs, see Section \ref{data}. Old Norse-Icelandic 
+%literature is widely acknowledged as one of the most prominent medieval literary traditions 
+%that has influenced the global development of literary forms and popular culture.  
+
+%The SRI offers more than 6,600 geocoded attestations of so-called spatial references, that is occurrences of place
+%names and location-based non-names such as ethnonyms and adjectives, from across the 
+%medieval Swedish and Danish literary corpora. Mapping of name and non-name clusters at 
+%manuscript level has been one of the cornerstones of the project, which makes it unique in 
+%comparison with other similar initiatives in digital and spatial humanities \cite{petrulevich2023}. 
+
+%This article addresses central issues with respect to understanding and modelling names in 
+%unstructured text, which are of importance for humanities research on pre-modern corpora 
+%and for the design of research infrastructures and knowledge bases. Named Entity 
+%lustering offers a novel way to deal with and map variation in name use in order to 
+%uncover and showcase if the available occurrences constitute different spellings of the 
+%same name or if they refer to the same place or person but under a different name lemma 
+%or name. 
+
+\section{Related Work} \label{related_work}
+
+\subsection{Nordic Medieval Texts, Norse World \& NLP}
+Despite significant efforts in making the majority of Nordic medieval manuscripts available as digital facsimiles, there is relatively little Natural Language Processing (NLP) work done on these historical corpora  (cf. \cite{wills2024, martensson2025, henningsson2026}). Thus, the historical West Norse languages, Old Icelandic and Old Norwegian, and their East Norse sisters, Old Swedish and Old Danish, still belong to so-called low-resource languages in an NLP context. 
+
+The major challenge that obstructs the development and use of NLP tools for medieval Nordic texts is the lack of annotated electronic resources, such as digital editions. In this respect, the West Norse written traditions have many more electronic resources compared to their East Norse counterparts. The main collection of the Medieval Nordic Text Archive (Menota) comprises 86 medieval Nordic texts, the majority written in Old Icelandic and Old Norwegian.\footnote{Menota is now integrated into the Common Language Resources and Infrastructure Norway (CLARINO).} Menota offers three levels of transcription: a \textit{facsimile} level, closely following the orthography of the manuscript witness including abbreviations; a \textit{diplomatic} level, following the original orthography but expanding abbreviations; and a \textit{normalised} level, where the transcription is normalised in accordance with an external authoritative resource, e.g., the ONP dictionary \cite{onp} (on \textit{normalisation}, see \cite{haugen2019, petrulevich2022}). Most of the Menota transcriptions offer diplomatic (81) and facsimile (73) versions, while 29 texts have been normalised \cite{menota}.  
+
+This paper recognises the analytical potential of the diplomatic level of transcription that preserves orthographic, morphological, and syntactic variation, which is meaningful for several academic fields. However, the NER and NEL scholarship on historical corpora (cf. \cite{won2018, kogkitsidou2020, humbel2021}) typically prefers normalised materials and thus directly or indirectly advocates using normalisation prior to the application of NER tools (overview in \cite{petrulevich2022}). Only the normalised forms are identified and linked to external resources, while the relations to the spelling variants and other types of variants are lost. Different types of named entities, e.g., place names and personal names, can also receive different treatment; place names are usually normalised in accordance with external gazetteers or other authoritative resources, while personal names are standardised to a lesser degree than place names \cite[pp. 50--51]{pettersson2016}. There is thus a general consensus in earlier literature that variation in spelling and morphology, together with ambiguity in identification, constitute considerable challenges that can aggravate the performance of NER and NEL tools.
+
+The Norse World SRI is, as far as we are aware, the only database that targets the diplomatic level of transcription for collation and clustering of medieval entities, primarily place names \cite{petrulevich2020, petrulevich2023norseworld, petrulevich2023}, and is therefore a source of inspiration for entity clustering in this paper. Due to the lack of annotated digital editions and NLP tools, Norse World employs a manual approach to clustering diplomatic attestations of spatial references, i.e., occurrences of place names and location-based non-proprial words including ethnonyms. Diplomatic transcriptions of East Norse manuscripts are processed by domain specialists who excerpt the diplomatic attestations, perform a two-step normalisation, cluster the diplomatic and normalised forms, and, where possible, provide a link to entities in an external gazetteer for spatial visualisation. The first step gives \textit{variant forms} of spatial references, i.e., spelling variants excluding inflectional endings, while the second gives \textit{lemma forms}, i.e., morphological variants of the same name, e.g., a genitive and a stem compound, or different names linked to the same locality. For example, the many attestations of Egypt are clustered into 12 variants and three lemmas in the Old Swedish sub-corpus, and 16 variants and six lemmas in its Old Danish counterpart (see Figure \ref{fig:nw_overview}). Norse World thus provides clusters of normalised variants as well as clusters of attestations in original orthography for follow-up analyses of single manuscripts, texts, or across genres and sub-corpora.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.45\linewidth]{images/nw_overview_os_od.png}
+    \caption{Overview of the Old Swedish and Old  Danish variant and lemma forms for the locality \emph{Egypt} in the Norse World SRI. Colours indicate links between corresponding variants and lemmas.}
+    \label{fig:nw_overview}
+\end{figure}
+
+
+In this paper, we adopt parts of the Norse World methodology with three modifications (Section \ref{method}). First, we introduce automatic methods for NEC. Second, we do not counteract inflectional morphology, i.e., we include inflected forms whereas Norse World manually normalises them. Finally, we take the Norse World methodology developed for location-based data, mostly place names and ethnonyms, one step further and introduce a corresponding procedure for clustering personal names. 
+
+\newpage
+
+\subsection{NEC in the Context of Established NER and NEL Approaches}  \label{nec_context}
+We propose an idealised pipeline for named entity processing that starts with 1) identification of entities via a NER tool, followed by 2) clustering entities via NEC software, and finally ends with 3) linking the clusters to unique identifiers in external knowledge bases through NEL. 
+
+Named Entity Recognition (NER), the task of identifying, classifying, and extracting named entities from a given text, is today an established field in the wider realm of NLP. NER for historical texts has mainly focused on 19th-20th century historical texts and entity-annotated corpora; NER tools targeting historical domains lag far behind their modern counterparts \cite{ehrmann2023named}. %Beyond the general scarcity of available training data for NER tools in historical, low-resource contexts \cite{tekgurler2025llms, alvarez2021tei}, annotation in specialised domains, such as a medieval vernacular language, requires domain expertise to navigate and interpret the severe orthographic variation, lack of standardisation, and rich morphology \cite{alvarez2021tei, Monroc2022}. Historical NER has therefore been framed by \cite{ehrmann2023named}  not as a technical problem, but as a data problem: "NER on historical documents can therefore be cast as a domain and time adaptation problem" \cite[pp. 10-11]{ehrmann2023named}.
+Despite the constraints, NER has been applied to medieval texts, primarily for Latin and Romance languages \cite{aguilar2022medner, torresaguilarstutzmann2021named, chastang2021named}, but also German and Czech \cite{novotny2023, Monroc2022}, as well as Old Icelandic \cite{henningsson2026} and Old Swedish \cite{Henningsson2086552}. % predominantly through neural deep learning approaches, with a few exceptions (e.g., \cite{platz2021medner, aguilar2016named}). 
+
+%NER for medieval texts is thus highly feasible when given sufficient data and is an active area of research, and NER can in turn facilitate other avenues of research or computational tools. One such example is the linking of entities. Following the extraction of entities, often by use of a NER model, the resulting output of entities is then linked to an external knowledge base. 
+
+%hela nedanstående borttagen, skulle kunna tas tillbaka i mån av plats. 
+%Following the availability of named entities, Named Entity Linking (NEL) links each entity to an existing entity in an external knowledge base \cite{tedeschi-etal-2021-named-entity}. The related task of coreference resolution determines whether two mentions of the same name (real-world referent) refer to the same entity; its evaluation metrics handle singletons, i.e., entities attested only once, by evaluating with and without singletons and comparing against baselines \cite{cattan2020streamlining, moosavi-strube-2016-coreference}, which we adapt to our evaluation (Section \ref{evaluation}) by viewing singletons as form-based rather than occurrence-based. Both tasks above require resources rarely available for vernacular pre-modern texts \cite{ehrmann2023named, barteld-2017-detecting, boros2022knowledge}, and this paper deliberately performs neither entity linking nor coreference. Focusing on a diplomatic Old Icelandic digital edition, we situate NEC as a step succeeding NER but preceding NEL: all name variant forms of a given name are grouped together in a single cluster, regardless of coreference, which in turn can show how morphology and spelling vary across variant forms of the same name and serve as a clean input to subsequent NEL tasks. 
+
+Following the availability of named entities, Named Entity Linking (NEL) links each entity to an existing entity in an external knowledge base \cite{tedeschi-etal-2021-named-entity}. The related task of coreference resolution determines whether two mentions of the same name refer to the same entity; its evaluation metrics handle singletons, i.e., entities attested only once, by evaluating with and without singletons and comparing against baselines \cite{cattan2020streamlining, moosavi-strube-2016-coreference}. We adapt this procedure to our evaluation (Section \ref{evaluation}) by viewing singletons as form-based rather than occurrence-based. Both tasks above require resources rarely available for vernacular pre-modern texts \cite{ehrmann2023named, barteld-2017-detecting, boros2022knowledge}, and this paper deliberately performs neither entity linking nor coreference. Instead, focusing on a diplomatic Old Icelandic digital edition, we situate NEC as a step succeeding NER but preceding NEL.
+
+%The procedure often involves so-called coreference resolution that determines whether two mentions of the same name refer to the same entity \cite{cattan2020streamlining}. This paper deliberately performs neither entity linking nor coreference. Focusing on a diplomatic Old Icelandic digital edition, we situate NEC as a step succeeding NER but preceding NEL.
+
+The grouping of name and word variants by surface form has a foundation outside historical NLP, where string-similarity measures such as Levenshtein edit distance \cite{levenshtein1966binary} and Jaro-Winkler similarity \cite{winkler} have often been used, and the combination of multiple string-similarity measures has been successful for matching toponyms \cite{Santos02092018}. Name disambiguation, closely related to our task, has developed evaluation tools and metrics \cite{amigo2009comparison, bagga1998algorithms} with specific vocabulary like \textit{splitting} and \textit{lumping} \cite{kim2019fast, kim2023clueval}, which we adapt for our evaluation (Section \ref{evaluation}). Present-day approaches to detection of word variants increasingly rely on neural network-powered embeddings. For instance, \cite{rosa2019unsupervised} uses FastText embeddings \cite{bojanowskifasttext2017} to cluster variant forms of words in modern text across multiple languages, and find that embeddings combined with traditional string similarity measures achieves the best performance. \cite{lutgenetal2026subword} find that FastText subword embeddings work especially well for identifying variation forms without normalisation in their highly orthographically and lexically diverse corpus of online comments written in Luxembourgish.
+
+%Få kvar nedanstående i mån av plats
+%However, the above studies are focused on modern language and general words rather than historical named entities, and none of their methods have been applied to diplomatic digital editions of medieval texts. For historical NLP, the trend has largely been to conduct normalisation of historical text to varying degrees before using it for downstream tasks \cite{pettersson2016, bollmann-2019-large, petrulevich2022}; as an effect, using off-the-shelf NLP tools for non-normalised historical texts, in our case diplomatic Old Icelandic, can be very challenging \cite{henningsson2026}, and we view the variations in the text prior to normalisation as important objects of study in and of themselves. 
+
+ %NLP when applied for historical text often involves normalisation rather than handling the variation \cite{pettersson2016, petrulevich2022}, and the one example of an infrastructure that, to our knowledge, does group diplomatic variants directly does so entirely by manual labour \cite{petrulevich2023, petrulevich2023norseworld}, which is very time consuming. 
+As far as we are aware, there exists no previous automatic method for clustering diplomatic Old Icelandic name variant forms and neither string nor embedding methods have been evaluated for the task. The paper thus introduces an automated NEC tool for diplomatic Old Icelandic that also allows for manual correction, evaluates it against a human expert’s clustering, and assesses whether the lexical or neural signal drives the tool’s performance.
+
+
+%In the context of clustering word variants, as \cite{lutgenetal2026subword} finds, clustering of spelling and morphological variations is especially useful for the identification and clustering of languages and domains that exhibit frequent orthographic, morphological, and spelling variation. While focusing on clustering of spelling variations, the above findings are certainly relevant for diplomatic Old Icelandic texts, which is ripe with spelling, orthographic, and morphological variation \cite{henningsson2026}. 
+
+
+
+
+
+\section{Data} \label{data}
+The paper uses a single source, a version of the medieval Old Icelandic \textit{Alexanders saga}, which is a prosaic translation of the twelfth-century Latin poem \textit{Alexandreis} composed by Gautier de Châtillon, that gives an account of the life of Alexander the Great \cite{jonhelgason1966, wurth1998, pettersson2009, handrit}. The translation from Latin to Icelandic is conventionally attributed to the abbot and later bishop Brandr Jónsson (d. 1264). Copenhagen, the Arnamagnæan collection, AM 519 a 4to, dated ca 1280, is considered to be the main manuscript witness of \textit{Alexanders saga}. As such, it has received much scholarly attention and been edited at least six times.\footnote{Five other manuscripts and fragments preserve \textit{Alexanders saga}: Copenhagen, the Arnamagnæan collection, AM 655 XXIX 4to, AM 225 fol., and AM 226 fol.; and Stockholm, National Library of Sweden, Isl. perg. 4:o 24, and Isl. papp. fol. 1.}
+
+%This work of literature blends characteristic features of several genres and for that 
+%reason it has been attributed to pseudo-history \cite{schier1970, handrit}, translated romances\footnote{Norse World attributes \textit{Konung Alexander} (1375–1386), a medieval translation from Latin 
+%into Old Swedish, to medieval romances: \url{https://norseworld.nordiska.uu.se/index.php?type=work&id=57}} 
+%\cite{bampi2020} and so-called \textit{antic sagas} (German \textit{Antikensaga} 
+%in \cite{wurth1998, pettersson2009}).
+
+%Copenhagen, the Arnamagnæan collection, AM 519 a 4to, dated ca 1280, is considered to 
+%be the main manuscript witness of \textit{Alexanders saga}. As such, it has received much 
+%scholarly attention and has been edited at least six times. The manuscript showcases some traces of influence from the Norwegian language and for that reason is assumed to  have been produced in either Iceland or Norway. However, nothing substantial is known  about AM 519 a 4to’s origin and other circumstances until it was found in Bergen in 1594.  There are five other manuscripts and fragments preserving \textit{Alexanders saga}: Copenhagen, 
+%the Arnamagnæan collection, AM 655 XXIX 4to, AM 225 fol., and AM 226 fol.; and 
+%Stockholm, National Library of Sweden, Isl. perg. 4:o 24 and Isl. papp. fol. 1.  % kanske lägga in konkreta referenser (dvs \cite) till ovanstående manuskript och fragment som preserverar alexanderssagan. 
+
+We have chosen Andrea de Leeuw van Weenen’s electronic edition of AM 519 a 4to \cite{leeuw2009}, because it is the only digitally edited witness of \textit{Alexanders saga}, a relatively long text comprising 46,732 words. The text includes a considerable number of manually annotated place names (128 types) such as \textit{babılon} referring to the city of Babylon; personal names (317  types) like \textit{ꞇholomeuſ} (Ptolemy); and ethnonyms (74 types), e.g., \textit{grikkr} ``Greek''. These entities appear in various forms, due to spelling or morphological variation, and were annotated accordingly. This paper follows the edition's annotation with respect to entity identification and entity types; the underlying definitions and choices of the annotator are not explicitly stated in the materials available to us. 
+
+% ksk kan skippa själva table här som bara visar lite stats om alexander saga, kan hänvisas till appendix istället 
+
+Due to the scope and difficulty of the task, we only investigate the \textit{diplomatic} digital edition of \textit{Alexanders saga}, and only cluster entity types marked in the edition by \cite{leeuw2009} as \textit{location}, \textit{person}, or \textit{people}. These entity types correspond to the paper’s categories \textit{place name}, \textit{personal name}, and \textit{ethnonym} respectively. The digital edition text and its entities were extracted from Menotic XML \cite{haugen2019menota, haugen2004} using Python scripts. Following \cite{henningsson2026}, characters that cannot be represented from the digital edition due to Unicode errors are replaced with their Medieval Unicode Font Initiative (MUFI) equivalent \cite{MUFI2015}, or, failing that, the normalised digital edition equivalent stored in Menota \cite{leeuw2009}. A summary of the digital edition is presented in Table \ref{tab:aleexander_saga_stats} in the Appendix. Full per-type counts of unique forms and occurrences are presented in Table \ref{tab:gold_overview} in Section \ref{human_clustering}. All code, data, and models created as part of this paper are made openly available, written in Python running on a DGX Spark GPU.\footnote{\url{https://github.com/phenningsson/old-icelandic-nec}}
+
+%Notably, the number of entities is inflated by the orthographic and morphological variations of the same entity, such as \textit{ackıllı}, \textit{achıllaſ}, \textit{achıllıſ}, and \textit{achılleſ}, which all relate to the same entity, 'Achilles', but exhibit different name variant forms, which is the very phenomenon that this paper sets out to address by clustering different variant forms of the same proper name into one cluster. 
+
+% detta och table två nedan är lite redundant eftersom de tas upp liknande på human clustering; ksk kan vi slå ihop dem? 
+
+%\begin{table}[h]
+%\centering
+%\caption{Named entity statistics in the \textit{Alexanders saga}.}
+%\label{tab:alex_saga_entity_stats}
+%\begin{tabular}{lrr}
+%\toprule
+%\textbf{Type} & \textbf{Unique name forms} & \textbf{Total occurrences} \\
+%\midrule
+%PER & 317 & 1{,}063 \\
+%PEO &  74 &   233 \\
+%LOC & 128 &   279 \\
+%\midrule
+%Total & 519 & 1{,}575 \\
+%\bottomrule
+%\end{tabular}
+%\end{table}
+
+
+\section{Method} \label{method}
+We propose that the NER step precedes the application of NEC by first obtaining named entities for clustering (Section \ref{nec_context}). In this paper, however, we rely on the source text’s entity annotation \cite{leeuw2009} (Section \ref{data}). This means that the NEC tool is employed on a collection of entity attestations produced by a domain specialist, but it could also be used directly on a NER tool's output, such as the Old Icelandic OldBERTur \cite{henningsson2026}. % typ ganska weak motivering eftersom vi säger "man kan" fast vi inte "gör" men men
+
+
+\subsection{Gold Standard Expert Clustering} \label{human_clustering}
+To evaluate the developed clustering tool, a domain expert clustered place names, personal names, and ethnonyms excerpted from the diplomatic digital edition \cite{leeuw2009}, constituting the paper's gold standard test set. The domain expert, a member of the Norse World team since its inception, has the necessary expertise in medieval Nordic languages and experience of similar annotation tasks, and received a detailed annotation guideline beforehand (see Appendix). In an online spreadsheet, the annotator went through the lists of place names, personal names, and ethnonyms  ordered by frequency and manually assigned cluster IDs. For spelling variants, the ID designations consisted of a number and a normalised name, e.g., ``15 Hellespontus'' or ``60 Moses''. Variation in inflectional morphology, natural in an inflected language such as Old Icelandic, is in this case included under spelling variation. For lemma variants, the annotator only indicated lemma status for the very few relevant name types: \textit{Syria} and \textit{Syrland} (Syria) for place names, \textit{Darius} and \textit{Darianis} (Darius) and \textit{Jupiter} and \textit{Jovis} (Jupiter) for personal names.\footnote{Originally, \textit{Jovis} was a genitive form of Jupiter, but used as a nominative.} The insignificant variation at the lemma level is unsurprising in the context of a single witness of a single text. In the Norse World SRI, lemma variation becomes prominent at the intertextual level, e.g., as a possible genre-specific feature. The diplomatic and normalised editions of the \textit{Alexanders saga} and secondary literature were consulted to provide a rationale in case of uncertain categorisation. The manual clustering gave the gold standard cluster divisions, presented in Table \ref{tab:gold_overview}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Type} & \textbf{Forms} & \textbf{Occurrences} & \textbf{Clusters} & \textbf{Mean size} & \textbf{Singletons} & \textbf{Largest} \\
+\midrule
+Place names & 128 &   279 &  76 & 1.68 &  51 (67\%) & 10 \\
+Personal names & 317 & 1{,}063 & 174 & 1.82 & 104 (60\%) &  9 \\
+Ethnonyms &  74 &   233 &  18 & 4.11 &   8 (44\%) & 20 \\
+\midrule
+Total & 519 & 1{,}575 & 268 & 1.94 & 163 (61\%) & 20 \\
+\bottomrule
+\end{tabular}
+\caption{Overview of the expert gold standard annotation of the diplomatic
+\textit{Alexanders saga}: unique surface forms and total occurrences per entity type in the edition, together with gold clusters, mean cluster size, singleton clusters, and the largest cluster.}
+\label{tab:gold_overview}
+\end{table}
+
+
+Personal names are the most frequent (317 forms, 174 clusters) but consist mostly of singletons (60\%). Place names have fewer variant forms (128 forms, 76 clusters), but even more singletons at 67\%. The ethnonym clusters (74 forms, 18 clusters) are significantly larger, with a mean size of 4.11, meaning that each cluster contains on average 4.11 variants; the ethnonym entity type also has the fewest singletons (44\%), as well as the largest cluster size of 20. This is unsurprising because common words of this type, e.g., \textit{grikker} ``Greeks'' or \textit{ſerker} ``Saracens'', recur frequently throughout the narrative in different morphological and other forms.
+
+%Person names are the most voluminous (317 forms, 174 clusters) but consist mostly of singletons (60\%), i.e., names attested in only one single form. Locations have fewer variant forms (128 forms, 76 clusters), but even more singletons at 67\%. The PEO clusters are significantly larger, with a mean size of 4.11, meaning that each cluster contains on average 4.11 name variants (person  1.82, location 1.68); the people entity type also has the fewest singletons (44\%), as well as the largest cluster size of 20. This is unsurprising since group designations, such as \textit{grikker} 'Greeks' or \textit{ſerker} 'Saracens', recur frequently throughout the narrative in many variants and thus accumulate into large clusters. %As explored in Section \ref{results_discussion}, the larger concentration of entity variant forms has an impact on the performance of the clustering tool. 
+
+\subsection{Clustering Tool}
+The clustering tool takes as input the list of entities from the \textit{Alexanders saga}, without any of the gold standard human annotations described in Section \ref{human_clustering}. Each entity type is clustered independently, so that no entity type is compared against another. The clustering tool relies on two main components: distance and clustering. For the \textit{distance} step, we propose and evaluate three approaches (Section \ref{results_discussion}): string distance, embedding distance, and a hybrid approach combining both distances. For the \textit{clustering} step, we use the clustering algorithm HDBSCAN \cite{mcinnes2017hdbscan} (Section \ref{clusterin_algorithm}). The clusters are visualised in a custom graphical user interface (GUI) (Section \ref{vis_gui}).  % ksk lägga in lite om vår miljö, typ python version, GPU version vi kör på 
+
+\subsubsection{String Distance}  \label{string_distance}
+For the string distance, we combine two traditional, widely-used string similarity measures, Jaro-Winkler similarity \cite{winkler} and Levenshtein edit distance \cite{levenshtein1966binary}, into one signal, inspired by \cite{Santos02092018}. Jaro-Winkler similarity calculates the similarity of two strings between 0 and 1 based on their shared characters and the positional variation between shared characters. Jaro-Winkler favours words that share a high similarity at the beginning of the string, which is favourable for languages whose word inflections often occur at the end of the word. This makes it suitable for Old Icelandic; consider, e.g., the forms \textit{grıclanꝺe}/\textit{grıclanꝺz} (Greece) where the shared stem is weighted heavily and the ending inflection \textit{e}/\textit{z} lightly. Levenshtein distance instead counts the minimum number of character edits (substitutions, insertions, deletions) needed to transform one string into the other, normalised to a 0-1 score.\footnote{The raw edit distance is divided by the length of the longer of the two strings and then subtracted from one, which converts it into a similarity score compatible with Jaro-Winkler, where 1 is an identical form.} While Jaro-Winkler favours strings that share, especially initial, characters, Levenshtein looks at the total cost of transforming one string to the other, and does not favour any specific part of the string. The two thus act in complementary ways where Jaro-Winkler favours agreement in the shared, initial stem of a name, while Levenshtein ensures that differences anywhere in the string are weighted equally, providing a more robust lexical signal than either measure alone. The similarity measures are implemented in Python using \texttt{Levenshtein} \cite{Bachmann2026rapidfuzz}, computed directly on the diplomatic surface forms without lowercasing or normalisation. The two measures are combined with an equal weighting which gives a single similarity score for each string comparison, and converted into a distance measure used for clustering. 
+
+
+\subsubsection{Embedding Distance} \label{embedding_distance}
+For the embedding distance we use a neural signal that compares variants by how a language model represents them rather than by their surface forms; in both approaches below, forms are compared based on the cosine distance between vector representations. The first approach uses a modified IceBERT \cite{icebert2022}, a RoBERTa-based model \cite{liu2019roberta} trained on modern Icelandic and subsequently domain-adapted to diplomatic Old Icelandic through Masked Language Modelling (MLM) by \cite{henningsson2026}. Each occurrence of an entity is embedded in its surrounding textual context in the saga, and each variant form averages its contextual embeddings across all of its occurrences, resulting in a single vector per form. Unlike the string distance signal, the embeddings capture how the name or word variant appears throughout the text contextually and not only its surface form. For the second neural approach, following \cite{rosa2019unsupervised, lutgenetal2026subword}, we train a FastText \cite{bojanowskifasttext2017} subword model on the same Old Icelandic diplomatic corpus that the above domain-adapted IceBERT model by \cite{henningsson2026} was trained on (15 texts, $\sim~$385k words, 1250-1400 c.; see \cite{henningsson2026}). Since FastText creates each variant form's vector based on character n-grams \cite{bojanowskifasttext2017}, the FastText representations act as both a lexical and neural signal to a certain degree since they encode a string's written shape and its distribution \cite{mikolov2013distributed, rosa2019unsupervised}. %, which puts it between the contextual IceBERT embeddings described above and the pure string distance of Section \ref{string_distance}.
+
+\subsubsection{Hybrid Distance} \label{hybrid_distance}
+The hybrid distance combines both signals, string distance and embedding distance, into one combined distance. Inspired by \cite{rosa2019unsupervised}, we hypothesise that the string and embedding distance might be complementary and lead to better performance, where the string distance component can capture smaller linguistic variation, while the embedding component can track variation where the morphology or orthography has diverged too far for the string distance to capture it.
+
+\subsubsection{Clustering Algorithm}  \label{clusterin_algorithm}
+Taking the pairwise distance matrix of entities created in the steps above, we apply HDBSCAN \cite{campello2013, mcinnes2017hdbscan}, a hierarchical, density-based algorithm, to cluster variant forms lying close together as per the distance types described above and to mark forms that belong to no given cluster as outliers (noise, marked -1). Crucially, HDBSCAN does not require a set number of clusters to be specified prior to clustering. Instead, the number of clusters is set automatically based on the data itself, which is important because we do not know beforehand how many clusters the text contains. We run HDBSCAN using excess-of-mass (EOM), minimum sample size of one, a minimum cluster size of two, and cluster each entity type, i.e., place names, personal names, and ethnonyms, separately.
+
+Two post-processing steps are automatically applied after clustering. First, an intra-cluster distance cap with a threshold of 0.40 is used, where variant forms with the greatest distance to the rest of the cluster is filtered out to the outlier category. This is repeated until every pair in the cluster falls within the intra-cluster distance cap, which prevents single stray look-alike forms from being clustered into an otherwise coherent cluster. Second, each outlier entity is promoted to its own singleton cluster for the evaluation scoring (Section \ref{evaluation}), on the rationale that these are single variant form entities. Because our work is largely experimental, the specific settings and hyperparameters of the clustering and distance matrices are based on existing literature and iterative trial and error of clustering performance (cf. \cite{lutgenetal2026subword}); they were not set to maximise agreement with the gold standard, but used as a point of reference during the tool’s iterative development.
+
+
+\subsubsection{Visualisation and GUI}  \label{vis_gui}
+A GUI was developed as part of the clustering tool to make the clustering easier to visualise. However, the GUI is not evaluated in this paper. The GUI displays each cluster and its name variants along with metadata; clusters can be edited, merged, deleted, and the corrected clustering exported. The GUI features a UMAP \cite{mcinnes2018umap} scatter plot that projects the entity variant forms into a two-dimensional space using the same pairwise distances used for clustering, allowing inspection of the resulting clusters at a glance (Figure \ref{fig:sctr_plt_ex} in the Appendix). We propose further development of the GUI in future work. %\footnote{When the scatter plot is generated from the embedding or hybrid distance (Sections \ref{embedding_distance} and \ref{hybrid_distance}), it shows the embedding similarity between forms, either alone when using embedding distance only, or combined with the string distance in the hybrid case, which offers an additional, distributional overview of the clusters rather than purely lexical.}. 
+
+
+%The goal of this GUI is to serve a user with an intuitive and easy-to-use interface where the user can easily and quickly inspect the resulting clusters created by the NEC tool, and modify and edit them accordingly. 
+
+
+%\begin{figure}[h]
+%    \centering
+%    \includegraphics[width=1.0\linewidth]{images/ex_gui_loc.pdf}
+%    \caption{Example Screenshot of GUI}
+%    \label{fig:gui_example}
+%\end{figure}
+
+
+
+\subsection{Evaluation} \label{evaluation}
+The evaluation is primarily quantitative where the tool's automatically generated clusters are scored against the expert gold standard clustering test set (Section \ref{human_clustering}, Table \ref{tab:gold_overview}), and contextualised by an error analysis in Section \ref{error_analysis} that inspects where, and how, the tool and the expert disagree to discern the type of errors the model makes and why.
+
+
+
+\subsubsection{Metrics}
+Since individual clustering metrics may fail to capture all aspects of clustering quality \cite{amigo2009comparison}, we use complementary measures. We evaluate using \(B^3\) precision, recall, and F1 \cite{amigo2009comparison, bagga1998algorithms}, which \cite{amigo2009comparison} find to be the only clustering evaluation metric that fulfils all their constraints. For each entity variant form, \(B^3\) precision measures the proportion of the predicted cluster that is shared with the gold cluster. \(B^3\) recall measures the proportion of the gold cluster that appears in the predicted cluster. Both measures are averaged over all forms, where \(B^3\) F1 constitutes their harmonic mean. Second, we evaluate the so-called \textit{splitting} and \textit{lumping} errors. Splitting errors capture entity variant forms scattered across clusters, while lumping errors capture distinct names or words or their variants mistakenly merged into one cluster \cite{kim2019fast}. We compute all metrics using the \texttt{CluEval} Python tool \cite{kim2023clueval}.
+
+
+%\(B^3\) precision measures, for each entity name variant form, the proportion of its predicted cluster that shares its gold cluster, and \(B^3\) recall measures the proportion of its gold cluster that appears in its predicted cluster; both are averaged over all forms, and F1 is their harmonic mean. The second measures are the splitting and lumping errors; splitting errors capture entity name variant forms scattered across clusters, while lumping errors capture distinct names mistakenly merged into one cluster \cite{kim2019fast}. We compute all metrics using the \texttt{CluEval} Python tool \cite{kim2023clueval}. %The \(B^3\) metrics emphasise the individual variant form's cluster membership, while the splitting and lumping errors can help show the type of errors produced, which means a wider evaluation and gauge of the clustering tool's clustering quality.
+
+
+
+\subsubsection{Handling Noise and Singletons}
+Singletons constitute the majority of the gold standard clusters (Section \ref{human_clustering}, Table \ref{tab:gold_overview}), which means that the handling of singletons affects every metric used for evaluation. First, each variant form that HDBSCAN marks as noise (-1, the outlier category) is promoted to its own singleton cluster prior to scoring (Section \ref{clusterin_algorithm}), because a variant form marked as noise by the clustering tool is attested in only one variant form, and is thus considered a singleton. This makes the tool's output directly comparable to the gold standard clustering, where every form belongs to exactly one cluster. Second, each metric is reported with and without singletons \cite{cattan2020streamlining}. Since the majority of the clusters are singletons, the metrics reported with singletons included may be slightly inflated: the clustering tool can obtain high scores by not merging any clusters at all. The double reporting allows us to separate clustering performance derived from singletons from the performance on clusters containing two or more variants.
+
+\subsubsection{Baselines} \label{baselines}
+Following \cite{cattan2020streamlining}, we compare the tool against two baselines: 1) the all-singleton baseline assigns every name variant form to its own cluster, performing no merging of clusters at all, and 2) the all-in-one baseline assigns all variant forms of an entity type to one single cluster. The baselines represent two extremes at either end of the clustering spectrum that our tool must improve upon. Since the gold standard clustering contains many singletons, the all-singleton baseline may score deceptively high on the metric scores by simply marking all name variants as singletons; if the NEC tool does not beat the baseline, it has effectively learned nothing except refusing to cluster variant forms. 
+
+%ksk hade varit snyggt att någonstans ha en figur som visar den  övergripande klustringspipelinen? Dvs från start till utvärdering, med en pil på sidan för human evaluation (likt min thesis overview roadmap).  
+
+
+\section{Results} \label{results_discussion}
+%We present the results by research question: By evaluating the proposed string-only configuration (Section \ref{string_distance}) against the gold standard (Table \ref{tab:main_results}, Section \ref{rq12}), we answer RQ1 and RQ2, related to the reproduction of the expert clustering across entity types. By comparing the string-only configuration against the embedding and hybrid distance configurations across a weighting sweep (Figure \ref{fig:sweep}, Section \ref{rq3}), we answer RQ3, related to lexical versus neural signals.
+
+The results presentation is structured by research question. We evaluate the proposed string-only configuration (Section \ref{string_distance}) against the gold standard (Table \ref{tab:main_results}, Section \ref{rq12}) to answer RQ1 and RQ2. We compare the string-only configuration against the embedding and hybrid distance configurations across a weighting sweep (Figure \ref{fig:sweep}, Section \ref{rq3}) to answer RQ3. 
+
+%RQ1 and RQ2 are answered by evaluating the proposed string-only configuration (Section \ref{string_distance}) against the gold standard (Table \ref{tab:main_results}, Section \ref{rq12}), and RQ3 by comparing the string-only configuration against the embedding and hybrid distance configurations across a weighting sweep (Figure \ref{fig:sweep}, Section \ref{rq3}). 
+%We report the \(B^3\) F1 with and without singletons, splitting/lumping errors, and compare against the baselines (Section \ref{evaluation} and \ref{baselines}).
+
+%introduce the table
+%% baseline table  here followed by explanation of what it means, then we move on to the RQ1 subsection below. 
+
+%Table \ref{tab:baselines} presents the baselines compared against the gold standard clustering (Section \ref{human_clustering}). By construction, each baseline achieves one perfect and one very poor score. The all-singletons baseline achieves a perfect \(B^3\) precision score and zero lumping errors since it never groups anything at all, but instead has a very low recall and many splitting errors. Conversely, the all-in-one baseline is the exact opposite, with a perfect \(B^3\) recall and zero splitting errors, but very low precision and many lumping errors. The meaningful metric is the \(B^3\) F1, where the all-in-one baseline performs poorly (\(B^3\) F1 0.018-0.263 across entity types), while the all-singletons baseline performs better with F1 scores of 0.709 (PER), 0.391 (PEO), and 0.745 (LOC). These are thus the scores that our clustering tool must improve upon. %and due to the large amount of singletons in the corpus, if our clustering tool does not beat the baseline, it suggests that our tool has not learned much more than the all-singleton extreme approach which is effectively not doing any clustering at all despite high artificial scores. 
+
+Table \ref{tab:baselines} presents the baselines compared against the gold standard clustering (Section \ref{human_clustering}). By construction, each baseline achieves one perfect and one very poor score. The meaningful metric is the \(B^3\) F1, where the all-in-one baseline performs poorly (\(B^3\) F1 0.018-0.263 across entity types), while the all-singletons baseline performs better with F1 scores of 0.709 (for personal names), 0.391 (for ethnonyms), and 0.745 (for place names). These are thus the scores that our clustering tool must improve upon.
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{Type} & \textbf{Baseline} & \textbf{$B^3$P} & \textbf{$B^3$R} & \textbf{$B^3$F\textsubscript{1}} & \textbf{Lump} & \textbf{Split} \\
+\midrule
+\multirow{2}{*}{Place names} & all-singletons & 1.000 & 0.594 & \textbf{0.745} & 0.000 & 0.638 \\
+                     & all-in-one     & 0.022 & 1.000 & \textbf{0.042} & 0.987 & 0.000 \\
+\midrule
+\multirow{2}{*}{Personal names} & all-singletons & 1.000 & 0.549 & \textbf{0.709} & 0.000 & 0.659 \\
+                     & all-in-one     & 0.009 & 1.000 & \textbf{0.018} & 0.994 & 0.000 \\
+\midrule
+\multirow{2}{*}{Ethnonyms} & all-singletons & 1.000 & 0.243 & \textbf{0.391} & 0.000 & 0.911 \\
+                     & all-in-one     & 0.151 & 1.000 & \textbf{0.263} & 0.944 & 0.000 \\
+\bottomrule
+\end{tabular}
+\caption{Baselines (with singletons).}
+\label{tab:baselines}
+\end{table}
+
+
+% snacka om ovan, samt ta fram de viktigaste metrikerna, typ V och F1, så kan vi jämföra det. Typ att vi presenterar ovanstående table, sedan diskuterar vi vad det betyder, och antingen så presenterar vi ett kort table där vi jämför baselines V och b3 F1 mot string distance klustringsmetodiken, eller så  bara hoppar vi direkt till 5.1. 
+
+
+\subsection{Reproduction of the Expert Clustering Across Entity Types (RQ1-RQ2)} \label{rq12}
+In Table \ref{tab:main_results}, we report the proposed string-only system (Section \ref{string_distance}) against the gold standard. The clustering tool reproduces the expert clustering very well for place names and personal names. The place name entity type is the tool’s best-performing case, with a \(B^3\) F1 of 0.938, which increases to 0.976 without singletons and a perfect precision. For place names, the few errors concern lumping together similar name forms referring to different referents rather than splitting potential clusters. The personal name entity type also obtains high scores, with a \(B^3\) F1 of 0.901 with singletons (0.910 without). Precision is high and the lumping is low; the tool rarely merges forms belonging to different names.
+
+The ethnonym entity type is without a doubt the tool’s toughest challenge, with a \(B^3\) F1 of 0.597 with singletons and 0.538 without. Notably,  ethnonyms are the only entity type where performance decreases with singletons excluded because the singleton-free scoring is only based on clusters comprising many different variants. The gold clusters of ethnonyms showcase the greatest variation in form but are grouped in few clusters (Table \ref{tab:gold_overview}). For instance, \textit{grikker} ``Greeks'' have 20 variant forms. As a result, the ethnonym splitting errors (0.659 with singletons, 0.673 without) are two to three times higher than for personal name entities, and considerably higher than for place names. The precision of the tool for ethnonyms remains high at 0.932 with singletons and 0.980 without; the difficulty lies at the recall (0.439 and 0.371 respectively). The tool is not merging ethnonyms with unrelated names, but is instead splitting single ethnonym’s inflectional and spelling variants into many smaller clusters. While the NEC tool clusters place names and personal names confidently, it struggles with ethnonym clustering, which remains an open sub-task for future work rather than a solved one, and the entity type matters for performance.
+
+The clustering tool beats the all-singleton baseline \(B^3\) F1 for all entity types, showing that the tool is genuinely performing its task and not just marking everything as singletons. For ethnonyms and personal names, variants belonging to different names or word lemmas are rarely mistakenly merged. Instead, they are split into separate, smaller clusters. The very few errors in place name clustering tend to be lumping errors. In other words, the NEC tool is generally quite conservative and is more likely to separate than include false variant forms when unsure.
+
+
+% For the intended downstream use of the tool, splitting rather than lumping distinct names is a more suitable error mode since under-merged clusters can be rejoined relatively easily during correction, while over-merged clusters must first be identified, and then manually separated.
+
+% Table: main results — proposed string-only system (RQ1/RQ2)
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{Type} & \textbf{Set} & \textbf{$B^3$P} & \textbf{$B^3$R} & \textbf{$B^3$F\textsubscript{1}} & \textbf{Lump} & \textbf{Split} \\
+\midrule
+\multirow{2}{*}{Place names} & with singletons    & 0.908 & 0.971 & \textbf{0.938} & 0.195 & 0.059 \\
+                     & without singletons & 1.000 & 0.952 & \textbf{0.976} & 0.000 & 0.094 \\
+\midrule
+\multirow{2}{*}{Personal names} & with singletons    & 0.910 & 0.892 & \textbf{0.901} & 0.169 & 0.213 \\
+                     & without singletons & 0.994 & 0.839 & \textbf{0.910} & 0.021 & 0.281 \\
+\midrule
+\multirow{2}{*}{Ethnonyms} & with singletons    & 0.932 & 0.439 & \textbf{0.597} & 0.057 & 0.659 \\
+                     & without singletons & 0.980 & 0.371 & \textbf{0.538} & 0.008 & 0.673 \\
+\bottomrule
+\end{tabular}
+\caption{Results of the proposed string-only system, per entity type, reported with and without singletons. $B^3$ precision (P), recall (R), and F1; lump = lumping error, split =
+splitting error.}
+\label{tab:main_results}
+\end{table}
+
+
+\subsection{Lexical Versus Neural Signals (RQ3)} \label{rq3}
+RQ3 asks how lexical signals and neural signals contribute to the performance of the NEC tool. Figure \ref{fig:sweep} below provides an ablation by reporting a sweep of the string weight, \(w\), from 1.0 (string-only) down to 0.0 (embedding-only), for both embedding types (Section \ref{embedding_distance}), all three entity types, and both scoring policies, i.e., with and without singletons. At \(w\) = 0.0 the embedding alone is the full signal, at \(w\) = 1.0 string distance alone is the full signal; the points in between give the hybrid combinations, \(w\) = 0.6, for instance, means 40\% embedding and 60\% string signal.
+
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/weight_sweep_coplot_both.pdf}
+    \caption{Results of weighting the hybrid distance, shown for all three entity types. The \(B^3\) F1 is shown as the string weight \(w\) varies from embedding-only ($w{=}0$) to string-only ($w{=}1$) for both embedding variations (colour) and both singleton settings (solid + filled marker = with singletons; dashed + hollow marker = without singletons), per entity type. The dotted line relates to the all-singletons baseline. \textit{Note:} PER = personal names, PEO = ethnonyms, LOC = place names.}
+    \label{fig:sweep}
+\end{figure}
+
+
+For personal names and place names, the standalone embedding signals ($w{=}0$)  clearly underperform. Including singletons, IceBERT achieves a \(B^3\) F1 of 0.722 and 0.804 and FastText 0.771 and 0.786 for personal names and place names, respectively. Both embedding-only signals are far behind the string-only system for personal names and place names, and the embedding-only approaches sit at or just above the all-singleton baseline. From around $w{=}0.2$ and onwards, the \(B^3\) F1 curve starts to increase less drastically, where the performance of the hybrid and string-only settings are very close; the \(B^3\) F1 score changes markedly when the string signal is removed completely. Interestingly, the hybrid setups perform just below the string-only system with singletons, and slightly above without, for instance IceBERT without singletons reaches 0.925 at \(w=0.6\) vs 0.910 string-only for personal names and IceBERT reaches 0.982 at \(w=0.6\) vs 0.976 string-only for place names. %However, these gains are not consistent across embedding or entity type, which makes it difficult to generalise whether any specific embedding or distance weighting is the most optimal.
+
+Ethnonyms are the standout exception, where the tool behaves differently. The IceBERT curve is above the string-only for \(B^3\) F1 across the entire weighting sweep up to \(w=1.0\), with and without singletons, while the FastText  signal consistently underperforms IceBERT, suggesting that the type of neural signal matters. Ethnonyms is the hardest entity type for all configurations, with F1 scores below 0.66. In our opinion, the results support the idea of differences in use and possibly inherent properties between established proper names such as place names and personal names and ethnonyms. As common words designating groups of people, single ethnonyms are used more frequently and in many more different contexts in the saga narrative. This explains the few but large ethnonym clusters as well as differences in behaviour compared to place names and personal names in the named entity clustering context.
+%the people entity type clustering problem is thus not solved, but IceBERT embeddings seem to be a promising approach for capturing the many multi-name variant forms of the large ethnonym's clusters.
+
+Since the task is to group inflectional and orthographic variants of a given name (personal name or place name) or a word (ethnonym), the emphasis is naturally on the surface form, and we interpret string distance as the generally dominant signal. This goes somewhat against \cite{rosa2019unsupervised}, who found that their FastText-signal alone was significantly better than string distance, and combining the two gave the best performance. In our results, the string-only signal is often equal to or better than the hybrid approach when singletons are included, while without singletons the IceBERT hybrid approach is similar or slightly better than the string-only system. Adding the IceBERT embedding signal to the string signal thus adds small, but noticeable gains which may or may not make the added complexity and resources needed for a fine-tuned embedding component worthwhile. Ethnonyms constitute the exception, where the IceBERT embeddings outperform the string signal on all configurations, but the scores remain low enough to be investigated further in future work. % The key takeaway is therefore that the string signal accounts for the vast majority of the clustering tool's performance, where it is the dominant signal in all configurations for both person and location entities, scoring equally or above the hybrid approaches when singletons are included. 
+
+%This is not necessarily surprising, seeing as string distance measures explicitly compare surface forms, while the embedding distance instead often encodes a name variant form's use and distribution in a vector space rather than its direct spelling.
+
+ %On its own, the string-only system is markedly better than the embedding-only systems for both locations and person entities. Comparing the string versus embedding distance contribution to the clustering tool's performance, the string distance generally contributes the most while the embedding contribution is marginal, where the embedding distance sometimes improves the overall score without singletons when combined with the string distance, aside from the exception case of people entities where IceBERT embeddings are dominant. 
+
+
+\subsection{Error Analysis} \label{error_analysis}
+% Öppnar med PEO fokus, och på att den konservativt översplittar istället för mergear, vilket syns i exemplet nedan, samt förklarar dess höga split-rate. Leder sedan in till, However, while the clustering tool generally tends to split instead of lump variant name forms, that does not mean that it never does. For instance, ... (exempel av lumping av locations babel / babylon, samt helias perosn exempelet. Typ en sida snabbt bara, leder in till konklusion och framtida arbete. Artikeln är för lång redan som den är så måste kortas ner oavsett, samt error analysis från ett mer filologiskt plan, samt delar av konklusion och future work, är mer Alexandras expertis än min, så hon kan få fylla ut / kontextualisera detta vid behov när vi arbetar igenom texten. 
+
+The quantitative results show that the tool’s errors are largely asymmetric; splitting errors dominate for personal names and ethnonyms. Lumping errors are relatively rare and concentrated to place names. These two error types have different consequences for the intended downstream philological work. In this section, we present two cases of how these errors are manifested in the string-only system’s output. A shared tendency is identified: because the tool relies on string surface form and is conservative when merging variants into clusters, it typically groups forms that are orthographically close and separates those that are not, regardless of whether the underlying names are the same.
+
+The dominant error type, splitting variants of the same entity into multiple clusters, is especially prominent for ethnonyms as exemplified in Figure \ref{fig:split_error_analysis}. In the gold standard, the annotator groups all forms of the word \textit{Saracen} into one cluster. The tool splits the many variants into four clusters, where two forms are left as singletons (singletons are not shown in Figure \ref{fig:split_error_analysis}). The bare inflectional forms are held together (cluster 10), but multi-word or highly-inflected variants are split into their own groups, for instance \textit{serkia konungr} ``king of the Saracens'' (cluster 14) or even relegated to singleton clusters. The distance between the bare \textit{ſerker} forms compared to the added lexical material of the multi-word or inflected variants is challenging for the string-only system to recognise.\footnote{It can be added that these multi-word attestations could have been processed differently in manual annotation as well. Here, we follow the choices made by the annotator of the source text.}
+
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/err_split_crop_more.pdf}
+    \caption{GUI view of the string-only system's clustering of the \textit{ſerker} (Saracens) ethnonym and its many variations.}
+    \label{fig:split_error_analysis}
+\end{figure}
+
+Conversely, while certainly less frequently, the clustering tool may lump variants belonging to distinct names together as shown in Table \ref{tab:lumping}. When the tool lumps, it generally absorbs a single distinct name into a cluster consisting of near-homograph name variants that are otherwise coherently grouped. For instance, \textit{babel} referring to the Tower of Babel is grouped together with \textit{babılon} (Babylon), while \textit{helıſeo} (Elisha) is merged with the cluster of \textit{helıſ} (Elijah). In both of these cases, the mistakenly merged form differs from the coherent cluster at the suffix-level while the stem is shared, and the distinction between the underlying referents (the tower vs the city it stands in; two different prophets) is valid but not captured by the clustering tool since the surface forms are so similar, leading to a lumping error.\footnote{It could be argued that the form \textit{babel} can be assigned to the Babylonian cluster.} Both error types, splitting and lumping, thus reflect the same underlying limitation of the string distance measures. Human-in-the-loop correction, for instance facilitated through the GUI (Section \ref{vis_gui}), is thus an important part of the proposed clustering workflow; the NEC tool is designed to help support and make the clustering process more efficient, not replace the domain expert completely.
+
+
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l p{0.46\textwidth} p{0.34\textwidth}@{}}
+\toprule
+\textbf{Type} & \textbf{Predicted cluster (forms)} & \textbf{Gold clusters merged} \\
+\midrule
+Place names & babılon, babılonar, babılonem, babılone, babılón, \textbf{babel}
+    & Babylon (city) $+$ \textbf{Tower of Babel} \\
+\addlinespace
+Personal names & helı, helıaſ, helıſ, \textbf{helıſeo}
+    & Helias (Elijah) $+$ \textbf{Heliseo (Elisha)} \\
+\bottomrule
+\end{tabular}
+\caption{Two representative lumping errors of the string-only system. A coherent base
+cluster is correctly grouped but wrongly absorbs a single distinct near-homograph
+(\textbf{bold}); the final column names the two gold clusters (with English glosses)
+that the gold standard keeps apart.}
+\label{tab:lumping}
+\end{table}
+
+
+\section{Conclusion and Future Work} \label{conclusion_future_work}
+This paper introduced Named Entity Clustering (NEC) as an automated way of grouping variants of place names, personal names, and ethnonyms in the diplomatic digital edition of the Old Icelandic \textit{Alexanders saga}. Developing a clustering tool that is evaluated against gold standard clustering annotated by an expert, the proposed string-only system reproduces the expert’s clustering well for place names and personal names (\(B^3\) F1 0.938 and 0.901 respectively with singletons). Ethnonyms remain a markedly harder entity type to deal with (\(B^3\) F1 0.597) due to many variants belonging to a few clusters. The entity type as a variable, and, in this case, possibly even the propriality status of entities, thus has a significant impact on the tool’s performance. The typical errors include over-splitting rather than over-lumping, which is arguably a better mode of failure for downstream philological work. Comparing the lexical and neural signals, we find that the string distance, using Jaro-Winkler and Levenshtein combined, drives the vast majority of the clustering tool’s performance, while neural embeddings, either IceBERT or FastText-derived, contribute less, with the key exception being the ethnonyms entity type where the IceBERT embedding-signal shows the best performance. The clustering tool, combined with its interactive GUI to allow for manual correction, can thus offer a practical and interpretable way of grouping and correcting variant forms of entities in a diplomatic medieval text.
+
+Most immediately for future work, the clusters produced in this paper could be linked to an external knowledge base, such as the ONP dictionary \cite{onp}, to complete the entity pipeline from recognition, clustering, and linking. The error analysis suggests that the string-only system can still be improved, and the best performance for ethnonyms by the IceBERT embedding-signal warrants further investigation into how lexical and neural signals might be combined for better clustering results. The approach undertaken in this paper should also be extended beyond a single digital edition, for instance by applying it to the entire entity-annotated Old Icelandic Menota corpus that was used to train the OldBERTur range of NER models \cite{henningsson2026}, and then be manually evaluated. Finally, the GUI, presented here only as a proof of concept, could be systematically evaluated and further developed to improve the human-in-the-loop component of the clustering tool and its usability. The developed resources, code, and data are openly released as part of this paper.
+
+
+%\noindent Summarise the research questions, the methods used to answer them, and the key findings. Propose some directions for future work, like explicit entity linking to a knowledge base, such as Norse World. Extend beyond only the diplomatic Alexander Saga as text used for evaluation, use on the full Menota corpus used to train the NER models in \cite{henningsson2026}. Compare with a manually clustered normalised edition of the Alexandersaga. Provide links to the release of MLM model and code. 
+
+\newpage
+
+\section{Limitations}
+This work is not without limitations. The most prominent limitation of this study is its use of only one single text. The findings and claims of this study can thus only be generalised with caution, because we intentionally carried out a pilot study on one single text. Future work, therefore, should include a larger corpus, such as the entire Menota-catalogue of Old Icelandic texts available as diplomatic digital editions with named entities annotated, in order to substantiate the findings of this study and make them more generalisable across multiple texts. Furthermore, we only use and evaluate one clustering algorithm, HDBSCAN. Other clustering algorithms, such as agglomerative hierarchical clustering, could be used in future work to investigate whether other algorithms may be better suited for this task or are better at handling different entity types. For the evaluation, complementary metrics to \(B^3\), \textit{lumping}, and \textit{splitting} could also have been used, such as Elements Like Me (ELM) \cite{elm2022bcubed}, to make the evaluation even more robust. 
+%this was intentional, to use a single text as a pilot for the workflow of using NEC, the findings and claims of this study can only be done cautiously in terms of its generalisability since only one text has been investigated.
+
+\section{Ethical Considerations}
+We use a publicly available historical text and its annotations, \textit{Alexander Saga}, made available through Menota with a CC-BY-SA 4.0 license. As with all annotation, it is interpretative, and there may be potential biases in the NER annotations stemming from the annotator's individual interpretation of what constitutes an entity and/or how the entity's occurrences should be annotated according to an annotation guideline. However, this is reflective of the nature of annotation, and we consider this to not be an ethical risk.
+
+\section{Acknowledgements}
+This work was supported by Riksbankens Jubileumsfond (grant IN21-0003). 
+
+\printbibliography
+
+\newpage
+
+\section*{Appendix} \label{appendix}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+Manuscript:        & AM 519 a 4to \\
+Edition title:     & AM 519 a 4to: Alexanders saga: A digital edition \\
+Time period:       & 13th c. (ca 1280) \\
+Genre:             & Translated romance \\
+Size (words):      & 46,732 \\
+Annotation:        & Named entities: PER (person), PEO (people), LOC (location) \\
+Digital edition:   & Diplomatic (Menota) \\ 
+License:           & CC-BY-SA 4.0 \\
+\bottomrule
+\end{tabular}
+\caption{Manuscript overview: diplomatic \textit{Alexanders saga} (Menota digital edition).}
+\label{tab:aleexander_saga_stats}
+\end{table}
+
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Type} & \textbf{1} & \textbf{2} & \textbf{3--5} & \textbf{6--10} & \textbf{$>$10} & \textbf{Clusters} \\
+\midrule
+PER & 104 & 39 & 25 & 6 & 0 & 174 \\
+PEO &   8 &  4 &  2 & 2 & 2 &  18 \\
+LOC &  51 & 10 & 14 & 1 & 0 &  76 \\
+\bottomrule
+\end{tabular}
+\caption{Gold cluster-size distribution by entity type (number of clusters of each size).}
+\label{tab:gold_sizes}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{images/variant_text_context_cropped.pdf}
+    \caption{Textual context of a given name variant. When a variant form is pressed in the GUI, the variant is shown as it appears in the text to provide further textual context.}
+    \label{fig:name_variant_context_gui}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/loc_cluster_examples.pdf}
+    \caption{Location/place name example cluster: Greece}
+    \label{fig:loc_cluster_ex_greece}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/sctr_plt_ex_cropped.pdf}
+    \caption{Scatter plot example of string distance ethnonym variants.}
+    \label{fig:sctr_plt_ex}
+\end{figure}
+
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/manual_clustering_english_1.pdf}
+    \caption{Annotation guideline for manual clustering page. 1 (translated from Swedish to English)}
+    \label{fig:annotation_guideline_p.1}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/manual_clustering_english_2.pdf}
+    \caption{Annotation guideline for manual clustering page. 2 (translated from Swedish to English)}
+    \label{fig:annotation_guideline_p.2}
+\end{figure}
+
+\end{document}

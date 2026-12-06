@@ -1,0 +1,1239 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final,hyphens]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{amssymb}
+% ADD your own packages using \usepackage{}
+\usepackage{multicol}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{longtable}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Analysing Migration Applications -- Tracing the Administrative Process in a Stream of Digitised Pages}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1,2]{Marijn Koolen}[
+  orcid=0000-0002-0301-2029
+]
+
+\author[2,3,4]{Yeqian Li}[
+  orcid=0009-0003-4754-8436
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+\author[1,2]{Rik Hoekstra}[
+  orcid=0000-0002-6951-8014
+]
+
+\author[1]{Marijke van Faassen}[
+  orcid=0000-0001-8618-6800
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Huygens Institute, Amsterdam, Netherlands}
+\affiliation{2}{DHLab - KNAW Humanities Cluster, Amsterdam, Netherlands}
+\affiliation{3}{VU Amsterdam, Amsterdam, Netherlands}
+\affiliation{4}{Department of Computer Science, KU Leuven, Leuven, Belgium}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{political history, migration history, page stream segmentation, document classification, Bayesian modelling}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{475}
+\pageend{505}
+\paperorder{23}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/QqnXDLaml7ZM}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\newcommand{\todo}[1]{\textcolor{red}{$\bullet\bullet\bullet$ TODO: #1 $\bullet\bullet\bullet$}}
+\newcommand{\note}[1]{\textcolor{blue}{$\bullet\bullet\bullet$ NOTE: #1 $\bullet\bullet\bullet$}}
+\newcommand{\revision}[1]{\textcolor{green}{$\bullet\bullet\bullet$ REVISION: #1 $\bullet\bullet\bullet$}}
+%\newcommand{\doc}[1]{\textcolor{purple}{\em #1}}
+\newcommand{\doc}[1]{{\em #1}}
+
+\newcommand{\Dir}{\mathrm{Dirichlet}}
+\newcommand{\Mult}{\mathrm{Multinomial}}
+\newcommand{\NegBinom}{\mathrm{NegBinom}}
+\newcommand{\Binom}{\mathrm{Binomial}}
+\newcommand{\BetaBinom}{\mathrm{BetaBinomial}}
+\newcommand{\HalfNormal}{\mathrm{HalfNormal}}
+\newcommand{\Gammadist}{\mathrm{Gamma}}
+
+\maketitle
+
+%TC:ignore
+\begin{abstract}
+In this paper we analyse a corpus of Dutch-Australian migrant dossiers, mostly from the 1950s and early 1960s, to get insight into the manifestation of Dutch and Australian policy in the administrative dossiers of the selection procedure, how selection officers interpreted the rules of the established migration policy and how changes in policy can be traced to changes in the composition of migrant dossiers. It explores the possibilities for using a method of a large, digitized serial archival collection with computational methods and the prospects this opens to answer humanities/historical research. The dossiers resulted from the application and selection process and were sent with the migrants to Australia, containing many forms that structured the procedure, complemented by background documents and administrative papers. The archive subsequently described the migrant units in the dossiers with metadata indicating the composition of the unit, that we extracted for unit composition and ages.
+%
+For analysis we unpacked the PDFs 114,987 images, producing a stream of documents that are not digitally separated or classified. Using a variety of models we segmented this document stream and developed a classification of the document types. This resulted in a distribution of the different document types, that we then used to characterise the composition of the dossiers. The combination of document stream segmentation and document classification together forms a method for analysing the formal composition of the corpus of dossiers.
+%
+Next, we related dossier composition and its variants to the factors contributing to their make up, relating it to the administrative application and selection process and the migrant unit size and composition. Variation of dossier composition is a result of an interaction of migrant unit composition, changes in administrative policies and the interpretation of the migration officers, which we were able to demonstrate based on the presence of 16- and 17-year-olds and a 1956 change in policy vis a vis this category of minors.
+\end{abstract}
+%TC:endignore
+
+
+\section{Introduction}
+\label{sec:intro}
+
+
+
+In this paper we analyse a corpus of Dutch-Australian migrant dossiers, mostly from the 1950s and early 1960s, to get insight into the details of the migration application procedure and to find out how selection officers interpreted the rules of the established migration policy and how changes in policy can be traced to changes in the composition of migrant dossiers. 
+%
+The 1950s and 60s were the heydays of postwar Dutch-Australian migration \cite{blauw_explanations_2006}. The files originated in the country of origin (the Netherlands), but are kept in the archives of the country of destination (National Archives of Australia, NAA). 
+%
+The dossiers contain documents that migrants had to fill out -- such as application forms, documents testifying to their employment history, medical health and judicial and political background -- and documents from the migration offices on approval or informing migrants about the status of their application. 
+%
+Each dossier is completed by a metadata record with 
+%a dossier identifier, the name of the main applicant, information on whether the dossier has been digitised and whether it is openly accessible, and a text string with
+information on all family members of the migrant unit and when and how they travelled to Australia.
+
+The composition of the dossiers can tell us a lot about Dutch-Australian migration and the administrative procedure that helped shape it. Their contents have a lot of detailed personal information on all members of the migrant-unit, most of the time a nuclear family.\footnote{As the Australian Archives Act takes precedence over the GDPR, these dossiers - unlike in Europe - are made available online immediately once a request for digitisation has been made.} Therefore it also ties in with larger debates in migration history. Migrant units often consisted of migrants from different generations that had different experiences. For instance, children who came with their parents and attended the education system of the countries of destination may have different perspectives on social and economic mobility, or on integration or assimilation \cite{rumbaut2005immigration,rumbaut_ages_2006,rumbaut2010immigration,klok2020comparing}. To distinguish these groups we need to create datasets on specific age cohorts, but even if archives are full of dossiers like this, 
+there is no established method to analyse them, especially because the dossiers appear to consist of recurring forms. The size of the archival collection is too big to analyse by hand, and the digitised dossiers are not directly machine-readable, limiting what computational analysis can offer \cite{ross2012digital,dong2021transformation}. 
+%
+First, each dossier is a PDF consisting of dozens of scanned pages, but there is no clear separation between individual documents. 
+%
+Second, if we transcribe the text of each page, it remains unclear what kind of document each page is part of. %Beyond counting the number of pages in a dossier and text mining an undifferentiated sequence of transcriptions, 
+There is no fine-grained access to the information in the dossier(Figure~\ref{fig:dossier_page_nums}).
+%
+%Third, the information on the migrant unit in the metadata is a plain text string that has a more or less fixed structure, but contains errors and omissions, so needs careful processing to extract information about individual members of the migrating family.
+
+\begin{figure}[!tp]
+    \centering
+    %\includegraphics[width=0.98\linewidth]{images/dossiers/thumbnail_strip-migrant_dossier-a2478-d0000657-1200878-page_nums.png}
+    \includegraphics[width=0.98\linewidth]{images/img1.png}
+    \caption{Example dossier as a stream or sequence of pages.}
+    \label{fig:dossier_page_nums}
+\end{figure}
+
+The question how policies of the Dutch and Australian authorities manifested in the administrative form of the dossiers underpins the analysis questions. What appears to be given are the result of choices: what forms do the dossiers contain, what is their distribution, which actor contribute them, what other documents accompanied them, were there changes over time, what was the relation between the composition of the migrating unit. This is not an exhaustive list of questions, but before we can begin to answer even the simplest ones we have to be able to recognise the documents. 
+Therefore we developed an approach to segment and classify the individual documents in each of these dossiers to enable content analysis and methods to analyse the relationship between the composition of a migrant family unit and the composition of the corresponding documents in their dossiers (Figure~\ref{fig:dossier_doc_types}). 
+
+We address two main research questions in this paper:
+
+\begin{itemize}
+    \item How can we access the documents in the dossiers and analyse the content of these documents?
+    \item Can we trace the steps in the application procedure and distinguish typical and atypical dossiers?
+\end{itemize}
+
+
+More specific questions that we want to be able to answer more directly are:
+ 
+What kinds of documents were submitted? 
+%How and in what order were they filled out? Who was involved in this procedure? 
+What does a regular application process look like? What does a prototypical dossier contain? How can we identify difficulties in the process?
+
+%Although the approach we developed is used for analysing these dossiers, we have a 
+This approach is part of our broader methodological aim in making administrative archives more accessible. Understanding how forms, cards, letters and dossiers were used to manage administrative processes requires us to move beyond transcribing the text in digitised document images. Document segmentation and classification are useful for many other archives with similar materials. %We will reflect on this in the discussion of our findings. 
+
+\begin{figure}
+    \centering
+    %\includegraphics[width=0.98\linewidth]{images/dossiers/thumbnail_strip-migrant_dossier-a2478-d0000657-1200878-doc_types.png}
+    \includegraphics[width=0.98\linewidth]{images/img2.png}
+    \caption{Example dossier as a stream of classified documents.}
+    \label{fig:dossier_doc_types}
+\end{figure}
+
+%The first is how we can analyse a large corpus using digital methods, and which methods can contribute what to the analysis. In this paper, we can only explore a limited number of methods and tools. The second is what the analysis can tell us about the migration process and the administrative procedures that were part of it. [add references to earlier research]
+
+In Section~\ref{sec:background} we first describe the background of this work. In Section~\ref{sec:preprocessing} we describe the preprocessing steps to allow content analysis, which we describe in Section~\ref{sec:analysis}. We discuss implications and limitations in Section~\ref{sec:discussion} and draw conclusions in Section~\ref{sec:conclusions}.
+
+
+
+
+
+
+
+
+
+
+
+
+
+\section{Background and related work}
+\label{sec:background}
+
+
+Migration studies have traditionally focused on research into migrant populations and their (differences in) development within the country of settlement, but are increasingly turning their attention to their cross-border and transnational ties. In this context, the analytical power of generational variables is increasingly recognised \cite{safi2018varieties,aldeen2024transcultural}.
+The degree of exposure to both the country of origin and the country of destination varies for first-, 1.5-, 1.75- and second-generation migrants, and can also affect the degree of integration or transnational ties \cite{rumbaut_ages_2006}. Usually census data or government surveys are used as data sources, but they cannot always be directly linked to individual respondents. The dossiers offer more specific archival material for this type of research as they make it possible to link individual data such as age, socio-economic background and religion and also are influenced by  government selection procedures \cite{van_faassen_migrant_2022}. 
+
+Our research questions build on different strands of previous research on migration. First, there is previous work on archival accessibility for Dutch emigration to overseas destinations and more specific for Dutch-Australian migration. 
+%
+
+%
+Van Faassen \cite{van_faassen_researchguide_2014} developed a research guide that identifies the institutions and individuals involved in post-war emigration from the Netherlands, as well as the archives containing relevant materials, thereby giving access to their archival heritage. Project Migrant\footnote{\url{https://migrant.huygens.knaw.nl}} digitised a collection of 50,525 index cards of Dutch-Australian migrants, allowing computational analysis of the traces left by migrant units with a methodology centred on life-courses that treats the index card collection as a backbone to link to sources scattered across many archives in both the Netherlands and Australia to make them usable for migrants to research their heritage \cite{arthur_migrating_2018}.
+%
+
+
+Other migration research used a comparable methodology by combining analogue and computational extraction methods to connect digital collections. 
+Lafia et al. \cite{lafia2023digitizing} digitised 25,744 records from the G.I. Bill Mortgages administration using a range of techniques across text and image modalities, but only dealt with a single type of document.
+%
+In the context of migration to Luxembourg, similar methods were used for digitised administrative sources such as registration cards and alien registration forms \cite{venken2022arrival,venken2024remigration,bunout_2024_10573580}. 
+
+Various researchers have discussed the many challenges of source criticism this brings, and signalled the issue that while administrative design of the migration procedure may seem straightforward, it always was a result of policy and policy changes, at the central level of the ministries but also at the decentralised level of executive officials \cite{van_faassen_papertrails_2020,van_faassen_migrant_2022,viola_editorial_2023,hoekstra_migratiecollecties_2026}.
+
+
+
+The size and the composition of the dossiers per migrant unit comes with additional challenges. One of the key questions is how to best make use of the hierarchical structures offered by the archival information systems in the form of inventories, indexes or handwritten marginalia, or by the information model of the documents themselves. They reflect how information was originally created, managed and used and are crucial for navigating efficiently through thousands of documents and analysing patterns across them \cite{fachry2008access,zhang2009focused,jeurgens2013scent}.
+%
+Digitization flattens this hierarchy into sequences of scan images with only basic metadata \cite{dong2021transformation}. Therefore, in trying to make the series of Dutch migrant application files better accessible, we adapt approaches for Page Stream Segmentation \cite{guha2022multi,heusden2024openpss} 
+
+
+
+
+\section{Preprocessing}
+\label{sec:preprocessing}
+
+The dossiers and metadata records need to be preprocessed to allow analysis of the content of the application files and the family member information. In this section we first describe the dataset, the preprocessing steps and our setup for analysis.
+
+
+\subsection{Migrant Dossier Dataset}
+\label{sec:dataset}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.99\linewidth, frame]{images/img3.jpg}
+    \caption{A D.1 main application form. Image is reproduced with permission from the family mentioned. Some personal details have been blurred as they serve no purpose in this paper.}
+    \label{fig:doc_example_d1}
+\end{figure}
+
+The corpus consists of metadata records and the digitised application files in the NAA (series A2478: “Non-British European migrant selection documents”), selecting specifically the dossiers of Dutch migrant units travelling under the Netherlands Australian Migration Agreement (NAMA) in the period 1951-1965.\footnote{See \url{https://www.naa.gov.au/help-your-research/fact-sheets/migrant-selection-documents-held-canberra}. More detail about the provenance and larger archive are also available in Appendix~\ref{appndx:dossiers}} 
+%
+%We chose this narrow focus to investigate the feasibility of a computational approach, as migration agreements of different nationalities required different procedures and documents, requiring more ground truth to train segmentation and classification models.
+%
+The series has 173,429 dossiers in total. The metadata records mention the nationality of the migrants and a search for ``Dutch" in 2025 resulted in 21,527 files, of which 3,343 (16\%) have been digitised.\footnote{To the best of our knowledge, digitisation is on demand.} 
+%
+We downloaded all 3,343 dossiers from the NAA RecordSearch portal\footnote{\url{https://recordsearch.naa.gov.au/}}, which also provides metadata for each dossier (independent of digitisation status).\footnote{We note that these metadata are of NAA origin and have unclear provenance.} 
+%
+The selection was possible because the metadata for each dossier mentions the nationality of the migrant unit and  although they contain errors, the quality is high (see below) so we expect our selection to be representative.
+%
+A migrant unit is the descriptive unit that is part of the file. It consisted either of an individual adult, an (un)married couple, or a nuclear family, listed under the name of the husband, who was considered head of the family and the main breadwinner. Migrant units could also include grandparents and step children, but they are rare. 
+%
+%From a random sample of 100 dossiers, we annotated the members of the migrant unit that are listed on the main application form, called the D.1 form, and how they are related to the main applicant.
+%The NAMA policy had specific rules about who could apply, based on age, gender and the composition of the other members on the same application. 
+
+The dossiers consist of a sequence of scans in a PDF file. For computational analyses, the dossiers are an undifferentiated stream of page images.
+%
+Dossiers consist of dozens of pages and contain a mix of forms and additional materials, often letters, testimonials and photos (Figure~\ref{fig:dossier_doc_types}), mostly in English, but sometimes also or partially in Dutch. 
+%
+
+%A visual scan of a sample of dossiers shows a limited number of forms recurring in most dossiers, but the number of dossiers is too large to see any reliable patterns.
+%
+%For that reason, we aim to segment and classify documents. 
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%% Preprocessing metadata %%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Preprocessing Metadata}
+\label{sec:preprocessing_metadata}
+
+
+The metadata string lists the main applicant and all family members on the same application, with date of birth, nationality and travel details (see Figure~\ref{fig:doc_example_metadata}). The latter is usually the agreement scheme under which they travelled and sometimes includes the name of the ship or airline with which they travelled, and in which year. We can thus extract the number of persons in the migrant unit, and through their birth dates and the travel year (when available) a rough estimate of the age of each person during travel. This is useful to determine if e.g. the number of adults or children at the time of application affected dossier composition (see Sections~\ref{sec:analysis_dossier_composition} and \ref{sec:analysis_unit_dossier_size}). 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.95\linewidth, frame]{images/img4.png}
+    \caption{Example metadata record. Image is reproduced with permission from the family mentioned.}
+    \label{fig:doc_example_metadata}
+\end{figure}
+% The pattern of migrant names and dates of birth is: \begin{verbatim}
+% <NAME_1> born <DOB_1>; <NAME_2> born <DOB_2>    
+% \end{verbatim}
+We used regular expressions to extract birth dates of all unit members from the metadata string. When no birthdates are found (34 dossiers, all single person migrant units), we could still count the number of persons using the default semicolon separator between names. 
+%
+We manually checked the extraction of birth dates with two random samples of 50 dossiers each, one sample of non-digitised dossiers and one of digitised dossiers. No mistakes were identified in the combined 100 dossier sample, so we assume our extraction is reliable.
+%
+To check the reliability of the metadata, we compared the birthdates they mention with those mentioned in the main application document in the dossier (see the table in the bottom half of Figure~\ref{fig:doc_example_d1} for an example), filled in by the migration applicant.
+% 
+For a sample of 100 digitised dossiers, we found only four cases where the unit size in the metadata are misleading. In one case, it mentions a family of three of whom the father is already in Perth and the dossier only regards the mother and daughter. In another case, the metadata mentions a person twice. In two cases the metadata only mentions the main applicant but not their spouse. 
+%
+For a sample of 100 birthdates in the application documents, we found only one discrepancy with the metadata, suggesting the birth dates in the metadata are reliable.
+%Although there are bound to be some mistakes in the set of 21,389 application dossiers for which we have metadata, the fact that the samples are random gives confidence that the birthdates allow for reliable and meaningful analysis. 
+
+%To determine the age of persons, we use the birthdates from the metadata together with the travel year, which has limitations both because as a year is coarse and travel can be months after application.
+%
+%First, knowing only a year, we cannot tell the exact age of people. 
+%
+%Second, the date of travel is often well after the date of application (the date that matters for age-related criteria). 
+%
+To determine the age of persons, we use the simplifying assumption that if there is 18 years between the year of birth and the year of departure, a person is of legal age. Given that there is time between application and travel, this is more likely to over-estimate than under-estimate the number of adults. 
+%
+This results in  14,018 adults in total, of which only 367 are 18 (2.6\%), so we expect a more precise calculation to not lead to meaningfully different results. 
+%
+This is further complicated because travel year is only in the metadata for 7,712 of all 21,527 dossiers (36\%) and only for 1307 of the digitised dossiers (39\%). We do not know yet how this effects representativity.
+%
+
+
+
+
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%% Preprocessing dossiers %%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Preprocessing Dossiers}
+\label{sec:preprocessing_dossiers}
+
+
+The 3343 dossiers contain 114,987 page images, that we used to extract text from using Qwen-2.5-7B-Instruct\footnote{\url{https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct}} \cite{qwen2.5-VL,Qwen2VL}, with Markdown as the OCR output format to capture some of the document structure that Qwen recognises, e.g. separate sections in forms and table rows and columns.
+%
+We first identify the documents and classify them by domain -- application, medical, qualification, decision--and type, such as specific types of forms like the D.1 application form, the D.2. form for the applicant’s education and employment history, etc.
+%
+%
+ 
+
+
+\subsubsection{Annotation}
+\label{sec:preprocessing_dossiers_annotation}
+
+We annotated a random sample of digitised dossiers to indicate document boundaries and document types (Figure~\ref{fig:dossier_doc_types}) to understand what kinds of documents make up an application dossier and to be able to identify and classify such documents at scale using machine learning models. 
+%
+Four researchers (the authors) annotated 20 dossiers each, of which five were annotated by all four annotators to measure inter-annotator agreement, and 15 were distinct per annotator. In total, 65 dossiers (2422 pages) were annotated for initially three tasks, to which we later added a fourth.
+For Inter-Annotator Agreement we use Fleiss' $\kappa$ \cite{fleiss1971measuring} comparing the labels of four annotators. 
+
+We then trained combinations of vision and textual embeddings models on both tasks of segmentation and classification, and used them to segment and classify the documents in the remaining dossiers.
+
+
+
+
+%TC:ignore
+\begin{table}[!htp]
+    \centering
+    {\footnotesize
+    \begin{tabular}{l | rr}
+        \toprule
+        Document type & \# pages & \# docs \\
+        \midrule
+        Approval notice                                 & 79 & 62 \\
+        D.1 (main application)                          & 271 & 136 \\
+        D.2 (employment history)                        & 155 & 119 \\
+        DM.1 (medical examination)                      & 249 & 146 \\
+        Judicial and political background check         & 103 & 103 \\
+        Letter about procedure                          & 150 & 137 \\
+        NAA cover (metadata)                            & 65 & 65 \\
+        NAMA agreement                                  & 133 & 75 \\
+        Other (Letter, Application)                     & 6 & 6 \\
+        Other (Letter, Other)                           & 11 & 10 \\
+        Other (Other, Other)                            & 12 & 12 \\
+        Other (Form, Internal Processing)               & 16 & 10 \\
+        Other (Form, Application)                       & 63 & 32 \\
+        Other (Form, Medical \& Health)                 & 32 & 22 \\
+        Other (Form, Other)                             & 12 & 9 \\
+        Other (Form, Qualification \& Employment Proof) & 11 & 4 \\
+        Photo                                           & 205 & 104 \\
+        Registration card                               & 102 & 58 \\
+        Report of selection and medical officers        & 186 & 62 \\
+        Testimonial labour (Qualification \& Employment Proof) & 308 & 304 \\
+        Testimonial medical form (Medical \& Health)    & 36 & 36 \\
+        Testimonial medical letter (Medical \& Health)  & 178 & 173 \\
+        Testimonial status (Application)                & 39 & 33 \\
+        \bottomrule
+        \end{tabular}
+        }
+    \caption{The relationship between classes of document type, layout type, functional category and their corresponding number of pages and documents in the ground truth annotations.}
+    \label{tab:classes_types}
+\end{table}
+%TC:endignore
+
+For {\em document segmentation}, we treated the PDF as a sequence of pages or page stream, and modelled boundary detection as a binary start page prediction task. That is, for each page, determine whether it is the start of a document or not. The stream is then segmented wherever there is a start page. 
+%
+This is a necessary step because documents of the same type often share similar visual characteristics, which can make it difficult to accurately identify the boundaries between them \cite{shin2001classification}.
+%
+Agreement is high ($\kappa=0.93$) showing this is an easy task for human annotators.
+
+For classification we only have two indirect agreement measures. We started with two dimensions of annotation, {\em layout type} (e.g. letter, form, photo, index card) and {\em functional category} (e.g. application, medical and health, security) and developed the {\em document type} list as a helper dimension where each document type had a fixed layout and functional category. We measured agreement for the two main dimensions ($\kappa = 0.95$ and $\kappa = 0.89$ respectively), then started curating annotations and updating labels. Afterwards we decided to use {\em document type} instead as we deemed it more useful, but had overwritten the originally assigned labels in the curation.
+
+%For classification %, we started with two levels of annotation: {\em layout type} (what is the dominant layout of a document, e.g. a form, letter, index card or photo) and {\em functional category} (what is the function of the document in the application procedure). Agreement was $\text{Fleiss's }\kappa = 0.95$ and $\kappa = 0.89$ respectively. Later we changed them into just a single {\em document type}. 
+
+%We included the latter because many of the documents are preprinted forms and letters that are based on fixed information models, with empty slots to fill in applicant specific information. Apart from the filled in variable information, they are the same in all the dossiers that contain these document types. The document type labels were initially only used to speed up annotation of the other two types.
+%
+%During curation of the {\em layout} and {\em function} labels (to ensure our combined annotations had a single consistent label for each page and for each task), we realised that {\em document type} would be more useful for analysis, as it is more specific. Unfortunately, through curation we had already updated the lookup table before calculating agreement, so we cannot report an honest $\kappa$ value. However, when merging {\em document type} labels we found only six conflicting labels, out of a total of more than 50, and only for rare classes, so we are confident agreement for this task is also high. Moreover, curation has solved all remaining disagreements.
+%  
+%we ended up using a single {\em document type}.%
+  
+For training and evaluation, we used 70/15/15 split for train/validation/test.
+%
+The segmentation task requires that all pages of a PDF end up in the same split, so we had to find a non-random split such that the PDFs in each split had a good representation of as many classes as possible. 
+We merged small classes based on their layout type and functional category, until they reached the minimum threshold of 10 instances or until no more merges were possible, reducing the number of classes from 36 to 23, of which three have fewer than 10 instances. 
+%This required merging the classes with fewer than 10 instances, for which we used the combination of layout type and functional category. That is, all small classes with the same layout type and function were grouped together until the minimum threshold of 10 instances was reached or until no more merges were possible. This reduced the initial 36 classes to 23, of which three have fewer than 10 instances. 
+%
+The final schema is shown in Table~\ref{tab:classes_types}.
+
+
+\subsubsection{Models, Training and Evaluation}
+\label{sec:preprocessing_dossiers_models}
+
+
+%We focused our evaluation on the start page segmentation and document type tasks, since these carry the most weight for our analysis. Layout type and functional category in our annotation scheme remain useful analytical categories, but because they are assigned via lookup once a document type is known, they are largely determined by that classification rather than independent predictions worth evaluating on their own. 
+
+%Because of our annotation procedure, document stream segmentation is modelled as a start page detection task. 
+%To model the problem and the output data, we turned each dossier PDF into a stream of pages. The problem of document segmentation is modelled as a start page detection task. For each page in a stream, the model predicts whether it is the start page of document. We assume that the pages of a document are contiguous in the stream and in document order. This is not always the case, but in the 2,422 annotated pages, we encountered only two cases where the two pages of a document in reverse order, and two cases where the two pages of a document are non-contiguous, with one or two pages of another document in between.
+%
+For document type classification, we use the start page of a document as input. We also tried combining embeddings of all pages in the segment, but this worked less well. 
+
+Following van Heusden et al. \cite{heusden2024openpss}, we experimented with various text and vision embedding models and various training regimes of baselines ($k$-NN, XGBoost), sequence tagging, early and late fusion and fine-tuning approaches. For brevity, we only describe the best performing model here. Full details can be found in Appendix~\ref{appndx:evaluation} and in our repository.\footnote{Github: \url{https://github.com/marijnkoolen/CHR-2027-nama-document-classification/}.\\Zenodo: \url{https://zenodo.org/records/24366982}}
+
+We used the annotated dossiers to train vision and text embedding models on the individual tasks (start page and document type) and evaluated the models per task, as well as in an end-to-end combination. In this latter setup, the document type model is trained on the start pages in the train set and applied to the predicted start pages of the {\em start page model} (not on the start page of the test set), reflecting how segmentation and classification work in a pure inference setting where no ground truth is available. 
+
+
+
+
+%TC:ignore
+\begin{table}
+    \centering
+    {\footnotesize
+    \begin{tabular}{ l lll r }
+        \toprule
+        Class &  Prec. & Recall & Macro $F_1$ & Support \\
+        \midrule     
+        Approval notice                             & 1.0 & 1.0 & 1.0 & 6.0 \\
+        D.1                                         & 1.0 & 1.0 & 1.0 & 21.0 \\
+        D.2                                         & 1.0 & 1.0 & 1.0 & 16.0 \\
+        DM.1                                        & 1.0 & 0.947 & 0.973 & 19.0 \\
+        Judicial and political background check     & 1.0 & 1.0 & 1.0 & 11.0 \\
+        Letter about procedure                      & 0.929 & 0.929 & 0.929 & 14.0 \\
+        NAA cover                                   & 1.0 & 1.0 & 1.0 & 10.0 \\
+        NAMA agreement                              & 1.0 & 1.0 & 1.0 & 11.0 \\
+        Photo                                       & 1.0 & 1.0 & 1.0 & 24.0 \\
+        Registration card                           & 1.0 & 0.857 & 0.923 & 7.0 \\
+        Report of selection and medical officers    & 1.0 & 0.714 & 0.833 & 7.0 \\
+        Testimonial labour (Qualif. \& Employment)   & 1.0 & 0.980 & 0.990 & 51.0 \\
+        Testimonial medical form                    & 1.0 & 1.0 & 1.0 & 5.0 \\
+        Testimonial medical letter                  & 1.0 & 1.0 & 1.0 & 22.0 \\
+        Testimonial status (Application)            & 1.0 & 1.0 & 1.0 & 7.0 \\
+        Other (Form/Admin. \& Internal Processing) & 1.0 & 1.0 & 1.0 & 1.0 \\
+        %Other (Form/Application)                   & 0.0 & 0.0 & 0.0 & 0.0 \\
+        Other (Form/Medical \& Health)             & 1.0 & 1.0 & 1.0 & 3.0 \\
+        Other (Form/Qualif, \& Employment)         & 1.0 & 0.5 & 0.667 & 2.0 \\
+        %Other (Form/Other)                         & 0.0 & 0.0 & 0.0 & 0.0 \\
+        %Other (Letter/Application Documents)       & 0.0 & 0.0 & 0.0 & 0.0 \\
+        Other (Letter/Other)                       & 1.0 & 1.0 & 1.0 & 1.0 \\
+        %Other (Other/Other)                        & 0.0 & 0.0 & 0.0 & 0.0 \\
+        \midrule
+        Macro avg.                                  & 0.823 & 0.779 & 0.796 & 238.0 \\
+        Weighted avg.                               & 0.996 & 0.971 & 0.982 & 238.0 \\
+                
+        \bottomrule
+    \end{tabular}
+    }
+    \caption{Per-class document type $F_1$ for the kNN(DINOv2-S+mpnet) $\rightarrow$ Late Fusion (EffNet-B0+BERT) model. Classes with zero support are not shown. They all have document type Other, and include Form/Application docs, Letter/Application docs, Form/Other and Other/Other. } 
+    \label{tab:results-pipeline-perclass}
+    
+\end{table}
+%TC:endignore
+
+
+We used Macro $F_1$ to select the best model. It equally weighs performance of the individual classes, which is particularly important for the document type task with its 23 classes. 
+%
+The document type is predicted on the start pages resulting from the start page model prediction. For recall, precision and $F_1$, a document type prediction is considered correct only when the start page is also correct. We report only the combinations of the top 3 models for start page and the top 3 models for document type. Extensive results per task and in combination as well as confusion matrices for the best model are available in Appendix~\ref{appndx:evaluation}, where evaluation scores for the pipeline combination runs are shown in Table~\ref{tab:pipeline_combinations}. 
+
+The best overall model is a combination of the $k$-NN baseline using DINOv2-Small\footnote{\url{https://huggingface.co/docs/transformers/model_doc/dinov2}} \cite{oquab2023dinov2} for vision and paraphrase-multilinguial-mpnet-base-v2\footnote{\url{https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2}} \cite{reimers-2019-sentence-bert} (referred to from here on as mpnet) for text to predict start pages (Macro $F_1=0.953$), and the the Late-Fusion combination of EfficientNet-B0\footnote{\url{https://huggingface.co/google/efficientnet-b}} \cite{tan2019efficientnet} and BERT\footnote{\url{https://huggingface.co/google-bert/bert-base-uncased}} \cite{devlin2019bert} for document types (Macro $F_1=0.796$). 
+%
+The per-class performance of this model (Table~\ref{tab:results-pipeline-perclass}) confirms that the majority of classes are easy to predict, although we need to be cautious given the relatively small size of the test set in terms of the number of document start pages (238) compared to the number of classes (23). The only difficult classes are the merged \doc{Other} classes, which are more heterogeneous and more rare. 
+
+
+
+\section{Analysis}
+\label{sec:analysis}
+
+After segmenting and classifying documents, we turn to analysis and look at migrant unit size, dossier composition and size and their relationships.
+%
+The number of documents in a dossier is likely related to the number of people migrating on the same application. 
+%
+A complicating factor is that many dossiers have multiple versions of the same form for different stages in the procedure. For example, a dossier may have two versions of the D.1 form filled in by the same person, one signed only by the applicant and the second also by the migration officer. Or an applicant may have applied multiple times over a long period of time.
+%
+The policy documents do not specify the exact procedure and the criteria that determine which family members have to fill in which documents so there are not clear expectations as to the size of a dossier.
+
+\subsection{Migrant Unit Size}
+\label{sec:unit_size}
+
+%TC:ignore
+\begin{table}[!htp]
+    \centering
+    \begin{tabular}{ l r r r r r }
+        \toprule
+         ~          &       ~      & ~    & \multicolumn{2}{c}{Mean per dossier} \\
+         Dossier type   & \# dossiers & migrants & pages & migrants  & pages  \\
+        \midrule
+         All dossiers       & 21,527 & 68,711  & no data  & 3.2 & no data \\
+         Digitised dossiers & 3,343  & 16,123  & 114,987  & 4.8 & 34.4 \\
+         \bottomrule
+    \end{tabular}
+    \caption{Descriptive statistics of the migrant dossiers and family unit sizes}
+    \label{tab:dossier_stats}
+\end{table}
+%TC:endignore
+
+Table~\ref{tab:dossier_stats} gives an overview of the number of dossiers and the estimated size of the migrant unit in the file. There were an estimated 68,711 migrants in 21,527 dossiers, corresponding to an average of 3.2 persons per dossier and 4.8 per digitized dossier, making the digitized dossiers representative of all files.
+
+\subsubsection{Migrant unit size distribution}
+We first look at the distributions of migrant unit sizes, and compare the distribution when using all 21,527 metadata entries and only the 3,343 entries for which digitised dossiers are available (Figure~\ref{fig:dist_unit_size}).
+
+%TC:ignore
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/img5.png}
+    \caption{Distribution of migrant unit sizes for all dossiers (Overall, blue) and for digitised dossiers (Digitised, orange). The top plot shows the total numbers, the bottom plot shows the percentages.}
+    \label{fig:dist_unit_size}
+\end{figure}
+%TC:endignore
+
+The distributions are clearly different, showing that digitised dossiers tend to be of larger migrant units. The biggest difference is in the number of single person units, the most common unit size across all dossiers, that are much less likely to have been digitised. We speculate that with larger families migrating, there is a high probability that there are family members requesting digital access. 
+
+% Some patterns:
+
+% Single-migrant dossiers make up 33.8\% of the overall metadata but only 14.4\% of the digitized set. Larger families (sizes 4-6) are over-represented in the digitized set, likely because larger dossiers were prioritized or are more prominent in the physical archive.
+
+
+% Marijn 2026-08-13: I'm leaving this out for space reasons. If we turn this paper into a journal version, this is good detail to add back in.
+%
+%When we compare this with  the 1\% sample of the 50.525 registration cards, analysed by the researchers of the Migrant-project, we see slightly different, but still comparable patterns.  
+%For the years between 1948-1969 37\% was a single-migrant unit; the average family size was 2,7- 2,8 persons (average was a family with 3 children). [CITE Schalekamp 2014] Over the entire sample period (1948–1991), 60\% of the corresponding application files were found in the NAA database, of which 15\% had been digitised. The increased level of digitization may be linked to a combination of international heritage policy and  the diverging interest in migrant history that motivated individuals to apply for dossier digitization.
+
+
+%TC:ignore
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/img6.png}
+    \caption{Distribution of migrant unit size based on number of extracted persons, birthdates and ages, in percentages of all 21,527 dossiers. }
+    \label{fig:dist_unit_birthdates}
+\end{figure}
+%TC:endignore
+
+Next, we zoom in on the migrant units of which the ages of the family members are known. The number of migrants for who we have no date of birth is negligible (34 or 0.04\%). 
+%
+As there are only 7,712 dossiers (36\%) with a travel year we only could extract age information for only 26,636 migrants (39\%). 
+%
+The unit size distribution based on extracted ages differs from the overall distribution (Figure~\ref{fig:dist_unit_birthdates}), mostly in having fewer single and two person units, and more units of three or more persons. We need to take this difference into account in our analyses. % of the number of adults (persons of 18 years or older) in the migrant unit and its relationship with the size and composition of dossiers. 
+
+The distribution of migrant unit size in terms of the number of adults (18+) and the number of children (<18) is shown in Figure~\ref{fig:dist_unit_ages}, together with the total number of persons, for reference. The strong peak of migrant size 2 for adults (over 60\%) shows that  migrant units contain two adults, so larger migrant units mostly consist of two adults and under-age children. 
+
+
+
+%TC:ignore
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/img7.png}
+    \caption{Distribution of the number of persons in a migrant unit that are of legal age (18+) vs. under age (<18), in percentages of all 21,527 dossiers.}
+    \label{fig:dist_unit_ages}
+\end{figure}
+%TC:endignore
+
+
+
+
+
+
+
+
+
+
+\subsection{Dossier size and composition}
+\label{sec:analysis_dossier_composition}
+
+The size and composition of the dossiers gives us additional information about the application and selection process. %We are also interested in the size and composition of dossiers. 
+What kinds of documents are typical in a dossier, which are rare, which occur only once or multiple times per dossier?
+
+\subsubsection{Correcting for Prediction Errors}
+
+%Before continuing with the analysis, an issue of uncertainty needs to be addressed. 
+Our data on the document types in the 3343 dossiers are based on predictions by a model that we know makes mistakes. Low precision for a specific class leads to strong over-estimation of their occurrence, while low recall leads to strong under-estimation. 
+%
+We can account to some extent for the uncertainty and kinds of mistakes using Bayesian modelling and data imputation \cite{rubin1987multiple,little2019statistical} and making use of the confusion matrix.\footnote{The confusion matrix contains for every true category (in the rows) the distribution of predicted categories (in the columns), see Figure~\ref{fig:confusion_doc_type} in Appendix~\ref{appndx:bayes}.} 
+
+Intuitively, the procedure works as follows:\footnote{A more extensive explanation is available at \url{https://github.com/marijnkoolen/CHR-2027-nama-document-classification/blob/main/docs/correcting_for_classifier_errors.md}.}
+\begin{itemize}
+    \item Step 1. From the confusion matrix we get a distribution over correct and incorrect predictions. Given that the sample is small and uncertain, the first step in the procedure is to generate a distribution of plausible confusion matrices. This incorporates the uncertainty of the confusion matrix and the ground truth annotations into the correction calculations. 
+    \item Step 2. Then, for every predicted document type, a plausible true document type is drawn from the distribution of confusion matrices. For a predicted document type that is mostly incorrect (e.g. when X is predicted it should often be Y), it is likely that the draw results in a changed or `corrected' prediction. For a document type that is mostly predicted correctly, it is more likely that a draw results in the correct type being drawn and that the prediction remains unchanged. This gives a plausible set of predictions for the whole corpus. This is the imputation step.
+    \item Step 3. The procedure is repeated many times to get a distribution of plausible corpus predictions. This is multiple imputation.
+\end{itemize}
+
+If we then consider the document composition of a specific dossier, the imputed predictions give us an honest range of the likely number documents of each type. In the plots below, the corrected versions thus have a mean and variance of this honest range.
+
+%
+Concretely, we use a hierarchical model, with partial pooling across document types.\footnote{We use PyMC \cite{abril2023pymc} with NUTS sampling \cite{hoffman2014no}. } 
+For each true type $i$, the row of predicted type counts $(n_{i1}, ..., n_{iK})$ is modelled as a Dirichlet multinomial. 
+
+%TC:ignore
+\begin{align}
+  (n_{i1}, \dots, n_{iK}) &\sim \Mult(n_i,\, p_i), \qquad n_i = \textstyle\sum_j n_{ij} \\
+  p_i &\sim \Dir(\kappa \, b_i) \\
+  \kappa &= \exp(\log\kappa), \qquad \log\kappa \sim \mathcal{N}(\log 4,\, 0.75^2)
+\end{align}
+%TC:endignore
+
+We do this for both start page (correct for missed document boundaries, $K=2$) and document type predictions (correct for over/under-estimated counts, $K=23$). 
+%
+This allows us to correct specific statistics, by inverting Bayes rule: given a predicted type, we can compute the probability of the true type, that is a correction of the measured distribution.\footnote{For all analyses, we start with using a point-estimate, and move to rigorous multiple-draw imputation wherever there is a close call.}  
+
+
+\subsubsection{Distribution of Dossier Sizes}
+\label{sec:dist_dossier_size}
+
+The dossier size distributions are shown in Figure~\ref{fig:dist_dossier_size}, both in number of pages and number of documents. 
+As the dossier size is in principle open-ended, the distributions have a positive skew (the tail on the right is longer than the tail on the left), but the skew is small. This is also observable from the small difference between the mean and median number of pages per dossier, which are 34.4 and 32 respectively (in distributions with very high outliers, these outliers push up the mean, without affecting the median, thus increasing the gap between the two). The same goes for the number of documents, where the mean and median are 24.1 and 22 respectively. 
+%
+Given the high precision and recall of the start page model, data imputation leads to minimal correction (-0.6 documents per dossier on average), barely affecting the overall distribution.
+
+
+
+
+
+
+
+
+
+There are over 100 very short dossiers with just 2 pages and 2 documents. They all consist of the NAA cover page and a page of photos. %It is not clear why the photos ended up in their own dossiers, but from the names and birth dates in the metadata, we find that they often belong to individual members of large migrant units, which also have larger dossiers with all the application documents of the whole unit.
+
+There are also a few very long dossiers, with more than 150 pages. 
+%One of these large dossiers (1200750) , is an apparent error of the NAA, as it does not concern a Dutch migrant at all, but someone from the Australian Military.
+%In one case (dossier 1200750), the dossier is not of a migrant unit, but of someone enlisting in the Australian Military Forces. The name in the metadata has no corresponding with the name of the person enlisting, so this seems to be an administrative error of the NAA. 
+% Marijn's original:
+%Some of the other very large dossiers are of very large units, but there are also a few cases of very small units. Dossier 1429692 has 114 pages and 91 documents for two persons applying for migration. This signals a non-standard application process, and this is where the document type classification sheds light on the deviation. There are 49 documents classified as Letter about procedure (Other), indicating extensive communication between the applicant and the organisations involved. The documents in this dossier reveal an application process spanning at least eight years, with many letters between migration offices informing each other about delays, status updates, changes in decisions and approvals.
+% Rik's shorter alternative:
+While most very large dossiers are of very large units, a few also concern very small units, such as dossier 1429692, with 91 documents and 114 pages for two migrant applicants/migrants. The dossier spans at least eight  years and 49 of their documents are classified as Letter about procedure (Other), both between the migrants and the migration offices and between the migration officials. In cases like this, document type classification is indicative for a deviation from the normal process.
+
+%TC:ignore
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/img8.png}
+    \caption{The distribution of the number of pages (top) and documents (bottom) per dossier. }
+    \label{fig:dist_dossier_size}
+\end{figure}
+%TC:endignore
+
+
+
+%Next, we want to know what types of documents were found in the dossiers, which types were common or rare in total (regardless of in how many dossiers they appeared), and which types were (almost) always present in dossiers, and which types were optional. 
+%Starting with the total number of instances per document type, Figure~\ref{fig:dist_doc_type} shows the distribution of the 24 types.
+%
+%We focus on the document types representing specific formal documents, which includes forms (\doc{Approval notice}, \doc{D.1}, \doc{D.2}, \doc{DM.1}, \doc{Judicial and political background check}, \doc{NAMA agreement}, \doc{Report of selection \& medical officers}, \doc{Testmonial medical form}) as well as the \doc{Registration card}. We also include \doc{Testimonial labour} documents for their prevalence and high recognition rate (class-specific $F_1$, see Table~\ref{tab:results-pipeline-perclass}). 
+%
+%We leave out all \doc{Other} document types, because they are rare and less specific (they are already merges of more specific and even more rare types) and do not have enough statistical signal to give meaningful insights.
+% Rik's shorter, clearer alternative:
+The large dossier example illustrates why document types and their distribution are important for analysis: which documents were ubiquitous, which common and which optional. Leaving out the \doc{Other} document types that are too varied and rare to be of statistical significance, for 11 document types we report two aspects of a document type's occurrence: its {\em prevalence} (how often is it present in a dossier), and its {\em multiplicity} (how many instances are found in a dossier {\em when it is present}). This is shown in Figure~\ref{fig:dist_doc_type}, with both the naive and corrected counts.
+
+Here data imputation has a larger effect (distance between the blue dots and the orange diamonds), because there are multiple document types with either lower precision or recall, or both. The biggest corrections are for \doc{D.2.} (employment history) and \doc{Approval notice}. 
+
+
+
+%TC:ignore
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.99\linewidth]{images/img9.png}
+    \caption{The number of instances of each of 11 document types based on predicted document boundaries and types for all 3343 dossiers.}
+    \label{fig:dist_doc_type}
+\end{figure}
+%TC:endignore
+
+The most prevalent document type (left plot) is the \doc{D.1} application form (94.8\% of dossiers, corrected mean, with variance 94.0\%–95.1\%), which makes sense, as it was the central application form to indicate the applicant wanted to migrate and it is not always present because it was either lost or misplaced, not archived, or archived with other materials in a different series related to Dutch-Australian migrants.
+%
+Other documents with high prevalence (above 80\%) are \doc{NAMA agreement}, \doc{DM.1} (medical examination), \doc{Testimonial medical letter}, \doc{Testimonial labour}, and \doc{D.2} (employment history). 
+%
+Again, we would expect that all dossiers contained a signed \doc{NAMA agreement}, \doc{D.2} and \doc{DM.1} at some point, as they were most likely mandatory for migration.
+%As mentioned above, testimonials of labour qualification and employment are the most common document type, but occur in ‘only’ 79\% of all dossiers. It is not clear whether the dossiers with such testimonials represent cases where they were not needed, or where the applicant had no previous work experience, or whether they were not archived. 
+
+% Marijn 2026-08-13: I'm leaving this out for space reasons. If we turn this paper into a journal version, this is good detail to add back in.
+%
+%There are at least three other types that we would expect to be present in all dossiers: the Registration Card, Approval Notice and Judicial and political background check. The card (not to be confused with the indexcards, mentioned in the Background section) would have been supplied by the Dutch emigration office with unit composition on the front and used by the Australian migration office and/or embassy on the back for administrative workflow purposes. 
+%
+%The Approval Notice must have been produced and signed before migrants could travel, and the background check would have been part of the standard procedure. 
+A substantial fraction of dossiers do not contain them which is corroborated by a manual check. This prompts the question why they are missing but there is no ready answer and an explanation requires more research.
+%One possible answer is that they are in the dossier but have been misclassified (although Bayesian correction already accounts for that). 
+
+
+
+Next we consider multiplicity, how many instances of a type are in a dossier, right plot in Figure~\ref{fig:dist_doc_type}.
+%There are a number of types that tend to have multiple instances in a dossier. 
+The most common type is \doc{Testimonial labour} (4.20 mean correct, 3.93-4.41). Many applicants had worked for different employers and were required to include testimonial from each employer testifying the length and quality of their work. For migrant units with many adults, dossiers could easily contain dozens of such letters.
+%
+Other types that, when present, tend to have at least two instances, are \doc{D.1}, \doc{DM.1}, \doc{D.2}, \doc{Testimonial medical letter} and \doc{Judicial and political background check}. This is possibly a signal that for instance multiple members of the migrant unit had to fill in their own copy. 
+%
+Documents that typically appear only once are the \doc{Approval notice}, \doc{Report of selection and medical officers} and \doc{Testimonial medical form} (often a form with X-Ray results). The first two were produced by the Australian Immigration Office and applied to the migrant family as a whole. 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Impact of Migrant Unit Composition on Dossier Size and Composition}
+\label{sec:analysis_unit_dossier_size}
+
+% Marijn 2026-08-13: I'm leaving this out for space reasons. If we turn this paper into a journal version, this is good detail to add back in.
+%
+In this section we therefore look at the relation between dossier composition and unit size, because we need migrant unit size, which probably also affected the number of documents, to differentiate between `typical' dossiers and those representing procedural difficulties. 
+%Recall that we want to understand whether a dossier represents a relatively `normal' instance of the application procedure or shows signs that some aspects were unusual or difficult. Just looking at dossier size or the number of instances of a specific type of document is not enough, as there are multiple factors contributing to that.
+%
+%If certain documents need to be filled in by all adult family members, then we expect dossiers of migrant units with many adults to be larger than those of small units with one or two adults. 
+%
+
+From NAMA policy documents we know that the main applicant had to be of legal age (18+) and that accompanying adults had to supply documents as well, e.g. \doc{DM.1} medical examination and \doc{D.2} employment history (although women registered as housewives skipped the latter). 
+%
+%For instance, all adults had to undergo a medical examination where the examiner had to fill in the \doc{DM.1} form, but we do not know whether that policy was always followed and whether such extra instances were archived. The policy rules are less clear for the D.2 form on employment history: if the wife is a housewife, she (usually) does not fill in a D.2 form. 
+Although 16-17 years old children were not considered full adults, a policy change in 1956 \cite{noauthor_netherlands_1956} stated they also had to fill in a \doc{NAMA agreement}. %(in 1951 they could be considered as 'employable' if the breadwinner (main applicant) was above the age of eligibility (45+), but it is unclear what documents they had to provide) \cite[p.17]{nama1956}. For 1956 it is unclear if they had to provide other documents as well. % by providing signed copies of some of the same document types, e.g. the \doc{D.1}, \doc{D.2}, \doc{DM.2} forms, the \doc{NAMA agreement} and a \doc{judicial and political background check}.
+%Moreover, there have been policy changes. For instance, on 1 April 1956, the requirements for who could apply changed. Also, the minimum age of the main applicant remained 18, but the agreement now included the requirement that all migrants of 16 years and older sign an agreement \cite[p.17]{nama1956} \cite{noauthor_netherlands_1956}. It is not clear what this means in practice, but by comparing the dossiers of migrant units with different numbers of adults (18+) and children of 16 or older, and of those submitted before and after the policy change, we can observe how this policy change translated into changes in application documents.
+
+We use Bayesian modelling to investigate whether family members of different ages contribute to the overall size of the dossier and to specific document types.
+%
+%Bayesian modelling can give insight in how family unit composition and policy change affect the composition of dossiers. 
+For the 1307 dossiers we have ages estimates of the family members (see Section~\ref{sec:preprocessing_metadata}), and we established above that (larger) families are over-represented in the digitised dossiers compared to especially single-person units.\footnote{The 1307 dossier cover the period 1952-1965, as there are none for 1951.}
+%
+We model dossier size prediction using a Negative Binomial model with separate parameters for the three age groups (adult, pre-adult, minor) and hierarchical partial pooling of year-level intercept so that years with sparse data are strengthened by the other years. Full details of this model and a range of models for alternative hypotheses are in Appendix~\ref{appndx:bayes}.
+
+
+%TC:ignore
+\begin{figure}
+    \centering
+    \includegraphics[width=0.99\linewidth]{images/img10.png}
+    \caption{The effect of three age groups on the overall size of the dossier in percentage change. That is, how much does a dossier grow with each additional person in a unit, differentiated by that person's age group. }
+    \label{fig:bayes_dossier_size}
+\end{figure}
+%TC:endignore
+In figure~\ref{fig:bayes_dossier_size} the posterior distributions of the best model is plotted to show the influence of the parameters on the dossier size. The X-axis represents the percentage change in number of documents that are added by one additional person in the migrant unit. The distribution per group shows the variation around the mean within that group, as not all persons of a certain age group contribute the same number of documents. There are a few important observations. 
+
+For adults ($18+$) the distribution is narrow, indicating that each adult contributes a relatively stable percentage of documents (mean 25\%, $[21.1\%, 29.0\%]$). 
+
+The most important observation, however, is that minors (here children under 16) contribute almost no documents. The remaining small effect likely has two sources. First, sometimes even 14 and 15 year olds had their own \doc{DM.1} medical examination form and \doc{background check}. Second, if forms where adults have to provide details of their children next to their own were too small for all children, an extra form was added for the remaining children.
+
+The distributions for the pre-adults in the before and after the 1956 policy changeperiods, are similar, that are both wider than for adults, but have different means: pre-1956 29.6\% ($[21.0\%, 38.5\%]$) and from 1956 18.3\% ($[10.5\%, 26.3\%]$), and this decrease is credible ($P(decrease)=0.97$). In other words, before 1956 each pre-adult contributed more documents to a dossier than each adult, where after 1956 this was the reverse and pre-adults contributed fewer. We found that the model has no better predictive fit than the same 3-group model without period interaction (ELPD\_DIFF 0.79, DSE 1.60, $\frac{0.79}{1.60}<2$), but the credible decrease gives an argument to consider that their contribution to dossier size changed after the policy update.
+
+
+%TC:ignore
+\begin{figure}
+    \centering
+    \includegraphics[width=0.99\linewidth]{images/img11.png}
+    \caption{The effect of three age groups on the number of instance of various document types in three different periods: 1952-1965 (full period), 1951-1955 and 1956-1965.}
+    \label{fig:bayes_doc_type}
+\end{figure}
+%TC:endignore
+
+This prompts the question which documents each of these groups contributed to the dossier and what changed after 1956. For the same eleven documents types as in Section~\ref{sec:dist_dossier_size}, we investigate the same percentage change, but now per document type and per age group (adult, pre-adult and minor), using the multi-imputation corrected counts. 
+%
+There are three plots in  Figure~\ref{fig:bayes_doc_type}. The left plot shows the contribution per age group and document for the overall period 1952-1965, the middle plot for the pre-1956 policy change and the right plot for the period since the policy change. Each bar shows the 94\% Highest Density Interval (HDI, here also interpretable as Credible Interval). Two bars partially overlapping horizontally means there is no credible difference between them.
+
+We come to several important observations. 
+%
+First, all three plots confirm that minors ($<16$) have almost no influence on the number of documents of specific types, with the exception of a small effect on \doc{Testimonial medical letters}. Perhaps in larger families the medical examinations are more likely to flag something that warrants an additional letter to raise potential issues or assuage worries.
+%
+Second, across periods, adults and pre-adults largely contribute the same types of documents, e.g. \doc{D.2}, \doc{DM.1}, \doc{background check}, \doc{NAMA agreement} and \doc{Testimonial medical letter}. But there are a few interesting differences between adults and pre-adults and between periods. Post-policy change (right plot), adults contribute fewer \doc{background checks} than before the change, and  also fewer than pre-adults. Post-change, pre-adults also contribute fewer \doc{Testimonial labour} letters than adults, whereas before 1956 it is unclear. The two credible intervals overlap, but the one for pre-adults includes zero and for adults it does not, so it seems that pre-adults always contribute fewer testimonials. 
+%
+Finally, post-change, the contribution of both adults and pre-adults to the number of \doc{D.1} forms drops to around zero. In other words, post-change, the number of \doc{D.1} forms is no longer credibly effected by the number of family members in any age group.
+
+
+
+
+
+\section{Discussion}
+\label{sec:discussion}
+
+
+The observations of Section~\ref{sec:analysis_unit_dossier_size} cannot be explained straight away. Here we discuss possible explanations, but full answers require more in-depth research into policy and policy changes, as was evident from some manual checks.
+%
+We expected the first observation that minors have almost no influence on the number of specific types of documents. 
+%
+The second observation, that pre-adults apparently had to fill in the \doc{NAMA agreement} in both periods, is interesting. 
+%The second observation is still very general, but one thing is interesting: the fact that pre-adults apparently had to fill in the \doc{NAMA agreement} in both periods. 
+Based on the 1951 treaty text, we expected that `employable’ family members were required to complete employment- and medical-related documents, but were not necessarily required to sign the \doc{NAMA agreement} itself as for a legal agreement the signatory should be of legal age. On the other hand, this might explain the 1956 treaty text art 13 and 14, that contain additional clauses that explicitly state that every family member aged 16+ must sign a \doc{NAMA agreement}. We assume that administrative practice provided input to tighten the policy in such a way that more migrant workers after 1956 fall under the NAMA requirement of two years’ employment for the Australian government. 
+A manual check shows that minors ($<16$) could sometimes also be considered employable, but that this depended on the interpretation of the Australian selection officers, resulting in varying increases of forms.
+
+The drop in the number of \doc{background checks} after 1956 is remarkable, but may be linked to policy changes in the area of political reliability checks. Previous research has shown that these checks on prospective emigrants were very strict until 1954 and carried out by  Australian security officials independently on Dutch soil. After 1954 the Dutch Emigration Service formally took over these background checks \cite[p.77]{singer-dekker_justitiedocumentatie_1980} \cite[pp.106-107]{van_faassen_polder_2014} \cite[pp.414-416]{schrover_sunny_2025}. Nevertheless, we would have expected that \doc{background checks} for all adults should be included in the files. For the manually checked files this was the case
+
+The last two post-1956-change observations (pre-adults contribute fewer \doc{Testimonial labour} letters and a single \doc{D.1} is submitted for the entire unit) may reflect a consistent trend in selection practice related to a downward trend in departure figures. Previous archival research into policy files indicated that the selection procedure was simplified over the years. The primary aim seemed to be less about securing the desired labour expertise, and more about meeting the agreed quotas \cite[pp.87-88]{hoekstra_migratiecollecties_2026}. 
+
+As a conclusion, the quantitative analysis of Section~\ref{sec:analysis_unit_dossier_size} confirms previous research but in addition enables researchers to make specific subset selections to address domain-specific research questions.
+%
+The example about the contribution of the minors prompts possibilities for researchers interested in the socio-economic backgrounds of the so-called 1.5 generation – young adults who migrated with their parents but were educated within the Australian system \cite{rumbaut_ages_2006}. 
+%
+
+The method described here offers the possibility of analysing the socio-economic background of 16–17-year-olds more effectively, both quantitatively and qualitatively. From the perspective of political and administrative history, further refining the model(s) used here offers the opportunity to analyse more accurately the iterative way in which policymaking and implementation inform one another. 
+%
+The manual check revealed already that the selection officers interpreted the general policy rules in different ways and made their own decisions. But the matter is even more complicated: an application dossier is put together through collaboration between two different authorities. The distribution of the forms and their place in the file revealed that there is no single internal chronology. There are two governments that have their own separate timelines and that make their separate decisions. Future challenges are to annotate dates and train the model(s) in order to shed light on how both authorities (selection officers or policymakers) operated in difficult cases to achieve a successful outcome of the application.
+
+
+\section{Conclusions}
+\label{sec:conclusions}
+
+This paper provides an analysis of a large, digitised serial archival collection with computational methods. Taking one NAA series of migration dossiers of Dutch-Australian migrant families, we analysed the dossier composition and the factors contributing to their make up, relating it to the administrative application and selection process and the migrant unit size and composition. Our two main starting research questions were:
+%In this paper we investigated ways to understand the content of migration dossiers of Dutch-Australian migrant families and what factors contributed to the type and number of documents in them. We started this paper with two main research questions:
+
+\begin{itemize}
+    \item How can we access the documents in the dossiers and analyse the content of these documents?
+    \item Can we trace the steps in the application procedure and distinguish typical and atypical dossiers?
+\end{itemize}
+
+First, by segmenting the stream of pages in 3343 dossiers (PDFs) into documents and then classifying the documents, we have created multiple access points to select, retrieve and analyse specific types of documents within and across dossiers. This allowed us to identify what kinds of documents are common, what is the typical document type composition of dossiers and which dossiers are outliers. 
+%
+% R1: Mention potential for generalisation
+% R2: The approach (page-stream segmentation followed by document classification) seems transferable to other administrative archives.
+%
+We introduce no new techniques, but demonstrate that with some annotation effort, we created multiple meaningful access points to this series of dossiers, that can be computationally analysed. This approach is generalisable to other archival series with repeated document types, especially when they contain preprinted forms.
+
+Second, by extracting structured information from the metadata records about the migrant family size and the ages of persons, we were able for a subset of dossiers to relate the family composition to the quantity of documents of different types in a dossier, which reveals aspects of the application and selection procedure that are difficult to observe from small manually checked samples. 
+%
+%An obvious factor contributing to the number of documents in a dossier is the number of adults that had to fill their own copies of specific forms, as did 16-17 year olds.
+%
+Using Bayesian modelling and data imputation, we were able to establish how many document of specific types were contributed by members of different age groups, and that this changed after a policy change in 1956 in a way that is not obvious from what changed in the policy itself. This leads us to conclude that the selection officers at the Australian immigration office used their own discretion to make decisions.
+
+
+
+These findings prompt many follow-up questions. 
+%
+% Rik's suggestion (for when we have more room for detail):
+%
+% The document stream segmentation approach described in this paper is a first step in the analysis of a large serial archival collection, describing just the formal aspects of dossier composition and document type distribution, for which we already employed a considerable number of models. Further computational  methods of additional document properties will allow us to refining these formal aspects. Except for some manual analysis, we have not yet touched upon the actual content of  the documents the dossiers. For this we need to extend the methods used here with additional methods and models e.g. for structured document analysis, many of which are neither current practice or readily available now. However, our current findings already open up many possibilities for humanities analysis.
+%
+First, the age-group analysis was done on a subset of dossiers for which we were able to get rough estimates of ages. One question is whether our observations are robust or whether using the full set leads to different patterns and insights. %we can extract the signing dates of migration application forms to both get a more exact date to establish ages of family member at the moment of application (which could be months or years before travelling), and to extract age information for a much larger set of dossiers. 
+%
+A second question is how we can trace each application procedure in time. For instance, can we extract dates from forms to reconstruct the timelines of the two authorities involved? And can we detect duplicates of forms that differ in who signed them and when, e.g. only the applicant or also the migration officer?  % be able, to get insight in the typical length of the procedure and what factors led to deviations, as well as to trace the steps in the decision making and who was involved in that process.
+%
+%A third question is whether there are differences for migrants of different nationalities. Based on research and the text of the Australian migration agreements with Italy or Greece for instance, we know that the criteria were favourable for the Dutch. %A first manual inspections of Italian application files in the same NAA series A2478 seems to reveal that especially the medical check for women were more rigorous (more forms, statements about pregnancy), while there were fewer labour testimonial documents.
+
+The research presented in this paper is part of our efforts to develop computational methods for archive analysis and for data modelling, to address the general question of how to operationalise the rich structures and temporal layers of administrative archives. %Now that large-scale automated text recognition has become feasible, both in terms of quality and cost, the next challenge is to reconstruct the document boundaries, types and relations in these masses of digitised page streams to enable historians to make more targeted selections of materials for comparison and analysis.
+
+
+
+%TC:ignore
+
+\section*{Statement on the use of AI}
+
+We used Claude Haiku 4.5 and Sonnet 4.6 to generalise our training and evaluation pipeline for document segmentation and classification and to develop the Bayesian analysis. All code has been checked that it does what we think it does and that is appropriate and correct.
+
+
+
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+
+\appendix
+
+All our code and the annotations are available via our Github repository (\url{https://github.com/marijnkoolen/CHR-2027-nama-document-classification}).
+
+\section{Migrant Dossiers}
+\label{appndx:dossiers}
+
+
+The corpus we work with, consists of the digitized files in the migrant dossiers of the National Archives of Australia (NAA) in series A2478 (“Non-British European migrant selection documents”), focusing specifically on dossiers of Dutch migrant units travelling under the Netherlands Australian Migration Agreement (NAMA) in the period 1951-1965. 
+%
+There are other series that contain similar files for later periods (e.g. 2559, 2917, 2919), and the files in series A2478 also contain dossiers of migrant units of other nationalities, travelling under other migration agreements.\footnote{See \url{https://www.naa.gov.au/help-your-research/fact-sheets/migrant-selection-documents-held-canberra} for an overview and \url{https://recordsearch.naa.gov.au/SearchNRetrieve/Guest.aspx?Location=SNRSeriesDetail&Key=A2478} for the specific series. If the series-specific URL does not work, access it via the Advanced Search form (\url{https://recordsearch.naa.gov.au/SearchNRetrieve/Interface/SearchScreens/AdvSearchMain.aspx}), click on series, and in the ``Series number'' field fill in A2478.} As migration agreements of different nationalities required different procedures and documents and even the NAMA requirements changed over time, we limit our scope to Dutch migrants in this period, to investigate if a computational approach is feasible.
+%
+The records in this series were created and held at the Commonwealth Immigration Centre - Migrant Reception and Training Centre, Bonegilla, Victoria, which was opened in 1947. When it closed in 1971, the records were transferred into the custody of the Australian Archives. 
+
+According to the archival description of the series, dossiers are listed in a specific order, grouped by travel date and vehicle (ship name or airline and flight number), although this information is only added to a subset of all items. The series has 173,429 dossiers in total. Together with the other series of Non-British migration dossiers, there are over 300,000 such dossiers.
+%According the series description by the Australian Archives , it contains  where the “system of arrangement or control” “Set 1: By ship in order of Date of Departure then Nominal roll order: Set 2: By Flight in Date of Departure then Nominal roll order.” 
+
+The Dutch files in the series were harvested in 2025 using the Record search data scraper library by Tim  Sherratt.\footnote{See \url{https://github.com/wragge/recordsearch_data_scraper}} 
+In principle, the metadata for each dossier mentions the nationality of the migrant unit. A search for ``Dutch" in 2025 resulted in 21,527 files. 
+%
+
+We thus relied on the correctness of the item description in the database, and it is possible that some Dutch migrant dossiers are missing and that our set includes dossiers of non-Dutch migrant units.
+%
+Given the high quality of the metadata descriptions (see Section~\ref{sec:preprocessing_metadata}), we expect the number of missing dossiers of Dutch migrant units to be limited. 
+So far, we have only encountered one dossier that is not a migrant application dossier at all, but of an Australian citizen's enlistment in the Australian Military Forces, whose dossier was accidentally linked to the metadata of a Dutch migrant unit.
+
+
+Visual inspection of the (pdf) files shows that there is a mix of forms and additional materials, often letters, testimonials and photos, mostly in English, but sometimes also or partially in Dutch. Apart from the photos, the mixed documents are hard to differentiate using formal criteria and require reading. Photos of the family members are usually presented together on a separate page, but sometimes their appear again as attached to specific forms (often medical examination forms). It is impossible to determine whether the separation of forms and photos was an action by the archive, or that they were never attached at all, but it seems to have been a mix of both.
+
+The forms are much more structured than the letters, which is hardly surprising as they were meant to streamline the administrative process. A limited number of forms recurred throughout the dossiers, but the number of files is too large to see any reliable patterns.
+
+In order to be able to establish reliable patterns, we have to come to a classification of documents that is usable for digital processing. Outright reading all documents is out of the question, as there is too much variance between and within the documents, that are not only a mix of different types, with different sizes but also contain pre-printed text intermingled with typescript and handwritten notes. There are several routes for document parsing and classification, that all may contribute to an insight into dossier composition. We have not yet exhausted all routes, but combine several in our analysis.
+
+
+
+
+\section{Model Selection and Training Paradigms}
+\label{appndx:models}
+
+
+
+Our choice for setup is influenced by van Heusden et al. \cite{heusden2024openpss}, who compared a range of models and training regimes for page stream segmentation on a large collection of open administrative documents.
+%
+We trained and evaluate a range of text and vision backbones (Table~\ref{tab:backbones}, in various combinations of baselines (k-NN versus XGBoost, Table~\ref{tab:baseline_hparams}), training regimes (baselines, BiLSTM sequence model, early-fusion MLP and end-to-end finetuning, Table~\ref{tab:regimes}) in either single modality or multimodal setup (Table~\ref{tab:modality_regime}). 
+
+
+\begin{table}[!htp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{llrX}
+\toprule
+Backbone & Modality & Dim. & Source \\
+\midrule
+VGG16            & Vision & 512  & torchvision \\
+EfficientNet-B0  & Vision & 1280 & torchvision \\
+DINOv2-S         & Vision & 384  & \path{facebook/dinov2-small} \\
+DiT-Large        & Vision & 1024 & \path{microsoft/dit-large-finetuned-rvlcdip} \\
+BERT-base        & Text   & 768  & \path{bert-base-uncased} \\
+mpnet-multi      & Text   & 768  & \path{sentence-transformers/paraphrase-multilingual-mpnet-base-v2} \\
+\bottomrule
+\end{tabularx}
+\caption{Pretrained backbones. Vision inputs are resized to $224\times224$; text is truncated to 256 tokens.}
+\label{tab:backbones}
+\end{table}
+
+We computed textual and visual feature vectors for each page which could later be reused across experiments and combined for multimodal models (Table~\ref{tab:backbones}). 
+Features are derived from the extracted images and text and subsequently encoded with an embedding model. 
+%
+For text we compared bert-base-uncased\footnote{\url{https://huggingface.co/google-bert/bert-base-uncased}} \cite{devlin2019bert} and paraphrase-multilinguial-mpnet-base-v2\footnote{\url{https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2}} \cite{reimers-2019-sentence-bert} (referred to from here on as mpnet). 
+%
+For vision, we compared two ImageNet-pretrained CNNs (VGG-16\footnote{\url{https://www.robots.ox.ac.uk/~vgg/research/very_deep/}} \cite{simonyan2014very} and EfficientNet-B0\footnote{\url{https://huggingface.co/google/efficientnet-b}} \cite{tan2019efficientnet} ) and two Vision Transformer models (DINOv2-small\footnote{\url{https://huggingface.co/docs/transformers/model_doc/dinov2}} \cite{oquab2023dinov2} and DiT-large\footnote{\url{https://huggingface.co/microsoft/dit-large-finetuned-rvlcdip}} \cite{li2022ditselfsupervisedpretrainingdocument}). 
+
+
+
+\begin{table}[!htp]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Classifier & Parameter & Value \\
+\midrule
+\multirow{2}{*}{$k$-NN}
+ & distance metric & cosine \\
+ & $k$ & $\{3,5,7,11,15\}$, selected on val. \\
+\midrule
+\multirow{5}{*}{XGBoost}
+ & \# trees & 300 \\
+ & max depth & 6 \\
+ & learning rate & 0.05 \\
+ & subsample & 0.8 \\
+ & colsample\_bytree & 0.8 \\
+\bottomrule
+\end{tabular}
+\caption{Baseline classifier hyperparameters.}
+\label{tab:baseline_hparams}
+\end{table}
+
+
+As baselines we use $k$-NN an XGBoost \cite{chen2016xgboost} on the embeddings of the images and text backbones. 
+The hyperparameters for $k$-NN and XGBoost are list in Table~\ref{tab:baseline_hparams} and are the same for all backbone combinations.
+
+
+
+
+
+\begin{table}[!htp]
+\centering
+\small
+\begin{tabular}{llp{7cm}}
+\toprule
+Regime & Trainable component & Description \\
+\midrule
+Baseline & $k$-NN / XGBoost &
+  Frozen backbone feature(s) (single, or L2-normalised concatenation for multimodal) fed directly to a classical classifier. \\
+Sequence & BiLSTM (2$\times$256, dropout 0.3) &
+  A dossier's per-page frozen features modeled as a sequence: 512-d projection, bidirectional LSTM, page-level softmax head. \\
+Fusion & MLP (512-512, dropout 0.3) &
+  Frozen image and text features separately projected to 512-d, concatenated, and passed through a 2-layer MLP head (early fusion). \\
+Finetune & Backbone + linear head &
+  Backbone weights updated end-to-end (VGG16/EfficientNet-B0 use a fixed unfreeze policy; other backbones unfreeze the last 2 blocks/layers by default). \\
+\bottomrule
+\end{tabular}
+\caption{Training regimes: how backbone features are turned into a prediction.}
+\label{tab:regimes}
+\end{table}
+
+
+Next, we tried multiple training and combination regimes (Table~\ref{tab:regimes}). We used a BiLSTM \cite{graves2005framewise} to train a sequence classification model. We also experimented with early and late fusion methods. In early fusion the input embeddings of two backbone models are combined and used as input for a 2-layer MLP model. In late fusion, the output probabilities of two models are averaged, so no training is required. Finally, we included fine-tuning of the image and/or text backbones. 
+
+
+Initially, we also experimented with a joint-task learning setup, with separate classification heads for each of the four tasks of start page prediction, and layout type, functional category and document type classification. The idea behind this is that per-task training losses inform all tasks and the models learns to predict coherent segmentation and classification, reflecting how the ground truth pages were annotated. But the results were disappointing, especially for document type classification, where the maximum Macro $F_1$ was below 0.5. Details can be found in the Github repository.\footnote{\url{https://github.com/marijnkoolen/CHR-2027-nama-document-classification/}} 
+
+
+
+
+
+Not all combinations of baseline, regime and modality make sense with the given set of backbone models. For instance, the purpose of fusion models is to combine both modalities, so are not used on text and vision models alone. The combinations we tried are listed in Table~\ref{tab:modality_regime}.
+
+\begin{table}[!htp]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Regime & Text & Vision & Multimodal \\
+        \midrule
+        Baseline     & \checkmark & \checkmark & \checkmark \\
+        Sequence     & \checkmark & \checkmark & -- \\
+        Early fusion & --         & --         & \checkmark \\
+        Late fusion  & --         & --         & \checkmark \\
+        Finetune     & \checkmark & \checkmark & -- \\
+        \bottomrule
+    \end{tabular}
+    \caption{Modality support by training regime.}
+    \label{tab:modality_regime}
+    
+\end{table}
+
+
+
+
+
+
+
+
+\section{Evaluation}
+\label{appndx:evaluation}
+%% ---- Test-set results ----
+
+Here we provide extensive details on the evaluation of the many model combinations. The test set consists of 9 dossiers (PDFs) and 338 pages, such that all 23 document types appear at least once in at least one dossier. Of the 338 pages, there are 238 start pages, which are used for the evaluation of document type. 
+
+For evaluation we look at the standard recall, precision and Macro $F_1$, as well as at measures specific to Document Stream Segmentation, namely Panoptic Quality (PQ) \cite{subramani2020survey} and Labelled Agreement Score (LAS) \cite{demirtacs2022semantic}. 
+%
+To compute PQ, the ground truth segmentation and predicted segmentation are aligned. A predicted segment and a ground-truth segment are considered a match if their intersection over union exceeds a predefined threshold ($IoU \geq 0.5$). This formulation rewards predictions that are close to the correct boundaries even if
+they are not exact matches.
+%
+LAS is adopted from dependency parsing and measures the proportion of pages for which both the predicted dependency relation (start page) and its document type are correct.
+
+For the start page and document type evaluation, we compared 59 models per task. Here we report only the top 10 models per task for brevity. Full details are available in our Github repository.\footnote{\url{https://github.com/marijnkoolen/CHR-2027-nama-document-classification-0767/runs/per_task/eval_report.md}}
+
+% Requires: \usepackage{longtable, booktabs}
+
+We start with the evaluation of the start page task in Table~\ref{tab:results_start_page_full}, showing the top 10 models. 
+
+\begin{table}[!htp]
+    \centering
+    \begin{tabular}{lrrrrrr}
+
+\toprule
+Model & Prec. & Recall. & Macro $F_1$ & Weighted $F_1$ & PQ & UAS \\
+\midrule
+kNN (DINOv2-S+mpnet)  & 0.967 & 0.979 & 0.953 & 0.961 & 0.947 & 0.959 \\
+LSTM (DINOv2-S)       & 0.967 & 0.975 & 0.950 & 0.959 & 0.949 & 0.953 \\
+LSTM (mpnet)          & 0.967 & 0.975 & 0.950 & 0.959 & 0.934 & 0.941 \\
+kNN (EffNet-B0+mpnet) & 0.959 & 0.983 & 0.949 & 0.958 & 0.935 & 0.953 \\
+LSTM (VGG16)          & 0.991 & 0.941 & 0.945 & 0.953 & 0.925 & 0.935 \\
+LSTM (EffNet-B0)      & 0.962 & 0.966 & 0.940 & 0.950 & 0.928 & 0.944 \\
+kNN (DINOv2-S)        & 0.962 & 0.962 & 0.936 & 0.947 & 0.929 & 0.944 \\
+kNN (DINOv2-S+BERT)   & 0.951 & 0.975 & 0.935 & 0.946 & 0.928 & 0.944 \\
+kNN (EffNet-B0)       & 0.951 & 0.975 & 0.935 & 0.946 & 0.938 & 0.938 \\
+kNN (EffNet-B0+BERT)  & 0.947 & 0.979 & 0.934 & 0.946 & 0.928 & 0.944 \\
+\bottomrule
+
+    \end{tabular}
+    \caption{Performance of the top 10 models for start page prediction on the test-set (338 pages: 238 start / 100 not-start), ranked by Macro $F_1$.} \label{tab:results_start_page_full}
+\end{table}
+
+
+\begin{table}[!htp]
+    \centering
+    \begin{tabular}{lrrrr}
+        \toprule
+        Model & Macro P & Macro R & Macro F1 & Weighted F1 \\
+        \midrule
+        Fusion (DiT-L+mpnet) & 0.745 & 0.745 & 0.730 & 0.826 \\
+        BERT-FT (BERT) & 0.707 & 0.735 & 0.714 & 0.836 \\
+        Fusion (EffNet-B0+BERT) & 0.690 & 0.729 & 0.704 & 0.788 \\
+        Fusion (VGG16+mpnet) & 0.679 & 0.701 & 0.682 & 0.828 \\
+        Fusion (DINOv2-S+mpnet) & 0.654 & 0.696 & 0.665 & 0.797 \\
+        BERT-FT (mpnet) & 0.665 & 0.677 & 0.662 & 0.822 \\
+        Fusion (DiT-L+BERT) & 0.659 & 0.696 & 0.661 & 0.770 \\
+        Fusion (EffNet-B0+mpnet) & 0.667 & 0.708 & 0.655 & 0.793 \\
+        XGB (DINOv2-S+mpnet) & 0.664 & 0.657 & 0.652 & 0.790 \\
+        XGB (mpnet) & 0.671 & 0.654 & 0.650 & 0.788 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Performance of the top 10 models for document type prediction on the test-set (238 start pages), ranked by Macro $F_1$ P/R are macro-averaged.} 
+    \label{tab:results_doc_type_full} 
+\end{table}
+
+
+
+\begin{table}
+    \begin{tabular}{llrrrr}
+        \toprule
+        ~                   & ~                             & \multicolumn{2}{c}{Macro $F_1$} \\
+        start page model    & doc. type model               & start & doc.  & PQ    & LAS \\
+        \midrule
+        $k$-NN (DINOv2-S+mpnet) & L.Fusion (EffNet-B0+BERT) & 0.953 & 0.796 & 0.947 & 0.953 \\
+        $k$-NN (DINOv2-S+mpnet) & BERT-FT (BERT)            & 0.953 & 0.785 & 0.947 & 0.950 \\
+        $k$-NN (DINOv2-S+mpnet) & L.Fusion (DiT-L+BERT)     & 0.953 & 0.785 & 0.947 & 0.950 \\
+        LSTM (DINOv2-S) & L.Fusion (EffNet-B0+BERT)         & 0.950 & 0.748 & 0.949 & 0.941 \\
+        LSTM (DINOv2-S) & BERT-FT (BERT)                    & 0.950 & 0.737 & 0.949 & 0.938 \\
+        LSTM (DINOv2-S) & L.Fusion (DiT-L+BERT)             & 0.950 & 0.737 & 0.949 & 0.938 \\
+        LSTM (mpnet) & L.Fusion (EffNet-B0+BERT)            & 0.950 & 0.757 & 0.934 & 0.935 \\
+        LSTM (mpnet) & BERT-FT (BERT)                       & 0.950 & 0.746 & 0.934 & 0.932 \\
+        LSTM (mpnet) & L.Fusion (DiT-L+BERT)                & 0.950 & 0.746 & 0.934 & 0.932 \\
+        $k$-NN (DINOv2-S+mpnet) & E.Fusion (DiT-L+mpnet)    & 0.953 & 0.743 & 0.947 & 0.929 \\
+        $k$-NN (DINOv2-S+mpnet) & E.Fusion (EffNet-B0+BERT) & 0.953 & 0.759 & 0.947 & 0.923 \\
+        LSTM (DINOv2-S) & E.Fusion (DiT-L+mpnet)            & 0.950 & 0.691 & 0.949 & 0.917 \\
+        LSTM (DINOv2-S) & E.Fusion (EffNet-B0+BERT)         & 0.950 & 0.723 & 0.949 & 0.914 \\
+        LSTM (mpnet) & E.Fusion (DiT-L+mpnet)               & 0.950 & 0.704 & 0.934 & 0.911 \\
+        LSTM (mpnet) & E.Fusion (EffNet-B0+BERT)            & 0.950 & 0.720 & 0.934 & 0.905 \\
+        \bottomrule
+             
+    \end{tabular}
+    \caption{End-to-end evaluation (every true start page, a start page miss counts both start page and document type as wrong) of start page $\times$ doc. type pipeline combinations: the 3 top start page models $\times$ 3 document type. Models ranked by LAS.} 
+    \label{tab:pipeline_combinations}
+    
+\end{table}
+
+
+The evaluation of the pipeline combinations is shown in Table~\ref{tab:results-pipeline-perclass}.
+%
+The top 3 start page models are very close in terms of Macro $F_1$ ($0.950$-$0.953$). The $k$-NN baseline using DINOv2-S (vision) and a multilingual sentence transformer (mpnet) is the best performing start page model with a Macro $F_1$ score of $0.953$, which means it makes very few mistakes. Many other models attain a score above $0.90$, indicating that this is a relatively easy task. We note that the top 3 models consists of one multimodal model (the best model) as well as one vision-only model--LSTM(DINOv2-S) and one text-only model (mpnet). Both modalities have clear features for predicting the start page of a document.
+
+
+There are larger differences when the predicted start pages are used as input to predict their document types.
+Of these, the Late-Fusion combination of EfficientNet-B0 and BERT is the best follow up, with a the document type Macro $F_1$ of $0.796$ and LAS of 0.953. The high LAS score indicates that for most pages the predicted start page and document type are correct, but in combination with the lower Macro $F_1$ score, it suggests that performance is lower for the less common classes.
+
+
+
+
+
+
+
+
+
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.35\linewidth]{images/img12.png}
+    \caption{Confusion matrix for start page predictions using the top performing model, kNN(DINOv2-S+mpnet) $\rightarrow$ Late-Fusion (EffNet-B0+BERT).}
+    \label{fig:confusion_start}
+\end{figure}
+
+
+\begin{figure}[!htp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{images/img13.png}
+    \caption{Confusion matrix for document type predictions using the top performing model, kNN(DINOv2-S+mpnet) $\rightarrow$ Late-Fusion (EffNet-B0+BERT).}
+    \label{fig:confusion_doc_type}
+\end{figure}
+
+The confusion matrix of document type classes based on the predictions of the best performing model are shown in Figure~\ref{fig:confusion_doc_type}. They reveal that the common classes are relatively easy to predict, with very few mistakes. The \doc{Other} classes are rare and are often mistaken for other document types, but typically in the correct functional category. For instance, four of the six \doc{Other (Structured Form, Qualification \& Employment Proof)} documents are mistakes for \doc{D.2} (Employment history) or \doc{Testimonial labour}.
+
+
+
+
+
+
+
+\section{Bayesian Modelling}
+\label{appndx:bayes}
+
+A count-based, discrete distribution is often modelled as a Poisson distribution (how likely is it that a dossier with $x$ documents is observed). The distribution of number of documents per dossier is over-dispersed, meaning the right tail is long compared to what one might expect from a standard Poisson process.
+%
+Therefore, we use a Negative-Binomial (NB) generalised linear model with hierarchical partial pooling of a year-level intercept, non-centered for sampling efficiency.
+
+\begin{align}
+  y_n &\sim \NegBinom(\mu_n,\, \alpha), &
+  \mathrm{Var}(y_n) &= \mu_n + \mu_n^2/\alpha, \\
+  \log \mu_n &= \alpha_0 + \alpha_{\text{year}}[y(n)] + \dots, &
+  \alpha_{\text{year}}[y] &= z_{\text{year}}[y]\, \sigma_{\text{year}}, \\
+  z_{\text{year}}[y] &\sim \mathcal{N}(0,1), &
+  \sigma_{\text{year}} &\sim \HalfNormal(1),
+\end{align}
+
+The partial pooling allows sparse years to borrow strength from the rest rather than being estimated in isolation. Structural questions (which predictor form, whether a temporal trend is real, which likelihood is appropriate) are answered by comparing models via leave-one-out cross-validation (LOO/ELPD).
+
+We compared six models that use different numbers of input variables to predict outcome variable dossier size. 
+%Six models, all NB with the year-hierarchy above, crossed on (i) how many age groups \texttt{persons}$_n$ is split into and (ii) whether there's an era interaction:
+\begin{align}
+  \text{$M_N$:}\quad \log\mu_n &= \alpha_0 + \alpha_{\text{year}}[y(n)] + \beta_p \cdot \text{persons}_n \\
+  \text{$M_{N{\cdot}E}$:}\quad \log\mu_n &= \text{$M_N$} + \beta_{pe} \cdot \text{persons}_n \cdot \text{era}_n \\
+  \text{$M_{A,M}$:}\quad \log\mu_n &= \alpha_0 + \alpha_{\text{year}}[y(n)] + \beta_a \cdot \text{adults}_n + \beta_m \cdot \text{minors}_n \\
+  \text{$M_{A{\cdot}E,M}$:}\quad \log\mu_n &= \text{$M_{A,M}$} + \beta_{ae} \cdot \text{adults}_n \cdot \text{era}_n \\
+  \text{$M_{A,PA,M}$:}\quad \log\mu_n &= \alpha_0 + \alpha_{\text{year}}[y(n)] + \beta_a \cdot \text{adults}_n + \beta_{pa} \cdot \text{preadults}_n + \beta_m \cdot \text{minors}_n \\
+  \text{$M_{A,PA{\cdot}E,M}$:}\quad \log\mu_n &= \text{$M_{A,PA,M}$} + \beta_{pae} \cdot \text{preadults}_n \cdot \text{era}_n
+\end{align}
+
+The first three models compare the impact of different age groups. Model $M_N$ uses only the total number of persons (N) as input variable, $M_{AM}$ uses separate parameters for the number of {\em adults} (A) and the number of {\em minors} ($<18$, M), and model $M_{APM}$ differentiates {\em adults} (A), pre-adults (16-17 year olds, P) and minors ($<16$, M). 
+%
+The second group of three models adds a pre-/post-1956 era interaction on the number of persons ($M_{N,E}$), number of adults ($M_{AM,E}$) and number of pre-adults ($M_{APM,E}$).
+% The reasoning behind this setup is the following. 
+% %
+% $M_N$ vs.\ $M_{A,M}$ (LOO) tests whether splitting persons into adults/minors predicts size better than raw unit size. 
+% $M_{A,PA,M}$ vs.\ $_M{A,M}$ (LOO) test whether splitting minors into pre-adults (16-17 year olds) and younger minors better predicts size. That is, do pre-adults contribute documents to the dossier and is that better captured separately rather than by conflating them with younger minors. 
+% %
+% $M_N$ vs.\ $M_{NE}$ and $_M{A,M}$ vs.\ $_M{A{\cdot}E,M}$ and $M_{A,PA{\cdot}E,M}$ vs.\ $M_{A,PA,M}$ (LOO) test whether there's any era effect at the 1-, 2- and 3-group level, respectively. That is, did the 1956 policy-change affect what documents persons, adults or pre-adults contributed respectively. In terms of model complexity, it answers whether the policy-change split is needed at all.
+
+We compare models using Leave-One-Out cross-validation and Expected Log-Predictive Density (ELPD\_LOO) to rank and distinguish models. Each of the 1307 dossiers is a point for which each model is scored on its prediction quality. ELPD\_LOO is the sum of those 1307 scores. A higher (less negative) score indicates a model is better able to predict dossier size.
+
+%TC:ignore
+\begin{table}[!htp]
+    \centering
+    \begin{tabular}{l l l l l l }
+        \toprule
+        \bf Model  & \bf Description & \bf Rank & \bf ELPD\_LOO & \bf ELPD\_DIFF & \bf DSE \\
+        \midrule
+$M_{A,PA{\cdot}E,M}$ & 3 groups, pre-adult x era & 1 & -4734.8 & 0.00 & 0.00 \\
+$M_{A,PA,M}$        & 3 groups, no era          & 2 & -4735.6 & 0.79 & 1.60 \\
+$M_{A{\cdot}E,M}$   & 2 groups, adult x era     & 3 & -4761.6 & 26.84 & 7.24 \\
+$M_{A,M}$           & 2 groups, no era          & 4 & -4761.8 & 27.06 & 7.30 \\
+$M_{N,E}$           & 1 group, persons x era    & 5 & -4842.7 & 107.94 & 14.27 \\
+$M_{N}$             & 1 group, no era           & 6 & -4845.4 & 110.65 & 14.24 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Comparison of the six Negative-Binomial models ranked by ELPD\_LOO. ELPD\_DIFF represents the difference with the top-ranked model. DSE is the standard error of the difference in ELPD. A rule of thumb is that ELPD\_DIFF must be at least 2 times as high as DSE to claim that one model is distinguishably better in predicting dossier size.}
+    \label{tab:doc_typ_unit_group_models}
+\end{table}
+%TC:endignore
+
+The model comparison is shown in Table~\ref{tab:doc_typ_unit_group_models}. The ELPD\_DIFF score indicates to sum of the point-wise differences between the top model and a lower ranked model (so the sum of the 1307 differences between the scores of the two models {\em on the same dossier}). DSE is the standard error computed from the difference. As a rule of thumb, ELPD\_DIFF should be at least two times as high as DSE (ideally 4 times) to consider a model to be distinguishably better than another. The ELPD\_DIFF and DSE scores in Table~\ref{tab:doc_typ_unit_group_models} thus allows to determine if the top ranked model can be distinguished as a better prediction model than other models. 
+
+The top 2 models, both using the three group distinction, are statistically indistinguishable from each other ($\frac{0.79}{1.60}<2$ but better than the other models at predicting dossier size, and splitting adults and minors (ranks 3 and 4) is better than using undifferentiated person counts. 
+%
+This means it is better to model pre-adults (16-17) separately from younger minors. 
+
+
+The models have also been refitted on segmentation-corrected number of documents as a robustness check.
+
+
+% \begin{figure}
+%     \centering
+%     \includegraphics[width=0.95\linewidth]{images/bayesian_analyses/posterior_predictive_check.png}
+%     \caption{The posterior predictive check ...}
+%     \label{fig:ppc_dosier_size}
+% \end{figure}
+
+
+
+
+
+
+
+
+\end{document}

@@ -1,0 +1,484 @@
+ % THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+
+
+
+% ADD your own packages using \usepackage{}
+
+\graphicspath{{images/}}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Contrastive Fragment Matching on Ancient Greek Vases}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1$^\dagger$]{Nóra Balogh}[
+  orcid=0009-0009-7378-6597
+]
+
+\author[1$^\dagger$]{Márton Berettyán}[
+  orcid=0009-0007-6818-2380
+]
+
+\author[2]{Marta Kipke}[
+  orcid=0000-0003-0130-261X
+]
+
+\author[1]{Tariq Yousef}[
+  orcid=0000-0001-6136-3970
+]
+
+\affiliation{1}{Department of Mathematics and Computer Science, University of Southern Denmark, Odense, Denmark}
+\affiliation{2}{Center for Humanities Computing, Aarhus University, Aarhus, Denmark}
+
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{contrastive learning, image retrieval, SigLIP, ancient Greek vases, cross-institutional bias}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{569}
+\pageend{584}
+\paperorder{27}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/fbQTrnHLlhVJ}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+\ExecuteBibliographyOptions{maxnames=99,maxbibnames=99}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+\begingroup
+\renewcommand{\thefootnote}{\ensuremath{\dagger}}
+\footnotetext{These authors contributed equally to this work}
+\endgroup
+
+
+\begin{abstract}
+Most ancient vases survived only in fragments. Sometimes a full vase can be restored from a find of shards, other times only a single cutout from the whole image survives. This creates a complex retrieval task, both computationally and in regards to how archaeologists approach this material. Oftentimes an archaeologist does not need much more than just a small scrap to identify the depicted scene, demonstrating their own kind of pattern recognition based on years of experience and domain knowledge. To address this problem, we use a SigLIP-based contrastive learning approach on a multi-source benchmark, which was created from three museum sources containing $3{,}527$ full vase images and synthetically generated $24{,}681$ fragments based on them. Overall, the task differs from conventional image retrieval in that the query image is only a partial fragment, while the gallery contains complete vase images. We compare four model variants: a zero-shot baseline, a fine-tuned backbone, a text-regularised model, and an image-only model, trained under both color and grayscale conditions. The research question is focused on how much textual information contributes to retrieval performance, and what does interaction between text and visual signal reveals about hidden biases in cross-institutional archaeological image data. We find that color contributes substantially more to retrieval performance than text regularisation, yet text regularisation measurably mitigates the performance loss when color is removed. Grayscale retraining exposes museum-specific biases, while iconographic content, interpreted through a Panofsky-inspired lens, remains comparatively stable. Beyond these findings, we contribute a cleaned multi-source vase dataset, a synthetic fragment-generation pipeline, and a working retrieval system for archaeological fragment identification.
+\end{abstract}
+
+\section{Introduction} 
+
+Despite their appearance in museums, most ancient vases survived only in fragments. Sometimes a full vase can be restored from a find of shards, other times only a single cutout from the whole image survives. This creates a complex retrieval task, both computationally and in regards to how archaeologists approach this material. Oftentimes archaeologists do not need much more than just a small scrap to identify the depicted scene, demonstrating their own kind of pattern recognition based on years of experience and domain knowledge.  
+
+
+We explore this mode of pattern matching by employing a rather unconventional contrastive learning approach as a fragment-to-object matching problem.
+
+To address this problem, we use a SigLIP-based contrastive learning approach on a multi-source benchmark with full-vases and synthetically generated fragments, and textual information. Archaeologists use a precise vocabulary to describe certain scenes and the information on who is depicted might align the computational approach with how archaeologists are able to identify iconography based on scarce visual information. Our approach does not reconstruct vases, but retrieves similar vases from a set of artifacts based on learned visual similarities.
+
+
+Overall, the task differs from conventional image retrieval in that the query image is only a partial fragment, while the gallery contains complete vase images. Furthermore, the data sources introduce a mix of coloured and grayscaled images. Four retrieval configurations are compared in both image modalities. Training is evaluated on retrieval metrics and embedding space separability metrics. 
+
+
+
+Our research questions formulate as: 
+
+\begin{itemize}
+    \item [R1] How much does textual information contribute to retrieval performance in an archaeological image-matching task?
+    \item [R2] How much is this task affected by visual biases in cross-institutional collections?
+\end{itemize}
+
+
+Our contribution includes a cleaned dataset for computational vase research, a first version of a retrieval system for vase fragments and a pipeline for artificial fragment generation. 
+
+
+\section{Related Work}
+Early computational approaches in pottery analysis predated modern deep-learning approaches from the 1980’s-90’s. They span different aspects of vase painting, ranging from iconographical studies of what is depicted, retrieval systems and stylistic analyses. Our work touches both on fragment-retrieval systems and motif-analysis in ancient vase painting. 
+
+Early applications concentrated on the shape of the fragments and vases rather than the depictions, such as pottery profile comparisons \parencite{hall1982pottery}, and shape and contour analysis \parencite{lewis1990archaeologicaldrawings}. 
+Subsequent work explored automatic classification and profile drawing based on full circle videos \parencite{bishop2005greekpottery}. Later statistical and feature-based methods included a Genetic Algorithm to match a fragment to its best 3D-model \textcite{gaildrat2005potsherds}  or a study on color similarity metrics and color matching for inference on various domains \textcite{kampel2000color}. \textcite{10.2312:gch.20191354} focused heavily on the motif instead, creating retrieval system for Greek painted pottery. Finally, \textcite{zhou2023pairingnet} combined these approaches and introduced a deep learning based fragment matching system, where contour and texture information are jointly learned in a shared representation space. In contrast to our method, their pipeline includes  local feature extraction, which is then processed through a transformer-based similarity pipeline. Their backbone is trained on fragment data, whereas our SigLIP encoder is pretrained on general image-text data. These differences in feature extraction architecture and pretraining make direct comparison of the learned representations difficult. Furthermore, they do not apply their pipeline to the domain of vase painting, where fragments are a problem occurring in real-life scenarios.
+Unlike these approaches, our work frames fragment retrieval as a partial-to-whole contrastive embedding problem across heterogeneous sources.
+
+More broadly, \textcite{bishop2005greekpottery} went beyond the classification of vase shapes and techniques by suggesting an image-based classification system for both vessel shapes and painter schools, based on their own feature engineering.
+\textcite{smilansky2010prototypes} marked a big shift towards statistical similarities in vase classification. They introduced a representation space based on digitised ceramic measurements, and concentrated on similarity clusters to identify the best-fitting correlation trees for classification. 
+
+Gradually, research attention shifted from rule-based approaches to deep learning possibilities. \textcite{navarro2022reconstruction} used generative adversarial networks for the reconstruction of incomplete ceramic vessels, whereas others focused more on the actual depictions and their style. \textcite{Crowley2013GodsGoats} introduced a weakly supervised learning approach for vase annotation using images and descriptive texts from the Beazley Archive and 
+\textcite{madhu2022enhancing} built a style-transfer based pose-detection pipeline for attic vase paintings using synthetic training data with CNNs.
+
+\textcite{interactiveannotaition} proposed a deep learning assisted semantic annotation on painted potteries, with a human-in-the-loop approach.
+\textcite{Kipke2025I, Kipke2022Deep} presented a case study on painter attribution in ancient Greek painted vases using CNN-based image classification architecture concentrating on deep level stylistic features. Their approach made detailed representation learning possible by using fine-grained hierarchically annotated components such as facial features, limbs, hands, etc. They introduced a human-in-the-loop dataset annotation process involving domain experts. In our study, however, we create a baseline on how far openly available textual descriptions support the task, instead of targeted annotations.
+
+
+On a more technical level, the recent rise of vision transformers and multimodal representation learning fundamentally changed image retrieval and semantic similarity tasks in computer vision. Transformer based architectures such as Vision Transformers (ViT) \parencite{Dosovitskiy2021An} demonstrated that semantic visual features can be learned without feature engineering. Later, multimodal vision-language models such as CLIP \parencite{Radford2021Learning}, ALIGN \parencite{Jia2021Scaling}, LiT \parencite{Zhai2022LiT}, SigLIP \parencite{Zhai2023Sigmoid} and  SigLIP2 \parencite{Zhai2025SigLIP2} introduced shared embedding spaces between images and natural language. These models enabled semantic retrieval, zero-shot classification and cross-modal similarity search. The NT-Xent loss was introduced by \textcite{chen2020simple} through SimCLR and forms the optimisation backbone of our retrieval training. These models provide the pre-trained visual and multimodal representations that our retrieval system builds upon and adapts for the archaeological domain.
+
+\section{Data and Preprocessing} 
+
+\subsection{Dataset}
+
+In this study, we construct a multi-source dataset of ancient Greek vases and descriptive text corpora using textual and image data from the Corpus of Ancient Representations of Ceramics (CARC) \parencite{CARC2025}, the British Museum,\footnote{\url{https://www.britishmuseum.org/collection}} the Metropolitan Museum of Art,\footnote{\url{https://www.metmuseum.org/art/collection}} and the Getty Museum.\footnote{\url{https://www.getty.edu/art/collection/}} Data acquisition was performed through the CARC data dump, Getty SPARQL endpoints, and publicly accessible museum APIs.
+
+To normalise text into unified naming conventions we introduced a dictionary with aliases of identifiable entities based on CARC library,\footnote{\url{https://www.carc.ox.ac.uk/carc/Home}} and the Wikidata library.\footnote{\url{https://www.wikidata.org/wiki/Wikidata:Main_Page}} 
+During text post-processing, textual descriptions from different sources were unified, and labels were created for each item based on these descriptions. This normalisation furthermore mitigates potential biases in different description styles across sources. 
+The final database contains 38,120 rows, representing 20,884 canonical objects. In total, 21,356 have images. The final retrieval subset contains 3,527 non-fragment objects and 3,527 corresponding image rows. We produced 24,681 synthetic fragments.
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lc}
+\toprule
+Field & Value \\
+\midrule
+Text description coverage & 100\% \\
+Label coverage & 96.21\% \\
+Vase shape coverage & 99.67\% \\
+Technique coverage & 99.20\% \\
+\midrule
+Red-figure objects & 57\% \\
+Black-figure objects & 40\% \\
+Other/missing technique & 3\% \\
+\bottomrule
+\end{tabular}
+\caption{Dataset coverage and technique distribution (non-fragment full-vase set).}
+\label{tab:dataset-coverage}
+\end{table}
+
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lc}
+\toprule
+Shared attribute & Probability \\
+\midrule
+Same technique & 0.498 \\
+Same museum & 0.474 \\
+At least one iconography label & 0.404 \\
+Same shape & 0.110 \\
+\bottomrule
+\end{tabular}
+\caption{Catalogue metadata: probability that a random pair of different vases shares a given attribute.}
+\label{tab:catalogue-metadata}
+\end{table}
+
+
+
+\subsection{Synthetic fragment generation}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.4\textwidth]{fig08_voronoi_seeds.png}
+    \caption{Randomly initialized Voronoi seeds inside the foreground mask}
+    \label{fig:voronoi-seeds}
+\end{figure*}
+
+Synthetic fragments were generated from the foreground vase region using a Voronoi-based partitioning strategy. The procedure first takes the binary foreground mask, samples seed points inside the mask and assigns each foreground pixel to the nearest seed. These Voronoi cells serve as candidate fragments. Candidates are filtered, cropped from the original image, composited onto a white background, and finally assigned to the same train, validation, or test split as their source vase.
+
+The algorithm stopped when the first 8 valid fragments were produced or when all three attempts ran. The final number of fragments was approximately 7 fragments per image, because weak fragments were removed during later filtering.
+
+Fragments from different Voronoi attempts may overlap. Therefore, they should not be interpreted as physically reassemblable shards, but rather a hypothetical approximation of the fragmented depictions. This overlap is not a split-leakage problem, because all fragments from the same vase are kept in the same split.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=1\textwidth]{fig09_fragment_grid.png}
+    \caption{Generated synthetic fragments}
+    \label{fig:fragment-grid}
+\end{figure}
+
+
+In the pipeline, the fragment image is first loaded as an RGB image, where transparent background is handled as solid white. Then the standard OpenCLIP preprocessing prepares the image for the pretrained ViT-B-16-SigLIP/webli encoder. The PIL input on Figure~\ref{fig:clip-preprocess}  is 616 width, 354 height. It resizes and crops the image, converts it into a tensor, and applies channel-wise normalization. The resulting model input has shape $3 \times 224 \times 224$ meaning 3 channels, height and width.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig12_clip_preprocess.png}
+    \caption{Model input representation for the ViT-B-16-SigLIP/webli encoder.}
+    \label{fig:clip-preprocess}
+\end{figure}
+
+After the Voronoi fragments were generated, the filtering step excludes fragments that are mostly empty background or too small. 
+Specifically, if their width or height was below 16 pixels in the original crop/mask coordinate system or if their aspect ratio was outside the range [0.5, 2.0]. Additionally, fragments with a foreground ratio below 0.15 or an area ratio below 0.01 were excluded, where the foreground ratio represents the proportion of visible vase pixels in the saved crop and the area ratio represents the fragment area relative to the full image area.
+
+After filtering, we split the image-only retrieval dataset into training, validation, and test sets in a split of 70/15/15. 
+
+
+
+\section{Retrieval model design}
+
+\subsection{Model backbone: SigLIP ViT-B-16 / webli}
+Our retrieval system uses the SigLIP ViT-B-16 backbone architecture, pretrained on the Webli dataset containing a large number of noisy image-text pairs, collected from the
+web \parencite{Zhai2023Sigmoid}. SigLIP belongs to the CLIP-like family of vision-language models and trained by using contrastive image-text learning \parencite{Radford2021Learning}.
+
+The ViT-B-16 architecture is based on the Vision Transformer(ViT) framework, where images are divided into 16x16 patches, which are then handled as transformer tokens \parencite{Dosovitskiy2021An}.  SigLIP was selected because it has strong zero-shot capabilities, robust semantic visual representations, effective finetuning behavior and a strong performance in retrieval tasks \parencite{Zhai2023Sigmoid, kipke2026benchmark}.
+The model outputs global image embeddings, where all fragment and full-vase embeddings used in retrieval were L2-normalized before similarity computation. We evaluated multiple backbone adaptation strategies including fully frozen pretrained encoder, partially unfrozen transformer blocks, and finetuned backbone with a trainable projection retrieval head.
+
+
+
+\subsection{CLIP-style retrieval approach}
+
+
+We approached this task as a shared latent embedding space learning problem, where artificial fragment images and full-vase images are both projected into a shared representation space where semantically similar pairs are conditioned to be positioned close together while unrelated samples are separated \parencite{Radford2021Learning}. Artificial fragments and full vase images are encoded into the same embedding space utilizing a shared vision-backbone,and in the case of adapted models, projected into a shared 256-dimensional retrieval space through a trainable MLP projection head. Positive pairs are artificial fragments with their corresponding full vase, and the contrary is a negative pair. Retrieval inference is performed as nearest-neighbor over the gallery embedding space. Unlike standard CLIP-style approaches, both query and target are visual entities, text is optional and only used as experimental variant. The final retrieval pipeline follows a dual encoder architecture: fragment images and full-vase images are encoded independently, projected into a shared latent embedding space, and compared by similarity based ranking retrieval.
+
+\subsection{Projection-based fragment retrieval}
+A trainable projection head is applied on top of the backbone embeddings in order to adapt general-purpose vision-language features to fragment-level retrieval, learn retrieval specific similarity structure and improve partial image to whole image matching behavior. Both artificial fragments and full-vase embeddings are passed through the same projection head. The projection head is implemented as a multilayer perceptron (MLP) and the output embeddings are projected into a lower dimensional shared retrieval space. 
+
+The training objective is based on NT-Xent (Normalized Temperature-scaled Cross Entropy) contrastive loss as per \parencite{chen2020simple}. Projection head adaptation was chosen instead of backbone optimisation for several reasons. It separates retrieval adaptation from the pretrained semantic representations and it provides possibility to reduce destructive modification of the pretrained backbone features while allowing for a retrieval specialized setup. The retrieval pipeline's design concentrate on instance level matching, structural visual similarities and fragment-to-object correspondence. Projection dimensions, temperature parameter and backbone unfreezing, acted as tuneable hyperparameters. 
+
+\subsection{Model variants}
+Model notations follow a chronological timeline of development from M0 to M3 as we carried out our experiments. 
+
+\begin{itemize}
+    \item \textbf {M0: raw SigLIP baseline}
+    M0 is the baseline model using the SigLIP ViT-B-16 encoder without retrieval specific training. No projection head was applied at this stage. This model is designed to measure zero-shot retrieval capability and performance without domain adaptation. 
+    
+    \item \textbf {M1:fine-tuned backbone}
+    M1 additionally finetunes the SigLIP backbone before the retrieval training, then adds a trainable image only projection head on top, thus treating backbone adaptation and retrieval training as separate steps. 
+    
+    \item \textbf{M2: image and text-regularized retrieval}
+    M2 extends the projection head based retrieval architecture by introducing text regularisation during retrieval training. It uses the pretrained SigLIP backbone together with the trainable projection head. Retrieval optimisation combines fragment-to-full vase retrieval learning with a text regularisation objective, using an additional NT-Xent contrastive loss weighted by $\lambda_{\text{text}}$. Text embeddings are generated using a frozen SigLIP text encoder and projected through the same trainable 256-dimensional MLP projection head as image embeddings. Hence retrieval training jointly optimises for visual fragment-to-vase matching and preservation of multimodal alignment.
+
+    \item \textbf{M3: image-only retrieval}
+    M3 uses the same SigLIP backbone and projection head as M2, but text regularizer is removed – $\lambda_{\text{text}}=0$ hence it concentrates purely on visual retrieval.
+\end{itemize}
+
+
+\section{Findings} 
+
+At first glance, text regularisation hurts retrieval performance. Table~\ref{tab:lambda-sweep} shows that with gradual increase on the additional text regularised training objective the performance decreases. However, under closer inspection it leads to other features gaining importance and creating a different kind of spatial arrangement (Table~\ref{tab:main-retrieval}): 
+
+Label level separability on the text regularised head (M2) suggest that while the model loses on retrieval metrics it gains on the motif level separation. 
+Furthermore, manual evaluation of well identifiable figures in fragments brought the suspicion that the top matches are sensible from an archaeological perspective, often showing the same details or figures hinted at in the fragment (see Figure~\ref{fig:qualitative}). 
+
+
+
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lc}
+    \toprule
+    $\lambda_{\text{text}}$ & R@1 \\
+    \midrule
+    0 (M3) & 0.6204 \\
+    0.1 & 0.5936 \\
+    0.25 & 0.5613 \\
+    0.5 (M2) & 0.5361 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Retrieval performance (R@1) as a function of text-regularisation weight $\lambda_{\text{text}}$, on the same locked color test split.}
+  \label{tab:lambda-sweep}
+\end{table}
+
+
+Furthermore, Table~\ref{tab:main-retrieval} reports R@1, R@5, and MRR for M1, M2, and M3 under both color and grayscale training. All models were retrained separately from scratch with RGB and grayscale. 
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lcccccc}
+    \toprule
+    Model & R@1 (color) & R@1 (gray) & R@5 (color) & R@5 (gray) & MRR (color) & MRR (gray) \\
+    \midrule
+    M0 & 0.0110 & 0.0027 & 0.0329 & 0.0131 & 0.0264 & 0.0115 \\
+    M1 & 0.6182 & 0.3641 & 0.8852 & 0.6410 & 0.7363 & 0.4931 \\
+    M2 & 0.5361 & 0.3392 & 0.8291 & 0.6054 & 0.6652 & 0.4642 \\
+    M3 & 0.6204 & 0.3769 & 0.8836 & 0.6530 & 0.7353 & 0.5073 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Retrieval performance for the baseline (M0) and three trained models under color and grayscale training, on the locked 3,738-query test split.}
+  \label{tab:main-retrieval}
+\end{table}
+
+M3 significantly outperforms M2 under both image-modalities. Paired bootstrap on the grayscale test split shows M3 significantly outperforming M1 (Table~\ref{tab:bootstrap-comparisons}). Whereas the two were statistically tied under color. This suggests the architectural difference between M1's fine-tuned backbone and M3's untouched pretrained backbone becomes measurable once color is removed as a training signal. 
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lccc}
+    \toprule
+    Comparison & $\Delta R@1$ & 95\% CI & Significant \\
+    \midrule
+    M3 $-$ M2 (color) & $+0.0843$ & $[0.0682, 0.1003]$ & yes \\
+    M3 $-$ M2 (gray)  & $+0.0377$ & $[0.0240, 0.0520]$ & yes \\
+    M1 $-$ M3 (color) & $-0.0021$ & $[-0.0142, 0.0099]$ & no  \\ 
+    M1 $-$ M3 (gray) & $-0.0128$ & $[-0.0241, -0.0013]$ & yes  \\
+    \bottomrule
+  \end{tabular}
+  \caption{Bootstrap comparison of R@1 between model pairs ($n=3{,}738$, 1{,}000 resamples).}
+  \label{tab:bootstrap-comparisons}
+\end{table}
+
+Grayscale produces a performance backlash, in every model (Table~\ref{tab:main-retrieval}). That backlash is markedly smaller with text regularized training (Table~\ref{tab:delta-bootstrap}).  
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lccc}
+    \toprule
+    Comparison & Point estimate & 95\% CI & Significant \\
+    \midrule
+    M2 vs.\ M3 (color--gray delta) & $-0.0465$ & $[-0.0680, -0.0262]$ & yes \\
+    M2 vs.\ M1 (color--gray delta) & $-0.0573$ & $[-0.0784, -0.0356]$ & yes \\
+    \bottomrule
+  \end{tabular}
+  \caption{Paired bootstrap comparison of the color-to-grayscale R@1 delta 
+  between the text-regularised model (M2) and each image-only model (M1, M3). 
+  Negative values indicate M2 losing less than the comparison model. 
+  $n = 3{,}738$ matched queries, 1{,}000 resamples}
+  \label{tab:delta-bootstrap}
+\end{table}
+
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{NMI} & \multicolumn{3}{c}{BM-vs-ME probe accuracy} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+Model & Color & Grayscale & $\Delta$ & Color & Grayscale & $\Delta$ \\
+\midrule
+M1 & 0.1607 & 0.5172 & +0.3564 & 0.8870 & 0.9332 & +0.0462 \\
+M2 & 0.1252 & 0.5229 & +0.3977 & 0.8908 & 0.9367 & +0.0459 \\
+M3 & 0.1752 & 0.5229 & +0.3477 & 0.9118 & 0.9343 & +0.0225 \\
+\bottomrule
+\end{tabular}
+\caption{Source separability under color and grayscale training: BM-vs-ME linear-probe accuracy (5-fold) and source cluster-label alignment (NMI), full-vase embeddings}
+\label{tab:source-separability}
+\end{table}
+
+Table~\ref{tab:source-separability} shows museum source separability – measured by linear probe – is elevated with grayscaling, which suggests that removing color as training signal further surfaces the conventions of museum specific signals. Normalised Mutual Information calculation also suggest that interpretation. 
+
+Table~\ref{tab:fragment-size} shows fragment size influence retrieval performance. For M3, retrieval accuracy increased with fragment area. 
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Fragment group & R@1 & R@5 & R@10\\
+\midrule
+Q1 (smallest) & 0.4417 & 0.7636 & 0.8578\\
+Q2 & 0.5771 & 0.8790 & 0.9304\\
+Q3 & 0.6724 & 0.9229 & 0.9550\\
+Q4 (largest) & 0.7904 & 0.9583 & 0.9893\\
+\bottomrule
+\end{tabular}
+\caption{M3 performance across fragment-size quartiles}
+\label{tab:fragment-size}
+\end{table}
+
+The generated fragments on the trained model heads are more similar than vases of different shape, which indicates weak but measurable sensitivity to vase shape attribution. 
+\begin{table}[t]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Mean cosine between fragments & M0 & M1 & M2 & M3 \\
+\midrule
+Same image (11,626 pairs) & 0.806 & 0.652 & \textbf{0.622} & 0.648 \\
+Same vase, other side (17,914 pairs; ME only) & 0.786 & 0.445 & \textbf{0.430} & 0.443 \\
+Different vase, same shape & 0.740 & 0.061 & \textbf{0.067} & 0.059 \\
+Different vase, any shape & 0.733 & 0.012 & \textbf{0.018} & 0.011 \\
+\midrule
+$P$(same-image pair $>$ different-vase pair) & 0.785 & 0.992 & \textbf{0.991} & 0.992 \\
+\bottomrule
+\end{tabular}
+\caption{Mean cosine similarity between fragment embeddings (L2-normalised) on the test split (3,738 fragments, 536 images), by pair type and model.}
+\label{tab:cosine-pairs}
+\end{table}
+
+
+\section{Discussions}
+For further evaluation, we interpret the linear probes through the lens of \textcite{panofsky1939studies}'s work, which can be considered groundwork of iconographic interpretation in Classical Archaeology. It describes three layers of information:  
+The primary pre-iconographic level is referred to as motifs and contains simply the identification of the depicted people or animals(man, lion skin). The secondary subject, iconographic level conveys the identity of these motifs, e. g. the man in the lion skin representing the half-god Herakles. The third, iconologic level aims at the broader social, political, psychological, historical context of images.
+Our probes can, to a certain degree, be mapped to the first two levels: Pure shapes in the image as pre-iconographic form, labels as iconographic content and additional information as metadata which potentially carries additional meaning (f. e. vase shapes with certain functions). It is obvious, however, that while certain circumstances lead to some apparent second-level retrieval of images, low-level features such as greyscaling can affect the performance significantly. With the addition of text emerging as a detrimental part of abstraction -- from shape to meaning -- its inclusion and adaptation should be explored further in the future to not only create a retrieval based on archaeological methods, but also to alleviate biases in the dataset.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{llccc}
+\toprule
+Probe (Panofsky level) & Model & Color & Gray & $\Delta$ \\
+\midrule
+\multirow{4}{*}{Source (institutional artifact)}
+ & M0 & 0.841 & 0.804 & $-0.037$ \\
+ & M1 & 0.887 & 0.933 & $+0.046$ \\
+ & M2 & 0.891 & 0.937 & $+0.046$ \\
+ & M3 & 0.912 & 0.934 & $+0.022$ \\
+\midrule
+\multirow{4}{*}{Vase shape (pre-iconographic)}
+ & M0 & 0.869 & 0.881 & $+0.012$ \\
+ & M1 & 0.729 & 0.839 & $+0.110$ \\
+ & M2 & 0.944 & 0.950 & $+0.006$ \\
+ & M3 & 0.737 & 0.802 & $+0.065$ \\
+\midrule
+\multirow{4}{*}{Iconographic labels (iconographic)}
+ & M0 & 0.725 & 0.725 & $+0.000$ \\
+ & M1 & 0.724 & 0.735 & $+0.011$ \\
+ & M2 & 0.790 & 0.788 & $-0.002$ \\
+ & M3 & 0.726 & 0.736 & $+0.010$ \\
+\bottomrule
+\end{tabular}
+\caption{Linear-probe accuracy (5-fold CV, balanced) by Panofsky level, color vs.\ grayscale, full-vase embeddings}
+\label{tab:probes-table}
+\end{table}
+
+
+Label separability is essentially unaffected by color removal, while vase shape separability shows a somewhat consistent positive shift. And source separability shows the largest and most consistent positive shift(see Table~\ref{tab:source-separability}). This pattern is consistent with the interpretation: non-color elements carry source specific signals, that get further emphasized upon removing color signals from the model inputs. Text descriptions provide more consistent source information, whereas images are affected by varying photography conditions and perspectives. We note that M0 does not follow this pattern, which suggest it is tied to the adaptation. 
+
+To put this interpretation into context, Figure~\ref{fig:qualitative} shows retrieval examples for synthetic fragments containing visually meaningful symbols such as the Nemean lion skin, the club of Herakles, a wheel or winged chariot and a kithara.  
+
+For fragment [1] and [2] we query a different synthetic fragment for the same object. On [1]  we see the lion skin with Herakles and [2] shows the club of Herakles. All models retrieve the right object in close proximity of the first retrieved object. The rest of the top-5 retrieved objects are not related to Herakles, even though there are 555 Herakles containing object in the data set. However most of them depict interactional scenes with more than one figure with colors and shapes also contribute to the retrieval. 
+
+For fragment [3] by the co-occurrence of wheels and wings, a domain expert might  associate the god Helios. These retrieval examples only partially hold on to that. Only M2 seem to consistently retrieve chariots, and winged horse figures. 
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=0.7\textwidth]{custom_queries_group4.png}
+    \caption{Qualitative retrieval on colored M1, M2, and M3 with fragments holding meaningful symbols. Each row shows the query fragment, ground-truth vase (GT) with green, and top-5 retrieved vases with cosine similarity scores $s$.}
+    \label{fig:qualitative}
+\end{figure}
+
+We furthermore explored real fragment retrievals (see Figure~\ref{fig:qualitative_leg}). The models return the nearest visual matches which are interesting compared to synthetic-fragment retrievals. This particular real fragment retrieval returned related matches both on visual and figure level. This suggests a potential applicability in real word scenario. 
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=1\textwidth]{Truefragmentretrieval_leg_satyr.png}
+    \caption{Query on a real vase fragment. The decoration may show part of a leg with a tail of a satyr.}
+    \label{fig:qualitative_leg}
+\end{figure}
+
+
+
+\section{Conclusion}
+
+This paper aims to answer two related questions. How much does textual information contribute to retrieval performance in an archaeological image-matching task?  Our results suggests that color contributes more than text in this task: removing color costs every model between 0.20 and 0.25 R@1 accuracy (Table~\ref{tab:main-retrieval}) compared to M2-M3 text regularisation effect 0.0843 under color and 0.0377 under grayscale (Table~\ref{tab:bootstrap-comparisons}). 
+
+
+Second, the interaction between text and visual signal reveals biases in cross-institutional archaeological image data. Source separability rises sharply once color is removed(Table~\ref{tab:source-separability}), even though retrieval performance drops (Table~\ref{tab:main-retrieval}). As interpreting it with the linear probes (Table~\ref{tab:probes-table}) the effect is not uniform: iconographic information remains stable across color modalities, while the institutional source signal grows prominently. 
+
+Together, these findings indicate that, in this context, visual signals remain a dominant driver of retrieval performance compared to text regularisation, calling for a more intricate system and bias alleviation in the future. The positive result is that text regularization significantly helps to approximate the archaeologists unique pattern recognition skills. However, more than specific knowledge and identification of deities, the systems have yet to be adjusted to the more constitutional and formal surroundings in their domain.
+
+
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+\clearpage
+\printbibliography
+
+% You can include an appendix using the following command
+% \appendix
+
+% \section{First Appendix Section} \label{appdx:first}
+
+% Optional appendix sections can be included after the references section. 
+
+
+
+\end{document}

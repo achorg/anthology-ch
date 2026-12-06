@@ -1,0 +1,340 @@
+% CHR 2027 -- final version (revised after review), in the official ACH template
+% Compile with XeLaTeX and biber (e.g. latexmk -xelatex paper.tex); on Overleaf set the compiler to XeLaTeX.
+% Class: anthology-ch (https://anthology.ach.org). The `final' option prints the author
+% block and the citation footnote; without it the class produces an anonymous build.
+\documentclass[final]{anthology-ch}
+
+\usepackage{xeCJK}
+% Chinese text is set in Noto Serif CJK TC (installed on Overleaf and most Linux systems). Where it is
+% missing, the same typeface under its Adobe name is tried, then macOS's Songti TC. If none of the
+% three is installed, the last branch stops with fontspec's "font cannot be found" error.
+\newcommand{\paperCJKfont}[1]{\setCJKmainfont{#1}\setCJKmonofont{#1}}
+\IfFontExistsTF{Noto Serif CJK TC}{\paperCJKfont{Noto Serif CJK TC}}{%
+  \IfFontExistsTF{Source Han Serif TC}{\paperCJKfont{Source Han Serif TC}}{%
+    \IfFontExistsTF{Songti TC}{\paperCJKfont{Songti TC}}{\paperCJKfont{Noto Serif CJK TC}}}}
+\usepackage{booktabs}
+\usepackage{makecell}
+\usepackage{graphicx}
+
+\addbibresource{bibliography.bib}
+% reference list: keep URLs from being letter-spaced when a line is stretched (the two lines of the
+% East View entry are then set slightly loose, which is not worth a log message)
+\AtBeginBibliography{\biburlbigskip=0mu\relax \biburlnumskip=0mu\relax \biburlucskip=0mu\relax \biburllcskip=0mu\relax \Urlmuskip=0mu\relax \hbadness=5000\relax}
+
+\title{The Evolution of Written Chinese (1910--1945): A Computational Study of Newspapers}
+
+\author[1]{Louis L. Merriam}[
+  orcid=0009-0004-1734-8019,
+  email=louis.merriam@gmail.com,
+  corresponding=true
+]
+\affiliation{1}{Sidwell Friends School, Washington, D.C., USA}
+
+\keywords[eng]{language change, Chinese, historical newspapers, OCR, cosine similarity, vernacularization}
+
+% METADATA (volume, pages, editors and DOI are assigned by the proceedings editors)
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2091}
+\pageend{2108}
+\paperorder{107}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/kSzNUUJDl81i}
+\customhead{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The period from 1910 to 1945 witnessed the rapid transformation of written Chinese, as it shifted from Classical Chinese, a rigid and archaic form used since the days of Confucius, to Modern vernacular Chinese, a more realistic representation of spoken Chinese, especially the Mandarin dialect. However, this rapid linguistic change is difficult to quantify, as it occurred over several decades and across a massive corpus of texts. The goal of this study is to measure change in written Chinese during this period by applying a weighted cosine similarity formula and several other methods to a corpus of seven Republican-era Chinese newspapers. Using two optical character recognition (OCR) programs, I converted over three hundred newspaper issues into a machine-readable format and then measured the yearly similarity across the papers. The results reveal several key trends that demonstrate the non-linear progression of Chinese during this era. On average, Chinese newspapers became less similar to one another in the years following the adoption of vernacular Chinese (the mid-1920s to the mid-1930s), before converging again around the late 1930s. In order to isolate grammatical change, I also calculated a grammar-based similarity metric, which reproduced the same decline and rise, though at roughly one-fifth of the amplitude. I also measured the usage of Classical and vernacular grammar words over the period. The frequency of vernacular grammar words increased steadily, reflecting the gradual transition from Classical to vernacular. Additionally, several of the newspapers were consistently more similar to one another, though it is unclear whether this was in fact due to dialectal similarities. These findings provide new insights into how Chinese evolved during this pivotal era and demonstrate how computational methods can enrich historical inquiry.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Written Chinese underwent a drastic transformation between 1910 and 1945, shifting from the rigid Classical form used for over 2,000 years to the spoken vernacular forms. Although having developed in earlier forms, Chinese writing would gradually standardize during the late Warring States Period and Early Imperial eras \parencite{boltz1994}. This form of language was used to write the Chinese Classics during the late Warring States Period \parencite{boltz1994}. Later Chinese writers sought to emulate the form of these classic texts, making this archaic form of Chinese the standard for official written Chinese. Despite the increasing divergence between the spoken language and Classical Chinese, Classical Chinese was used in all formal documents, similar to the use of Latin in Medieval Europe. Classical Chinese would also be used by neighboring countries such as Korea, Japan, Vietnam, and the Ryukyu Islands. By at least the Tang dynasty, the spoken language and the written language had completely separated \parencite{norman1988}.
+
+Classical Chinese is exceptionally terse, with most characters representing semantically complete words, whereas modern Chinese often requires two characters per word \parencite{norman1988}. For example, Classical Chinese uses the character 目 for `eye' whereas modern Chinese uses 眼睛. Classical Chinese grammar is flexible, with few grammatical particles and freely changing parts of speech \parencite{pulleyblank1995}. There are also extensive vocabulary differences between the two varieties \parencite{pulleyblank1995}.
+
+In order to reckon with the sharp differences between the archaic form of Chinese used in official documents and the vernaculars spoken by the common people, various vernacular writing systems were developed to express Chinese \parencite{chen1999}. Even as early as the Tang dynasty, vernacular forms of writing such as \emph{bianwen} 變文 were developed to express common speech \parencite{chen1999}, and Buddhist texts especially prioritized clarity over the terse forms of Classical Chinese \parencite{chen1999}. During the Song dynasty, \emph{huaben} 話本 (story books) and \emph{pinghua} 評話 (story telling) became popular \parencite{chen1999}. By the Ming and Qing dynasties, vernacular writing was widely used in novels, plays, and songs. For example, the classic novel \emph{Water Margin} 水滸傳 was written in vernacular Chinese. Despite this, Classical Chinese remained the standard for official documents, while vernacular Chinese gradually became the dominant form of writing for the common people \parencite{chen1999}.
+
+Despite extensive variety in vernacular Chinese, a loose standard emerged based on Mandarin, in part due to its status in the imperial court \parencite{chen1999}. Officials, needing a shared language to communicate, used \emph{guanhua} 官話, a form of Mandarin, as a lingua franca \parencite{norman1988}. Even writers from non-Mandarin regions adopted Mandarin-based vernacular writing, though regional influences persisted \parencite{chen1999}.
+
+The fall of Classical Chinese came around the turn of the 20th century. A series of humiliating defeats and the decline of the Qing dynasty prompted a host of reforms throughout China. Already from the late 19th century, several newspapers used vernacular Chinese to communicate to their audiences \parencite{chen1999}. Western missionaries also promoted the use of vernacular Chinese to communicate to the masses, similar to the use of vernacular Buddhist texts centuries prior \parencite{chen1999}. However, the vernacular language was still scattered and not standardized.
+
+The large reform movements of early Republican China including the May Fourth Movement and the New Culture Movement finally began to organize the vernacular movement into an effective force \parencite{kaske2008,ramsey1987}. Reformers like Hu Shi and Chen Duxiu advocated a complete break from Classical Chinese \parencite{chen1999}. In 1920 the Ministry of Education already began promoting vernacular Chinese \parencite{chen1999}. Like the earlier texts in vernacular Chinese that came before Modern Chinese, Modern Chinese was largely based on Mandarin \parencite{chen1999}. A 1913 committee established by the Republican government on standardizing pronunciation was fraught with intense battles between representatives of different dialects \parencite{defrancis1950,moser2016}. As a result, many compromises were made. Large amounts of the Modern Chinese vocabulary came from non-Mandarin dialects \parencite{chen1999}. This influx of vocabulary was used to bolster the lacking vocabulary of Mandarin and fill lexical gaps \parencite{chen1999}. Additionally, a large majority of the writers who shaped modern written Chinese came from non-Mandarin dialect regions \parencite{chen1999}. There are numerous examples of loanwords from non-Mandarin languages like Wu \parencite{chen1999}. It would take decades as Chinese became increasingly standardized, a process that arguably continues to this day. Evidently, the evolution of Chinese has been a complex and nonlinear process, especially during the late Qing and Republican periods.
+
+This study also builds on a growing body of computational work on language change and on the Chinese historical press. Quantitative methods have long been used to measure the pace of language change over time \parencite{juola2003}, most recently with diachronic word embeddings \parencite{hamilton2016}, and stylometric analysis has shown that the classical--vernacular distinction in Chinese texts is measurable and gradient \parencite{vierthaler2016}. The Republican-era Chinese press itself has become a major site of computational research: the ENP-China project has built large-scale text-mining infrastructure over millions of pages of period newspapers \parencite{blouin2023}, and topic-modeling studies have traced discourse change across the era's press \parencite{ren2026}. Related work on historical newspapers has also quantified how OCR noise propagates into downstream text analysis \parencite{hill2019}, a concern this study addresses directly through a dual-OCR design.
+
+Despite extensive scholarship on the history of Classical and vernacular Chinese, less is known about the pace, scope, and non-linear nature of this linguistic shift during the early 20th century. Most existing studies focus on isolated texts, but few attempt to systematically quantify the linguistic transformation across a broad corpus. This study addresses that gap by applying computational methods to the large volume of Chinese newspapers published between 1910 and 1945. Using OCR to convert texts into a machine-readable format, I employed a weighted cosine similarity measure to track year-to-year linguistic change and introduced two grammar-word measures designed to isolate the grammatical component of that change from topical and stylistic confounds. This approach allows a large-scale, quantitative analysis of how newspapers diverged and converged in their written language during this period. The findings show that the newspapers grew less similar from the mid-1920s to the mid-1930s and converged again by the late 1930s. Both phases are visible in the grammatical vocabulary, consistent with a staggered vernacularization followed by standardization. These results show the uneven and non-linear nature of the shift from Classical to vernacular Chinese and highlight how computational techniques can provide fresh insights into the evolution of Chinese during the Republican era.
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Newspapers}\label{sec:newspapers}
+
+Newspapers provide an excellent resource for building a text corpus to use for comparison, as they cover similar subjects, are written for the public, and often reflect local language usage \parencite{mittler2004,wagner2007}. In short, they serve as an ideal source for tracking gradual linguistic changes in Chinese over the past century. Fortunately, there are several large archives for Chinese newspapers during this era. East View, for example, offers a substantial collection from the period between 1911 and 1949 titled the Late Qing and Republican-Era Chinese Newspapers \parencite{eastview}. However, the website format for the East View database complicates tasks such as web scraping, downloading, and scanning the text from the newspaper using OCR. As an alternative, I used the East Asian Newspapers and Periodicals 1850--1950 on the Internet Archive, which provides a more extensive and machine-readable collection of newspapers \parencite{internetarchive}. Therefore, all studies reported here were conducted using the Internet Archive collection. However, the choice of archive does bound the sample. East View's open-access collection lists 292 titles from 106 cities, but many are fragments. The nineteen titles with 500 or more issues are concentrated in Shanghai, Beijing, Nanjing, Suzhou, Guangzhou and Chongqing, and would add further Wu-, Mandarin- and Yue-area papers (and one Gan-area title, from Nanchang) rather than new dialect regions. The seven newspapers below are therefore a regional sample of the accessible press, not of the Republican press as a whole, and the analysis can be applied to additional titles.
+
+The seven newspapers chosen for the analysis are summarized in Table~\ref{tab:corpus}. They were chosen not only for having a large corpus of editions falling within the target period (1910 to 1945), but also for representing distinct dialectal regions of China. This window brackets the key period of the transition, as it opens before the 1911 Revolution and the first vernacular reforms and closes with the end of the Second Sino-Japanese War, by which time vernacular was established across the country.
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllllr@{}}
+\toprule
+\textbf{Newspaper} & \textbf{City} & \textbf{Dialect region} & \makecell[l]{\textbf{Publication}\\\textbf{run}} & \textbf{Years sampled} & \makecell[r]{\textbf{Issues}\\\textbf{OCR'd}} \\
+\midrule
+Shenbao 申報 & Shanghai & \makecell[l]{Wu area\\(standard-oriented)} & 1872--1949 & 1910--1945 (36) & 49 \\
+Shangwu Ribao 商務日報 & Chongqing & Southwestern Mandarin & 1914--1950 & 1923--1945 (23) & 61 \\
+Beijing Ribao 北京日報 & Beijing & Northern Mandarin & 1906--1935 & \makecell[l]{1910--1935, gaps\\1913--15, 1931--32 (21)} & 56 \\
+Yuehua Bao 越華報 & Guangzhou & Yue (Cantonese) & 1927--1950 & 1927--1938 (12) & 33 \\
+Hunan Guomin Ribao 湖南國民日報 & Changsha & Xiang & 1928--1949 & 1928--1945 (18) & 55 \\
+Xinxin Xinwen 新新新聞 & Chengdu & Southwestern Mandarin & 1921--1950 & 1930--1945 (16) & 53 \\
+Jiangsheng Bao 江聲報 & Xiamen & Southern Min & 1918--1951 & 1931--1939, 1945 (10) & 17 \\
+\bottomrule
+\end{tabular}}
+\caption{Corpus overview. Publication runs are approximate; ``years sampled'' are the newspaper-years for which OCR corpora were built.}
+\label{tab:corpus}
+\end{table}
+
+The Shenbao, one of the earliest and most influential Chinese newspapers, was based in Shanghai \parencite{internetarchive}. Due to its cosmopolitan influence, the Shenbao likely reflected the emerging standardized national form of Chinese, rather than the local Wu Chinese dialect, although residual local influences are possible. The Shangwu Ribao, published in Chongqing, Sichuan \parencite{internetarchive}, was less influential than the Shenbao and may have reflected some of the local Sichuanese Mandarin dialect. Similarly, the Xinxin Xinwen, also published in Sichuan, particularly the city of Chengdu \parencite{internetarchive}, might have shared dialectal similarities with Shangwu Ribao. The Beijing Ribao, published in Beijing, would hypothetically also exhibit Mandarin, potentially making it somewhat similar to the Sichuan newspapers: the Xinxin Xinwen and Shangwu Ribao \parencite{internetarchive}. The Hunan Guomin Ribao, based in Changsha \parencite{internetarchive}, represents another regional variant. The Jiangsheng Bao, published in Xiamen, Fujian, reflects one of the most distinctive Chinese dialect regions \parencite{internetarchive}, while the Yuehua Bao (Yuet Wa Po), published in Guangzhou, potentially represents the highly distinctive Cantonese dialect region \parencite{internetarchive}.
+
+To conduct any computational analyses, the newspapers first needed to be converted into machine-readable text. This can be done with OCR. Both East View and the Internet Archive provide built-in OCR functions. However, as mentioned above, the East View OCR file cannot be web scraped. The Internet Archive OCR quality is poor, and relies on Simplified Chinese character recognition, which is problematic because many of these newspapers were published prior to the introduction of Simplified Chinese by the Communist government \parencite{internetarchive}.
+
+To overcome these limitations, I used the Google Vision Document Text Detection OCR. This software is highly accurate, capable of handling mixed vertical/horizontal layouts, and scalable to a corpus of this size \parencite{googlecloud}. This AI-powered software provided a much higher text capture rate than either the Internet Archive OCR or the East View OCR. Against a hand transcription, Google Vision recovered 98.4\% of 767 characters from ten pages spanning all seven newspapers. Capture rate means the share of transcribed characters that appear anywhere in the OCR output for the same page, a measure of character recognition rather than of placement, so insertions and misorderings are not penalized. The evaluation is reported in Section~\ref{sec:temporal}. The Internet Archive and East View OCR output were not scored against the transcriptions, but on inspection, they recovered visibly less text, and the Internet Archive output additionally relies on Simplified-character recognition. Each newspaper issue was downloaded and converted into PDF/TIFF format. The OCR was then applied on these files. The Google Vision OCR was configured to prioritize Traditional Chinese characters, reducing the risk that Traditional characters would be misrecognized as their Simplified counterparts.
+
+To cross validate any results derived from the Google Vision AI OCR, I also applied the Tesseract OCR software, another high-quality OCR engine \parencite{smith2007}. Unfortunately, Tesseract requires higher quality images for effective OCR. As a result, the OCR with Tesseract generally rendered fewer characters per newspaper than the Google Vision AI or the other OCR programs.
+
+To standardize the datasets, I concatenated editions within each newspaper-year in chronological order from the earliest digitized issue of the year until the running total reached 50,000 characters, and then truncated at that point. As a result, most yearly corpora are represented by the first two to three issues of that year (median two; 79\% of the issues used are January issues). The target of 50,000 characters is the largest that all but three newspaper-years could meet, so the corpora are equal in size. 50,000 is also ample for character-frequency estimates (a corpus contains on average about 41,000 Han characters, of which roughly 5,900 are grammar words). Chronological rather than random sampling was chosen so that every newspaper is compared in the same season of the same year; random sampling across the year would mix seasons differently for each paper and year. The cost of this sampling strategy is that late-year content is absent and New Year issues are over-represented. Three sparsely digitized newspaper-years fell short of the target (Beijing Ribao 1912 and 1920; Jiangsheng Bao 1939) and were retained at their full available length.
+
+\subsection{Cosine similarity as a metric of text similarity}\label{sec:cosine}
+
+There are several methods of calculating text similarity. Some of the most frequently used similarity metrics include Jaccard similarity, Euclidean distances, and cosine similarity. Among these, cosine similarity which measures the angle between two vectors, is generally considered the most suitable for text similarity comparison \parencite{manning2008}. Euclidean distances fall short when comparing texts of different lengths or magnitudes. While Jaccard similarity is better suited for short texts, it does not account for term frequency.
+
+In this study, I applied TF-IDF weighting to cosine similarity to draw out vocabulary uniquely shared between two newspaper corpora. Throughout, a document is one newspaper-year corpus (Section~\ref{sec:newspapers}), and similarity is always computed between two newspapers' corpora for the same year. Terms are single characters: character-level analysis avoids the unreliability of word segmentation on mixed Classical-vernacular text. TF-IDF assigns lower weights to terms that appear frequently across many newspapers and higher weights to terms that are more unique to a small subset. The weighting for a term $t$ in document $d$ is computed as (Eq.~\ref{eq:tfidf}):
+\begin{equation}
+\label{eq:tfidf}
+w_{t,d} = \mathrm{TF}(t,d) \times \mathrm{IDF}(t)
+\end{equation}
+where $\mathrm{TF}(t,d)$ is the term frequency of $t$ in document $d$, and $\mathrm{IDF}(t)$ is the inverse document frequency across the whole corpus. The IDF for a given term is calculated as the following (Eq.~\ref{eq:idf}):
+\begin{equation}
+\label{eq:idf}
+\mathrm{IDF}(t) = \log \frac{N}{1 + \mathrm{df}(t)}
+\end{equation}
+where $\mathrm{df}(t)$ is the number of documents containing term $t$, and $N$ is the total number of documents in the corpus. Implementing this weighting, the final cosine similarity between two documents is then calculated as (Eq.~\ref{eq:cosine}):
+\begin{equation}
+\label{eq:cosine}
+\mathrm{cosine\_sim}(d_i, d_j) = \frac{\mathbf{v}_i \cdot \mathbf{v}_j}{\lVert \mathbf{v}_i \rVert \, \lVert \mathbf{v}_j \rVert} = \frac{\sum_{t=1}^{D} w_{t,i}\, w_{t,j}}{\sqrt{\sum_{t=1}^{D} w_{t,i}^{2}}\, \sqrt{\sum_{t=1}^{D} w_{t,j}^{2}}}
+\end{equation}
+where $\mathbf{v}_i = (w_{1,i}, \ldots, w_{D,i})$ is the vector of TF--IDF weights of document $i$ over the $D$ terms of the vocabulary, $w_{t,i}$ is the weight of term $t$ in document $i$, and $\lVert \mathbf{v} \rVert$ is the Euclidean norm. This approach ensures that terms which are common across many newspapers contribute less to similarity, while terms unique to a subset of newspapers have greater influence on the similarity measure.
+
+\subsection{Grammar-word markers}\label{sec:grammar}
+
+To isolate the grammatical component of the language change, I constructed two additional measures from grammatical function words.
+
+The first was a \emph{vernacularization index}. I selected ten Classical Chinese grammatical markers with no common vernacular use (之乎者矣焉哉曰乃遂蓋) and ten vernacular (baihua) markers with no common Classical use (的了嗎呢吧這們麼很沒). Ambiguous characters serving both registers (e.g., 也, 是, 而, 於) were excluded, and modern compounds consisting of Classical subparts were excluded as they would inflate Classical counts (e.g., 記者, 或者, and 讀者 for 者; 之一, 之後, 之前, 之間, and 之中 for 之; 目的 for 的). For each newspaper-year corpus, I computed the rate of Classical markers $C$ and vernacular markers $V$ per 1,000 Han characters, and the vernacularization index (Eq.~\ref{eq:vi}):
+\begin{equation}
+\label{eq:vi}
+\mathrm{VI} = \frac{V}{V + C}
+\end{equation}
+which runs from 0 (fully Classical marking) to 1 (fully vernacular marking). Because the vernacularization index uses per-1,000 character rates, which are insensitive to corpus length, I used the full text of each newspaper-year instead of the 50,000-character truncated version.
+
+The second was a \emph{grammar-word-only similarity}. I recomputed pairwise cosine similarity restricted to a vocabulary of 84 grammatical characters (the marker sets above and additional function words that occur in both Classical and vernacular Chinese such as 而, 以, 為, 不, 在, and 與; the full list is provided in the data repository). I used the unweighted cosine similarity formula instead of the TF--IDF, since TF--IDF deliberately down-weights exactly the high-frequency grammatical items of interest here. Like the vernacularization index, this measure was computed on the full text of each newspaper-year, and the all-character baseline plotted beside it in Figure~\ref{fig:grammar} uses the same unweighted cosine similarity on the same texts, so that the two can be compared like for like. Because unweighted cosine on raw frequencies is dominated by the most common characters, both series are compressed toward 1. Their exact levels are not comparable with the TF--IDF weighted series of Figures~\ref{fig:vision}--\ref{fig:tesseract}, which is weighted to not be dominated by common characters, though their shapes are informative. Below, textual similarity refers to the TF--IDF measure on all characters, which responds to vocabulary, topic and typography as well as grammar, and grammatical similarity to the grammar-word measure, which is restricted to linguistic form. If the temporal trends observed in the full character-frequency analysis reflect grammatical change, they should persist in this restricted vocabulary; if they reflect topical or typographic change, they should not.
+
+Finally, to measure each newspaper's drift from its own baseline, I also compared each newspaper-year to the paper's own earliest available year using the full character-frequency cosine similarity.
+
+\subsection{Hierarchical clustering}\label{sec:clustering}
+
+To summarize the pairwise results, I also applied agglomerative hierarchical clustering with average linkage (UPGMA) to the distance $1 - \bar{s}$, where $\bar{s}$ is a pair's mean cosine similarity over the years in which both newspapers have a corpus (Table~\ref{tab:pairs}). Hierarchical clustering was chosen because with seven newspapers, the question is one of nested grouping rather than of partitioning into a pre-set number of clusters, and the dendrogram displays the full merge order. Time is handled by comparing each pair only within the same years before averaging, although the set of shared years differs across pairs. Cluster strength was assessed by the cophenetic correlation between dendrogram and distance matrix and by a year-resampling bootstrap (2,000 resamples of the set of years, with replacement), reported as the percentage of resamples in which a grouping recurs. The clustering was run on the TF--IDF similarities (Vision and Tesseract) and, to test whether the groupings reflect grammar rather than vocabulary, on the grammar-word similarity described above.
+
+\section{Results}\label{sec:results}
+
+\subsection{Temporal trends in newspaper similarity}\label{sec:temporal}
+
+To assess how textual similarity across newspapers evolved between 1910 and 1945, I first examined, for each year, the mean TF--IDF cosine similarity over all pairs of newspapers with a corpus in that year. This analysis provides a macro-level view of how quickly Chinese newspapers diverged or converged during the transition from Classical to vernacular Chinese. Figures~\ref{fig:vision} and~\ref{fig:tesseract} present these results calculated from the two independent OCR pipelines (Google Vision and Tesseract), allowing for comparison and validation of observed trends.
+
+In addition, I evaluated the OCR quality quantitatively. In an evaluation of the Google Vision output against 767 hand-transcribed characters from ten pages spanning all seven newspapers and four decades, 98.4\% of the transcribed characters were captured by the OCR of the corresponding issue, and among rare characters (corpus frequency below 1 in 10,000) the capture rate was 83.6\%. A second, independent set of 1,278 characters transcribed with a vision-language model and checked against the scans gives 97.7\% and 83.1\%. The one area the OCR performed poorly in was ordering: only 72\% of the characters could be aligned in contiguous order, reflecting the reading-order scrambling that dominates OCR failure on vertical, multi-column newspaper layouts. Fortunately, the character-frequency measures used in this study are unaffected by such ordering errors as only unigrams were used in the analyses. Even if two-character sequences were used, the likelihood that a bigram would be misordered is rare, since such seams are a small fraction of all adjacent pairs and there is no reason to expect them to differ systematically between newspapers, so they would add noise rather than bias. A further 2.5\% of sampled characters were illegible on the page even to a human reader. The transcriptions and evaluation scripts are archived in the data repository.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig1_vision_yearly.png}
+\caption{Yearly mean TF--IDF cosine similarity between newspapers, Google Vision OCR. Each point is the mean over all pairs of newspapers with a corpus in that year; the band is $\pm 1$ standard error across pairs.}
+\label{fig:vision}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig2_tesseract_yearly.png}
+\caption{Yearly mean TF--IDF cosine similarity between newspapers, Tesseract OCR. Each point is the mean over all pairs of newspapers with a corpus in that year; the band is $\pm 1$ standard error across pairs. Values are lower than in Figure~\ref{fig:vision} because Tesseract recovers less text; the shape, not the level, is comparable.}
+\label{fig:tesseract}
+\end{figure}
+
+While the Tesseract OCR consistently produced lower similarity scores likely due to Tesseract's difficulty processing low quality scans, the two methods reveal noticeable similarities and correlations. The correlation between the two plots is moderate (Pearson's $r = 0.55$, $p < 0.001$; Spearman's $\rho = 0.62$, $p < 0.001$; $n = 32$ years), suggesting that despite OCR-related discrepancies, both approaches capture comparable underlying linguistic dynamics. From the early 1920s both series show a marked decline that extends into the mid-1930s. This decline reached its lowest point around 1935, immediately before the outbreak of the Second Sino Japanese War. The newspapers then substantially increased in similarity in the late 1930s and 1940s. Segmented regression confirms that the pre-1935 slopes are significantly negative (Tesseract, $-0.004$/yr, $p = 0.004$; Vision, $-0.016$/yr, $p < 0.001$). After 1935 the trend in both plots reverses, with similarity rising steadily through the 1940s (Tesseract, $+0.022$/yr, $p = 0.002$; Vision, $+0.020$/yr, $p = 0.002$).
+
+Other smaller fluctuations are also exhibited by both graphs. For example, both graphs register a dip in 1920 and a spike in 1921, in what is then the single Shenbao--Beijing Ribao pair.
+
+One feature of the corpus warrants caution in reading Figures~\ref{fig:vision}--\ref{fig:tesseract}. The number of newspapers contributing to each year is not constant: before 1923 only the Shenbao and Beijing Ribao were available, so the yearly mean for 1910--1922 reflects a single newspaper pair and cannot carry a standard error (and no comparison at all is possible for 1913--1915, a gap in the Beijing Ribao's digitized coverage). Additional papers enter the corpus across the 1920s (Shangwu 1923, Yuehua 1927, Hunan 1928, Xinxin 1930, Jiangsheng 1931), and two papers drop out of continuous coverage after 1938 (the Yuehua Bao entirely; the Jiangsheng Bao contributes only a 1939 and a post-war 1945 corpus thereafter). Because each entering paper is, on average, less similar to the others, part of the apparent decline into the mid-1930s -- and the recovery after -- reflects this changing composition rather than language change alone.
+
+To separate genuine linguistic change from these composition effects, I re-computed the yearly means while holding the set of newspaper pairs fixed (Figure~\ref{fig:roster}). A constant three-paper roster (Shenbao, Beijing Ribao, Shangwu Ribao) still shows a clear decline across 1923--1935 ($-0.019$/yr), and a constant four-paper roster (Shenbao, Shangwu, Hunan, Xinxin) still shows a recovery through the 1940s ($+0.012$/yr). The decline-then-rise pattern therefore persists under a fixed roster. However it should be noted that the precise location of the trough changes slightly, falling nearer to 1930--31 than 1935.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig3_fixed_roster.png}
+\caption{The decline-then-rise trend persists under a fixed newspaper roster. Holding the set of compared papers constant removes the composition artifact; the direction of both trends survives, though the recovery is shallower and the trough shifts earlier than 1935.}
+\label{fig:roster}
+\end{figure}
+
+\subsection{Pairwise newspaper similarity}\label{sec:pairwise}
+
+To examine finer-grained relationships between the individual newspapers, I calculated the pairwise cosine similarity scores, averaging the results from both the Google Vision and Tesseract OCR outputs (Table~\ref{tab:pairs}). The Tesseract column serves as a check on the quality: pairs that rank highly under both engines are unlikely to do so because of one engine's errors. The analysis highlights which newspapers shared more similar character usage and which were consistently distinct. As shown, the three Southwestern papers and the Shenbao--Beijing Ribao pair are among the most similar under both engines, and the Yuehua Bao and Jiangsheng Bao are the most distinct.
+
+Ranked by the combined Vision-and-Tesseract percentile, the most similar newspaper pair was the Hunan Guomin Ribao and the Xinxin Xinwen; this pair ranked first on the Tesseract measure (0.3228) and third on Vision (0.5821). By the Vision measure alone, the highest-scoring pairs were instead the Beijing Ribao and the Shenbao (0.6015) and the Shangwu Ribao and Xinxin Xinwen (0.6012) -- two long-running cosmopolitan papers and two Sichuan papers respectively. Despite geographic separation, the two cosmopolitan newspapers shared a national, urban readership, which likely contributed to their similarity, whereas the two Sichuan papers share a dialect region. Other pairs with relatively high similarity included the Hunan Guomin Ribao and the Shangwu Ribao (0.5509), consistent with regional affinity, though shared topics and editorial practice also likely contributed. Conversely, the most distinct newspapers were the Yuehua Bao and the Jiangsheng Bao, which consistently showed lower similarity to all other newspapers. These patterns suggest that both geography and editorial practices may have contributed to variation in linguistic style across the corpus. Overall, pairwise comparisons complement the temporal analysis, revealing that while newspapers generally converged or diverged over time, substantial stylistic and regional differences persisted between certain publications.
+
+\begin{table}[tbp]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Newspaper pair} & \textbf{Vision} & \textbf{SD} & $n$ & \textbf{Tesseract} \\
+\midrule
+hunan-guomin-ribao vs xinxinxinwen & 0.5821 & 0.1308 & 16 & 0.3228 \\
+beijingribao vs shenbao & 0.6015 & 0.1303 & 21 & 0.2046 \\
+hunan-guomin-ribao vs shangwu-ribao & 0.5509 & 0.1087 & 18 & 0.2173 \\
+shangwu-ribao vs xinxinxinwen & 0.6012 & 0.1025 & 16 & 0.1949 \\
+shenbao vs xinxinxinwen & 0.4592 & 0.0724 & 16 & 0.2460 \\
+hunan-guomin-ribao vs shenbao & 0.4382 & 0.0850 & 18 & 0.2908 \\
+shangwu-ribao vs shenbao & 0.4994 & 0.0825 & 23 & 0.2024 \\
+beijingribao vs shangwu-ribao & 0.5007 & 0.0865 & 11 & 0.1373 \\
+beijingribao vs hunan-guomin-ribao & 0.4339 & 0.0413 & 6 & 0.1548 \\
+hunan-guomin-ribao vs yuehuabao & 0.4082 & 0.0721 & 11 & 0.1515 \\
+shangwu-ribao vs yuehuabao & 0.4397 & 0.0674 & 12 & 0.1029 \\
+jiangshengbao vs shenbao & 0.3722 & 0.1009 & 10 & 0.1670 \\
+shenbao vs yuehuabao & 0.3946 & 0.0475 & 12 & 0.1529 \\
+hunan-guomin-ribao vs jiangshengbao & 0.3673 & 0.0874 & 10 & 0.1871 \\
+jiangshengbao vs shangwu-ribao & 0.4056 & 0.1105 & 10 & 0.1233 \\
+beijingribao vs yuehuabao & 0.4066 & 0.0615 & 7 & 0.1055 \\
+jiangshengbao vs xinxinxinwen & 0.3828 & 0.1003 & 10 & 0.1456 \\
+xinxinxinwen vs yuehuabao & 0.3973 & 0.0582 & 9 & 0.1057 \\
+beijingribao vs xinxinxinwen & 0.4063 & 0.0558 & 4 & 0.0967 \\
+jiangshengbao vs yuehuabao & 0.3692 & 0.1091 & 8 & 0.0976 \\
+beijingribao vs jiangshengbao & 0.2942 & 0.1139 & 3 & 0.0918 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise newspaper similarity: mean of the yearly cosine values over the years each pair shares, ordered by the mean of each pair's within-engine percentile rank. SD is the standard deviation of the Vision values across those years and $n$ the number of shared years.}
+\label{tab:pairs}
+\end{table}
+
+\subsection{Clustering of newspapers}\label{sec:clusters}
+
+To identify broader groupings among the newspapers, hierarchical clustering (Section~\ref{sec:clustering}) was applied to the Google Vision OCR corpora (Figure~\ref{fig:clustervision}). This analysis reveals how newspapers naturally cluster based on overall linguistic similarity, providing insight into regional and stylistic patterns.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.75\linewidth]{images/fig4_cluster_vision.png}
+\caption{Hierarchical clustering of the seven newspapers on all characters (TF--IDF cosine, Google Vision OCR).}
+\label{fig:clustervision}
+\end{figure}
+
+Three primary groupings emerge from the cluster analysis. The first cluster contains the Xinxin Xinwen, the Shangwu Ribao, and the Hunan Guomin Ribao, all published in the Southwest of China. Their high similarity suggests shared regional linguistic features and/or similar editorial conventions. The second cluster pairs the Shenbao and the Beijing Ribao, the two cosmopolitan newspapers from the East Coast. Lastly, the two remaining newspapers, the Jiangsheng Bao and the Yuehua Bao, appear as outliers, each exhibiting distinct patterns and low similarity to all other newspapers. The tree fits the distances closely (cophenetic correlation 0.94), and under year-resampling the Southwestern group recurs in 99.9\% of resamples, the Shenbao--Beijing Ribao pair in 100\%, and the two outliers join last in 97\%.
+
+When clustering the Tesseract OCR corpora, the results are less neat (cophenetic correlation 0.84; dendrogram not shown), likely due to lower OCR quality. Nevertheless, some patterns persist. The Xinxin Xinwen, Hunan Guomin Ribao and the Shangwu Ribao remain closely associated, forming a Southwestern cluster. Interestingly, in the Tesseract clustering, the Shenbao shifts closer to the Southwestern cluster: the Hunan Guomin Ribao, Shangwu Ribao, and Xinxin Xinwen rather than pairing with the Beijing Ribao. The Beijing Ribao instead is clustered closer to the outliers, Jiangsheng Bao and Yuehua Bao. The reason for this dislocation of the Beijing Ribao is unclear, but it highlights the influence of OCR fidelity on computational analyses.
+
+Across both the Tesseract OCR and the Google Vision OCR, both the Southwestern group and the two outliers were stable features.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.75\linewidth]{images/fig5_cluster_grammar.png}
+\caption{Hierarchical clustering of the seven newspapers on grammar words only (84 characters, unweighted cosine, Google Vision OCR; average linkage on $1 -{}$ mean pairwise cosine over shared years). The Sichuan pair, the Southwestern group and the Jiangsheng Bao's isolation persist from Figure~\ref{fig:clustervision}; the Yuehua Bao does not remain an outlier. Note the compressed distance scale (0--0.11, against 0--0.64 in Figure~\ref{fig:clustervision}).}
+\label{fig:clustergrammar}
+\end{figure}
+
+Clustering on grammar words alone (Figure~\ref{fig:clustergrammar}) tests whether these groupings are grammatical. Two features survive: the two Sichuan papers (Shangwu Ribao and Xinxin Xinwen) are again closely paired, joined by the Hunan Guomin Ribao to re-form the Southwestern group, and the Jiangsheng Bao is again the last newspaper to join. Two features do not. The Yuehua Bao, an outlier on all characters, groups with the Shenbao and Beijing Ribao on grammar words (mean grammar-word cosine 0.96 with the Beijing Ribao and 0.94 with the Shenbao), so its distinctiveness in Figure~\ref{fig:clustervision} lies in vocabulary, typography or OCR rather than in grammar. The structure is also weaker: all grammar-word similarities lie between 0.85 and 0.97, the cophenetic correlation falls from 0.94 to 0.77, and under year-resampling the Southwestern group recurs in 44\% of resamples against 99.9\% for the all-character clustering (Shenbao--Beijing Ribao pair: 62\% against 100\%). The same tree is obtained from the 50,000-character corpora, from the twenty register markers alone, and under single, complete and Ward linkage. Restricting both measures to 1931--1938, when six newspapers share identical years, preserves the Southwestern group and the Jiangsheng Bao's isolation on both measures. The regional grouping is therefore at least partly grammatical.
+
+\subsection{Isolating grammatical change with grammar-word markers}\label{sec:isolating}
+
+The analyses above measure overall textual similarity, which could potentially conflate grammatical, topical, and typographic variation. The grammar-word measures described in the Methods restrict the measurement to grammatical vocabulary.
+
+As detailed above, the vernacularization index measures the frequency of vernacular grammar markers relative to Classical ones. The mean vernacularization index rose from 0.06 in 1910--1914 to 0.60 by 1945 (Figure~\ref{fig:vern}, left). Classical marker density fell from approximately 20.5 to 15.0 per 1,000 characters over the period, while vernacular marker density rose from 1.3 to 22.6 (Figure~\ref{fig:vern}, right). The index was essentially flat until 1919 (0.05--0.06), and its takeoff began in the early 1920s, immediately following the May Fourth Movement (1919) and the Ministry of Education's 1920 promotion of vernacular instruction \parencite{chen1999}. The timing is consistent with an immediate effect of these efforts. The index also reveals that newspapers occupied very different positions in the transition. The older cosmopolitan papers (Shenbao, Beijing Ribao) begin near-fully Classical (index $\approx 0.05$ in 1910) and convert gradually over three decades, whereas late-entering regional papers arrive already substantially vernacular: the Hunan Guomin Ribao enters the corpus at 0.65 (mean of its first two years, 1928--29). This implies newer papers started vernacular whereas older papers were converted gradually. While the indexes across the newspapers varied for much of the period, they began to converge in the 1940s, falling to standard deviations of 0.04--0.09 by 1944--45 (trend $-0.003$/yr, $p = 0.08$). This pattern is consistent with convergence on a shared written standard, although the trend is marginal ($p = 0.08$).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{images/fig6_vernacularization.png}
+\caption{Left: vernacularization index (Eq.~\ref{eq:vi}) per newspaper-year, with corpus mean (black). Right: mean Classical and vernacular marker rates per 1,000 characters. The index takeoff coincides with the May Fourth era.}
+\label{fig:vern}
+\end{figure}
+
+Additionally, I calculated a grammar similarity, which restricts the broader cosine similarity to grammatical words. Its yearly means correlate with the textual series ($r = 0.67$, $p < 0.001$, over 1910--1945; $r = 0.83$ over 1923--1945) and show a shallower version of the same trough-and-recovery shape (Figure~\ref{fig:grammar}). With the breakpoint chosen by best fit (1928), the post-break rise is significant in grammatical vocabulary ($+0.003$/yr, $p = 0.01$) while the pre-break slope is not ($p = 0.37$). This asymmetry depends on the breakpoint, however, as the grammar-word decline falls mainly after 1928, and a split at the common trough (1933) finds both legs significant, at about a quarter and a sixth of the textual slopes. Thus the observed patterns were clearly driven by grammatical change, though only in part.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig7_grammar_similarity.png}
+\caption{Yearly mean pairwise cosine similarity computed on grammar words only (red), adjacent to all character cosine similarity computed (gray) and the grammar-word series for a fixed three-paper roster (navy). Unweighted cosine on raw frequencies compresses all values toward 1, so levels are not comparable with Figures~\ref{fig:vision}--\ref{fig:tesseract}.}
+\label{fig:grammar}
+\end{figure}
+
+\textbf{Within-newspaper drift.} Comparing each newspaper to its own earliest year (Figure~\ref{fig:drift}) shows a general drift away from each paper's own baseline, with year-to-year fluctuation, steepest for the papers that began most Classical. This shows that the corpus-level trends include within-publication change and are not cross-publication composition effects alone.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/fig8_drift.png}
+\caption{Within-newspaper cosine similarity to each paper's own earliest available year.}
+\label{fig:drift}
+\end{figure}
+
+One anomaly merits note: the Jiangsheng Bao's vernacularization index declines from approximately 0.66 to 0.50 between 1931 and 1945, against the corpus-wide trend. This may reflect a shift toward a more Classical register in that publication, or residual composition and OCR noise; the present data cannot distinguish these (the paper's 1945 corpus dates from December 1945, after the war's end, so a purely wartime explanation is incomplete).
+
+\section{Discussion}\label{sec:discussion}
+
+The data exhibit clear trends across most of the newspaper pairs. Although some variability is expected among the newspaper pairs, on average, there is a clear downward trend from the mid 1920s to the mid 1930s, followed by a general upward trend.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{images/fig9_vision_pairs.png}
+\caption{Yearly Google Vision similarity for all 21 newspaper pairs.}
+\label{fig:visionpairs}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{images/fig10_tesseract_pairs.png}
+\caption{Yearly Tesseract similarity for all 21 newspaper pairs.}
+\label{fig:tesseractpairs}
+\end{figure}
+
+The earlier divergence that occurred in the 1920s, which is not as well reflected in grammar-word similarity, is plausibly explained by the newspapers being at different stages of the same Classical-to-vernacular transition---older papers converted gradually while newer papers rapidly employed vernacular. This varied transition would have led the overarching similarity to diverge. The grammar-word similarity shows the same drop at a fraction of the amplitude, so grammar accounts for part of the divergence but not all of it. Another possibility is that this drop in similarity may be caused by the adoption of different newspaper styles, including variations in fonts, advertisements, and overall writing style. Given the immense social changes in early 20th century China, it would be reasonable to assume that these newspapers varied widely in their stylistic choices. Once most papers approached the vernacular end of the index after the mid-1930s, measured similarity rose again.
+
+The increase in similarity during the late 1930s and 1940s is also difficult to interpret. One likely explanation is the increasing standardization of vernacular Chinese. Interestingly, this increase broadly overlaps with the Second Sino Japanese War. The wartime conditions may have influenced the uptick in similarity, possibly due to the newspapers covering similar subjects and reducing embellishments and advertisements during this wartime period. The late-1930s convergence is also strongly reflected in the grammatical similarity and is mirrored by a decrease in cross-newspaper variances in the vernacularization index. This convergence was therefore at least partly driven by a genuine grammatical standardization, though shared war coverage plausibly contributed to its magnitude. In addition, it's possible that the war accelerated standardization of the newspapers. The consolidation of news supply may also have played a role: from the late 1920s the Central News Agency increasingly provided standardized wire copy to papers nationwide, and wartime press controls concentrated the surviving press in the interior, both of which would homogenize newspaper language through institutional rather than purely linguistic channels.
+
+So in summary, the most likely explanation is that the early decrease in similarity across the newspapers was likely caused by their staggered adoption of vernacular forms, perhaps exacerbated by stylistic differences. The later increase in similarity was likely due to increased standardization, as reflected in the increased grammar similarity, which was correlated with the Second Sino Japanese War.
+
+The data also indicated that several newspapers were consistently more similar. The three newspapers from Southwest China -- the Hunan Guomin Ribao, the Xinxin Xinwen, and the Shangwu Ribao -- exhibited consistent high similarity. The Xinxin Xinwen and Shangwu Ribao, both published in Sichuan, likely reflected the Sichuan Mandarin dialect, explaining their close similarity. The Hunan Guomin Ribao also showed high similarity with these two newspapers, the Shangwu Ribao and Xinxin Xinwen. While this may seem surprising, as the Hunan Guomin Ribao represented the Xiang Changsha dialect, the Changsha dialect has been heavily influenced by Southwestern Mandarin varieties, making it relatively similar to Sichuan Mandarin \parencite{kurpaska2010}. The Southwestern group is also reproduced when the clustering is restricted to grammar words (Figure~\ref{fig:clustergrammar}), which supports a linguistic reading, with the caveat that the grammar-word grouping is less stable under year-resampling.
+
+Similarly, the Beijing Ribao and Shenbao exhibited notable similarity, possibly due to their similar cosmopolitan and international status. Despite originating from dialectally different regions, both the Beijing Ribao and the Shenbao aimed to communicate to similar urban audiences and were likely subject to greater standardization as a result. They were also the earliest and most Classical pair, and their many shared years of coverage in the Classical era contribute to their measured similarity. This pair also persists on grammar words, so its similarity is not only a matter of shared topics. Conversely, the Jiangsheng Bao and Yuehua Bao were the most distinct newspapers on all characters. For the Jiangsheng Bao this persists on grammar words, consistent with the distinctiveness of the Min dialect of Xiamen. The Yuehua Bao, however, groups with the Shenbao and Beijing Ribao on grammar words, so its distinctiveness on all characters is more plausibly due to vocabulary, typography and scan quality than of Cantonese influence on its grammar.
+
+While these trends may have also been influenced by various factors such as newspaper style, OCR quality, or geographic closeness, several points suggest that the observed patterns primarily reflect linguistic variation. Although OCR quality can significantly affect similarity measures \parencite{hill2019}, the correlation between the two OCR pipelines suggests that the patterns are not artifacts of OCR errors. Furthermore, most newspapers were in similar physical condition, and each newspaper-year draws on two or more issues in most cases (median two), which limits the effect of a single damaged issue. Stylistic differences are also unlikely to account for the trends, since many of the newspapers were written in comparable formats. Lastly, variations in subject matter could also influence the similarity of the newspapers. However, consistent trends across multiple newspapers and years indicate that single topic effects are unlikely to drive the observed trends in the data. Further, the grammar-word analyses correlate with the overarching similarity, indicating that the results are at least not a purely topical effect. Therefore, the most likely explanation of the similarity patterns is the linguistic style of the newspapers, which appears to have been strongly shaped by region --- though with the present measures, dialectal influence cannot be fully separated from shared regional content and editorial practice.
+
+Several limitations remain. Prior to 1923, only two newspapers are available (Shenbao and Beijing Ribao), and there are later gaps in coverage as well: the Beijing Ribao ends in 1935 and the Yuehua Bao in 1938. This could potentially affect the convergence pattern, as it is measured without the Northern Mandarin paper and without one of the two most distinct papers on all characters, which could make the convergence appear stronger than it would under a constant roster. Fortunately, the fixed-roster series of Figure~\ref{fig:roster} serves as a check on this. Because each newspaper-year is built from its first two or three digitized issues, 79\% of the issues used are January issues. There was also no genre segmentation, so news, notices and advertisements are mixed in proportions that vary by paper and date. Three newspaper-years fell short of the 50,000-character target. OCR noise is also not uniform across papers: the Yuehua Bao and Jiangsheng Bao have the roughest source scans, which could depress their similarity to other papers and may exaggerate their outlier status.
+
+\section{Conclusion}\label{sec:conclusion}
+
+In conclusion, this computational linguistic analysis of Chinese newspapers highlights several key trends in the evolution of written Chinese. Between 1910 and 1945, mainstream published Chinese transitioned from the rigid Classical form used since the time of Confucius to the vernacular form that dominates today. The data indicate a decline in similarity from the 1920s until the mid 1930s, followed by a subsequent increase in similarity. This pattern may reflect an initial divergence as the newspapers transitioned from Classical to vernacular forms at differing rates and in differing ways. The later increase in similarity likely corresponds to growing standardization of vernacular Chinese. Interestingly, several distinct clusters of newspapers are also recognizable in the data. The Hunan Guomin Ribao, Shangwu Ribao, and Xinxin Xinwen were consistently the most similar, representing newspapers from Changsha, Chongqing, and Chengdu respectively, all located in the southwest of China, in closely related dialect areas. The second, less consistent cluster included the Beijing Ribao and the Shenbao, reflecting their shared cosmopolitan and urban readership. Lastly, the Yuehua Bao and Jiangsheng Bao were the most distinct newspapers in character usage, though only the Jiangsheng Bao remained distinct on grammar words, consistent with the Min dialect region of Xiamen, whereas the Yuehua Bao's distinctiveness appears to lie in vocabulary and typography rather than grammar.
+
+There are also several avenues of further investigation. The number of newspapers used in the analysis was fairly limited, and only a fraction of each paper's output was analyzed. Expanding the corpus would enhance and provide additional support to the conclusions reached here. Additionally, genre composition within the papers (news, notices, advertisements) was not controlled for, and topic-balanced sampling, segmentation-based measures and a larger evaluation of OCR accuracy would all strengthen the pipeline. While there is much more necessary work, these results provide a quantitative account of the Classical-to-vernacular transition and demonstrate how computational analyses can be used to identify historical and linguistic trends.
+
+\section*{Data availability}
+
+The OCR text corpus, similarity tables, figures, and analysis code are archived in a public repository with a DOI (\url{https://doi.org/10.5281/zenodo.20777803}).
+
+\section*{Use of AI}
+
+AI tools were used at several points in this research. Google Cloud Vision, an AI-based OCR system, produced the primary machine-readable text, cross-validated against the non-neural Tesseract engine as described in the Methods. AI coding assistance was used in developing and documenting the analysis scripts, including the grammar-word analyses, and an AI assistant was used in revising the manuscript. AI assistance was also used to produce the gold-standard transcriptions for the OCR evaluation, working from the page scans; the transcriptions were verified by the author against the scans. All analytical decisions, marker-set selections, and interpretations were reviewed and are the responsibility of the author, and all code and data are archived for reproduction.
+
+\section*{Acknowledgements}
+
+I would like to acknowledge and give my warmest thanks to Rachel Ebersole, who made this work possible. Her advice and inspiration at the earliest stage of this process guided me throughout this endeavor. I would also like to thank Xuan Wang and Qihui Tang for their support.
+
+\printbibliography
+
+\end{document}

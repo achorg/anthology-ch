@@ -1,0 +1,648 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER.
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+ 
+% LOAD LaTeX PACKAGES
+\usepackage{amsmath}
+\usepackage[nopatch]{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{threeparttable}
+
+% TITLE OF THE SUBMISSION
+\title{The Seed-Word Conundrum: There Is No Such Thing as Too Much Contemporary Influence for Inferring Historical Emotion Semantics of Words}
+ 
+% AUTHOR AND AFFILIATION INFORMATION
+\author[1, 2]{Jona M. Hassenbach}[
+  orcid=0009-0003-9200-2512
+]
+ 
+\author[1]{Andreas Baumann}[
+  orcid=0000-0003-4595-2497
+]
+ 
+\affiliation{1}{Department of German Studies, University of Vienna, Vienna, Austria}
+\affiliation{2}{Digital Humanities Center, Walter Benjamin Kolleg, University of Bern, Bern, Switzerland}
+ 
+\keywords[eng]{emotion analysis, emotion lexicon, seed words, historical linguistics, evaluation, word embeddings, valence-arousal-dominance, replication study}
+ 
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1799}
+\pageend{1826}
+\paperorder{90}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/cV70DxL8zs83}
+\customhead{}
+ 
+\addbibresource{bibliography.bib}
+ 
+\begin{document}
+ 
+\maketitle
+ 
+\begin{abstract}
+In this contribution we induce historical Valence-Arousal-Dominance (VAD) lexica from static word embeddings and contemporary emotion
+lexica. We extend prior work with additional embedding and induction algorithms, a second contemporary seed lexicon, and varying seed lexicon size. Against expectations, larger seed lexica did not hurt performance. Five of the six best-performing models yield nearly identical results despite differing in algorithm, embedding, and seed words, suggesting that lexicon size matters more than configuration. Yet our best models still fall short of the correlations between contemporary lexica and historical gold data, raising serious doubts about the approach in its current form. Tracing this contradiction partly to the gold data's own limitations, partly to the limitations of static word embeddings, we argue for a larger, more robust, token-based historical VAD resource going forward.
+\end{abstract}
+ 
+\section{Introduction}
+Emotional change is perhaps one of the most salient and well-studied aspects of lexical evolution. Words can ameliorate to obtain a more positive meaning, like the adjective \textit{terrific} that used to refer to something causing fear and terror, but nowadays means `wonderful'; words can undergo pejoration like the adjective \textit{aweful}, evolving from `impressive' to `disgusting' or `bad'. In some instances, emotional shifts can proceed fast, as witnessed by the recent development of the word `woke', which has obtained, due to political dynamics, a more negative and simultaneously more aroused connotation in some parts of the speaker population. However, words like \textit{silly}, which has changed from `happy' to `goofy', have shifted their meaning across a much longer historical time span. 
+
+For linguistics, literature and cultural studies alike it is obviously relevant to know about the emotional evolution of a word. Otherwise historical (and, as a matter of fact, contemporary) texts can be easily misinterpreted. At the same time, lexico-emotional trajectories inform linguistic research about how mechanisms of language change and human cognition works. It is therefore not surprising that modeling the emotional evolution of words is central to the study of historical linguistics and has received much attention in the past. In particular, with the recent methodological developments of digital and computational methods and resources in the fields of Digital Humanities, Computational Linguistics, and Natural Language Processing (NLP), attempts were made to reconstruct numerical scores of emotional properties of words for historical language stages.
+
+One such approach exploits word embeddings, i.e., numerical vector representations of word semantics. In a nutshell, the idea is to transfer scores that describe emotional properties of \textit{seed words}, i.e., words for which emotional properties are already known, to other not-yet-annotated words by considering their semantic similarity by means of some induction algorithm. If a set of word embeddings derived from historical corpus data is at hand, historical emotion scores can be reconstructed in this way. Although transformer-based methods for historical emotion analysis are already well established, emotion reconstruction through seed words and word-level (as opposed to token-level) embeddings still finds usage, in particular for the analysis of lesser resourced varieties, language stages, or genres \cite{fonteyn2021adjusting,schmidt2022,leach2023word}.
+
+The emotion induction method discussed above crucially relies on the set of seed words used. Obviously, numerical ratings for any aspects of lexical semantics can only be collected contemporarily from human annotators. For that reason, seed-word lists are often constrained to only those words that are considered to have been semantically stable over time, such as the words \textit{good} and \textit{bad}, at least within the historical time frame of interest \cite{fonteyn2021adjusting}. In their significant study, however, \textcite{hellrich2019} demonstrate that employing larger sets of seed words that do not necessarily consist of semantically stable ones consistently improves the performance of induction algorithms. 
+
+Expanding the set of seed words beyond semantically stable ones, though, simultaneously increases the contemporary influence of the seed-word list on the historical emotion scores to be inferred for other words. This leads to the following questions that we address in our study: (a) how much contemporary influence is still bearable in embedding-based emotion reconstruction, and (b) do some words perform better as seed words than others?   
+
+Intuitively, performance of historical emotion induction should, after increasing initially as seed words are added, decline at some point if too much contemporary influence is present. After all, words \textit{do} change their emotional meaning, as the examples \textit{terrific}, \textit{aweful}, \textit{woke}, and \textit{silly} above illustrate. 
+
+In this replication study, we build directly on the work of \textcite{hellrich2019}. We test whether the pattern described above can be found by examining five word-embedding algorithms, four induction algorithms, and two different seed-word lexica using historical corpus data and contemporary emotion resources for English.\footnote{For computational implementation see: \url{https://github.com/NotJona/HEA}} Contrary to our expectations, our results reveal a surprising conundrum: for reconstructing historical emotion scores, there is no such thing as too much contemporary influence by the seed data. We discuss potential resolutions of this conundrum, and highlight the importance of token-level approaches for inferring historical emotion scores of words.  
+
+\section{Related Work}
+ 
+\subsection{Emotion Analysis}
+In NLP, \textit{emotion analysis} refers to the computational identification of emotional content in text. For classification, it draws on psychological models of emotion, which can be broadly divided into discrete models, defining emotions as categorical states (e.g., \parencite{ekman1992,plutchik2001}), and dimensional models, representing emotions in a continuous vector space (e.g., \parencite{russell1980,posner2005}). This work adopts a dimensional framework, specifically the Valence-Arousal-Dominance (VAD) model \parencite{bradleylang1994}, in which \textit{Valence} denotes positive-negative polarity, \textit{Arousal} activation level (from calm to aroused), and \textit{Dominance} a subject's perceived control (from submissive to dominant).
+Emotion analysis has been studied for over two decades, with early applications spanning chat messages \parencite{holzmanpottenger2003,ma2005}, fairy tales \parencite{almsproat2005,mohammad2011}, blogposts \parencite{mihalcealiu2006}, weblog posts \parencite{genereuxevans2006}, news headlines \parencite{strapparavamihalcea2007}, and social media \parencite{kim2009,bollen2011,mohammad2012,mohammad2014,mohammad2015,mohammad2018semeval,suttleside2013,preotiucpietro2015,meosulis2017,sailunazalhajj2019}. With the introduction of transformer-based architectures such as BERT \parencite{devlin2019} and RoBERTa \parencite{liu2019}, fine-tuned transformer models have also been widely applied to emotion recognition (e.g., \parencite{alomari2020,chiorrini2021,kamath2022,aidam2024}).
+  
+Emotion analysis can be implemented using either machine learning-based or lexicon-based approaches. The former typically require large amounts of labeled and unlabeled data as well as substantial computational resources, making them less suitable for low-resource settings such as historical corpora. By contrast, lexicon-based approaches assign emotion scores to words based on pre-existing lexica, rely on comparatively simple statistical methods, and require labeled data only for evaluation. Consequently, they have become the method of choice in historical emotion analysis.
+ 
+Considerable effort has been devoted to constructing and expanding emotion resources. \textcite{bostanklinger2018} provide
+an overview and aggregation of available annotated datasets,
+while \textcite{mohammad2021} surveys the largest manually created
+English emotion lexica. Resources for other languages include \textcite{schmidtke2014} for German. Because even large lexica cover only a limited portion of the vocabulary, research has focused on automatic lexicon expansion through induction algorithms \parencite{turneylittman2003,bestgen2008,hamilton2016a,li2017} and on translation-based approaches. Studies suggest that emotion values remain largely stable across languages \parencite{leveau2012,warriner2013}, enabling large-scale resources such as the VAD lexicon of the National Research Council Canada (NRC-VAD; \cite{mohammad2018}) to be translated into over 100 languages. Combining induction and cross-lingual transfer, \textcite{buechelhahn2020} created emotion lexica for 91 languages, including a 2-million-word English lexicon. Methods such as these are particularly valuable under the data-scarce conditions characteristic of historical corpora.
+ 
+\subsection{Word Embeddings in Diachronic Linguistics}
+In NLP, a word embedding is a numerical representation of a word as a real-valued vector, capturing meaning by placing semantically similar words close together in vector space. The principle that a word's meaning is defined by its context underlies both NLP and distributional semantics and was famously articulated by \textcite{firth1957}: ``You shall know a word by the company it keeps.'' Word embeddings can be broadly categorized into statistical methods, which transform co-occurrence matrices, and neural methods, which learn vectors during training.
+ 
+Word embeddings have proven particularly valuable in diachronic linguistics, the scientific study of linguistic change. Traditional approaches rely on manual analysis of small word sets across time, limiting scalability and quantification. Embedding models offer a solution: by training separate models on corpora from different periods and comparing the resulting vectors, researchers can measure semantic change across large vocabularies.
+ 
+Early work in this area was conducted by \textcite{sagi2011}, \textcite{wijayayeniterzi2011}, and \textcite{gulordavabaroni2011}, who applied different embedding approaches to trace semantic change. Subsequent studies explored a range of models and time-series approaches \parencite{jatowtduh2014,kulkarni2014,rosenfelderk2018}. \textcite{hamilton2016b} used multiple embeddings across four languages to propose two statistical laws of semantic change. As part of SemEval-2020 Task 1, \textcite{schlechtweg2020} benchmarked a wide range of embedding types for unsupervised lexical semantic change detection, from static word embeddings to contextualized, token-level representations. \textcite{lietard2023} and \textcite{stopponi2024} applied embeddings to synonym change and Ancient Greek, respectively. Studies have also explored token embeddings and LLMs for lexical semantic change \parencite{peters2018,giulianelli2020,fourriermontariol2022,lenci2022,wenxu2022,schlechtweg2025}.
+ 
+\subsection{Historical Emotion Analysis}
+\textit{Historical emotion analysis} refers to the application of emotion analysis methods to historical data. \textcite{acerbi2013} analyzed the frequency of emotion-related words in British and American books from 1900 to 2000, finding an overall decrease in emotional language with the exception of fear. \textcite{bentley2014} applied a similar approach to construct a Literary Misery Index, demonstrating a correlation with economic conditions lagged by seven years. \textcite{heuser2016} mapped emotional depictions of London in English novels between 1700 and 1900. \textcite{leemans2017} annotated emotion expressions in historical Dutch theater plays, showing that expanding contemporary dictionaries with historical terms significantly improved results. \textcite{schmidt2022} compared lexicon-based, data-driven, and transformer-based models for emotion analysis of historical German plays, finding that even the best-performing models achieved accuracies below 57\%.
+ 
+Although all of these studies analyzed historical emotion, only the last two made partial adjustments for historical language. In contrast, \textcite{buechelhellrichhahn2016}, \textcite{buechelhellrichhahn2017}, and \textcite{hellrich2019} proposed a methodology combining lexicon-based emotion analysis with tools from diachronic linguistics to account for semantic change. For a given time period, they trained word-embedding models on a representative historical corpus. The resulting embeddings were then used to induce a historical VAD lexicon, with a contemporary VAD lexicon serving as seed words. As a result, words with similar meanings in the target period received similar VAD scores, reflecting their proximity in the historical embedding space. The resulting lexica were evaluated against VAD scores assigned by period experts. In their 2019 study \textcite{hellrich2019} extended the method to 1830s English, compared different induction and word embedding algorithms, and published gold-standard historical VAD lexica for both English and German.\footnote{The same work also tested a synchronic setting, with markedly better results than the historical one.} 
+ 
+Building directly on the assumptions of \textcite{hellrich2019}, we first replicate the results of their study and then extend the comparison to additional induction and word embedding algorithms. Since Hellrich et al. relied solely on the Warriner lexicon, we introduce NRC-VAD as a second seed lexicon, and further vary seed lexicon size through randomly sampled sub-lexica. This lets us examine how much contemporary influence best serves the model, and whether certain words, rather than particular model configurations, are inherently better suited for historical VAD lexicon induction.
+ 
+\section{Data and Algorithms}
+\subsection{Data}
+\subsubsection{Training Data}
+Following Hellrich et al., we rely on the 1830s section of the Corpus of Historical American English (COHA; \cite{davies2012}) as training data for our historical word embeddings. The COHA contains over 100,000 texts from the 1810s to the 2000s, organized by decade, with each decade since the 1830s consisting of roughly equally sized and genre-balanced data. Aside from textual data, the COHA includes metadata in the form of automatically generated POS annotations and lemmatizations. This, combined with genre balance, makes it well-suited for training historically accurate word embeddings.
+In accordance with Hellrich et al., we rely on all texts from the years 1830 to 1839 of the COHA. This results in 612 texts: 181 fictional and 431 non-fictional (including 367 texts from the `magazine' category). Note that genre balance is considered with respect to word count, not document count. Hence, before preprocessing, this results in 9,018,621 words for fiction, 7,091,846 words for non-fiction, and 16,110,467 words in total.
+ 
+\subsubsection{Seed-Word Lexica}
+For our seed-word lexica, we rely on three VAD datasets: the Affective Norms for English Words lexicon (ANEW; \cite{bradleylang1999}), the VAD lexicon by \textcite{warriner2013}, and the NRC-VAD lexicon \parencite{mohammad2018}, the latter not included in Hellrich et al.'s original comparison.
+The ANEW is the smallest English VAD lexicon, comprising 1,034 entries. The Warriner lexicon is a widely used extension of ANEW, including 1,033 of ANEW's 1,034 terms, though not its VAD scores. Warriner contains 13,915 words whose VAD scores were obtained via crowdsourcing, with 1,827 participants and a male-to-female ratio of approximately 40 to 60. The NRC-VAD lexicon, with 19,971 entries, is the largest of the three. It includes 1,024 entries from ANEW and 13,855 from Warriner (though again not their VAD scores), and was also created via crowdsourcing, with approximately 1,800 participants and a male-to-female ratio of 63 to 37. Note that the VAD scores for entries shared by Warriner and NRC-VAD differ significantly, with Pearson correlations of 0.814 for Valence, 0.615 for Arousal, and only 0.326 for Dominance (for further details, see \cite{mohammad2018}). Both ANEW and Warriner rate their VAD scores on a scale of one to nine, while NRC-VAD represents its values on a zero-to-one interval and was therefore re-scaled to align with the other two lexica.
+ 
+\subsubsection{Gold Standard}\label{goldstandard}
+For evaluation, we rely on the VAD lexicon for 1830s English created by \textcite{hellrich2019}. In their study, Hellrich et al. followed the methodology developed by Bradley and Lang, with one crucial difference: participants were instructed to evaluate the provided terms as if they were living in the respective time period. The participants were two doctoral students specialized in historical linguistics and experienced in interpreting 19th-century texts. In the absence of native speakers of 19th-century English, expert opinion is the best available alternative for obtaining labeled emotion data. The historical lexicon consists of 100 words, randomly selected from the 1,000 most frequent nouns, adjectives, and lexical verbs in the COHA, and rated on a scale of 1 to 9. Hellrich et al. report the historical lexicon’s inter-annotator agreement (IAA, measured in terms of rating standard deviation) to be 1.23, comparing it to Warriner’s IAA of 2.05. This, though, should be interpreted with caution, as no confidence interval is given.
+ 
+Note that VAD scores between historical and contemporary lexica differ substantially. The historical scores for the word \textit{divine}, for example, are 7.0 for Valence, 7.0 for Arousal, and 2.0 for Dominance, denoting high pleasantness and excitement, but a low sense of control on the part of the subject. In contrast, Warriner assigns it contemporary scores of 7.15, 3.05, and 5.96, respectively. Annotators cited the yet-to-occur secularization as a reason for the differing scores, while the stable value of Valence may in part be due to the increased popularity of the second, non-spiritual meaning of \textit{divine} as something `supremely good'. For the 97 words shared by the English gold-standard lexicon and Warriner, the correlations for Valence, Arousal, and Dominance are 0.66, 0.51, and 0.31 (mean 0.49); for NRC-VAD, they are 0.65, 0.60, and 0.33 (mean 0.53). These differences between expert-annotated historical data and contemporary data illustrate both the reality of linguistic change and the need for historically accurate tools when performing historical emotion analysis.
+
+\subsubsection{Stable Words}\label{stable_words}
+In the absence of further historical VAD data for this period, we sourced a second evaluation set by combining ``stable'' word lists from \textcite{hamilton2016a} and \textcite{schlechtweg2020}. The former supply 20 words with ``strong and stable sentiment over the last 150 years,'' verified against historical entries in the Oxford English Dictionary (OED). The latter, collected as part of SemEval-2020 Task 1, contribute 21 words that had not ``changed their meaning (lost or gained a sense)'' between 1810–1860 and 1960–2010. Since four of these words shared two lemmata (love/loved and hate/hated), we consolidated them, yielding a final list of 39 stable words, only two of which also occur in the gold standard (``good'' and ``pleasant'', both sourced from \textcite{hamilton2016a}). VAD scores for the stable words were extracted separately from Warriner and NRC-VAD, resulting in two evaluation sets: 38 words for Warriner, 39 for NRC-VAD. The VAD scores of the 38 shared words correlate at 0.93 for Valence, 0.74 for Arousal, and 0.51 for Dominance.
+
+\subsection{Algorithms}
+We compare five word embedding algorithms and four induction algorithms, extending Hellrich et al.'s original comparison by three word-embedding and one induction algorithms, resulting in 20 experimental configurations per seed-word lexicon. Hyperparameter settings for all algorithms are provided in the supplementary materials.
+ 
+\subsubsection{Word Embedding Algorithms}
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{lll}
+\toprule
+Algorithm & Type & Reference \\
+\midrule
+PPMI\tnote{a} & Statistical & \cite{churchhanks1990} \\
+SVD$_\text{PPMI}$ & Statistical & \cite{levy2015} \\
+SGNS & Neural & \cite{mikolov2013} \\
+CBOW\tnote{a} & Neural & \cite{mikolov2013} \\
+FastText\tnote{a} & Neural (subword) & \cite{bojanowski2017} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[a]Extension of Hellrich et al.'s original comparison.
+\end{tablenotes}
+\caption{Word embedding algorithms compared in this study.}
+\label{table_embeddings}
+\end{threeparttable}
+\end{table}
+ 
+The five algorithms fall into two broad categories: statistical methods, which derive word representations from co-occurrence counts, and neural methods, which learn representations through a prediction task (Table~\ref{table_embeddings}). PPMI weighs word-context co-occurrences by how much more frequently they occur than would be expected by chance. SVD$_\text{PPMI}$ applies dimensionality reduction to the PPMI matrix, producing dense, lower-dimensional representations. SGNS is a neural method that learns word representations by predicting context words from a target word. CBOW follows the inverse approach, predicting a target word from its surrounding context. FastText extends SGNS by operating at the subword level, representing words as the sum of their character n-gram vectors, making it particularly robust for rare words.
+ 
+\subsubsection{Induction Algorithms}
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{lll}
+\toprule
+Algorithm & Originally proposed by & VAD adaptation by \\
+\midrule
+kNN & \cite{bestgen2008} & \cite{hellrich2019} \\
+PaRaSimNum & \cite{turneylittman2003} & \cite{hellrich2019} \\
+Random Walk & \cite{hamilton2016a} & \cite{hellrich2019} \\
+Linear Regression\tnote{a} & \cite{li2017} & this work \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[a]Extension of Hellrich et al.'s original comparison.
+\end{tablenotes}
+\caption{Induction algorithms compared in this study.}
+\label{table_induction}
+\end{threeparttable}
+\end{table}
+ 
+All four induction algorithms take as input a set of seed words with their contemporary VAD scores and a word-embedding matrix, and assign VAD scores to the remaining vocabulary based on embedding similarity to the seed words (Table~\ref{table_induction}). kNN assigns each word the average VAD score of its \textit{k} nearest seed words in the embedding space. PaRaSimNum computes a weighted sum of all seed-word VAD scores, weighted by cosine similarity to the target word. Random Walk propagates VAD scores through a weighted lexical graph, allowing indirect similarity to influence the final scores. Linear Regression learns a mapping from embedding vectors to VAD scores using the seed words as training data, and applies it to the full vocabulary.
+ 
+\subsubsection{Evaluation}
+Each configuration is evaluated by computing the Pearson correlation between the induced VAD scores and the gold-standard lexicon of \textcite{hellrich2019}, separately for Valence, Arousal, and Dominance. The mean of these three correlations serves as the overall performance metric for each configuration.
+ 
+\section{Analysis}
+Each model combines three components: a set of historical word embeddings, a contemporary VAD lexicon supplying seed words, and an induction algorithm. We first replicate Hellrich et al.'s original experiments and extend their comparison to additional word-embedding and induction algorithms. We then repeat this setup with a further seed-word lexicon. Finally, we investigate the effect of seed-word lexicon size, both on model performance and on whether specific words consistently drive it.
+ 
+\subsection{Experimental Setup}\label{setup}
+Following Hellrich et al., we preprocessed the 1830s COHA subsection via lemmatization, punctuation removal, lowercasing, and a token-frequency threshold of 10, leaving 12,873,074 words and 21,784 unique lemmata.
+ 
+Embeddings used a context window of four words (bounded by document, not sentence, boundaries) and 300 dimensions, except for PPMI, whose dimensionality equals vocabulary size (21,784). SGNS, CBOW, and FastText were trained with Gensim \parencite{rehurek2010}; for the full list of hyperparameters see Appendix~\ref{hyperparam}.\footnote{Note that this is a replication study; hence, hyperparameter settings were not tuned.}
+ 
+Gold-standard words and words absent from the COHA were excluded from the seed word lexica, leaving 844, 8,422, and 10,906 words for ANEW, Warriner, and NRC-VAD, respectively. The latter two lexica were further restricted to words that also surface in ANEW (as did Hellrich et al. for Warriner), hereafter referred to as Warriner-ANEW (844 words) and NRC-VAD-ANEW (837 words).
+
+\subsection{Results with Warriner-ANEW}
+With the seed-word lexicon set to Warriner-ANEW, we ran all 20 possible combinations of word embedding and induction algorithms, six of which overlap with Hellrich et al.'s own comparison (Table~\ref{table_warriner} and Table~\ref{table_warriner_hellrich}).
+ 
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{lllll}
+\toprule
+Model & V & A & D & Mean \\
+\midrule
+\textbf{kNN\_FastText} & \textbf{0.54} & \textbf{0.37} & \textbf{0.24} & \textbf{0.385} \\
+\textbf{LinReg\_FastText} & \textbf{0.49} & \textbf{0.38} & \textbf{0.26} & \textbf{0.378} \\
+\textbf{LinReg\_SGNS} & \textbf{0.50} & \textbf{0.36} & \textbf{0.26} & \textbf{0.377} \\
+PaRaSimNum\_SGNS & 0.52 & 0.40 & 0.20 & 0.376 \\
+LinReg\_CBOW & 0.47 & 0.39 & 0.25 & 0.371 \\
+RandomWalk\_FastText & 0.51 & 0.39 & 0.21 & 0.369 \\
+LinReg\_PPMI & 0.43 & 0.48 & 0.20\tnote{†} & 0.368 \\
+RandomWalk\_PPMI & 0.52 & 0.36 & 0.21 & 0.367 \\
+kNN\_SGNS & 0.48 & 0.42 & 0.20\tnote{†} & 0.364 \\
+RandomWalk\_SVD$_\text{PPMI}$ & 0.50 & 0.41 & 0.18\tnote{†} & 0.359 \\
+RandomWalk\_SGNS & 0.48 & 0.41 & 0.16\tnote{†} & 0.348 \\
+PaRaSimNum\_PPMI & 0.47 & 0.38 & 0.18\tnote{†} & 0.347 \\
+PaRaSimNum\_FastText & 0.48 & 0.38 & 0.17\tnote{†} & 0.345 \\
+kNN\_PPMI & 0.45 & 0.32 & 0.23 & 0.337 \\
+kNN\_CBOW & 0.47 & 0.35 & 0.17\tnote{†} & 0.329 \\
+LinReg\_SVD$_\text{PPMI}$ & 0.41 & 0.47 & 0.07 & 0.316 \\
+kNN\_SVD$_\text{PPMI}$ & 0.42 & 0.33 & 0.15\tnote{†} & 0.300 \\
+RandomWalk\_CBOW & 0.42 & 0.37 & 0.10\tnote{†} & 0.300 \\
+PaRaSimNum\_CBOW & 0.25 & 0.19\tnote{†} & 0.20 & 0.215 \\
+PaRaSimNum\_SVD$_\text{PPMI}$ & 0.12\tnote{†} & -0.05\tnote{†} & 0.09\tnote{†} & 0.055 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[†]Not statistically significant (p > 0.05).
+\end{tablenotes}
+\caption{Pearson correlations between predicted and gold-standard VAD scores for all Warriner-ANEW model configurations, sorted by mean correlation.}
+\label{table_warriner}
+\end{threeparttable}
+\end{table}
+ 
+Correlations vary by affective dimension: Valence scores highest, followed by Arousal, with Dominance considerably lower, consistent with \textcite{hellrich2019}, who found Valence typically easiest to predict. Nearly all Valence and Arousal correlations reach significance (only one and two exceptions respectively), whereas half of the Dominance correlations do not.
+ 
+kNN paired with FastText yields the best overall performance, closely followed by Linear Regression with FastText and with SGNS. Among embedding algorithms, FastText performs best, followed by SGNS; PPMI is mixed, and CBOW and SVD$_\text{PPMI}$ are weakest overall, except for CBOW with Linear Regression. Among induction algorithms, Linear Regression scores highest on average, with four of the eight top models relying on it; kNN and Random Walk are more mixed, and most PaRaSimNum-based models fall below average.
+
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{lll}
+\toprule
+Model & Hellrich et al. & This study \\
+\midrule
+kNN\_SGNS & 0.365 & 0.364 \\
+kNN\_SVD$_\text{PPMI}$ & 0.307 & 0.300 \\
+PaRaSimNum\_SGNS & 0.361 & 0.376 \\
+\textbf{PaRaSimNum\_SVD$_\text{PPMI}$} & \textbf{0.348} & \textbf{0.055} \\
+RandomWalk\_SGNS & 0.361 & 0.348 \\
+RandomWalk\_SVD$_\text{PPMI}$ & 0.351 & 0.359 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[]The diverging model configuration is shown in bold.
+\end{tablenotes}
+\caption{Mean correlation reported by Hellrich et al. and corresponding mean correlation from this study for the six replicated model configurations.}
+\label{table_warriner_hellrich}
+\end{threeparttable}
+\end{table}
+ 
+ 
+Compared with Hellrich et al. (Table~\ref{table_warriner_hellrich}), five of the six replicated models yield similar outcomes, with numerical differences being explicable by the non-deterministic nature of the SGNS algorithm, choices in preprocessing, and different COHA versions. SVD$_\text{PPMI}$ combined with PaRaSimNum, however, diverges significantly. Neither component shows any implementation fault elsewhere, so the anomaly appears specific to this combination. PaRaSimNum computes a weighted sum over all seed words, with the cosine similarities between the target word and seed word vectors serving as weights. Closer inspection revealed that with SVD$_\text{PPMI}$ cosine similarity was frequently near zero, causing PaRaSimNum's denominator to approach zero and producing highly divergent VAD scores. Notably, the simpler PPMI embedding also yields near-zero similarities, yet the resulting model performs normally, suggesting that the numerator and denominator remain balanced. We suspect that the singular value decomposition introduces a nonlinearity that disrupts this balance. As SVD is not deterministic, the diverging results may reflect Hellrich et al. using a different SVD implementation, yielding an embedding that is equally valid but more compatible with PaRaSimNum.
+
+Note that, crucially, neither Hellrich et al.’s models nor ours exceed the mean correlation of 0.49 between the historical gold-standard lexicon and Warriner. 
+
+ 
+\subsection{Results with NRC-VAD-ANEW}
+We repeated these experiments with the NRC-VAD-ANEW seed word lexicon (Table~\ref{table_nrcvad}).
+ 
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{lllll}
+\toprule
+Model & V & A & D & Mean \\
+\midrule
+\textbf{LinReg\_FastText} & \textbf{0.52} & \textbf{0.47} & \textbf{0.15\tnote{†}} & \textbf{0.382} \\
+\textbf{LinReg\_SGNS} & \textbf{0.52} & \textbf{0.41} & \textbf{0.11\tnote{†}} & \textbf{0.347} \\
+\textbf{PaRaSimNum\_SGNS} & \textbf{0.54} & \textbf{0.40} & \textbf{0.10\tnote{†}} & \textbf{0.347} \\
+kNN\_SGNS & 0.52 & 0.40 & 0.11\tnote{†} & 0.344 \\
+kNN\_FastText & 0.49 & 0.46 & 0.03\tnote{†} & 0.328 \\
+LinReg\_SVD$_\text{PPMI}$ & 0.43 & 0.49 & 0.05\tnote{†} & 0.325 \\
+LinReg\_PPMI & 0.47 & 0.45 & 0.05\tnote{†} & 0.323 \\
+LinReg\_CBOW & 0.49 & 0.40 & 0.06\tnote{†} & 0.319 \\
+RandomWalk\_SGNS & 0.51 & 0.41 & 0.03\tnote{†} & 0.318 \\
+RandomWalk\_SVD$_\text{PPMI}$ & 0.50 & 0.45 & 0.00\tnote{†} & 0.318 \\
+RandomWalk\_FastText & 0.48 & 0.43 & 0.03\tnote{†} & 0.316 \\
+PaRaSimNum\_FastText & 0.48 & 0.40 & 0.06\tnote{†} & 0.314 \\
+PaRaSimNum\_PPMI & 0.49 & 0.38 & 0.04\tnote{†} & 0.306 \\
+kNN\_CBOW & 0.48 & 0.36 & 0.07\tnote{†} & 0.303 \\
+RandomWalk\_PPMI & 0.51 & 0.39 & 0.01\tnote{†} & 0.303 \\
+kNN\_PPMI & 0.51 & 0.38 & 0.00\tnote{†} & 0.297 \\
+kNN\_SVD$_\text{PPMI}$ & 0.46 & 0.42 & 0.01\tnote{†} & 0.297 \\
+RandomWalk\_CBOW & 0.44 & 0.38 & 0.04\tnote{†} & 0.286 \\
+PaRaSimNum\_CBOW & 0.22 & 0.22 & 0.04\tnote{†} & 0.159 \\
+PaRaSimNum\_SVD$_\text{PPMI}$ & 0.04\tnote{†} & -0.08\tnote{†} & -0.01\tnote{†} & -0.016 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[†]Not statistically significant (p > 0.05).
+\end{tablenotes}
+\caption{Pearson correlations between predicted and gold standard VAD scores for all NRC-VAD-ANEW model configurations, sorted by mean correlation.}
+\label{table_nrcvad}
+\end{threeparttable}
+\end{table}
+ 
+Compared to Warriner-ANEW, Valence and Arousal correlations are more varied, though their medians rise (0.475 to 0.49 for Valence, 0.38 to 0.405 for Arousal), while Dominance drops sharply (median 0.2 to 0.05) and loses statistical significance entirely, with only one Valence and Arousal correlation falling short of significance. NRC-VAD-ANEW's median mean correlation (0.316) is likewise lower than Warriner-ANEW's (0.353), though this drop does not persist as lexicon size increases.
+ 
+Linear Regression with FastText yields the best overall performance, followed by Linear Regression with SGNS and PaRaSimNum with SGNS. Among embedding algorithms, SGNS performs best on average, followed by FastText; PPMI, CBOW, and SVD$_\text{PPMI}$ do well only when paired with Linear Regression, otherwise falling below average. Among induction algorithms, Linear Regression is by far the strongest, accounting for five of the top eight models, while kNN, Random Walk, and PaRaSimNum are more mixed, performing well mainly with SGNS but below average overall.
+Again, the models remain well below the mean correlation between the historical gold-standard lexicon and the respective seed word lexicon (0.53 for NRC-VAD).
+
+\subsection{Investigating Optimal Lexicon Size}\label{optimallex} 
+In their 2019 study, Hellrich et al. investigated the effect of decreasing seed lexicon size, limiting seed words to a small subset of Warriner-ANEW proposed to be semantically stable; these limited models consistently underperformed the non-limited ones. They never tested the reverse, however, increasing lexicon size beyond ANEW, leaving open at which point more contemporary influence would stop helping and start hurting performance.
+ 
+We selected the three highest-performing configurations from each of the Warriner-ANEW and NRC-VAD-ANEW experiments and repeated their induction step using seed lexica of varying size: subsets of Warriner and NRC-VAD ranging from 2,000 to 8,000 words (up to 10,000 for NRC-VAD), in steps of 1,000.  We generated 50 random lexica per size step, examining averaged model performance across all 50 induced sub-models, variation in sub-model performance, and word overlap among the highest-performing sub-lexica, thus investigating both the effect of lexicon size and lexicon composition.
+ 
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img1.pdf}
+\caption{Performance development across VAD dimensions for the three highest-performing Warriner-based models as a function of seed word lexicon size.}
+\label{fig:warriner_lexsize}
+\end{figure}
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img2.pdf}
+\caption{Performance development across VAD dimensions for the three highest-performing NRC-VAD-based models as a function of seed word lexicon size.}
+\label{fig:nrcvad_lexsize}
+\end{figure}
+ 
+For all three Warriner-based models (kNN\_FastText, LinReg\_FastText, LinReg\_SGNS), increasing seed word lexicon size generally improved performance (Figure~\ref{fig:warriner_lexsize}). The only decrease in mean correlation can be observed for kNN\_FastText, which decreases by 0.01 between size steps 7,000 and 8,000. Except for kNN\_FastText Dominance at 2,000 to 4,000 words, all results were statistically significant (for details see Appendix~\ref{moreoptimallex}). By mean correlation, both Linear Regression models outperform kNN\_FastText, with LinReg\_SGNS slightly ahead, a pattern also holding for Valence, the highest-scoring dimension overall. For Arousal, LinReg\_FastText leads instead; this is the only dimension where LinReg\_SGNS falls behind the others, and only at lexicon sizes of 6,000 and above. This dimension also shows the largest single jump in performance: a 0.12 gain for kNN\_FastText between lexicon sizes of 2,000 and 8,000. Dominance yields the lowest correlations across the board, though LinReg\_SGNS performs considerably better than the other two, explaining its lead in mean performance. As before, Valence remains the easiest dimension to predict.
+ 
+For all three NRC-VAD-based models (LinReg\_FastText, LinReg\_SGNS, PaRaSimNum\_SGNS), increasing seed word lexicon size improved performance (Figure~\ref{fig:nrcvad_lexsize}). However, for PaRaSimNum\_SGNS, the increase in mean correlation from 2,000 to 10,000 seed words is negligible (0.323 to 0.324 at 3 decimal places). For both models employing linear regression, statistically significant correlations across all three dimensions were achieved: for LinReg\_FastText starting at 2,000 words, and for LinReg\_SGNS starting at 7,000 (further details see Appendix~\ref{moreoptimallex}). In contrast, PaRaSimNum\_SGNS never achieved statistical significance in the Dominance dimension and has been excluded from any further discussion or analysis. Both linear regression models yield nearly identical results for both the mean correlation and the Valence dimension, with the model based on the SGNS embedding performing slightly better in the Arousal dimension and slightly worse in the Dominance dimension. Consistent with earlier findings, variation in performance across the VAD dimensions persists, with Valence remaining the easiest dimension to predict.
+
+While the averages over the performance of the sub-models might indicate that increasing lexicon size always improves performance, examining variation in sub-model mean correlation tells a different story. The overall performance increase instead appears to result from sub-model mean correlations converging as seed word lexicon size grows (see Figure~\ref{fig:variation_LinReg_SGNS_NRC_VAD} for an example; the remaining four models are shown in the Appendix~\ref{submodels}): for all five models, a number of sub-models with seed word lexica of size 2,000 or 3,000 already achieve a mean correlation above 0.4, and with lexicon size increasing, so does the number of sub-models yielding mean correlation values of 0.4 or above, though performance never exceeds 0.46.
+ 
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img3.pdf}
+\caption{Variation of sub-model mean correlation for LinReg\_SGNS with NRC-VAD sub-lexica.}
+\label{fig:variation_LinReg_SGNS_NRC_VAD}
+\end{figure}
+
+We further investigated whether the sub-lexica of these high-performing sub-models share a common set of words. No single word is shared by all successful sub-lexica, either overall or within any individual model. For the three Warriner-based models, certain words appear in more than 80\% of the corresponding successful sub-lexica; comparing the 100 most frequent words across successful sub-lexica per model (Table~\ref{table_overlap}), the overlap between kNN\_FastText and the two Linear Regression models is relatively small, just 11 words with LinReg\_FastText and 9 with LinReg\_SGNS, while the two Linear Regression models overlap considerably more, sharing 51 words. For the two NRC-VAD-based models, by contrast, no word reaches that 80\% threshold in either model's successful sub-lexica; comparing their 100 most frequent words nonetheless still shows an overlap of 53 words.
+ 
+These overlaps appear to be driven by the choice of induction algorithm and seed word lexicon: overlap between Warriner- and NRC-VAD-based models is minimal, while the two largest overlaps occur between models sharing both algorithm and lexicon. There is, in other words, no evidence that specific words are inherently better suited for historical VAD lexicon induction.
+ 
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+ & kNN\_FT (W) & LR\_FT (W) & LR\_SGNS (W) & LR\_FT (N) & LR\_SGNS (N) \\
+\midrule
+kNN\_FT (W) & -- & 11 & 9 & 1 & 0 \\
+LR\_FT (W) & 11 & -- & 51 & 0 & 1 \\
+LR\_SGNS (W) & 9 & 51 & -- & 0 & 0 \\
+LR\_FT (N) & 1 & 0 & 0 & -- & 53 \\
+LR\_SGNS (N) & 0 & 1 & 0 & 53 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise overlap among the 100 most frequent words in each model's successful sub-lexica. LR = Linear Regression, FT = FastText, W = Warriner-based, N = NRC-VAD-based.}
+\label{table_overlap}
+\end{threeparttable}
+\end{table}
+
+Overall, these findings point to seed lexicon size, rather than any particular model configuration or set of words, as the primary driver of this success: all valid model configurations converge toward similarly high performance as lexicon size grows, and the lexica that happen to succeed vary with configuration rather than reflecting any inherent property of the words themselves. Thus, counter to our expectations, even seed lexica as large as 8,000 (Warriner) or 10,000 (NRC-VAD) words do not negatively impact performance.
+
+However, while mean correlation increased monotonically in almost all cases (the only exception being the Warriner-based kNN\_FastText), performance again never exceeded the direct mean correlation between the historical gold-standard lexicon and the respective seed word lexicon. The best model, the Warriner-based LinReg\_SGNS (0.43 at size step 8,000), still remained below the mean correlations of the gold-standard lexicon with Warriner (0.49) and with NRC-VAD (0.53). For \textit{divine}, for example, the predicted VAD scores are 6.42, 3.99, and 5.67 (averaged over all 8,000-word sub-lexica). Where the gold standard (7.0, 7.0, 2.0) and Warriner (7.15, 3.05, 5.96) differ substantially, the predictions are closer to the contemporary values.
+
+\subsection{Stable Word Analysis}
+To further investigate these unexpected findings, we repeated the process described in \ref{optimallex}, using the same six highest-performing models but generating new random sub-lexica that excluded the stable words instead of the gold standard. We evaluated Warriner-based models against stable words carrying NRC-VAD scores, and vice versa (Table~\ref{tab:lexicon-size-performance}).
+
+Though correlation values across both seed word lexica and all models are much higher, they should be read against the base correlations between seed lexicon and evaluation lexicon: the mean correlation across all three dimensions between the gold standard and each contemporary lexicon (Warriner, NRC-VAD) is 0.49 and 0.53, respectively. For the stable words, by contrast, Warriner and NRC-VAD's own VAD scores correlate at 0.73.
+
+The pattern observed above persists: model performance increases with lexicon size, with most of the improvement occurring early on; correlation values then converge at different levels depending on the model, with LinReg\_SGNS still outperforming all other models at a mean correlation of 0.70. As in \ref{optimallex}, the only model with (minimal) performance loss as lexicon size increases is kNN\_FastText, and the model combining PaRaSimNum and SGNS again never achieves statistical significance. Overall, these findings again indicate that an increase in contemporary seed words does not negatively affect performance.
+
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{l l r l r}
+\toprule
+Lexicon size & \multicolumn{2}{c}{Warriner-based} & \multicolumn{2}{c}{NRC-VAD-based} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & Model & Mean & Model & Mean \\
+\midrule
+2,000  & kNN\_FastText & 0.58 & LinReg\_FastText & 0.55 \\
+3,000  & kNN\_FastText & 0.59 & LinReg\_FastText & 0.57 \\
+4,000  & kNN\_FastText & 0.60 & LinReg\_FastText & 0.57 \\
+5,000  & kNN\_FastText & 0.61 & LinReg\_FastText & 0.58 \\
+6,000  & kNN\_FastText & 0.62 & LinReg\_FastText & 0.58 \\
+7,000  & kNN\_FastText & 0.63 & LinReg\_FastText & 0.59 \\
+8,000  & kNN\_FastText & 0.62 & LinReg\_FastText & 0.59 \\
+9,000  & --            & --   & LinReg\_FastText & 0.59 \\
+10,000 & --            & --   & LinReg\_FastText & 0.59 \\
+\midrule
+2,000  & LinReg\_FastText & 0.63 & LinReg\_SGNS & 0.61 \\
+3,000  & LinReg\_FastText & 0.65 & LinReg\_SGNS & 0.62 \\
+4,000  & LinReg\_FastText & 0.66 & LinReg\_SGNS & 0.62 \\
+5,000  & LinReg\_FastText & 0.66 & LinReg\_SGNS & 0.63 \\
+6,000  & LinReg\_FastText & 0.66 & LinReg\_SGNS & 0.63 \\
+7,000  & LinReg\_FastText & 0.67 & LinReg\_SGNS & 0.63 \\
+8,000  & LinReg\_FastText & 0.67 & LinReg\_SGNS & 0.63 \\
+9,000  & --               & --   & LinReg\_SGNS & 0.63 \\
+10,000 & --               & --   & LinReg\_SGNS & 0.63 \\
+\midrule
+2,000  & LinReg\_SGNS & 0.68 & PaRaSimNum\_SGNS & 0.45\tnote{†} \\
+3,000  & LinReg\_SGNS & 0.69 & PaRaSimNum\_SGNS & 0.45\tnote{†} \\
+4,000  & LinReg\_SGNS & 0.69 & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+5,000  & LinReg\_SGNS & 0.70 & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+6,000  & LinReg\_SGNS & 0.70 & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+7,000  & LinReg\_SGNS & 0.70 & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+8,000  & LinReg\_SGNS & 0.70 & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+9,000  & --           & --   & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+10,000 & --           & --   & PaRaSimNum\_SGNS & 0.46\tnote{†} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[†] Not statistically significant (p > 0.05).
+\end{tablenotes}
+\caption{Performance by lexicon size evaluated against stable words.}
+\label{tab:lexicon-size-performance}
+\end{threeparttable}
+\end{table}
+
+
+\section{Discussion}
+\label{sec:discussion}
+The results of the previous section indicate that the greater the number of contemporary seed words, the higher a model's performance. Combined with the fact that the mean correlations between both contemporary VAD lexica and the gold standard (0.49 and 0.53, for Warriner and NRC-VAD respectively; see Section~\ref{goldstandard}), and between the two sets of stable words (0.73; see Section~\ref{stable_words}) are higher than any correlation values achieved in their respective experiments, this leads us to an interesting conundrum: while linguistic change is an indisputable fact, attempting to account for it in our historical emotion analysis produced worse results than simply employing contemporary emotion lexica. How can this apparent contradiction be accounted for?
+
+
+The first possibility is that it is grounded in the evaluation data. Both datasets are small. Hellrich et al.'s gold standard consists of 100 words while the list of stable words derived from Hamilton/Schlechtweg covers only 39 words. Both come with their own limitations. The gold standard was only annotated by two PhD students (albeit with domain expertise). Moreover, its words were drawn from the most 1,000 frequent lemmas of the training corpus. Since \textcite{hamilton2016b} have shown that frequent words change more slowly, the test words may be skewed toward low-shift cases. The set of stable words is a combination of two resources that are slightly different in nature. While the words drawn from Hamilton are supposed to have had ``strong and stable sentiment over the last 150 years'', words drawn from Schlechtweg are more generally semantically stable, without particular reference to emotional semantics. Moreover, while the use of stable words for evaluating reconstructed historical scores is not flawed \textit{per se}, it intrinsically favors inference algorithms that keep scores constant across periods. The application of stable words as evaluation data for detecting \textit{incorrect shifts} predicted by algorithms is still meaningful, though. Either way, our combination of different types of evaluation data together with the converging results that they yield entails a certain robustness of our analysis. Our results cannot be just attributed to a single deficient evaluation dataset.   
+
+The second possibility is that the induction algorithm is flawed. We think that this is rather unlikely given that we see consistent patterns in the dependence of model performance on seed-word lexicon size across almost all configurations. Moreover, all tested induction algorithms (Table \ref{table_induction}) are well motivated and transparent. All of them transfer emotion scores from seed words to novel words by means of semantic similarity, albeit in different ways. The question remains how effectively they are able to do so, or whether, within our current setup, it is mostly contemporary scores that are reproduced (see. Appendix~\ref{app:contemporary}).
+
+The third possibility, hence, is that the problem lies in the fact that static word embeddings -- in our case, moreover, ones trained on a comparatively small corpus -- are employed for measuring semantic similarity. Indeed, static word embeddings have several undesirable properties. Similarities between them are affected by frequency \cite{dubossarsky2017outta}, they are anisotropic without correction and hence not evenly distributed across the embedding space \cite{mu2017all}, and they do not directly capture information about individual senses that might indeed differ in terms of emotional meaning \cite{tiessler2025emotracker}. Thus, it could be that embedding models distort semantic relationships relevant for emotional meaning. For instance, it is well known that, without explicit correction, embedding models place antonyms close to each other \cite{nguyen2016integrating}. This would explain why correlating contemporary VAD lexica with the evaluation data directly, without involving any embedding model or induction algorithm whatsoever, yields the best scores in our study. That is, even though emotional aspects might be captured by word-embedding models, the positioning of word embeddings could be overshadowed by other, perhaps more prominent, aspects of word meaning and function. Under this notion, adding words to the seed lexicon yields higher performance simply because larger sets of words mitigate such potentially distorting effects. Future work, going beyond the confines of a replication study, could investigate the impact of historical embeddings trained on larger corpora, as well as the role of the historical embedding model itself, e.g., by replacing it with a contemporary one.
+
+However, in the lack of more in-depth formal analysis, we can only speculate about what the actual reasons for the counterintuitive behavior that we have observed are. We think that, first, an updated, independently constructed historical VAD gold standard, larger and more robustly annotated than Hellrich et al.'s, would be necessary to investigate the matter properly. Second, such a historical gold standard should be built with an eye toward compatibility with newer methods, in particular BERT-based models and token-level embeddings \cite{buechelhahn2017a,piper2025cr4}. 
+While certainly more data hungry, these methods circumvent many of the problems outlined in this section \cite{alomari2020,chiorrini2021,kamath2022,tiessler2025emotracker}. The necessity for a more reliable gold standard, of course, still persists. At least for historical emotion analysis in English, large-scale and diachronically layered text-emotion annotation datasets like CR4-NarrEmote \cite{piper2025cr4} are promising in this regard. 
+
+
+\section{Conclusion}
+
+In this contribution, we examined the reconstruction of historical word lexica based on static word embeddings and contemporary seed-word lists. More specifically, we addressed the question of how much contemporary influence on historical reconstruction is still feasible by testing different combinations of embedding methods, emotion-induction algorithms, and increasingly large seed-word lists. 
+
+Our surprising finding is that, regardless of which evaluation dataset is used (i.e., gold standard and stable words), model performance increases with the number of seed words in a monotone manner in almost all cases. Crucially, seed words are associated with \textit{contemporary} emotion annotations so that the number of seed words obviously associates with contemporary influence that the emotion-reconstruction procedure is exposed to. In other words, there cannot be too much contemporary influence according to our results -- even though change in emotion semantics evidently exists. This raises serious doubts about the approach in its current form, though whether the gold standard, the static embeddings, or the induction itself is at fault cannot be determined with certainty.
+
+We discussed various explanations for this seemingly contradictory finding, including the quality and quantity of the available evaluation data for historical emotion reconstruction, and conjecture that it is likely a reflex of how static word embeddings capture lexical semantics and, particularly, antonym relationships. Approaches involving token-level embeddings might be more robust in this regard but require sufficient historical high-quality evaluation data nevertheless.
+
+\section*{Acknowledgements}
+We would like to thank three anonymous reviewers for their valuable comments on an earlier version of this contribution.
+
+\section*{Disclosure of Delegation to Generative AI (GAIDeT)}
+
+The authors declare the use of generative AI in the programming and writing process. According to the GAIDeT taxonomy \cite{suchikova_gaidet_2026}, code optimization as well as proofreading and editing was aided by GAI tools under full human supervision. The GAI tools used were ChatGPT (OpenAI; GPT-3.5/GPT-4) and Claude.ai (Sonnet~4.6, Opus~5.5). Responsibility for the final manuscript lies entirely with the authors. GAI tools are not listed as authors and do not bear responsibility for the final outcomes.
+
+
+% Print the bibliography at the end. Keep this line after the main
+% text of your paper, and before an appendix.
+\printbibliography
+
+%TC:ignore
+\appendix
+\section{Hyperparameters}\label{hyperparam}
+\subsection{Embedding Algorithms}
+Hyperparameters follow \cite{hellrich2019} where directly comparable, and  \cite{hamilton2016b} and/or \cite{levy2015} otherwise (Table~\ref{tab:hyperparams-neural} ). As stated in Section~\ref{setup}, a context window of four words applies to all five embedding algorithms, and a dimensionality of 300 applies to all except PPMI, whose dimensionality is fixed at vocabulary size. PPMI and SVD$_\text{PPMI}$ require no further parameters beyond these. For training the SGNS, CBOW, and FastText embeddings, we followed Gensim's implementation \parencite{rehurek2010}. 
+
+\subsection{Induction Algorithms}
+Table~\ref{tab:hyperparams-induction} lists the induction hyperparameters. PaRaSimNum needs none, since it takes a weighted sum over all seed words rather than a restricted neighborhood.
+
+\begin{table}[hbt!]
+\centering
+\begin{minipage}[t]{0.5\linewidth}
+\centering
+\begin{threeparttable}
+\begin{tabular}{lccc}
+\toprule
+Parameter & SGNS & CBOW & FastText \\
+\midrule
+min\_count & 10 & 10 & 10 \\
+sample & 0.00001 & 0.00001 & 0.00001 \\
+sg & 1 & 0 & 1 \\
+workers & -- & -- & 4 \\
+min\_n & -- & -- & 3 \\
+max\_n & -- & -- & 6 \\
+epochs & 8 & 20 & 35 \\
+\bottomrule
+\end{tabular}
+\end{threeparttable}
+\caption{SGNS, CBOW, and FastText hyperparameters.}
+\label{tab:hyperparams-neural}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.5\linewidth}
+\centering
+\begin{threeparttable}
+\begin{tabular}{ll}
+\toprule
+Algorithm & Parameters \\
+\midrule
+kNN & $k = 17$ \\
+PaRaSimNum & -- \\
+Random Walk & $\beta = 0.9$ \\
+ & max\_iter $= 100$ \\
+ & n\_neighbors $= 25$ \\
+Linear Regression & $\beta = 1.0$\tnote{a} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[a] scikit-learn \texttt{Ridge}, \texttt{alpha=1.0}.
+\end{tablenotes}
+\caption{Induction algorithm hyperparameters.}
+\label{tab:hyperparams-induction}
+\end{threeparttable}
+\end{minipage}
+\end{table}
+
+
+\clearpage
+\section{Detailed Results of Section ~\ref{optimallex}}\label{moreoptimallex}
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{llllll}
+\toprule
+Model & Size & V & A & D & Mean \\
+\midrule
+kNN\_FastText & 2,000 & 0.43 & 0.32 & 0.17\tnote{†} & 0.31 \\
+kNN\_FastText & 3,000 & 0.45 & 0.35 & 0.19\tnote{†} & 0.33 \\
+kNN\_FastText & 4,000 & 0.47 & 0.36 & 0.21\tnote{†} & 0.35 \\
+kNN\_FastText & 5,000 & 0.50 & 0.39 & 0.24 & 0.38 \\
+kNN\_FastText & 6,000 & 0.49 & 0.42 & 0.26 & 0.39 \\
+kNN\_FastText & 7,000 & 0.49 & 0.43 & 0.27 & 0.40 \\
+kNN\_FastText & 8,000 & 0.48 & 0.44 & 0.25 & 0.39 \\
+LinReg\_FastText & 2,000 & 0.49 & 0.38 & 0.23 & 0.37 \\
+LinReg\_FastText & 3,000 & 0.52 & 0.42 & 0.24 & 0.39 \\
+LinReg\_FastText & 4,000 & 0.53 & 0.43 & 0.24 & 0.40 \\
+LinReg\_FastText & 5,000 & 0.53 & 0.45 & 0.24 & 0.41 \\
+LinReg\_FastText & 6,000 & 0.54 & 0.45 & 0.24 & 0.41 \\
+LinReg\_FastText & 7,000 & 0.54 & 0.46 & 0.25 & 0.42 \\
+LinReg\_FastText & 8,000 & 0.54 & 0.46 & 0.25 & 0.42 \\
+LinReg\_SGNS & 2,000 & 0.51 & 0.38 & 0.25 & 0.38 \\
+LinReg\_SGNS & 3,000 & 0.52 & 0.38 & 0.27 & 0.39 \\
+LinReg\_SGNS & 4,000 & 0.53 & 0.40 & 0.29 & 0.41 \\
+LinReg\_SGNS & 5,000 & 0.53 & 0.41 & 0.30 & 0.41 \\
+LinReg\_SGNS & 6,000 & 0.54 & 0.42 & 0.30 & 0.42 \\
+LinReg\_SGNS & 7,000 & 0.54 & 0.42 & 0.31 & 0.42 \\
+LinReg\_SGNS & 8,000 & 0.54 & 0.43 & 0.31 & 0.43 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[†] Not statistically significant (p > 0.05).
+\end{tablenotes}
+\caption{Mean correlation between model predictions and the gold standard across Warriner lexicon sizes.}
+\label{tab:warriner-full-results}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[hbt!]
+\centering
+\begin{threeparttable}
+\begin{tabular}{llllll}
+\toprule
+Model & Size & V & A & D & Mean \\
+\midrule
+LinReg\_FastText & 2,000 & 0.54 & 0.41 & 0.21 & 0.39 \\
+LinReg\_FastText & 3,000 & 0.55 & 0.42 & 0.21 & 0.39 \\
+LinReg\_FastText & 4,000 & 0.56 & 0.43 & 0.22 & 0.40 \\
+LinReg\_FastText & 5,000 & 0.57 & 0.44 & 0.22 & 0.41 \\
+LinReg\_FastText & 6,000 & 0.58 & 0.45 & 0.22 & 0.42 \\
+LinReg\_FastText & 7,000 & 0.57 & 0.45 & 0.22 & 0.41 \\
+LinReg\_FastText & 8,000 & 0.58 & 0.45 & 0.22 & 0.42 \\
+LinReg\_FastText & 9,000 & 0.58 & 0.45 & 0.22 & 0.42 \\
+LinReg\_FastText & 10,000 & 0.58 & 0.45 & 0.23 & 0.42 \\
+LinReg\_SGNS & 2,000 & 0.54 & 0.43 & 0.18\tnote{†} & 0.38 \\
+LinReg\_SGNS & 3,000 & 0.55 & 0.45 & 0.18\tnote{†} & 0.39 \\
+LinReg\_SGNS & 4,000 & 0.55 & 0.46 & 0.19\tnote{†} & 0.40 \\
+LinReg\_SGNS & 5,000 & 0.56 & 0.47 & 0.20\tnote{†} & 0.41 \\
+LinReg\_SGNS & 6,000 & 0.56 & 0.48 & 0.20\tnote{†} & 0.41 \\
+LinReg\_SGNS & 7,000 & 0.57 & 0.48 & 0.20 & 0.42 \\
+LinReg\_SGNS & 8,000 & 0.57 & 0.48 & 0.20 & 0.42 \\
+LinReg\_SGNS & 9,000 & 0.57 & 0.49 & 0.21 & 0.42 \\
+LinReg\_SGNS & 10,000 & 0.57 & 0.49 & 0.21 & 0.42 \\
+PaRaSimNum\_SGNS & 2,000 & 0.49 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 3,000 & 0.49 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 4,000 & 0.49 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 5,000 & 0.50 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 6,000 & 0.50 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 7,000 & 0.50 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 8,000 & 0.50 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 9,000 & 0.50 & 0.38 & 0.09\tnote{†} & 0.32 \\
+PaRaSimNum\_SGNS & 10,000 & 0.50 & 0.38 & 0.09\tnote{†} & 0.32 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[hang]
+\item[†] Not statistically significant (p > 0.05).
+
+\end{tablenotes}
+\caption{Mean correlation between model predictions and the gold standard across NRC-VAD   lexicon sizes.}
+\label{tab:nrcvad-full-results}
+\end{threeparttable}
+\end{table}
+
+\clearpage
+
+\section{Sub-Model Distributions}\label{submodels}
+Figures of the mean distribution of the sub-models for the remaining four models from Section~\ref{optimallex}, namely kNN\_FastText, LinReg\_FastText, and LinReg\_SGNS for Warriner, and LinReg\_FastText for NRC-VAD.
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img4.pdf}
+\caption{Variation of sub-model mean correlation for kNN\_FastText with Warriner sub-lexica.}
+\label{fig:variation_FastText_kNN_Warriner}
+\end{figure}
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img5.pdf}
+\caption{Variation of sub-model mean correlation for LinReg\_FastText with Warriner sub-lexica.}
+\label{fig:variation_FastText_LinearRegression_Warriner}
+\end{figure}
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img6.pdf}
+\caption{Variation of sub-model mean correlation for LinReg\_SGNS with Warriner sub-lexica.}
+\label{fig:variation_SGNS_LinearRegression_Warriner}
+\end{figure}
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img7.pdf}
+\caption{Variation of sub-model mean correlation for LinReg\_FastText with NRC-VAD sub-lexica.}
+\label{fig:variation_FastText_LinearRegression_NRC_VAD}
+\end{figure}
+
+\clearpage
+
+\section{Contemporary Gold-Standard Scores}\label{app:contemporary}
+To assess how the induction pipeline performs when evaluated against contemporary rather than historical scores, we replaced the historical gold-standard scores with the contemporary scores of the same words. We then repeated the experiments of Section~\ref{optimallex}, using one contemporary lexicon as seeds and the other as pseudo-gold.
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img8.pdf}
+\caption{Mean development for the three highest-performing
+NRC-VAD-based models evaluated against Warriner pseudo-gold.}
+\label{fig:nrcvad_predicts_warriner}
+\end{figure}
+
+\begin{figure}[hbt!]
+\centering
+\includegraphics[width=\linewidth]{images/img9.pdf}
+\caption{Mean development for the three highest-performing
+Warriner-based models evaluated against NRC-VAD pseudo-gold.}
+\label{fig:warriner_predicts_nrcvad}
+\end{figure}
+
+Results again show that all valid models consistently benefit from increased seed word lexicon size, the only exception again being the Warriner-based kNN\_FastText model. While the increase in mean correlation is similar in size, usually ranging between 0.04 and 0.06, correlation values are markedly higher, yielding values as high as 0.56 (Figure~\ref{fig:warriner_predicts_nrcvad}) and 0.52 (Figure~\ref{fig:nrcvad_predicts_warriner}), compared to correlations of 0.43 and 0.42 for Warriner- and NRC-VAD-based lexica with the gold standard. This corresponds to the fact that, for the 96 gold-standard words shared by Warriner and NRC-VAD, the correlation between the two lexica is 0.57, compared to 0.49 and 0.53 for the gold standard with Warriner and with NRC-VAD, respectively.
+
+These findings could suggest that the models primarily approximate the scores of their seed lexicon, rather than recovering historical emotion values. Larger seed lexica would thus unsurprisingly perform better, as they allow a closer approximation. This hypothesis requires further testing, as does the question of why the historical embeddings might contribute so little historical information (see Section~\ref{sec:discussion}).
+%TC:endignore
+\end{document}

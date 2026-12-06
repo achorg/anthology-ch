@@ -1,0 +1,352 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{adjustbox}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Reflecting on the Hermeneutical Potential of Form-Based Vectors: First Experiments}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Luca Giovannini}[
+  orcid=0000-0003-2444-7192
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Network for Digital Humanities, University of Potsdam, Potsdam, Germany}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{vector embeddings, vectorisation, literary form, drama}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1571}
+\pageend{1581}
+\paperorder{77}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/su0ml724PcPj}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+
+Despite recently gaining some traction, form-based vectorisation of texts according to their structural properties remains a minority option in computational literary studies (CLS). In this proof-of-concept, we produce form- and word-based embeddings for a large multilingual corpus of drama, and test their performance on three standard CLS tasks: genre classification, periodisation and authorship attribution. We conclude that, while the best word-based representation outperforms the best form-based one in every test, using form-based ones remains defensible wherever interpretability, language independence or computational cost weigh in the balance.
+\end{abstract}
+
+\section{Introduction} 
+
+When modelling texts, one standard practice in computational literary studies (CLS) is to transform them into vectors -- ``stored computable values that enable comparisons across a high-dimensional space of some number of texts'' \cite[82]{dobson2022}.\footnote{The term is used here in its computational rather than its physical sense: an ordered array of numbers indexing a position in a feature space, with no implication of magnitude and direction.} The object of this operation is almost invariably the content of the text itself, converted into embeddings via a range of methods -- from older static, type-based embeddings like word2vec \cite{mikolov2013} or fastText \cite{bojanowski2017}, to dynamic, context-sensitive, token-based embeddings from language models like BERT \cite{devlin2019}, up to the most recent LLM-based solutions.
+
+However, as outlined in \cite{giovannini2025}, a small but growing strand of research has now begun experimenting with different types of vectors, based not on the linguistic properties of the texts, but rather on their structural properties. Notably, most of these approaches have focused on the genre of drama. This is due to the relative ease with which elements of drama structure (such as number of scenes, characters, shares of spoken text, etc.) can be computed and employed to fill form-based vectors, and to the existence of several well-encoded sources for the retrieval of dramatic texts.
+
+Previous work has proceeded along two lines. On the one hand, some scholars have used form-based embeddings to revisit pre-digital scholarship: for example, \textcite[84 ff.]{wendell2021} reproduced Boris Yarkho's seminal study of speech distribution in five-act tragedy \cite{yarkho2019}. On the other hand, this new kind of vectorisation has been used to tackle new research questions. \textcite{szemes2024} filled play embeddings with network features and used them to investigate the divide between comedy and tragedy in German and Shakespearean drama, while \textcite{giovannini2024} vectorised German and French opera libretti to isolate the formal properties that distinguish them from spoken drama. Finally, \textcite{giovannini2026} exploited form-based vectors to study literary history at large, investigating the pan-European evolution of early modern drama.
+
+All these studies rely on structural features being largely independent of language, and thus allowing efficient cross-investigations of different traditions; so far, however, such approaches have remained a minority option, even within comparative research frameworks. This contribution therefore asks whether form-based vectors could represent a viable alternative to word-based ones on mainstream tasks in computational literary studies.
+
+To address this question, we compare the two families of embeddings across three recurring tasks in the workflows of CLS scholars (as outlined in \cite{schoch2023}): genre classification, literary periodisation, and authorship attribution. In doing so, we mirror the approach of \textcite{chen2025}, whose benchmarking tests, however, involved only word-based embeddings and focused mostly on the vectors' ability to preserve information about genre. We run here three small proof-of-concept experiments, with the working expectation that word-based vectors would still outperform form-based ones. The question we are actually interested in, however, is not whether they perform better, but by what margin and on which tasks. A form-based representation that comes close to its word-based counterpart might remain useful, as a modest loss in accuracy might be outweighed by advantages such as enhanced interpretability, language independence, and lower computational cost.
+
+\section{Data and methods}
+
+\subsection{Corpora}
+For this experiment, we use data from DraCor \cite{fischer2019}, a large, multilingual archive of TEI-XML-encoded plays: specifically, all plays from the French, German and English corpora (FreDraCor, GerDraCor and EngDraCor).\footnote{We cite here the reference commits for each corpus to ensure results reproducibility: FreDraCor (dc9c208; 1,940 texts, 1170--2017), GerDraCor (99c6790; 774 texts, 1510--1947), EngDraCor (16fc318; 753 texts, 1485--1700). Two GerDraCor texts were no longer retrievable at the time of the final run, so 3,465 plays are used throughout.} These are the three largest corpora available, and those most comfortably providing enough material for genre-balanced sampling and reliable per-author samples.
+
+The choice of DraCor is motivated by two factors. First, it mirrors the implementation of the studies previously mentioned, allowing for a comparative assessment of the results. Second, the DraCor API\footnote{\url{https://dracor.org/doc/api}.} provides direct access both to full texts -- allowing for easy training of word-based vectors -- and to multiple structure-related features, computed through its microservices \cite{boerner2023}, which immediately fill form-based vectors.
+
+\subsection{Word-based vectors}
+NLP research provides a large number of options for text vectorisation, although embedding longer chunks of text (sentences, paragraphs, or -- as in this experiment -- full plays) remains challenging \cite{incitti2023}. Schematically, one could distinguish four large families of vectors: bag-of-words-based ones (like TF-IDF or LSA), static word embeddings (like word2vec, GloVe \cite{pennington2014} or fastText), contextual word embeddings (like ELMo \cite{peters2018} or BERT), and LLM-derived embeddings (e.g. from GPT/Gemini-class models) \cite{chugani2025}.
+
+
+For this experiment, we computed one vector for each of the first three categories:
+\begin{itemize}
+\item a TF-IDF vector, representing each play as a sparse profile of word frequencies over a 20,000-term vocabulary, weighted so that terms recurring across many plays contribute less;
+\item a fastText vector, trained from scratch inside each cross-validation fold, and obtained by averaging the resulting 100-dimensional word vectors across the whole play. Training on the corpus itself avoids the domain mismatch that pretrained vectors, built on contemporary datasets, would introduce for historical drama;
+\item an SBERT vector, computed with a pretrained multilingual model:\footnote{\url{https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}.} each play is divided into non-overlapping 500-word chunks, every chunk is encoded separately, and the chunk embeddings are averaged into a single 384-dimensional play vector. We deliberately chose the multilingual variant as it maps all three traditions into a single shared space, whereas monolingual encoders would produce one incomparable space per corpus.
+\end{itemize}
+
+\subsection{Form-based vectors}
+
+For this type of vector, we collected 22 measures of textual structure delivered by the DraCor API\footnote{Also available as metadata tables, e.g., \url{https://dracor.org/api/v1/corpora/ger/metadata/csv}.} (Table~\ref{tab:vector-typology}). The same approach was adopted by \textcite[141--49]{giovannini2026}, who also enriched the vectors with 16 other metrics drawn from further scholarship. Here, we do not follow this path, as computing these extra features for some 3,465 texts would be excessive.
+
+By design, a global form-based vector conflates different dimensions of a dramatic text, such as structure, size, characters, and so on, but ``[b]y collapsing heterogeneous information into a single unified representation, much of the nuance of individual attributes is lost, and the resulting vectors can prove difficult to interpret'' \cite[2]{bourgois2026}. To retain some insight into what each dimension contributes, we also decompose the vector into three sub-vectors, each grouping related metrics: \textit{Network} (network structure); \textit{Cast} (characters' distribution); and \textit{Text} (textual structure).\footnote{\textcite[80]{giovannini2026} also singles out a fourth group of metrics, related to plot development. These are not used here, since they are derived from another study by \textcite{trilcke2017} rather than directly delivered by DraCor, and this study is restricted to features available directly in the export.}
+
+\begin{table}[ht]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{p{0.26\columnwidth} p{0.10\columnwidth} p{0.52\columnwidth}}
+    \toprule
+    \textbf{Metric} & \textbf{Type}& \textbf{Description}\\
+    \midrule
+    \texttt{size}                      & Network & Number of nodes, i.e., of speaking characters, in the co-occurrence network\\
+    \texttt{averageClustering}         & Network & Mean local clustering coefficient, i.e., how far characters form tightly interconnected groups\\
+    \texttt{density}                   & Network & Ratio of actual to possible edges\\
+    \texttt{averagePathLength}         & Network & Mean shortest-path distance between characters\\
+    \texttt{averageDegree}             & Network & Mean number of edges per character\\
+    \texttt{diameter}                  & Network & Longest shortest path in the network\\
+    \texttt{maxDegree}                 & Network & Degree of the most connected character\\
+    \texttt{numEdges}                  & Network & Total number of edges\\
+    \texttt{numConnectedComponents}    & Network & Number of independent subgraphs\\
+    \midrule
+    \texttt{numOfSpeakers}             & Cast & Characters with at least one speech act\\
+    \texttt{numOfSpeakersFemale}       & Cast & Speakers marked with \texttt{sex=FEMALE} in the \texttt{castList}\\
+    \texttt{numOfSpeakersMale}         & Cast & Speakers marked with \texttt{sex=MALE} in the \texttt{castList}\\
+    \texttt{numOfSpeakersUnknown}      & Cast & Speakers marked with \texttt{sex=UNKNOWN} in the \texttt{castList}\\
+    \texttt{numOfPersonGroups}         & Cast & Collective speakers (marked as \texttt{personGrp})\\
+    \midrule
+    \texttt{numOfActs}                 & Text & \texttt{div} elements of type \textit{act}\\
+    \texttt{numOfScenes}               & Text & \texttt{div} elements of type \textit{scene}\\
+    \texttt{numOfSegments}             & Text & \texttt{div} elements of any type within the \texttt{body}\\
+    \texttt{wordCountText}             & Text & Tokens in the whole text\\
+    \texttt{wordCountSp}               & Text & Tokens within speech acts\\
+    \texttt{wordCountStage}            & Text & Tokens within stage directions\\
+    \texttt{numOfP}                    & Text & Prose paragraphs (\texttt{p})\\
+    \texttt{numOfL}                    & Text & Verse lines (\texttt{l})\\
+    \bottomrule
+  \end{tabular}
+  \caption{The 22 structural features, grouped into the three sub-vectors. Some features (e.g. \texttt{size} vs \texttt{numOfSpeakers}) are collinear, but were nonetheless retained.}
+  \label{tab:vector-typology}
+\end{table}
+
+\section{Experiments}
+
+\subsection{Genre prediction}
+
+In the first experiment, we train a simple classifier to tell comedies apart from tragedies. To do so, we first retain only the plays explicitly labelled in the DraCor TEI markup (our gold standard) as either \textit{comedy} (Wikidata item: Q4083) or \textit{tragedy} (Q80930), and then randomly sample 100 of each from every corpus. We then train and test three classifiers using stratified 5-fold cross-validation, scoring results with macro F1 (averaging the F1s for Comedy and Tragedy equally). Results (Table~\ref{tab:genre-classification}) show that word-based representations achieve the best results overall, but also that structural representations are not far behind.
+
+The margin between the two families is stable, at 0.08 to 0.11 across the three corpora. With one exception (EngDraCor \textit{Network} with Random Forest, 0.47), every representation sits above the 0.50 baseline, showing that genre is legible in form, if less sharply than in language. At the same time, the global form vector is not just the sum of its parts: \textit{Text} carries almost all of it, indistinguishable at this resolution from the global vector in FreDraCor and GerDraCor, while \textit{Cast} and (in EngDraCor) \textit{Network} fall far behind. Furthermore, classifier choice matters far less than representation choice: for a given embedding, the spread across the three classifiers stays at or below 0.07 in all but one case (EngDraCor \textit{Network}, 0.16), against a maximum of 0.37 across representations. The differences thus appear to be properties of the vectors rather than artefacts of a learning algorithm, though TF-IDF was run with logistic regression only.
+
+\begin{table*}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llccccccc}
+\toprule
+Corpus & Classifier & Form (all) & Network & Cast & Text & TF-IDF & fastText & SBERT \\
+\midrule
+\multirow{3}{*}{FreDraCor}
+& Logistic Regression & 0.85 $\pm$ 0.05 & 0.72 $\pm$ 0.05 & 0.63 $\pm$ 0.07 & 0.82 $\pm$ 0.03 & 0.95 $\pm$ 0.06 & 0.95 $\pm$ 0.05 & 0.96 $\pm$ 0.03 \\
+& Random Forest       & 0.87 $\pm$ 0.04 & 0.72 $\pm$ 0.05 & 0.66 $\pm$ 0.06 & \textbf{0.87 $\pm$ 0.02} & -- & 0.95 $\pm$ 0.04 & \textbf{0.97 $\pm$ 0.02} \\
+& SVM (RBF)           & 0.87 $\pm$ 0.06 & 0.76 $\pm$ 0.06 & 0.67 $\pm$ 0.06 & 0.83 $\pm$ 0.05 & -- & 0.95 $\pm$ 0.06 & 0.97 $\pm$ 0.03 \\
+\midrule
+\multirow{3}{*}{EngDraCor}
+& Logistic Regression & \textbf{0.75 $\pm$ 0.02} & 0.63 $\pm$ 0.04 & 0.67 $\pm$ 0.09 & 0.73 $\pm$ 0.02 & 0.84 $\pm$ 0.05 & 0.80 $\pm$ 0.05 & 0.84 $\pm$ 0.06 \\
+& Random Forest       & 0.74 $\pm$ 0.06 & 0.47 $\pm$ 0.04 & 0.64 $\pm$ 0.04 & 0.70 $\pm$ 0.04 & -- & 0.81 $\pm$ 0.05 & 0.84 $\pm$ 0.06 \\
+& SVM (RBF)           & 0.72 $\pm$ 0.05 & 0.56 $\pm$ 0.03 & 0.68 $\pm$ 0.06 & 0.69 $\pm$ 0.07 & -- & 0.80 $\pm$ 0.05 & \textbf{0.86 $\pm$ 0.05} \\
+\midrule
+\multirow{3}{*}{GerDraCor}
+& Logistic Regression & 0.78 $\pm$ 0.03 & 0.66 $\pm$ 0.08 & 0.65 $\pm$ 0.08 & 0.75 $\pm$ 0.06 & \textbf{0.89 $\pm$ 0.04} & 0.88 $\pm$ 0.03 & 0.85 $\pm$ 0.05 \\
+& Random Forest       & \textbf{0.81 $\pm$ 0.05} & 0.60 $\pm$ 0.08 & 0.63 $\pm$ 0.05 & 0.81 $\pm$ 0.03 & -- & 0.87 $\pm$ 0.04 & 0.85 $\pm$ 0.05 \\
+& SVM (RBF)           & 0.74 $\pm$ 0.06 & 0.66 $\pm$ 0.08 & 0.64 $\pm$ 0.05 & 0.77 $\pm$ 0.06 & -- & 0.87 $\pm$ 0.03 & 0.86 $\pm$ 0.05 \\
+\bottomrule
+\end{tabular}}
+\caption{Macro-F1 scores (mean $\pm$ std, 5-fold CV) for Comedy/Tragedy classification per corpus. Baseline = 0.50 (chance on a balanced two-class task); a majority-class classifier scores 0.33 in macro F1. Bold marks the best result within each representation group (structural, word-based) for each corpus.}
+\label{tab:genre-classification}
+\end{table*}
+
+\subsection{Periodisation}
+
+In a second experiment, we test how well each vector type predicts a play's period of composition. Since the three dramatic traditions span markedly different historical arcs, each corpus is assigned its own periodisation, following standard literary histories (see Table~\ref{tab:periods}).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabular}{llcc}
+\toprule
+Corpus & Period & Years & Plays \\
+\midrule
+\multirow{5}{*}{FreDraCor}
+ & Baroque \& pre-classical         & --1660      & 299 \\
+ & Classicism                       & 1660--1715  & 431 \\
+ & Enlightenment                    & 1715--1789  & 571 \\
+ & Romanticism \& Realism           & 1789--1890  & 505 \\
+ & Modern \& contemporary           & 1890--      & 134 \\
+\midrule
+\multirow{3}{*}{EngDraCor}
+ & Elizabethan                      & --1603      & 136 \\
+ & Jacobean \& Caroline             & 1603--1660  & 330 \\
+ & Restoration                      & 1660--      & 287 \\
+\midrule
+\multirow{5}{*}{GerDraCor}
+ & Baroque \& earlier               & --1720      & 23  \\
+ & Enlightenment \& Sturm und Drang & 1720--1786  & 181 \\
+ & Weimar Classicism \& Romanticism & 1786--1830  & 201 \\
+ & Realism                          & 1830--1890  & 175 \\
+ & Modernism                        & 1890--      & 192 \\
+\bottomrule
+\end{tabular}
+\caption{Literary period bins used in Experiment 2, with the number of dated plays per period.}
+\label{tab:periods}
+\end{table}
+
+Unlike in the first experiment, which required an explicit genre label and is therefore confined to a balanced subset, we can draw here on every play in the three corpora that carries a normalised year\footnote{See \url{https://dracor.org/doc/faq}, ``What Is the `Normalised Year' and How Is It Calculated?''.} and a retrievable text, setting aside periods represented by fewer than two plays, which cannot be stratified across folds. The pipeline is otherwise identical: as before, TF-IDF and fastText are refitted from scratch inside each training fold, so that no vocabulary or embedding is ever estimated on data the classifier is subsequently tested on, and the structural features are standardised within each fold for the same reason. Performance is again reported as macro F1, which weights each period equally despite the pronounced imbalance visible in Table~\ref{tab:periods}; chance is approximately 0.20 for the five-period French and German corpora and 0.33 for the three-period English one.
+
+Results (Table~\ref{tab:periodisation}) invert the picture of the first experiment. TF-IDF with logistic regression reaches 0.84 in FreDraCor, 0.89 in EngDraCor and 0.84 in GerDraCor, against best form-based scores of 0.60, 0.71 and 0.53. The sub-vectors, instead, fare poorly, with \textit{Cast} and \textit{Network} at 0.23--0.34 in the two five-period corpora. The English 0.71 is the highest form-based score, but not comparable: with three classes rather than five, chance sits at 0.33, and as a multiple of chance the ranking reverses (FreDraCor 3.0, EngDraCor 2.1). The two families are therefore better compared by the distance between them than by absolute scores.
+
+\begin{table*}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llccccccc}
+\toprule
+Corpus & Classifier & Form (all) & Network & Cast & Text & TF-IDF & fastText & SBERT \\
+\midrule
+\multirow{3}{*}{FreDraCor}
+& Logistic Regression & 0.46 $\pm$ 0.03 & 0.34 $\pm$ 0.02 & 0.30 $\pm$ 0.02 & 0.41 $\pm$ 0.02 & \textbf{0.84 $\pm$ 0.02} & 0.71 $\pm$ 0.02 & 0.60 $\pm$ 0.02 \\
+& Random Forest       & \textbf{0.60 $\pm$ 0.02} & 0.33 $\pm$ 0.02 & 0.34 $\pm$ 0.02 & 0.57 $\pm$ 0.04 & -- & 0.66 $\pm$ 0.04 & 0.57 $\pm$ 0.04 \\
+& SVM (RBF)           & 0.53 $\pm$ 0.01 & 0.33 $\pm$ 0.01 & 0.34 $\pm$ 0.02 & 0.45 $\pm$ 0.01 & -- & 0.58 $\pm$ 0.01 & 0.60 $\pm$ 0.02 \\
+\midrule
+\multirow{3}{*}{EngDraCor}
+& Logistic Regression & 0.66 $\pm$ 0.03 & 0.54 $\pm$ 0.02 & 0.47 $\pm$ 0.04 & 0.61 $\pm$ 0.02 & \textbf{0.89 $\pm$ 0.03} & 0.87 $\pm$ 0.01 & 0.84 $\pm$ 0.04 \\
+& Random Forest       & 0.71 $\pm$ 0.01 & 0.53 $\pm$ 0.01 & 0.49 $\pm$ 0.05 & \textbf{0.71 $\pm$ 0.04} & -- & 0.87 $\pm$ 0.01 & 0.85 $\pm$ 0.03 \\
+& SVM (RBF)           & 0.70 $\pm$ 0.02 & 0.56 $\pm$ 0.04 & 0.47 $\pm$ 0.05 & 0.67 $\pm$ 0.03 & -- & 0.77 $\pm$ 0.03 & 0.84 $\pm$ 0.04 \\
+\midrule
+\multirow{3}{*}{GerDraCor}
+& Logistic Regression & 0.47 $\pm$ 0.03 & 0.27 $\pm$ 0.01 & 0.25 $\pm$ 0.03 & 0.45 $\pm$ 0.02 & \textbf{0.84 $\pm$ 0.04} & 0.73 $\pm$ 0.03 & 0.59 $\pm$ 0.03 \\
+& Random Forest       & \textbf{0.53 $\pm$ 0.05} & 0.32 $\pm$ 0.04 & 0.26 $\pm$ 0.01 & 0.50 $\pm$ 0.04 & -- & 0.69 $\pm$ 0.02 & 0.60 $\pm$ 0.01 \\
+& SVM (RBF)           & 0.44 $\pm$ 0.03 & 0.29 $\pm$ 0.02 & 0.23 $\pm$ 0.02 & 0.44 $\pm$ 0.02 & -- & 0.59 $\pm$ 0.05 & 0.61 $\pm$ 0.03 \\
+\bottomrule
+\end{tabular}}
+\caption{Macro-F1 scores (mean $\pm$ std, 5-fold CV) for period classification per corpus. Chance is roughly 0.20 for FreDraCor and GerDraCor (five periods) and 0.33 for EngDraCor (three). Bold marks the best result within each representation group.}
+\label{tab:periodisation}
+\end{table*}
+
+\subsection{Authorship identification}
+
+In a last task, we ran a simple authorship identification experiment. Here each word-based representation is paired with a single SVM (Table~\ref{tab:authorship-attribution}); the form-based ones are run with the same three classifiers as before. As a comparison, we also added two prominent stylometric methods, Burrows' Delta \cite{burrows2002} and Cosine Delta \cite{smith2011}, both computed on the 500 most frequent words of each authorship sample.
+
+For each corpus we take every play by the five most prolific named authors with at least three surviving plays (Table~\ref{tab:authors}). The sample (257, 131, and 101 plays) is left unbalanced, since discarding plays by the most prolific authors would leave too little material for a five-way discrimination, and all classifiers weight classes inversely to their frequency. Evaluation is again by stratified 5-fold cross-validation, this time reported as accuracy.
+
+It should be noted that authorship can conflate with period, since the top-$N$ authors are not guaranteed to be contemporaries. In FreDraCor the five selected authors span over two and a half centuries; GerDraCor splits cleanly into two non-overlapping generations, one active in 1768--1832 and one in 1891--1928. High accuracy in these two corpora may therefore partly reflect period rather than style in the narrow sense. EngDraCor's authors all fall within a single $\sim$85-year window (1597--1682) and overlap substantially, which makes it the cleanest test of the three.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabular}{llcc}
+\toprule
+Corpus & Author & Life & Plays \\
+\midrule
+\multirow{5}{*}{FreDraCor}
+ & Carmontelle  & 1717--1806 & 70 \\
+ & Dancourt     & 1661--1725 & 51 \\
+ & Bary         & fl.~1650--1680 & 49 \\
+ & Voltaire     & 1694--1778 & 45 \\
+ & Courteline   & 1858--1929 & 42 \\
+\midrule
+\multirow{5}{*}{EngDraCor}
+ & Fletcher     & 1579--1625 & 32 \\
+ & Shirley      & 1596--1666 & 31 \\
+ & Jonson       & 1572--1637 & 23 \\
+ & Middleton    & 1580--1627 & 23 \\
+ & Dekker       & c.~1572--1632 & 22 \\
+\midrule
+\multirow{5}{*}{GerDraCor}
+ & Kotzebue     & 1761--1819 & 24 \\
+ & Goethe       & 1749--1832 & 23 \\
+ & Scheerbart   & 1863--1915 & 20 \\
+ & Hofmannsthal & 1874--1929 & 17 \\
+ & Schnitzler   & 1862--1931 & 17 \\
+\bottomrule
+\end{tabular}
+\caption{The five most prolific authors per corpus, with life dates (from Wikidata) and $n$ plays each.}
+\label{tab:authors}
+\end{table}
+
+Results (Table~\ref{tab:authorship-attribution}) put TF-IDF with a linear SVM at 0.97 in both FreDraCor and GerDraCor and 0.89 in EngDraCor, with the two Delta measures at 0.89--0.94 (Cosine Delta leading in EngDraCor). The dense embeddings trail badly: SBERT reaches 0.85 in FreDraCor but only 0.66 in EngDraCor, and fastText falls to 0.55 there. One might speculate that averaging a play-level vector discards much of the high-frequency function-word signal on which attribution depends, though we did not test this directly.
+
+The form-based side is uneven. \textit{Text} alone attributes 88\% of French plays correctly, within 0.09 of the best word-based method; in EngDraCor and GerDraCor the same sub-vector yields 0.71 and 0.72, while \textit{Cast} collapses to 0.34 and 0.29. The better results in FreDraCor, again, reflect the chronological dispersion, but also a difference in format, the corpus ranging from Voltaire's five-act verse tragedies to Carmontelle's one-act prose \textit{proverbes}. In EngDraCor, where all five write three- to five-act verse drama of comparable length, the signal is correspondingly weak.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+Type & Method & FreDraCor & EngDraCor & GerDraCor \\
+\midrule
+\multirow{4}{*}{Form-based}
+& Form (all) & 0.87 & 0.66 & 0.72 \\
+& Network    & 0.61 & 0.56 & 0.46 \\
+& Cast       & 0.65 & 0.34 & 0.29 \\
+& Text       & \textbf{0.88} & \textbf{0.71} & \textbf{0.72} \\
+\midrule
+\multirow{5}{*}{Word-based}
+& TF-IDF + SVM (linear)   & \textbf{0.97} & 0.89 & \textbf{0.97} \\
+& fastText + SVM (RBF)    & 0.85 & 0.55 & 0.59 \\
+& SBERT + SVM (RBF)       & 0.85 & 0.66 & 0.72 \\
+& Burrows' Delta          & 0.94 & 0.89 & 0.93 \\
+& Cosine Delta            & 0.94 & \textbf{0.94} & 0.93 \\
+\bottomrule
+\end{tabular}
+\caption{Authorship attribution, accuracy (mean, 5-fold CV). Five authors per corpus; uniform chance = 0.20, majority-class baseline = 0.27 (FreDraCor), 0.24 (EngDraCor), 0.24 (GerDraCor). Form-based rows give the best of the three classifiers, word-based rows a single one. Bold marks the best result within each group.}
+\label{tab:authorship-attribution}
+\end{table}
+
+\section{Discussion}
+
+These three experiments are exploratory by design, and are offered as a probe rather than a benchmark. Genre is the one task where the two families come close in every corpus, with a gap of 0.08 to 0.11 throughout. Periodisation and authorship vary far more by tradition, and their averages, 0.24 in macro F1 and 0.19 in accuracy respectively, conceal spreads of 0.13 and 0.16 between corpora.
+
+A corrected resampled paired t-test \cite{nadeau2003}, Holm-adjusted across the nine task-corpus comparisons, confirms the word-based advantage for periodisation in FreDraCor and GerDraCor, and for genre and authorship in FreDraCor only; elsewhere, including genre in EngDraCor and GerDraCor, the gap is not significant, though with five folds these tests are conservative.
+
+Genre classification is indeed where form comes closest, which the chronological arc these corpora cover (roughly XV to XX century) helps explain. Genre was then not only a matter of content (plays ending in marriages or massacres, to paraphrase Byron's famous couplet),\footnote{\textit{Don Juan}, III, 9: ``All tragedies are finish'd by death, / All comedies are ended by a marriage''.} but also of form: the constraints a playwright worked under, often derived from prescriptive poetics (see e.g. the Neoaristotelian insistence on the \textit{liaison des sc\`enes}), are precisely what structural features record. Whether this result should be seen only as an artefact of the dataset, or rather as a trace of the persistent formal divide between tragedy and comedy, remains open to interpretation.
+
+Periodisation, by contrast, is where the two families stand furthest apart. Vocabulary seems to turn over faster than dramatic architecture, and half a century of structural drift is simply harder to detect than the lexical change accompanying it. Raw gaps are not directly comparable, since EngDraCor has three periods and the others five, so we express each instead as a fraction of the room available above baseline. On that measure the distance is smallest in EngDraCor (0.27), larger in FreDraCor (0.30) and largest in GerDraCor (0.39). The number of periods is not the driver: FreDraCor and GerDraCor share five-period spans, yet lie further from each other than French does from English. One caveat applies to both families, though: folds are stratified by class but not grouped by author, and since Experiment 3 shows that author identity is itself recoverable from these representations, the absolute figures are better read as within-corpus interpolation than as generalisation to unseen authors.
+
+Authorship falls between the two, but the mean conceals a split. In FreDraCor the \textit{Text} sub-vector alone reaches 0.88 against 0.97 for the best word-based method, a gap of 0.09; in EngDraCor and GerDraCor the same comparison yields 0.23 and 0.25. Length, act division and the proportion of verse to prose function as an authorial signature where authors differ from one another in format, and barely at all where they write to a common one. That form-based vectors approach stylometric performance in even one corpus is more than we anticipated, but the result is again better seen as corpus-dependent rather than general.
+
+On performance alone, one can argue that word-based embeddings ought to remain the default for most CLS tasks. Accuracy, however, is not the only criterion by which a representation can be judged. Where the margin is narrow, as it is for genre in all three corpora, a scholar choosing between the two embedding families might also weigh the following three aspects, on which form-based vectors are not merely competitive but often better placed.
+
+\textbf{\textit{Interpretability of results}}. The operation of compressing any text into a vector, based upon the assumption that a text \textit{could} be \textit{effectively} represented through a bag of numbers, is fraught with several epistemological risks. Concerns about the interpretability of word embeddings and the explainability of similarity arguments derived from them are widespread \cite{opitz2025} and have also been articulated within the CLS community. In a theoretical essay, \textcite[82]{dobson2022} has for instance argued that vectors ``are not merely descriptions of texts but instruments that perform interpretive work of their own'' and pleaded for the necessity of ``a theoretically informed multi-level hermeneutics [...] to make use of these models for CLS''.
+
+Form-based vectors sidestep much of this difficulty, since their dimensions are named quantities and the features carrying a result can simply be read off. The genre experiment illustrates the point consistently across all three traditions: verse lines and prose paragraphs lead in FreDraCor (importances 0.17 and 0.11) and, in reverse order, in EngDraCor (0.14 and 0.11), while in GerDraCor they follow the number of acts (0.113, against 0.110 and 0.104). 
+
+What the classifier detects, in our test case, is largely length and mode (verse/prose). Unsurprising as this is, it is a statement a literary scholar can accept, contest, or link back to a poetics. Dense embeddings such as SBERT or fastText allow nothing comparable, as their dimensions carry no interpretable meaning at all. TF-IDF is the harder case, since its dimensions are words and can be ranked and read. The difference there is not interpretability but scale and prior theorisation: twenty-two features can be inspected exhaustively, twenty thousand only as a ranked slice, and the slice describes a lexical profile rather than a formal one.
+
+\textbf{\textit{Computational cost}}. In our case, form-based vectors were relatively inexpensive to extract; thanks to the precomputed DraCor metadata we even avoided possible bottlenecks due to API calls. The real asymmetry, however, emerges at fitting time. In Experiment 2, run on a standard laptop (Intel Core Ultra 7 165U, 12 cores/14 threads, 32 GB of RAM), evaluating all four form-based representations across the three corpora took less than one minute, while training fastText over the same folds would have taken some five hours, given our per-fold retraining, reduced to about one-two hours only by running five folds in parallel. SBERT was not trained, but still required a one-off encoding pass over every play, which we had to cache. In a `minimal computing' \cite{risam2022} perspective, or where corpora are substantially larger, such a difference becomes meaningful.
+
+\textbf{\textit{Cross-corpus comparability}}. Form-based vectors are commensurable across corpora by construction, since the same features describe a French, an English and a German play; although we ran no cross-corpus experiment here, the three corpora already share a single feature space and could simply be pooled after standardisation -- a cross-lingual test we leave to future work. Word-based representations, instead, force a choice. Training fastText per corpus, as we do, avoids the domain mismatch of pretrained vectors, but each corpus then has its own space and the vectors cannot be compared across them. A multilingual encoder such as SBERT does give a single shared space, but its sentence-level training objective was fitted on modern data rather than on historical drama. Either way something is given up, and what is at stake is not accuracy but whether a comparison is meaningful at all.
+
+
+\begin{center}*\end{center}
+
+This study is a first, deliberately small-scale proof of concept, and its results should be read accordingly. Larger and better balanced corpora would give more stable estimates, as FreDraCor alone exceeds the other two combined in size. However, the more serious constraint, and likely a main reason hindering a larger use of form-based embeddings, is the bias in selecting the metrics needed to fill them.
+
+\textcite{giovannini2026}, for instance, supplemented the DraCor metrics with further ones, seeking greater informational depth, but such a `greedy' strategy is not the only option. Instead, one might rather follow a two-step pipeline, starting with a more sustained, theory-driven operationalisation of textual structure and form and continuing with a systematic experimentation with vectors of differing composition and size, so as to clarify how classes of features relate to the textual aspects they purport to represent. 
+
+The comparison is also asymmetric, setting three word-based representations against a single feature-engineering approach built on 22 coarse features: the \textit{Network}, \textit{Cast} and \textit{Text} sub-vectors offer only a first ablation, and whether the remaining gaps reflect the limits of form itself or of this particular feature set remains an open question.
+
+Pending further tests on other genres, a CLS scholar working with vector representations -- and wanting to experiment with form-based ones -- would do best to decide case by case, weighing not raw performance alone but how well the chosen embedding type fits the pipeline as a whole, i.e., how interpretable the results must be, whether the corpus is markedly multilingual, and what computational budget is available.
+
+\section{Data availability}
+Code and data for this study, including the notebook implementing all three experiments, are available at \url{https://github.com/lucagiovannini7/vectors-comparison}. Generative AI (Anthropic's Claude Opus 5) was used in the preparation of the analysis scripts and of the manuscript, as well as for proofreading; the author has reviewed and verified all output and assumes full responsibility for it.
+
+\printbibliography
+
+\end{document}

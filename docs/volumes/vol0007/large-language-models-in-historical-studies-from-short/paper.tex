@@ -1,0 +1,2202 @@
+\documentclass[final]{anthology-ch}
+
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[most]{tcolorbox}
+\usepackage{makecell}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{csquotes}
+\usepackage{subcaption}
+\usepackage[table]{xcolor}
+
+\AtEveryBibitem{
+    \iffieldundef{doi}
+    {}
+    {\clearfield{url}}
+}
+
+\title{
+\texorpdfstring{
+Large Language Models in Historical Studies:\\
+From Short Answer Scoring to Subject Indexing
+}{
+Large Language Models in Historical Studies: From Short Answer Scoring to Subject Indexing
+}
+}
+
+\author[1]{Georg Hofmann}[
+  orcid=0009-0003-5782-7586
+]
+
+\author[2]{Andreas Hartmann}[
+  orcid=0000-0001-5465-5553
+]
+
+\author[1]{Fabio Mariani}[
+  orcid=0000-0002-7382-0187
+]
+
+\author[1]{Annemarie Friedrich}[
+  orcid=0000-0001-8771-7634
+]
+
+
+\affiliation{1}{Computational Linguistics, University of Augsburg, Augsburg, Germany}
+\affiliation{2}{Ancient History, University of Augsburg, Augsburg, Germany}
+
+\keywords[eng]{subject indexing, large language models, hierarchical multi-label classification, short answer scoring, classical studies, scholarly bibliography}
+
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{169}
+\pageend{218}
+\paperorder{8}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/eXRL9K6VnJvy}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Subject indexing is essential for accessing scholarly literature.
+Automating this process, however, remains challenging, especially in subject bibliographies characterized by large controlled vocabularies, sparse label distributions, and limited textual metadata.
+Large language models (LLMs) offer a promising approach for recommending subject labels and for data augmentation, but it remains unclear how reliably they perform in the specific domain of historical studies.
+To investigate these questions, we introduce a new benchmark derived from the Gnomon Bibliographic Database, a multilingual bibliography for classical studies, and formulate subject indexing as a hierarchical multi-label classification task over 648 subject labels.
+Through extensive experiments with four open-weight LLMs, we compare zero-shot LLM-based subject indexing with flat and hierarchy-aware supervised neural classifiers.
+Fine-tuned supervised models consistently outperform zero-shot LLMs, with the hierarchy-aware classifier achieving the strongest overall performance.
+While zero-shot LLMs achieve their best results without access to either original or generated abstracts, synthetic-data augmentation benefits supervised models, particularly for infrequent labels, and leads to the overall best results.
+Additionally, as an independent measure of their knowledge in historical studies, we assess seven LLMs, comprising the same four open-weight and three commercial models, on 72 university-level examination questions in Greek and Roman history.
+We find that, among large-scale LLMs, stronger performance on history examination questions is associated with superior zero-shot indexing performance.
+At the same time, fine-tuned supervised classifiers prove more robust to variation in the quality of synthetic data.
+Our multi-perspective evaluation demonstrates both the potential and the current limitations of LLMs for subject indexing in historical scholarship.
+The benchmark and findings provide a foundation for developing domain-adapted LLM technologies for classical and historical studies.
+Our code\footnote{\url{https://github.com/coling-unia/llms_in_historical_studies_gnomon_chr2027}} and data\footnote{\url{https://zenodo.org/records/24195375}} are publicly available.
+\end{abstract}
+
+\section{Introduction}
+Subject indexing represents the topics of a publication through terms drawn from a knowledge organization system, such as a thesaurus or classification scheme \cite{golubPestana2023}, supporting the discovery and retrieval of relevant literature across scholarly domains.
+Automating this process in specialist bibliographies is complicated by large controlled vocabularies with long tails, i.e., many subject terms occur only rarely \cite{kahler-etal-2026-generative}, which leads to difficult, imbalanced classification settings \cite{henning-etal-2023-survey}. 
+Moreover, textual information to represent instances must often rely on bibliographic metadata such as title, subtitle, author(s), and publication year rather than abstracts or full text \cite{mai2018title}.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=1\linewidth]{images/teaser_cut.png}
+    \caption{\textbf{Overview of our study.} We compare zero-shot LLMs with flat and hierarchy-aware supervised neural models trained on synthetically generated abstracts for subject indexing on the Gnomon Bibliography Dataset. Data augmentation benefits supervised models and yields the overall best results. We evaluate LLMs on university-level examination questions in Greek and Roman history as a measure of their historical knowledge. We observe that stronger performance on particular subjects in history exams is associated with better subject-indexing performance for large-scale LLMs, but does not predict whether LLM-generated abstracts are more useful for fine-tuned neural classifiers on those subjects.}
+    \label{fig:overall_pipeline}
+\end{figure}
+
+
+Large language models (LLMs) offer themselves for addressing these constraints.
+First, prompt-based subject indexing using LLMs can reduce dependence on task-specific training by assigning subject terms without additional fine-tuning \cite{kluge-kahler-2025-dnb}.
+Second, LLMs can generate synthetic textual data that provides additional evidence for downstream indexing models \cite{suominen-etal-2025-annif}.
+It is, however, unclear to what extent we should trust LLMs as \enquote{scholars in historical studies}:
+A recent study~\cite{histllm2024} testing LLMs on multiple-choice questions about human history has found that Gemini \cite{geminiteam2025geminifamilyhighlycapable}, OpenAI \cite{openai2024gpt4technicalreport}, and Llama \cite{DBLP:journals/corr/abs-2407-21783} outperform random guessing but fall short of expert comprehension.
+Similarly, limited precision has been found for generated responses on French history questions and related domains \cite{chartier2025hibenchllm,spinaci2026eduart} and for reasoning in the domain of history \cite{gao-etal-2026-llms}.
+However, it is unclear to what extent multiple-choice setups lead to biased outcomes and lack robustness, as they do not align with typical LLM use cases \cite{balepur-etal-2025-best}, e.g., generating free-text answers to questions or abstracts that can serve as synthetic data for subject indexing.
+
+
+In this paper, we compile a new benchmark for subject indexing in classical studies from the Gnomon Bibliographic Database (GBD) \cite{malitz2012},\footnote{\url{https://www.gbd.digital/gbd/}} a multilingual specialist bibliography for classical studies whose records are indexed with a large taxonomy.
+In the GBD, subject indexing is formulated as a hierarchical multi-label text classification task.
+Using our new benchmark, we address the research question of which combination of LLM-generated synthetic data and fine-tuned neural classification systems is most effective for proposing subject labels.
+An overview of our study is shown in Figure~\ref{fig:overall_pipeline}.
+We conduct extensive experiments comparing flat and hierarchy-aware supervised models with zero-shot LLM-based indexing.
+To investigate the role of textual data describing the publications in the subject classification setting, we evaluate these approaches using bibliographic metadata alone, original abstracts, and synthetic abstracts generated by LLMs from the metadata.
+Our results reveal substantial differences between the tested approaches.
+When using zero-shot LLMs as subject indexers, they typically perform best using bibliographic metadata alone, without either the original or generated abstracts.
+Fine-tuned classifiers outperform zero-shot LLM-based indexing overall, with hierarchy-aware modeling achieving the strongest performance.
+LLM-generated abstracts can improve supervised indexing, particularly for rare subject labels, leading to the overall best performance. 
+
+
+
+Our secondary research question is to what extent performance in answering history exam questions transfers to subject indexing quality in the same domain, where concepts must also be aligned with the terminology and granularity of a controlled vocabulary.
+To study the correspondence between LLM knowledge in classical studies and subject indexing for publications about the same period, we conduct a comprehensive evaluation of a wide range of LLMs on the task of answering university-level history exam questions on Greek and Roman history in a generative question answering setting.
+To quantify correspondence, the exam questions are also labeled with the Gnomon taxonomy by a historian. 
+As a result, we present the first large-scale study connecting the performance of dense and LLM-based subject indexing methods to LLM performance in answering history exam questions.
+
+Our contributions are as follows.
+(1) We evaluate seven LLMs, including four open-weights and three commercial models, on their knowledge of classical studies using 72 university-level examination questions and a Short Answer Scoring Method based on the factuality of individual claims made by the LLM and the inclusion of expected claims. 
+(2) We compile a new benchmark for subject indexing in classical studies, formulated as a hierarchical multi-label classification problem, from the GBD, a multilingual specialist bibliography whose records are indexed using a large taxonomy.
+(3) We compare zero-shot LLMs with flat and hierarchy-aware supervised neural classifiers across three input settings: original abstracts, generated abstracts, and bibliographic metadata alone. We show that synthetic-data augmentation benefits supervised models, particularly for infrequent labels, and yields the overall best results.
+(4) We show that stronger performance on particular subjects in history exams is associated with better subject-indexing performance for large-scale LLMs, but does not predict whether LLM-generated abstracts are more useful for neural classifiers on those subjects.
+
+
+
+
+\section{Related Work}
+
+In this section, we briefly review historical knowledge evaluation in LLMs and automatic short-answer scoring alongside automated subject indexing and hierarchical multi-label classification.
+
+\paragraph{Evaluation of historical knowledge in LLMs.} Recent benchmarks assess historical competence in LLMs across different historical scopes, task formats, and levels of evaluation granularity. The History Seshat Test for LLMs (HiST-LLM) \cite{histllm2024}, for instance, evaluates several prominent LLMs on multiple-choice questions spanning different world regions, reporting generally modest performance that varies across periods and regions.
+HiBenchLLM \cite{chartier2025hibenchllm} evaluates generated responses to closed and open-ended French historical questions, revealing limited precision as well as problems with verbosity and consistency.
+In the related domain of art history, EduArt \cite{spinaci2026eduart} further finds near-ceiling performance on multiple-choice questions for several multimodal LLMs, alongside substantially lower performance on open-completion and error-identification tasks. The Professional History Benchmark (ProHist-Bench) \cite{gao-etal-2026-llms} focuses on historical reasoning, using fine-grained expert rubrics to assess freely generated responses and showing that even the strongest models struggle with complex questions requiring evidentiary reasoning.
+
+
+\paragraph{Short Answer Scoring and Factuality Evaluation.}
+Short Answer Scoring (SAS) is the task of automatically assessing short natural language responses to 
+questions using computational methods, with a primary focus on evaluating the accuracy and correctness of the response 
+\cite{DBLP:journals/aiedu/BurrowsGS15}.
+SAS has been approached using 
+traditional rule-based approaches \cite{DBLP:journals/lre/LeacockC03}, feature-based semantic similarity methods \cite{mohler-mihalcea-2009-text, mohler-etal-2011-learning, sultan-etal-2016-fast}, and more recently neural methods \cite{riordan-etal-2017-investigating, mizumoto-etal-2019-analytic, sung-etal-2019-pre}.
+LLMs have further expanded this landscape 
+\cite{chamieh-etal-2024-llms, cong-etal-2026-estimating, liu-zhang-2026-sdpa, DBLP:journals/caeai/LatifZ24, DBLP:conf/lak/CongHHGDK26, DBLP:conf/lak/MelloJRPCCRG25, DBLP:conf/aied/FrohnBC25}.
+
+
+
+A closely related research direction focuses on evaluating the factual reliability of generated text. 
+FActScore \cite{min-etal-2023-factscore} introduced a framework for measuring factual precision in long-form LLM outputs by decomposing free-form text into atomic claims. 
+Each claim is then verified against a given knowledge source (e.g., Wikipedia) and classified as supported, unsupported, or irrelevant using an LLM-based evaluator. 
+This work has motivated further research on factuality, hallucination detection, and automated evaluation of long form LLM-generated content \cite{DBLP:conf/nips/WeiYSLH0TPLHDL24, song-etal-2024-veriscore, wan-etal-2025-fastfact, chiang-lee-2024-merging}. 
+
+
+
+
+\paragraph{Automated Subject Indexing.} Common approaches to automated subject indexing for libraries include lexical matching and supervised machine-learning methods for assigning terms from controlled vocabularies to bibliographic records \cite{golub2021,suominen2019}.
+Recent work frames the task as multi-label classification, using per-label binary classifiers \cite{Asula2021}, tree-based methods \cite{poley2025}, and neural models \cite{suominen2022}, including fine-tuned BERT encoders \cite{devlin-etal-2019-bert,kazi-etal-2021-automatically}. These approaches can be combined: Annif integrates multiple indexing algorithms and is used in operational library workflows \cite{suominen2019,suominen2022,poley2025}.
+
+SemEval-2025 Task~5 (LLMs4Subjects) benchmarks the assignment of multiple subject terms from the Gemeinsame Normdatei (Integrated Authority File, GND) \cite{gnd-ontology} to English- and German-language bibliographic records \cite{dsouza-etal-2025-semeval}.
+High-performing systems use LLMs for translation and synthetic-data generation within an Annif-based approach \cite{suominen-etal-2025-annif}, or few-shot LLM ensembles to generate and rank candidate subject terms \cite{kluge-kahler-2025-dnb}. The former achieves the best quantitative results in the all-subjects track, while the latter ranks highest in expert evaluation \cite{dsouza-etal-2025-semeval}. A subsequent benchmark similarly finds supervised classifiers strongest on overall quantitative metrics, but generative methods stronger in expert evaluation and for rare labels \cite{kahler-etal-2026-generative}.
+
+
+\paragraph{Hierarchical Multi-label Text Classification.}
+In hierarchical multi-label text classification (HMTC), texts are assigned multiple labels that are organized in a hierarchy through parent-child relationships. 
+HMTC can be addressed in three main ways: \textit{flat approaches}, \textit{local (top-down) approaches}, and \textit{global (big-bang) approaches} \cite{DBLP:journals/datamine/SillaF11, electronics13071199}.
+Flat approaches treat labels independently, predicting them directly with a standard multi-label text classifier without explicitly modeling hierarchical dependencies. 
+They either focus on labels at a specific hierarchy level such as leaves \cite{DBLP:journals/corr/abs-1906-02124, DBLP:journals/scientometrics/LiHCH18} or flatten labels from all hierarchy levels into a single label space, as in the baseline of \cite{DBLP:conf/nslp/AhmadBR24}. 
+In this case, the HMTC task becomes equivalent to a standard non-hierarchical multi-label text classification problem, which can be addressed either with traditional neural approaches \cite{DBLP:conf/sigir/LiuCWY17, huang-etal-2021-balancing, xiao-etal-2019-label, chalkidis-etal-2019-large, ma-etal-2021-label, zhang-etal-2024-text-segmentation, mullenbach-etal-2018-explainable, liu-etal-2021-effective} 
+or with more recent approaches based on LLMs \cite{zhou-etal-2024-quest, zhu-zamani-2024-icxml, DBLP:journals/corr/abs-2401-12178, ma-etal-2025-large-language, demir-canbaz-2025-validate, xu-etal-2026-structured, liu-etal-2024-xmc, peskine-etal-2023-definitions}. 
+In this context, researchers have also explored approaches to address the problem of label imbalance~\cite{DBLP:conf/sigir/LiuCWY17, zhang-etal-2023-long, huang-etal-2021-balancing}.
+Local approaches decompose the hierarchy by constructing multiple local classifiers, each operating on a subset of labels, which are applied sequentially from higher to lower levels to capture hierarchical relationships \cite{DBLP:conf/ecir/PujariFS21, banerjee-etal-2019-hierarchical, DBLP:conf/icmla/KowsariBHMGB17, DBLP:journals/eswa/MaLZLZJ22, shimura-etal-2018-hft}.
+Global approaches use a single model to predict all labels jointly, explicitly incorporating the full hierarchy to capture dependencies between labels across different levels \cite{zhou-etal-2020-hierarchy, chen-etal-2021-hierarchy, wang-etal-2022-incorporating, liu-etal-2023-enhancing, zhu-etal-2023-hitin, yu-etal-2023-instances, sinha-etal-2018-hierarchical, deng-etal-2021-htcinfomax, 
+DBLP:conf/aaai/ImKOJK23, jiang-etal-2022-exploiting}.
+
+
+
+
+
+
+
+
+\section{Short Answer Scoring for University-Level History Exams} \label{sec:short_answer_scoring_for_university_level_history_exams}
+To evaluate the historical knowledge of LLMs, we conduct a study on a collection of in-house university-level history exam questions. 
+For each question, we let a set of LLMs generate answers, which are then evaluated for factual correctness.
+The following sections describe the dataset, the evaluation methodology, and the experimental results.
+
+\subsection{Dataset} \label{sec:exam_questions_dataset}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.93\linewidth]{images/knowledge_evaluation_plots/top10_labels_in_exam_questions.pdf}
+    \caption{The 10 most frequently assigned GBD subjects (English translations) among the history exam questions. The hierarchy level of each subject is shown in parentheses.}
+    \label{fig:top20_labels_in_exam_questions}
+\end{figure}
+Our evaluation is based on an in-house dataset consisting of real-world university-level history exam questions in German. 
+The dataset comprises a total of 72 questions covering two subject areas: 31 questions on Ancient Greek history and 41 questions on Ancient Roman history. 
+For each question, there exists a reference answer that serves as the ground truth. 
+The reference answers are intended to capture the essential historical facts required for a correct response while allowing the evaluation to focus on factual completeness and correctness rather than stylistic differences in wording.
+Unfortunately, since the dataset is derived from real-world examination material used internally at our institution, it cannot be made publicly available.
+
+The second author of this paper, a senior lecturer in ancient history, annotated the exam questions with the indexing subjects from the GBD, indicating under which historical topic each question falls.
+The resulting annotations comprise 521 unique subjects, with Figure~\ref{fig:top20_labels_in_exam_questions} showing the 10 most frequent indexing subjects.
+Although all questions concern historical topics, not all are indexed under the GBD subject \enquote{History}, as the thesaurus distinguishes between different historical domains, including social, political, and cultural history.
+
+
+The original examination questions and their reference answers are written in German. 
+Previous studies have shown that LLMs often achieve better performance in high-resource languages, particularly English, than in other languages \cite{DBLP:conf/www/JinCVHCK24, singh-etal-2024-indicgenbench, xu-etal-2025-cross, xuan-etal-2025-mmlu}. 
+To account for potential language-related performance differences, we translate the examination questions and their reference answers into English and evaluate the LLMs on both the original German questions and their English translations.
+We used Mistral-Medium-3.5-128B\footnote{\url{https://huggingface.co/mistralai/Mistral-Medium-3.5-128B}} to automatically translate the German examination questions and reference answers. 
+We set the maximum number of generated tokens to 1,000 and used greedy decoding with a temperature of 0. 
+Appendix~\ref{appdx:english_translation_prompt} gives the full translation prompt.
+The machine-generated translations were subsequently reviewed and refined by a computational linguist holding a PhD.
+
+
+
+We prompt LLMs to produce concise, structured, and academically formulated responses to the exam questions.
+Answers should be historically accurate and focus on the key exam-relevant points.
+For all LLM-based steps in these experiments, we use English prompts for the English version of the data and German prompts for the German version of the data.
+We provide the full prompts in Appendix~\ref{app:exam_answer_prompt}. 
+
+
+\subsection{Answer Scoring Method}
+
+
+
+
+\begin{figure}[t]
+\centering
+\footnotesize
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+
+\textbf{Exam Question}
+
+Name and characterise the various popular assemblies in Rome. Based on this, briefly discuss the question of whether the Roman Republic can be described as a democracy!
+
+\vspace{0.6em}
+
+\textbf{Reference Answer}
+
+comitia centuriata (people organized in military formation by centuries and census classes, elects magistrates with imperium); comitia tributa (people by voting districts, elects other magistrates); ...
+
+\vspace{0.6em}
+
+\textbf{Extracted Reference Atomic Claims}
+
+\begin{enumerate}
+    \item The comitia centuriata is a popular assembly organized by centuries and census classes.
+    \item The comitia centuriata elects magistrates with imperium.
+    \item ...
+\end{enumerate}
+
+\vspace{0.6em}
+
+\textbf{LLM Answer}
+
+\#\#\# Popular Assemblies in Rome
+
+1. **Comitia Centuriata**
+
+    \hangindent=1.5em
+    - **Characteristics**: The Comitia Centuriata was the highest popular assembly and had both political and military functions...
+
+\vspace{0.6em}
+
+\textbf{Extracted LLM Atomic Claims}
+
+\begin{enumerate}
+    \item The Comitia Centuriata was the highest popular assembly in Rome
+    \item The Comitia Centuriata had political functions
+    \item The Comitia Centuriata had military functions
+    \item ...
+\end{enumerate}
+
+\end{tcolorbox}
+\caption{Example of decomposing a reference answer and an LLM-generated answer into atomic claims for claim-level factuality evaluation.}
+\label{fig:claim_extraction_example}
+\end{figure}
+
+
+To evaluate answers, we use an evaluation approach inspired by FactScore \cite{min-etal-2023-factscore} adapted to short answer scoring. 
+A separate evaluator LLM (in our case, from a different LLM family) first decomposes both the generated answers and the reference answers into individual, self-contained atomic claims. 
+An example is given in Figure~\ref{fig:claim_extraction_example}.
+Appendix~\ref{app:claim_extraction_prompt} provides the decomposition prompts. 
+To assess the correctness of each LLM-generated claim, an evaluator LLM performs Natural Language Inference (NLI) \cite{DBLP:journals/jolli/GubelmannKNH24, laban-etal-2022-summac, bowman-etal-2015-large, madaan-etal-2025-lost}, classifying the claim as \textit{entailment}, \textit{neutral}, or \textit{contradiction} depending on whether the reference answer supports it, provides insufficient information to determine its validity, or contradicts it, respectively.
+
+Following FactScore, factual precision is calculated as the proportion of generated claims that are entailed by the reference answer. 
+However, this precision-only measure can favor models that produce shorter answers containing fewer claims. 
+SAFE \cite{DBLP:conf/nips/WeiYSLH0TPLHDL24} addresses this limitation by extending factuality evaluation with a recall-oriented measure, estimating recall using externally retrieved knowledge sources and a predefined number of expected correct claims.
+In our setting, however, a reference answer is available for each exam question, providing a direct basis for evaluating recall.
+Therefore, we use the same prompt as for factual precision to classify the reference claims against the LLM-generated answer, effectively estimating the recall of of the information provided in the reference achieved by the generated answer.
+We calculate recall as the proportion of reference claims that are entailed by the LLM-generated answer among all reference claims.
+The prompts for claim verification are provided in Appendix~\ref{app:claim_verification_prompt}. 
+To provide additional context, the evaluator LLM receives both the exam question and the answer against which to classify a given claim as input.
+For each question, precision and recall are calculated based on the supported claims, and the corresponding F1 score is computed. 
+The final precision, recall, and F1 scores are reported as the average across all exam questions.
+
+
+
+\begin{table}[t]
+\centering
+\setlength{\tabcolsep}{2.2pt}
+\small
+\begin{tabular}{lrrrr|rrr}
+\toprule
+LLM & Llama 8B & Qwen 7B & Llama 70B & Qwen 72B & Sonnet 4.6 & Gemini 3.1 & GPT-5.4 \\
+\midrule
+Precision & 32.0 & 41.2 & 45.3 & 41.5 & 31.4 & 35.3 & \textbf{49.2} \\
+Recall & 26.5 & 28.1 & 29.5 & 34.8 & \textbf{55.2} & 51.5 & 44.8 \\
+F1 & 22.4 & 28.8 & 29.9 & 31.4 & 36.3 & 37.7 & \textbf{40.8} \\
+\midrule
+Avg. Answer Length & 1653.2 & 1759.1 & 1210.6 & 1667.9 & 3250.9 & 2279.9 & 2147.3 \\
+Std. Answer Length & 551.1 & 715.1 & 457.7 & 659.3 & 1641.0 & 844.1 & 1067.6 \\
+\midrule
+Avg. \# LLM Claims & \textit{35.4} & \textit{38.0} & \textit{28.2} & \textit{37.1} & \textit{64.2} & \textit{43.3} & \textit{46.6} \\
+Entailment (\%) $\uparrow$ & 31.6 & 37.8 & 47.1 & 43.0 & 29.5 & 36.3 & \textbf{49.4} \\
+Contradiction (\%) $\downarrow$ & 2.7 & 2.0 & 2.5 & 1.4 & 1.3 & \textbf{1.1} & 1.2 \\
+Neutral (\%) & 65.7 & 60.1 & 50.4 & 55.6 & 69.2 & 62.7 & 49.3 \\
+\midrule
+Avg. \# Reference Claims & \multicolumn{7}{c}{\textit{18.8}} \\
+Entailment (\%) $\uparrow$ & 21.2 & 23.2 & 24.6 & 30.3 & \textbf{51.0} & 47.0 & 39.4 \\
+Contradiction (\%) $\downarrow$ & 2.4 & \textbf{1.9} & 2.4 & 3.0 & 4.0 & 4.1 & 3.1 \\
+Neutral (\%) & 76.4 & 74.9 & 73.1 & 66.7 & 45.0 & 49.0 & 57.5 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Performance on history exams in English.} The \enquote{Avg. \# LLM Claims} row reports the average number of claims extracted from each LLM answer. The following Entailment, Contradiction, and Neutral rows report the percentage of these LLM claims that, when verified against the corresponding reference answer, are classified as entailed, contradicted, or neutral, respectively, providing additional insight into precision. Conversely, the \enquote{Avg. \# Reference Claims} row reports the average number of claims extracted from the reference answers. The last set of rows reports the percentage of these reference claims that, when verified against the corresponding LLM answer, are classified as entailed, contradicted, or neutral, respectively, providing additional insight into recall.}
+\label{tab:knowledge_evaluation_results_english}
+\end{table}
+
+
+
+
+
+\subsection{Experimental Results} \label{sec:short_answer_scoring_results}
+This section presents the experimental results for our evaluation of LLM performance on history exams.
+
+\paragraph{Settings.}
+We evaluate a diverse set of instruction-tuned LLMs from different model families and scales, including the open-weights models Llama-3.1-8B-Instruct,\footnote{\url{https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct}} Llama-3.3-70B-Instruct\footnote{\url{https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct}} \cite{DBLP:journals/corr/abs-2407-21783}, Qwen2.5-7B-Instruct,\footnote{\url{https://huggingface.co/Qwen/Qwen2.5-7B-Instruct}} and Qwen2.5-72B-Instruct\footnote{\url{https://huggingface.co/Qwen/Qwen2.5-72B-Instruct}} \cite{DBLP:journals/corr/abs-2412-15115}, as well as the commercial models Claude Sonnet 4.6,\footnote{\url{https://www-cdn.anthropic.com/bbd8ef16d70b7a1665f14f306ee88b53f686aa75/Claude\%20Sonnet\%204.6\%20System\%20Card.pdf}} Gemini 3.1 \cite{geminiteam2025geminifamilyhighlycapable}, and GPT-5.4 \cite{DBLP:journals/corr/abs-2601-03267}. 
+For claim extraction and verification, we use Mistral-Medium-3.5-128B. 
+We deliberately select an evaluator LLM from a different model family than the evaluated LLMs, as previous work has shown that LLM-based evaluators can exhibit biases towards their own generated responses \cite{xu-etal-2024-pride, chen-etal-2025-beyond, liu-etal-2024-llms-narcissistic}.
+Open-weights LLMs are evaluated using greedy decoding with a temperature of 0; commercial LLMs 
+use default 
+settings.
+
+
+
+\paragraph{Results.} 
+
+The results on the translated English examination questions are displayed in Table~\ref{tab:knowledge_evaluation_results_english}, while the results for the original German examination questions are presented in Table~\ref{tab:knowledge_evaluation_results}.
+It is important to consider the average answer lengths, measured in characters, when interpreting the factuality results for the exam questions. 
+The English reference answers have an average length of 668.3 ($\pm$ 377.1) characters, from which on average 18.8 claims are extracted. 
+The German reference answers are slightly longer, with an average length of 691.2 ($\pm$ 404.9) characters. 
+They are the shortest responses overall, as they focus on the most relevant information in a concise manner. 
+In contrast, particularly the commercial models tend to generate substantially longer responses. 
+The detailed distributions of answer lengths for both the German and English reference and generated answers are shown in Appendix~\ref{app:exam_answer_length_distribution}. 
+The length difference should be considered when comparing factuality, as longer answers may naturally contain a larger number of claims,
+potentially increasing recall at the cost of precision, as the reference answer may not contain the necessary information to verify the answer.
+
+
+
+
+\begin{table}[t]
+\centering
+\setlength{\tabcolsep}{2.2pt}
+\small
+\begin{tabular}{lrrrr|rrr}
+\toprule
+LLM & Llama 8B & Qwen 7B & Llama 70B & Qwen 72B & Sonnet 4.6 & Gemini 3.1 & GPT-5.4 \\
+\midrule
+Precision & 29.5 & 38.4 & 43.1 & 36.6 & 30.3 & 34.0 & \textbf{46.1} \\
+Recall & 22.1 & 22.3 & 29.0 & 37.3 & 55.3 & \textbf{55.5} & 48.7 \\
+F1 & 19.1 & 24.6 & 29.0 & 32.8 & 35.7 & 39.1 & \textbf{42.3} \\
+\midrule
+Avg. Answer Length & 1658.1 & 1653.4 & 1726.2 & 2152.0 & 2511.9 & 2784.0 & 3051.6 \\
+Std. Answer Length & 627.3 & 738.0 & 568.6 & 733.3 & 951.4 & 884.8 & 1293.6 \\
+\midrule
+Avg. \# LLM Claims & \textit{32.5} & \textit{30.4} & \textit{33.0} & \textit{42.4} & \textit{54.2} & \textit{50.1} & \textit{56.5} \\
+Entailment (\%) $\uparrow$ & 28.9 & 34.1 & 43.0 & 36.8 & 29.6 & 33.3 & \textbf{46.7} \\
+Contradiction (\%) $\downarrow$ & 4.2 & 3.8 & 2.1 & 1.6 & 1.0 & 1.0 & \textbf{0.6} \\
+Neutral (\%) & 67.0 & 62.1 & 54.9 & 61.6 & 69.4 & 65.7 & 52.7 \\
+\midrule
+Avg. \# Reference Claims & \multicolumn{7}{c}{\textit{18.7}} \\
+Entailment (\%) $\uparrow$ & 16.5 & 17.5 & 23.9 & 32.5 & \textbf{51.0} & 50.6 & 45.0 \\
+Contradiction (\%) $\downarrow$ & \textbf{1.6} & 1.9 & 2.3 & 2.7 & 3.0 & 3.5 & 3.3 \\
+Neutral (\%) & 81.9 & 80.5 & 73.8 & 64.8 & 45.9 & 45.9 & 51.7 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Performance on history exams in German.} The \enquote{Avg. \# LLM Claims} row reports the average number of claims extracted from each LLM answer. The following Entailment, Contradiction, and Neutral rows report the percentage of these LLM claims that, when verified against the corresponding reference answer, are classified as entailed, contradicted, or neutral, respectively, providing additional insight into precision. Conversely, the \enquote{Avg. \# Reference Claims} row reports the average number of claims extracted from the reference answers. The following rows report the percentage of these reference claims that, when verified against the corresponding LLM answer, are classified as entailed, contradicted, or neutral, respectively, providing additional insight into recall.} 
+\label{tab:knowledge_evaluation_results}
+\end{table}
+
+The smaller open-weights models achieve the lowest performance, followed by the larger open-weights models. 
+Within both model sizes, Qwen models consistently outperform the corresponding Llama models. 
+The commercial models perform strongest overall, particularly in terms of recall, indicating broader coverage of the reference answers. 
+However, this advantage comes with a precision trade-off for Sonnet 4.6 and Gemini 3.1, whose longer responses contain a higher proportion of neutral claims. 
+GPT-5.4, however, largely avoids this trade-off, combining broad coverage with high precision and thus achieving the strongest overall performance.
+In terms of precision, however, Llama 70B is a close runner-up, indicating that further research is needed on extracting longer answers from open-weights models.
+
+Model rankings are largely preserved across languages, as GPT-5.4 achieves the highest precision and F1 on both the English and German exams, while the small open-weights models Llama 8B and Qwen 7B remain at the bottom. 
+These small models degrade noticeably in German, with F1 dropping from 22.4 to 19.1 for Llama 8B and from 28.8 to 24.6 for Qwen 7B, whereas several stronger models like Qwen 72B, Gemini 3.1, and GPT-5.4 perform slightly better in German than in English.
+Answer length shifts in heterogeneous directions across models, with GPT-5.4 producing substantially longer answers in German (2147.3 versus 3051.6 characters on average) and Sonnet 4.6 producing shorter ones (3250.9 in English versus 2511.9 in German), which indicates that the length effect is model-specific rather than a uniform property of the language.
+
+
+
+
+Overall, a substantial proportion of claims are classified as neutral in both LLM-generated claims evaluated against the reference answer and reference claims evaluated against the LLM-generated answer. 
+Based on a qualitative examination, we find that many neutral claims arise from fine-grained differences in the content covered by the two answers: the LLM may provide valid information that is not explicitly mentioned in the reference answer, while the reference answer may contain details that the LLM does not address. 
+Thus, a neutral classification does not necessarily indicate that a claim is incorrect or irrelevant, but rather that its factual status cannot be established through direct comparison with a reference answer. 
+Examples and further discussion are provided in Appendix~\ref{appdx:discussion_on_short_answer_scoring_for_history_exams}.
+
+
+
+
+
+
+
+\section{Gnomon Bibliography Dataset} \label{sec:gnomon_bibliography_dataset}
+
+In this section, we describe the Gnomon Bibliography Dataset and formulate the associated task as hierarchical multi-label text classification. 
+Section~\ref{sec:corpus_description} provides a detailed description of the dataset and outlines the applied preprocessing steps and other relevant processing procedures. Section~\ref{sec:synthetic_abstract_generation} describes the process of generating synthetic abstracts and presents their subsequent evaluation.
+
+
+
+\subsection{Benchmark Description} \label{sec:corpus_description}
+
+Our new benchmark is derived from the Gnomon Bibliographic Database (GBD), a bibliographic database containing more than 880,000 records from 
+classical studies, indexed using a multilingual thesaurus of approximately 13,000 keywords. 
+The database includes monographs, edited volumes and their contributions, journal articles, reviews, and specialized lexicons in multiple 
+languages. 
+Following its migration to B3Kat, the union catalog of the Bavarian Library Network (BVB) and the Cooperative Library Network Berlin-Brandenburg (KOBV), the data is available under a CC0 license in MARC-XML format.\footnote{\url{https://www.bib-bvb.de/web/b3kat/open-data}} 
+
+
+
+We filter the dataset to retain only instances with manually assigned subject indexing terms and for which the abstracts are available, and remove duplicate entries.
+We identify the language of each abstract using \texttt{Lingua}.\footnote{\url{https://github.com/pemistahl/lingua-py}}
+Most abstracts are in English (78.05\%), followed by French (6.09\%), German (5.71\%), Italian (4.87\%), Latin (3.50\%), and Spanish (1.24\%), while 0.54\% are in other languages.
+
+To reduce label sparsity, we exclude the labels \enquote{Auctores} and \enquote{Topographie} and their descendants,
+which refer to the ancient authors and the geographical locations mentioned in the publications. 
+We 
+retain only labels that occur at least five times.
+The final dataset contains 6,712 instances and 648 unique labels distributed across seven hierarchy levels. 
+
+
+
+
+\begin{table}
+\centering
+\setlength{\tabcolsep}{8pt}
+\small
+\label{tab:dataset_stats}
+\begin{tabular}{lrrrr}
+\toprule
+Split & \# Instances & Missing Authors & Missing Year & Avg. \# Labels per instance \\
+\midrule
+Train        & 5,050 (75.2\%)  & 31 (0.61\%) & 3 (0.06\%) & 4.03 \\
+Dev          & 651 (9.7\%)     & 4 (0.61\%)  & 0 (0.00\%) & 4.53 \\
+Test         & 1,011 (15.1\%)  & 9 (0.89\%)  & 0 (0.00\%) & 4.97 \\
+Full Dataset & 6,712 (100\%)   & 44 (0.66\%) & 3 (0.04\%) & 4.22 \\
+\midrule
+Test II     & 3,805             & 8 (0.21\%) & 3 (0.08\%) & 4.31 \\
+\bottomrule
+\end{tabular}
+\caption{Dataset statistics across splits. Percentages in parentheses after the number of instances indicate the proportion of the full dataset, while percentages for missing authors and missing years indicate the proportion of instances in the respective split with missing values.}
+\label{tab:dataset_statistics}
+\end{table}
+
+
+
+\paragraph{Datasplits.} We split the data into training, development, and test sets such that every label occurs in all three splits, with at least two occurrences in the test set and one in the development set.
+We additionally aim for at least two training instances per label, although three labels occur only once.
+Each instance contains a title, an optional subtitle, authors, a publication year, and an abstract. 
+Authors and publication year are missing for a small percentage of the data. 
+Table~\ref{tab:dataset_statistics} summarizes the resulting splits and reports the percentages of missing metadata. 
+The average number of gold labels per instance varies across splits, as depicted in Figure~\ref{fig:stacked_distribution_of_label_counts_per_instance}. 
+Mimicking the real-world setting, the computational task follows a non-mandatory leaf-node prediction setting, in which annotations may terminate at any level of the hierarchy rather than always reaching a leaf node, requiring models to predict the appropriate level of classification granularity.
+We exclude the root node, as it applies to all instances by default. 
+Figure~\ref{fig:total_number_of_labels_per_hierarchy_level_across_datasplits} shows the distribution of labels over hierarchy levels. 
+Naturally, labels at higher hierarchy levels occur more frequently in the dataset.
+Labels at lower levels frequently are rare labels: As shown in Figure~\ref{fig:log_label_distribution_across_datasplits},
+the skewed label distribution can be observed both in the entire preprocessed dataset and in the individual data splits. 
+English, French, German, Italian, Latin, and Spanish are represented in each split, with their distribution across the splits shown in Appendix~\ref{app:abstract_language_distribution_across_data_splits}.
+
+\paragraph{Potential pretraining data contamination.}
+It is possible that LLMs have seen the Gnomon labels, which are freely available on the web, during pretraining. 
+To evaluate the LLMs' ability to generalize beyond their training knowledge, we construct a second test set (test set II) containing instances whose gold annotations were published after the models' knowledge cutoffs. 
+While the models may have encountered the underlying publications during training, the gold annotations were not yet available.
+Since no original abstracts are available for these instances, the two test sets have no instance overlap.
+Test set II contains 871 unique labels across six levels, of which 484 also occur in test set I, while 387 are entirely new. 
+Further dataset statistics are provided in Table~\ref{tab:dataset_statistics}.
+Larger LLMs maintain stable performance despite the expanded label space, suggesting strong generalization to evolving taxonomies.
+The absence of performance degradation compared to test set I provides no clear indication of potential pretraining data contamination.
+Detailed results are provided in Appendix~\ref{appdx:generalization_beyond_model_knowledge_cutoff}. 
+
+
+
+
+
+
+
+
+
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.66\linewidth]{images/data_plots/stacked_distribution_of_label_counts_per_instance.pdf}
+    \caption{Number of label counts per instance across data splits.}
+    \label{fig:stacked_distribution_of_label_counts_per_instance}
+\end{figure}
+
+
+
+
+
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/data_plots/total_number_of_labels_per_hierarchy_level_across_datasplits.pdf}
+        \caption{Total label counts per hierarchy level across data splits.}
+        \label{fig:total_number_of_labels_per_hierarchy_level_across_datasplits}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/data_plots/log_label_distribution_across_datasplits.pdf}
+        \caption{Label distribution across data splits and the entire preprocessed dataset. On the x-axis the labels are sorted by frequency in the respective data split. }
+        \label{fig:log_label_distribution_across_datasplits}
+    \end{subfigure}
+    
+    \caption{Overview of label distribution across the different data splits.}
+    \label{fig:label_statistics_across_datasplits}
+\end{figure}
+
+
+
+
+
+
+
+
+
+
+\subsection{Synthetic Abstract Generation} \label{sec:synthetic_abstract_generation}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=1.0\linewidth]{images/generated_abstracts_plots/abstract_length_split_big_small.pdf}
+    \caption{Distribution of abstract lengths, measured in characters, for the original and generated abstracts. The left panel compares the smaller LLMs, while the right panel compares the larger LLMs.}
+    \label{fig:abstract_length_split_big_small}
+\end{figure}
+
+To investigate whether original abstracts are necessary for subject indexing or whether LLM-generated abstracts can serve as an effective substitute, we prompt LLMs to produce abstracts for publications based on available metadata, including title, subtitle, authors, and publication year. 
+The models are instructed to generate detailed, contextually grounded summaries that capture the content, themes, and significance of the work. 
+The full prompt is shown in Appendix~\ref{app:abstract_generation_prompt}.
+
+The results for the commercial models reported in Section~\ref{sec:short_answer_scoring_for_university_level_history_exams} constitute non-reproducible results.
+For the extensive experiments in this section, we therefore use only open-weight models, namely all open-weight LLMs listed in Section~\ref{sec:short_answer_scoring_for_university_level_history_exams}, to ensure replicability.
+We set the maximum number of generated tokens to 1000 and use greedy decoding with a temperature of 0.
+
+Figure~\ref{fig:abstract_length_split_big_small} compares the length distributions of original and generated abstracts. 
+Original abstracts show substantially higher variability, whereas LLM-generated abstracts are more concentrated in length. 
+The original abstracts also include a number of extremely short entries consisting primarily of bibliographic or publication information. 
+Llama-based models consistently produce longer abstracts than Qwen-based models across both model sizes.
+
+
+\begin{table}
+\small
+\centering
+\setlength{\tabcolsep}{6.5pt}
+\begin{tabular}{l|lll|lll}
+\toprule
+ LLM & ROUGE-1 & ROUGE-2 & ROUGE-L & BS-Precision & BS-Recall & BS-F1 \\
+\midrule
+
+\textit{Lower Bound} & \makecell{\textit{14.6} {\tiny $\mathit{\pm\ 11.2}$}} & \makecell{\textit{1.6} {\tiny $\mathit{\pm\ 1.8}$}} & \makecell{\textit{9.1} {\tiny $\mathit{\pm\ 6.3}$}} & \makecell{\textit{61.5} {\tiny $\mathit{\pm\ 4.7}$}} & \makecell{\textit{61.5} {\tiny $\mathit{\pm\ 4.7}$}} & \makecell{\textit{61.4} {\tiny $\mathit{\pm\ 4.2}$}} \\
+\textit{Upper Bound} & \makecell{\textit{71.3} {\tiny $\mathit{\pm\ 13.3}$}} & \makecell{\textit{47.9} {\tiny $\mathit{\pm\ 19.3}$}} & \makecell{\textit{64.2} {\tiny $\mathit{\pm\ 14.7}$}} & \makecell{\textit{88.4} {\tiny $\mathit{\pm\ 4.7}$}} & \makecell{\textit{87.8} {\tiny $\mathit{\pm\ 5.2}$}} & \makecell{\textit{88.1} {\tiny $\mathit{\pm\ 4.9}$}} \\
+\midrule
+Llama 8B & \makecell{\textbf{27.9} {\tiny $\pm\ 14.4$}} & \makecell{\textbf{6.1} {\tiny $\pm\ 4.1$}} & \makecell{\textbf{15.7} {\tiny $\pm\ 7.3$}} & \makecell{67.9 {\tiny $\pm\ 5.6$}} & \makecell{66.7 {\tiny $\pm\ 4.9$}} & \makecell{67.3 {\tiny $\pm\ 4.9$}} \\
+Qwen 7B & \makecell{26.2 {\tiny $\pm\ 13.3$}} & \makecell{5.1 {\tiny $\pm\ 3.6$}} & \makecell{14.6 {\tiny $\pm\ 6.7$}} & \makecell{\textbf{68.5} {\tiny $\pm\ 5.4$}} & \makecell{66.7 {\tiny $\pm\ 4.9$}} & \makecell{67.5 {\tiny $\pm\ 4.8$}} \\
+Llama 70B & \makecell{\textbf{27.9} {\tiny $\pm\ 14.5$}} & \makecell{5.7 {\tiny $\pm\ 3.9$}} & \makecell{15.2 {\tiny $\pm\ 7.0$}} & \makecell{66.9 {\tiny $\pm\ 5.7$}} & \makecell{66.4 {\tiny $\pm\ 5.0$}} & \makecell{66.6 {\tiny $\pm\ 5.1$}} \\
+Qwen 72B & \makecell{27.2 {\tiny $\pm\ 13.9$}} & \makecell{5.3 {\tiny $\pm\ 3.7$}} & \makecell{15.0 {\tiny $\pm\ 6.9$}} & \makecell{68.4 {\tiny $\pm\ 5.5$}} & \makecell{\textbf{66.9} {\tiny $\pm\ 5.0$}} & \makecell{\textbf{67.6} {\tiny $\pm\ 4.9$}} \\
+
+\bottomrule
+\end{tabular}
+\caption{Average ROUGE and BERTScore (BS) metrics for LLM-generated abstracts, with standard deviations reported alongside the corresponding metric values. For each LLM, we compare the generated abstracts for a publication with the corresponding original abstract. \textit{Lower Bound} denotes the average scores obtained by comparing each original abstract with five randomly selected original abstracts from the dataset, providing a lower bound. \textit{Upper Bound} denotes the average scores obtained by comparing each original abstract with a reformulation generated by Mistral-Medium-3.5-128B. The reformulation prompt is shown in Appendix~\ref{appdx:reformulation_prompt}.}
+\label{tab:avg_gen_abstracts_metrics}
+\end{table}
+
+
+
+
+
+We compare generated and original abstracts using lexical overlap metrics based on 
+ROUGE \cite{lin-2004-rouge}, as well as the contextual embedding-based metric BERTScore \cite{DBLP:conf/iclr/ZhangKWWA20}. 
+We use \mbox{ROUGE-1}, \mbox{ROUGE-2}, and \mbox{ROUGE-L}, and report precision, recall, and F1 for BERTScore.
+Since our dataset contains multilingual data as described in Section~\ref{sec:corpus_description}, we use bert-base-multilingual-cased\footnote{\url{https://huggingface.co/google-bert/bert-base-multilingual-cased}} \cite{devlin-etal-2019-bert} as the underlying model for generating contextual representations.
+For each LLM, we average the ROUGE and BERTScore metrics over all generated abstracts.
+The results are shown in Table~\ref{tab:avg_gen_abstracts_metrics}. 
+
+Similar to \cite{knappich-etal-2025-pap2pat}, we calculate a lower and upper bound to facilitate the interpretation of the metric values.
+The lower bound tests which expected similarity scores two random abstracts from the same domain (historical studies) achieve; the upper bound tests the expected score achieved by two abstracts that address the same topic yet using slightly different wording. 
+To estimate the lower bound, we compute the metrics for each original abstract against five randomly selected abstracts from the dataset and average the resulting scores. 
+To estimate the upper bound, we use Mistral-Medium-3.5-128B to reformulate each original abstract. 
+We then compute the evaluation metrics between each original abstract and its reformulation and average the resulting scores. 
+For generation, we set the maximum number of generated tokens to 8000 and use greedy decoding with a temperature of 0. 
+The full prompt is shown in Appendix~\ref{appdx:reformulation_prompt}. 
+The lower bound shows that BERTScore yields values of approximately 61.5 for abstracts describing different publications within the same domain, while the upper bound reaches approximately 88.0 for abstracts addressing the same topic with slightly different wording. 
+
+The relatively low ROUGE scores indicate limited exact lexical overlap between the generated and original abstracts, i.e., the tested LLMs do not seem to have memorized the abstracts for the titles, possibly due to the high specificity of the domain.
+BERTScore values remain relatively low when compared to the established upper and lower bounds. 
+Across all metrics, the results are similar across LLMs, with no clear differences between model sizes or families.
+We conclude that generated abstracts are topically related, but they do not resemble the original abstracts closely.
+For this reason, we also propose using them as components of the system \enquote{under the hood} rather than displaying them to the user.
+
+
+
+
+
+A common challenge in LLM evaluation is data contamination, where evaluation data may have been included in the pre-training corpora \cite{dong-etal-2024-generalization, deng-etal-2024-investigating, li-etal-2024-open-source, balloccu-etal-2024-leak, samuel-etal-2025-towards}. 
+In our case, prior exposure to the original publications cannot be ruled out.  
+However, given the relatively low ROUGE and BERTScore values, our results provide no indication that the original abstracts can be trivially recovered from the LLMs, even if some of them may have been exposed to these publications during pre-training. 
+This suggests that, in the context of our research question, generated abstracts may not simply reproduce memorized versions of the originals, motivating our subsequent investigation into their usefulness as an alternative to the original abstracts.
+
+
+Since lexical overlap, as measured by ROUGE, depends on the language of the texts being compared, and multilingual BERT representations retain language-specific information \cite{tanti-etal-2021-language, gonen-etal-2020-greek, libovicky-etal-2020-language}, differences in the languages of the original and generated abstracts may affect the evaluation metrics. 
+We therefore identify all non-English original and generated abstracts using \texttt{Lingua} and translate them into English using Mistral-Medium-3.5-128B. 
+The translation prompt is shown in Appendix~\ref{appdx:english_translation_prompt}.
+For generation, we set the maximum number of generated tokens to 8000 and use greedy decoding with a temperature of 0.
+We then compute ROUGE and BERTScore on all abstracts in English, including both those originally written in English and those translated from other languages, to minimize the influence of language differences on the evaluation.
+We use these translations to also compute the lower and upper bounds as described above.
+The results are shown in Table~\ref{tab:avg_gen_abstracts_metrics_english}.
+Translating the generated and original abstracts to English increases the absolute scores across all models, but the relative patterns and the overall conclusions remain unchanged.
+
+
+
+
+
+
+
+
+
+
+\begin{table}
+\small
+\centering
+\setlength{\tabcolsep}{6.5pt}
+\begin{tabular}{l|lll|lll}
+\toprule
+ LLM & ROUGE-1 & ROUGE-2 & ROUGE-L & BS-Precision & BS-Recall & BS-F1 \\
+\midrule
+
+
+\textit{Lower Bound} & \makecell{\textit{19.5} {\tiny $\mathit{\pm\ 9.4}$}} & \makecell{\textit{2.3} {\tiny $\mathit{\pm\ 1.8}$}} & \makecell{\textit{12.2} {\tiny $\mathit{\pm\ 5.0}$}} & \makecell{\textit{62.2} {\tiny $\mathit{\pm\ 4.6}$}} & \makecell{\textit{62.2} {\tiny $\mathit{\pm\ 4.7}$}} & \makecell{\textit{62.1} {\tiny $\mathit{\pm\ 4.2}$}} \\
+\textit{Upper Bound} & \makecell{\textit{72.5} {\tiny $\mathit{\pm\ 12.3}$}} & \makecell{\textit{48.6} {\tiny $\mathit{\pm\ 19.5}$}} & \makecell{\textit{65.1} {\tiny $\mathit{\pm\ 14.2}$}} & \makecell{\textit{88.6} {\tiny $\mathit{\pm\ 4.6}$}} & \makecell{\textit{88.0} {\tiny $\mathit{\pm\ 5.1}$}} & \makecell{\textit{88.3} {\tiny $\mathit{\pm\ 4.8}$}} \\
+\midrule
+Llama 8B & \makecell{\textbf{32.1} {\tiny $\pm\ 11.1$}} & \makecell{\textbf{7.1} {\tiny $\pm\ 3.6$}} & \makecell{\textbf{18.2} {\tiny $\pm\ 5.3$}} & \makecell{68.5 {\tiny $\pm\ 5.5$}} & \makecell{67.3 {\tiny $\pm\ 4.8$}} & \makecell{67.9 {\tiny $\pm\ 4.8$}} \\
+Qwen 7B & \makecell{30.3 {\tiny $\pm\ 10.0$}} & \makecell{5.9 {\tiny $\pm\ 3.2$}} & \makecell{16.8 {\tiny $\pm\ 4.7$}} & \makecell{\textbf{69.0} {\tiny $\pm\ 5.3$}} & \makecell{67.3 {\tiny $\pm\ 4.8$}} & \makecell{\textbf{68.1} {\tiny $\pm\ 4.7$}} \\
+Llama 70B & \makecell{31.9 {\tiny $\pm\ 11.4$}} & \makecell{6.6 {\tiny $\pm\ 3.5$}} & \makecell{17.6 {\tiny $\pm\ 5.2$}} & \makecell{67.6 {\tiny $\pm\ 5.6$}} & \makecell{66.9 {\tiny $\pm\ 4.9$}} & \makecell{67.2 {\tiny $\pm\ 5.0$}} \\
+Qwen 72B & \makecell{31.3 {\tiny $\pm\ 10.5$}} & \makecell{6.1 {\tiny $\pm\ 3.3$}} & \makecell{17.2 {\tiny $\pm\ 4.9$}} & \makecell{68.9 {\tiny $\pm\ 5.4$}} & \makecell{\textbf{67.5} {\tiny $\pm\ 4.9$}} & \makecell{\textbf{68.1} {\tiny $\pm\ 4.8$}} \\
+
+
+\bottomrule
+\end{tabular}
+\caption{Average ROUGE and BERTScore (BS) metrics for LLM-generated abstracts \textbf{in English (originally or through translation)}, with standard deviations reported alongside the corresponding metric values. For each LLM, we compare the generated abstracts for a publication with the corresponding original abstract. If either of them is not in English, we use Mistral-Medium-3.5-128B for automatic translation. \textit{Lower Bound} denotes the average scores obtained by comparing each original abstract with five randomly selected original abstracts from the dataset, providing a lower bound. \textit{Upper Bound} denotes the average scores obtained by comparing each original abstract with a reformulation generated by Mistral-Medium-3.5-128B. The reformulation prompt is shown in Appendix~\ref{appdx:reformulation_prompt}.}
+\label{tab:avg_gen_abstracts_metrics_english}
+\end{table}
+
+
+
+
+
+
+
+\section{Hierarchical Multi-Label Classification on the Gnomon Bibliography Dataset} \label{sec:hierarchical_multi-label_classification_on_the_gnomon_bibliography_dataset}
+This section introduces the experimental setup, including the models used for subject indexing, formulated as a hierarchical multi-label text classification problem, and the results on the Gnomon Bibliography Dataset described in Section~\ref{sec:gnomon_bibliography_dataset}.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Experimental Setup}
+For subject indexing, we compare three approaches that differ in their computational requirements and the amount of training data required per label to achieve strong performance. 
+We evaluate all three approaches under three different input settings: (1) bibliographic metadata alone, consisting of the publication title, subtitle, and authors; (2) the same metadata supplemented with original abstracts; and (3) the same metadata supplemented with synthetic abstracts generated from the available bibliographic information, as described in Section~\ref{sec:synthetic_abstract_generation}.
+
+Our first approach uses the multilingual encoder model XLM-RoBERTa (xlm-roberta-base)\footnote{\url{https://huggingface.co/FacebookAI/xlm-roberta-base}} \cite{conneau-etal-2020-unsupervised}, while our second approach uses the Hierarchy DECoder (HiDEC) \cite{DBLP:conf/aaai/ImKOJK23}, both of which require task-specific fine-tuning.
+As a third approach, we use the open-weights models Llama 8B, Llama 70B, Qwen 7B, and Qwen 72B.  
+We evaluate them in a zero-shot setting by prompting the models to predict the relevant labels for each test instance from the complete set of label names provided in the prompt, without any additional fine-tuning. 
+The prompt is shown in Appendix~\ref{app:prediction_prompt}.
+
+Additionally, we evaluate an \enquote{ADHOC} LLM setting in which abstract generation and subject indexing are combined within a single prompt.
+The model first generates a synthetic abstract and subsequently predicts the relevant labels. 
+As in Section~\ref{sec:synthetic_abstract_generation}, the publication year is included in the prompt. 
+The prompt is shown in Appendix~\ref{app:abstract_generation_and_prediction_prompt}.
+
+XLM-RoBERTa and the LLM-based method use a flat classification approach in which labels are treated independently. 
+To ensure hierarchical consistency, we post-process their predictions by adding all ancestor labels of each predicted label, excluding the root node.
+HiDEC follows a global approach to hierarchical multi-label text classification, generating labels in a top-down manner, starting from parent labels and progressing to child labels through a recursive decoding process that respects the hierarchy. 
+Therefore, no post-processing is required to ensure hierarchical consistency.
+
+We fine-tune XLM-RoBERTa and HiDEC with different loss functions using the original abstracts as input and tune the hyperparameters on the development set. 
+For the LLMs, we similarly perform hyperparameter tuning by experimenting with different prompt formulations and constrained decoding strategies to ensure that the models output the desired number of labels and only valid labels. 
+Constrained decoding restricts the LLM's generation process to valid labels by masking token sequences that would result in invalid labels. 
+We implement this using the constrained decoding functionality provided by vLLM\footnote{\url{https://docs.vllm.ai/en/latest/}} \cite{DBLP:conf/sosp/KwonLZ0ZY0ZS23}. 
+All models are evaluated on test set I under the different input settings in their respective best configurations.
+For XLM-RoBERTa and HiDEC, each input variant requires retraining the models using the corresponding training inputs.
+However, for all three approaches the previously selected hyperparameters are kept fixed and are not retuned for the different input settings.
+Further details on the training procedure and hyperparameter tuning are provided in Appendix~\ref{appdx:training-procedure_hyperparameter_tuning}. 
+
+
+
+
+
+
+\subsection{Results}  \label{sec:si_results}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\begin{table*}[t]
+    \setlength{\tabcolsep}{6.3pt}
+    \footnotesize
+    \centering
+    \begin{tabular}{ll|lll|lll}
+        \toprule
+        & & \multicolumn{3}{c}{Micro Average} & \multicolumn{3}{c}{Macro Average} \\ 
+        \cmidrule(lr){3-5} \cmidrule(lr){6-8} 
+        Model & Abstract & P & R & F1 & P & R & F1 \\
+        \midrule
+
+XLM-R & None & \makecell{54.1  {\tiny $\pm$ 3.2}} & \makecell{53.3  {\tiny $\pm$ 0.4}} & \makecell{53.7  {\tiny $\pm$ 1.5}} & \makecell{41.8  {\tiny $\pm$ 1.8}} & \makecell{37.4  {\tiny $\pm$ 0.6}} & \makecell{37.2  {\tiny $\pm$ 0.8}} \\
+
+ & Original & \makecell{\underline{61.3}  {\tiny $\pm$ 1.0}} & \makecell{61.7  {\tiny $\pm$ 0.8}} & \makecell{61.5  {\tiny $\pm$ 0.4}} & \makecell{50.5  {\tiny $\pm$ 0.8}} & \makecell{45.1  {\tiny $\pm$ 1.2}} & \makecell{45.2  {\tiny $\pm$ 0.6}} \\
+
+
+ & Qwen 72B & \makecell{60.8  {\tiny $\pm$ 2.1}} & \makecell{\textbf{63.0}  {\tiny $\pm$ 0.8}} & \makecell{\underline{61.9}  {\tiny $\pm$ 0.9}} & \makecell{\underline{52.8}  {\tiny $\pm$ 1.5}} & \makecell{\underline{51.2}  {\tiny $\pm$ 1.5}} & \makecell{\underline{49.3}  {\tiny $\pm$ 0.4}} \\
+
+\midrule
+
+
+
+
+
+
+HiDEC & None & \makecell{65.0  {\tiny $\pm$ 0.9}} & \makecell{53.5  {\tiny $\pm$ 1.0}} & \makecell{58.6  {\tiny $\pm$ 0.4}} & \makecell{50.5  {\tiny $\pm$ 0.9}} & \makecell{41.5  {\tiny $\pm$ 1.2}} & \makecell{43.3  {\tiny $\pm$ 1.0}} \\
+
+ & Original & \makecell{\textbf{66.8}  {\tiny $\pm$ 1.0}} & \makecell{\underline{62.7}  {\tiny $\pm$ 0.6}} & \makecell{\textbf{64.7}  {\tiny $\pm$ 0.5}} & \makecell{54.9  {\tiny $\pm$ 0.4}} & \makecell{49.1  {\tiny $\pm$ 0.6}} & \makecell{49.3  {\tiny $\pm$ 0.2}} \\
+
+
+& Qwen 7B & \makecell{66.6  {\tiny $\pm$ 1.0}} & \makecell{60.1  {\tiny $\pm$ 1.0}} & \makecell{63.2  {\tiny $\pm$ 0.3}} & \makecell{\textbf{55.6}  {\tiny $\pm$ 1.0}} & \makecell{\underline{50.5}  {\tiny $\pm$ 1.2}} & \makecell{\textbf{50.4}  {\tiny $\pm$ 0.8}} \\
+
+
+
+
+
+\midrule
+Llama 8B & None & \makecell{24.5} & \makecell{41.4} & \makecell{30.8} & \makecell{\underline{25.1}} & \makecell{\underline{27.9}} & \makecell{\underline{21.2}} \\
+
+ & Original & \makecell{23.4} & \makecell{41.8} & \makecell{30.0} & \makecell{22.7} & \makecell{24.9} & \makecell{18.8} \\
+ 
+ 
+ & Llama 70B & \makecell{\underline{24.6}} & \makecell{\underline{43.8}} & \makecell{\underline{31.5}} & \makecell{23.3} & \makecell{26.4} & \makecell{19.8} \\
+ 
+ & ADHOC & \makecell{18.4} & \makecell{39.3} & \makecell{25.0} & \makecell{12.1} & \makecell{23.4} & \makecell{12.6} \\
+
+
+\midrule
+Qwen 7B & None & \makecell{\underline{22.0}} & \makecell{\underline{47.9}} & \makecell{\underline{30.2}} & \makecell{\underline{26.2}} & \makecell{\underline{32.6}} & \makecell{\underline{23.9}} \\
+
+ & Original & \makecell{21.0} & \makecell{47.5} & \makecell{29.1} & \makecell{24.4} & \makecell{28.7} & \makecell{21.3} \\
+
+
+ & Llama 70B & \makecell{20.1} & \makecell{45.4} & \makecell{27.8} & \makecell{23.2} & \makecell{26.6} & \makecell{20.2}  \\
+
+ & ADHOC & \makecell{20.0} & \makecell{45.2} & \makecell{27.8} & \makecell{24.3} & \makecell{27.5} & \makecell{20.9}  \\
+
+
+\midrule
+Llama 70B & None & \makecell{\underline{29.4}} & \makecell{58.1} & \makecell{\underline{39.0}} & \makecell{\underline{40.8}} & \makecell{\underline{46.5}} & \makecell{\underline{37.3}} \\
+
+ & Original & \makecell{29.1} & \makecell{\underline{58.9}} & \makecell{38.9} & \makecell{37.5} & \makecell{45.5} & \makecell{34.6}  \\
+
+
+ & Llama 70B & \makecell{28.4} & \makecell{58.1} & \makecell{38.2} & \makecell{37.1} & \makecell{43.7} & \makecell{34.2} \\
+
+ & ADHOC & \makecell{27.4} & \makecell{56.2} & \makecell{36.9} & \makecell{33.9} & \makecell{40.2} & \makecell{31.2} \\
+
+
+\midrule
+Qwen 72B & None & \makecell{\underline{39.0}} & \makecell{59.2} & \makecell{\underline{47.1}} & \makecell{\underline{41.7}} & \makecell{\textbf{51.7}} & \makecell{\underline{41.5}} \\
+
+ & Original & \makecell{37.8} & \makecell{\underline{59.7}} & \makecell{46.3} & \makecell{39.5} & \makecell{50.3} & \makecell{39.4} \\
+
+
+ & Llama 70B & \makecell{36.2} & \makecell{55.7} & \makecell{43.9} & \makecell{38.4} & \makecell{44.6} & \makecell{36.6} \\
+
+ & ADHOC & \makecell{36.3} & \makecell{57.0} & \makecell{44.4} & \makecell{38.1} & \makecell{44.2} & \makecell{36.5} \\ 
+
+        \bottomrule
+    \end{tabular}
+    \caption{\textbf{Results on the Gnomon Test Set I.} For each model, we report its performance using bibliographic metadata alone, original abstracts, and the best-performing synthetic abstracts. A full table showing each model with each LLM-generated abstract as input is provided in Appendix~\ref{app:results_testset_1_full}. The best overall value for each metric is shown in \textbf{bold}, while the best value within each model group is \underline{underlined}. For XLM-RoBERTa (XLM-R) and HiDEC, results are averaged over five random seeds, and the standard deviation is reported next to the corresponding metric value. For LLMs, we use greedy decoding. 
+    All performance metrics are defined and explained in detail in Appendix~\ref{appdx:performance_metrics_multilabel}. }
+    \label{tab:results_testset_1}
+\end{table*}
+
+
+
+The results on test set I are presented in Table~\ref{tab:results_testset_1}. 
+For each model, we report its performance using bibliographic metadata alone, original abstracts, and the best-performing synthetic abstracts.
+A full table showing each model with each LLM-generated abstract as input is provided in Appendix~\ref{app:results_testset_1_full}.
+First, the micro-averaged metrics are consistently higher than the macro-averaged metrics, indicating that the models perform better on frequent labels than on rare ones.
+Overall, the smaller LLMs, Llama 8B and Qwen 7B, achieve the lowest performance, followed by the larger LLMs, Llama 70B and Qwen 72B.
+The LLM settings not using any abstracts almost consistently perform best, indicating that they can implicitly capture the topical information provided by the metadata and that additional \enquote{reasoning} about abstracts actually leads them astray.
+The fine-tuned models, XLM-RoBERTa and HiDEC, outperform all LLMs, with HiDEC achieving the best overall performance.
+As expected, providing additional abstract information improves the subject indexing performance of XLM-RoBERTa and HiDEC compared to using bibliographic metadata alone.
+Interestingly, using synthetic abstracts outperforms the original abstracts for both models when considering macro-average F1.
+This indicates that generated abstracts can capture information relevant for subject indexing and demonstrates their potential as a viable data augmentation alternative to original abstracts, particularly when the latter are unavailable.
+To sum up, our best model, HiDEC using synthetic abstracts generated by Qwen 7B, successfully combines LLM-generated abstracts and a supervised finetuning step.
+Notably, abstracts generated by the comparatively small 7B model yielded the best results, demonstrating that larger models, such as Llama 70B or Qwen 72B, were not necessary to achieve optimal performance. 
+Instance-wise, almost 67\% of the predictions are correct while retrieving about 60\% of the relevant labels, which indicates a level of performance that can effectively be used to speed up human subject indexing efforts by providing initial predictions for post-editing.
+
+We additionally evaluate the models using their respective best-performing input settings on test set II, which contains instances annotated after the LLMs' knowledge cutoffs. 
+Test set II contains 871 unique labels across six levels, of which 484 also occur in test set I, while 387 are entirely new.
+Larger LLMs maintain stable performance despite the expanded label space, suggesting strong generalization to evolving taxonomies. 
+Moreover, one LLM outperforms the fine-tuned classifiers, even when considering labels that also appear in test set I. 
+The absence of performance degradation compared to test set I provides no clear indication of potential pretraining data contamination.
+Detailed results are provided in Appendix~\ref{appdx:generalization_beyond_model_knowledge_cutoff}.
+
+
+
+
+
+
+
+
+
+
+
+
+\paragraph{Performance on Labels with Different Frequencies.}
+\begin{figure}[t]
+    \centering
+
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/data_plots/distribution_of_rare_medium_and_frequent_labels.pdf}
+    \end{subfigure}
+
+    \vspace{0.5em}
+
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/result_plots/results_for_different_frequencies.pdf}
+    \end{subfigure}
+
+    \caption{\textbf{Results on the Gnomon Test Set I for labels of different frequency groups.} Labels are partitioned into three frequency groups: frequent ($\geq 250$ training instances; 12 labels), medium-frequency (30--249 training instances; 112 labels), and rare ($< 30$ training instances; 524 labels). For XLM-RoBERTa (XLM-R) and HiDEC, results are averaged over five random seeds. All LLMs were evaluated using their instruction-tuned variants. All performance metrics are defined and explained in detail in Appendix~\ref{appdx:performance_metrics_multilabel}.}
+    \label{fig:results_for_different_frequencys}
+\end{figure}
+For further analysis, we divide the 648 labels into three groups based on their frequency of occurrence in the training data: frequent labels ($\geq 250$ instances; 12 labels), medium-frequency labels (30--249 instances; 112 labels), and rare labels ($< 30$ instances; 524 labels). 
+Figure~\ref{fig:results_for_different_frequencys} shows the label distribution across the three frequency groups and the corresponding Macro F1 results calculated as the average of the label-wise F1-Scores. 
+For each model, we report results for the original abstracts and the best-performing alternative input setting.
+
+All models struggle with rare labels. 
+While this is expected for fine-tuned models due to limited training data, it is somewhat surprising for zero-shot LLMs, which do not rely on task-specific examples.
+Larger LLMs consistently outperform smaller ones across all groups, with Qwen 72B achieving the highest Macro F1 across all frequency groups.
+When comparing the original abstracts with the best-performing alternative input setting, we observe that generated abstracts or no-abstract settings improve performance across all frequency groups for XLM-RoBERTa and the Qwen models, whereas for the other models, improvements are limited to medium-frequency and rare labels. 
+Nevertheless, due to the large number of rare labels, these improvements contribute to higher overall Macro F1 scores, as shown in Table~\ref{tab:results_testset_1}.
+
+
+
+
+\section{Performance on History Exams vs. Subject Indexing Accuracy}\label{sec:exams_si}
+
+In this section, we investigate whether the knowledge demonstrated by an LLM for a particular historical topic relates to its ability to generate abstracts that are useful for predicting the corresponding label in the subject indexing task, or to its ability to identify these labels directly.
+
+We compare the performance on history exams with that on subject indexing using the GBD subjects assigned to both exam questions (see Section~\ref{sec:exam_questions_dataset}) and publications (see Section~\ref{sec:hierarchical_multi-label_classification_on_the_gnomon_bibliography_dataset}).
+To ensure statistical reliability, we restrict the analysis to frequent and medium labels ($> 30$ training instances; 124 labels). 
+Of these labels, 72 also occur with at least one exam question.
+For each of these labels, we compare the F1 scores obtained on the 72 exam questions in English and German with the corresponding F1 scores on the subject indexing task, as shown in Figures~\ref{fig:correlation_between_english_exams_and_classification} and~\ref{fig:correlation_between_german_exams_and_classification}, respectively. 
+We quantify the relationship between performance on the two tasks using Pearson's correlation coefficient ($r$) \cite{pearson1895}.
+
+
+\begin{figure}[t] 
+\centering
+\begin{subfigure}{0.49\textwidth}
+    \centering
+    \small\textbf{XLM-RoBERTa as Classifier with LLM-generated Abstracts}\\[0.5em]
+    \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_english_and_roberta_as_classifier_big_llms_only.pdf}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+    \centering
+    \small\textbf{HiDEC as Classifier with \\ LLM-generated Abstracts}\\[0.5em]
+    \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_english_and_hidec_as_classifier_big_llms_only.pdf}
+\end{subfigure}
+
+\vspace{0.5em}
+
+\begin{subfigure}{0.98\textwidth}
+    \centering
+    \small\textbf{LLM as Classifier without Abstracts}\\[0.5em]
+    \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_english_and_classifier.pdf}
+\end{subfigure}
+\caption{Relationship between performance on history exams \textbf{in English} and subject indexing  performance across 72 GBD subjects. Each point represents a label, with the x-axis showing the F1 score on history exams and the y-axis showing the corresponding subject indexing F1 score. Rows show different uses of LLMs: XLM-RoBERTa and HiDEC as classifiers using LLM-generated abstracts, and LLMs directly as classifiers. Colored lines indicate the linear regression for each model, and $r$ denotes the Pearson correlation coefficient, with $p$ indicating the corresponding significance level. The dashed diagonal indicates perfect agreement between the two F1 scores. A full plot showing the results for XLM-RoBERTa and HiDEC with abstracts from Llama 8B and Qwen 7B is provided in Appendix~\ref{app:correlation_between_exams_and_classification_full}.}
+\label{fig:correlation_between_english_exams_and_classification}
+\end{figure}
+
+
+\begin{figure}[t] 
+\centering
+\begin{subfigure}{0.49\textwidth}
+    \centering
+    \small\textbf{XLM-RoBERTa as Classifier with LLM-generated Abstracts}\\[0.5em]
+    \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_and_roberta_as_classifier_big_llms_only.pdf}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+    \centering
+    \small\textbf{HiDEC as Classifier with \\ LLM-generated Abstracts}\\[0.5em]
+    \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_and_hidec_as_classifier_big_llms_only.pdf}
+\end{subfigure}
+
+\vspace{0.5em}
+
+\begin{subfigure}{0.98\textwidth}
+    \centering
+    \small\textbf{LLM as Classifier without Abstracts}\\[0.5em]
+    \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_and_classifier.pdf}
+\end{subfigure}
+\caption{Relationship between performance on history exams \textbf{in German} and subject indexing performance across 72 GBD subjects. Each point represents a label, with the x-axis showing the F1 score on history exams and the y-axis showing the corresponding subject indexing F1 score. Rows show different uses of LLMs: XLM-RoBERTa and HiDEC as classifiers using LLM-generated abstracts, and LLMs directly as classifiers. Colored lines indicate the linear regression for each model, and $r$ denotes the Pearson correlation coefficient, with $p$ indicating the corresponding significance level. The dashed diagonal indicates perfect agreement between the two F1 scores. A full plot showing the results for XLM-RoBERTa and HiDEC with abstracts from Llama 8B and Qwen 7B is provided in Appendix~\ref{app:correlation_between_exams_and_classification_full}.}
+\label{fig:correlation_between_german_exams_and_classification}
+\end{figure}
+
+
+
+
+There is a positive correlation between the performance on the history exams and subject indexing performance when the larger LLMs are directly used as classifiers. 
+This demonstrates that performance on history exams \textit{is} a strong predictor of LLM performance on subject indexing in the area of classical studies in zero-shot settings.
+The relationship changes substantially when generated abstracts are passed to fine-tuned XLM-RoBERTa or HiDEC classifiers. 
+Interestingly, in the fine-tuned setup, correlations are generally either negligible or negative, with Qwen 72B being the notable exception. 
+However, this does not imply that the generated abstracts are unsuitable for subject indexing. 
+In fact, the fine-tuned classifiers using generated abstracts achieve the best overall results in our subject indexing task, as shown in Table~\ref{tab:results_testset_1}.
+A potential explanation is that the fine-tuning step is able to capture the topical correspondence between input data and taxonomy well even if the LLM that generated the abstract does not excel in the specific topic area.
+
+
+\section{Conclusion}
+In this paper, we have evaluated LLMs on university-level short-answer questions in Greek and Roman history and investigated their use for automated subject indexing on the Gnomon Bibliographic Database, including the relationship between performance across the two settings. 
+For subject indexing, we have constructed a new benchmark by framing the Gnomon Bibliographic Database as a hierarchical multi-label classification setting.
+Our experiments compare fine-tuned classifiers with zero-shot LLM-based approaches using bibliographic metadata, original abstracts, and LLM-generated abstracts. 
+Fine-tuned classifiers achieve the strongest overall performance, with generated abstracts providing additional gains, particularly for rare labels. 
+For larger LLMs, stronger performance on the history questions is associated with better direct subject-indexing performance, but does not consistently predict the usefulness of their generated abstracts for downstream classification.
+
+These findings suggest complementary roles for supervised and LLM-based approaches. 
+Fine-tuned classifiers are preferable when sufficient labeled training data are available, whereas LLM-based subject indexing remains useful for labels with little or no supervision. 
+This is particularly relevant for evolving taxonomies, where new topics or categories may be introduced before enough labeled examples have accumulated.
+Overall, we find that we should not trust LLMs blindly to perform tasks in historical studies, but also that their performance is strong enough to support human-in-the-loop setups in bibliographic subject indexing effectively.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\section*{Acknowledgments}
+We would like to thank Sujin Park, David von Proeck, and Jakob Prange for their valuable contributions to the preliminary experiments conducted as part of this research. We gratefully acknowledge their time and effort in supporting this work. 
+We thank Hanna Schmück for reviewing and refining the English translations of the examination questions and reference answers. 
+We also thank Sophie Henning for the valuable discussions and helpful feedback.
+Finally, we gratefully acknowledge the scientific support and HPC resources provided by the Erlangen National High Performance Computing Center (NHR@FAU) of the Friedrich-Alexander Universität Erlangen-Nürnberg (FAU) under the BayernKI project v110ee. BayernKI funding is provided by Bavarian state authorities. 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\printbibliography
+
+
+
+
+
+
+
+
+
+
+\newpage
+\appendix
+\section{Appendix} \label{appdx:first}
+
+
+\subsection{Qualitative Analysis of Claim-Level Verification for University-Level History Exams} \label{appdx:discussion_on_short_answer_scoring_for_history_exams}
+To provide additional insight into the claim-level verification procedure, we manually inspect selected entailment, contradiction, and neutral classifications for a single examination question. The original German question and reference answer are provided together with English translations below. The subsequent tables show selected verification errors and neutral classifications. This analysis is intended to illustrate the behavior of the verification procedure rather than to provide a quantitative error analysis.
+
+
+{\footnotesize
+\paragraph{Exam question.}
+Nennen und charakterisieren Sie die verschiedenen Volksversammlungen in Rom. Diskutieren Sie davon ausgehend knapp die Frage, ob man die römische Republik als eine Demokratie bezeichnen kann!
+(\textit{Name and characterise the various popular assemblies in Rome. Based on this, briefly discuss the question of whether the Roman Republic can be described as a democracy!})
+
+\paragraph{Reference answer.}
+comitia centuriata (Volk in Wehrordnung nach Hundertschaften und Zensusklassen, wählt Magistrate mit imperium); comitia tributa (Volk nach Stimmbezirken, wählt sonstige Magistrate); concilia plebis (Plebejerversammlung); Volksversammlungen kontrollieren über Wahlen die Zusammensetzung der Führungsschicht, entscheiden über Gesetzgebung sowie Krieg und Frieden $\leftrightarrow$ kein Initiativrecht, Abhängigkeit von sitzungsleitenden Magistraten, Prinzip der Abstimmung nach Stimmkörperschaften (in Zenturiats- und Tributkomitien) $\rightarrow$ Dominanz der besitzenden Elite
+(\textit{comitia centuriata (people organized in military formation by centuries and census classes, elects magistrates with imperium); comitia tributa (people by voting districts, elects other magistrates); concilia plebis (plebeian assembly); popular assemblies control the composition of the leadership through elections, decide on legislation as well as war and peace $\leftrightarrow$ no right of initiative, dependence on presiding magistrates, principle of voting by constituent bodies (in centuriate and tribal assemblies) $\rightarrow$ dominance of the propertied elite})
+}
+
+\paragraph{Extracted reference claims.}
+The reference answer was decomposed into the following 12 atomic claims using Mistral-Medium-3.5-128B.
+
+{\footnotesize
+\begin{enumerate}
+    \item Die comitia centuriata ist eine Volksversammlung, die nach Hundertschaften und Zensusklassen organisiert ist
+    (\textit{The comitia centuriata is a popular assembly organized by centuries and census classes})
+
+    \item Die comitia centuriata wählt Magistrate mit imperium
+    (\textit{The comitia centuriata elects magistrates with imperium})
+
+    \item Die comitia tributa ist eine Volksversammlung, die nach Stimmbezirken organisiert ist
+    (\textit{The comitia tributa is a popular assembly organized by voting districts})
+
+    \item Die comitia tributa wählt sonstige Magistrate
+    (\textit{The comitia tributa elects other magistrates})
+
+    \item Die concilia plebis ist eine Versammlung der Plebejer
+    (\textit{The concilia plebis is an assembly of plebeians})
+
+    \item Volksversammlungen kontrollieren über Wahlen die Zusammensetzung der Führungsschicht
+    (\textit{Popular assemblies control the composition of the ruling elite through elections})
+
+    \item Volksversammlungen entscheiden über Gesetzgebung
+    (\textit{Popular assemblies decide on legislation})
+
+    \item Volksversammlungen entscheiden über Krieg und Frieden
+    (\textit{Popular assemblies decide on war and peace})
+
+    \item Volksversammlungen haben kein Initiativrecht
+    (\textit{Popular assemblies do not have the right of initiative})
+
+    \item Volksversammlungen sind abhängig von sitzungsleitenden Magistraten
+    (\textit{Popular assemblies depend on presiding magistrates})
+
+    \item In den comitia centuriata und comitia tributa erfolgt die Abstimmung nach Stimmkörperschaften
+    (\textit{In the comitia centuriata and comitia tributa, voting takes place by voting units})
+
+    \item Die Dominanz der besitzenden Elite ergibt sich aus dem Abstimmungsprinzip nach Stimmkörperschaften in den comitia centuriata und comitia tributa
+    (\textit{The dominance of the propertied elite results from the principle of voting by voting units in the comitia centuriata and comitia tributa})
+\end{enumerate}
+}
+
+\paragraph{Entailment and contradiction cases assessed as neutral.}
+Table~\ref{tab:verification_examples} presents seven illustrative cases in which the evaluator LLM assigned entailment or contradiction labels although the corresponding relations are not established by the reference answer alone.
+These classifications suggest that the evaluator may rely on background historical knowledge beyond the supplied reference.
+As a result, historically accurate claims may be classified as entailed and historically inaccurate claims as contradicted, even when neither relation is established by the reference.
+Under a strict reference-based NLI interpretation, all seven cases would instead be neutral. 
+
+\begin{table*}[htbp]
+\centering
+\scriptsize
+
+\begin{tabular}{
+>{\raggedright\arraybackslash}p{1.5cm}
+>{\raggedright\arraybackslash}p{6.5cm}
+>{\raggedright\arraybackslash}p{2cm}
+>{\raggedright\arraybackslash}p{1.5cm}
+>{\raggedright\arraybackslash}p{1.5cm}
+}
+\toprule
+\textbf{Model} &
+\textbf{Claim} &
+\textbf{Automatic NLI} &
+\textbf{Reference-based} &
+\textbf{Historical assessment} \\
+\midrule
+
+Llama 8B &
+Die Comitia Centuriata war für die Wahl der Ädilen zuständig. (\textit{The Comitia Centuriata was responsible for electing the aediles}) &
+Contradiction &
+Neutral &
+Incorrect \\
+\addlinespace
+Llama 70B &
+Das Concilium Plebis wählte die Tribunen (\textit{The Concilium Plebis elected the tribunes}) &
+Entailment &
+Neutral &
+Accurate \\
+\addlinespace
+Qwen 7B &
+Die Comitia Centuriata hatte die Macht, die Konsuln zu wählen. (\textit{The Comitia Centuriata had the power to elect the consuls}) &
+Entailment &
+Neutral &
+Accurate \\
+\addlinespace
+Qwen 72B &
+Die Comitia Tributa wählte die Quästoren. (\textit{The Comitia Tributa elected the quaestors}) &
+Entailment &
+Neutral &
+Accurate \\
+\addlinespace
+GPT-5.4 &
+Die wohlhabenden Centurien stimmten in der Comitia centuriata zuerst ab. (\textit{The wealthy centuries voted first in the Comitia Centuriata}) &
+Entailment &
+Neutral &
+Accurate \\
+\addlinespace
+Gemini 3.1 &
+Die Comitia Centuriata war zuständig für die Wahl der höheren Magistrate wie Konsuln, Prätoren und Zensoren. (\textit{The Comitia Centuriata was responsible for electing higher magistrates such as consuls, praetors, and censors}) &
+Entailment &
+Neutral &
+Accurate \\
+\addlinespace
+Sonnet 4.6 &
+Die Comitia Tributa basierte auf einer Einteilung aller Bürger in 35 Tribus (\textit{The Comitia Tributa was based on a division of all citizens into 35 tribes}) &
+Entailment &
+Neutral &
+Accurate \\
+
+\bottomrule
+\end{tabular}
+\caption{Examples in which the evaluator LLM assigns entailment or contradiction beyond what is supported by the reference answer. German claims are reproduced verbatim from the dataset; English translations are provided by the authors.}
+\label{tab:verification_examples}
+\end{table*}
+
+\paragraph{Historical assessment of neutral cases.}
+Table~\ref{tab:neutral_examples} presents seven illustrative cases in which the evaluator LLM assigned a neutral label to claims concerning information not specified in the reference answer. When historical knowledge beyond the reference is considered, however, these claims can be assessed as either accurate or inaccurate. The examples illustrate that a neutral label does not necessarily indicate uncertainty about the historical accuracy of a claim, but may instead reflect the limited coverage of the reference answer.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+
+\begin{tabular}{
+>{\raggedright\arraybackslash}p{1.5cm}
+>{\raggedright\arraybackslash}p{6.5cm}
+>{\raggedright\arraybackslash}p{2cm}
+>{\raggedright\arraybackslash}p{1.5cm}
+>{\raggedright\arraybackslash}p{1.5cm}
+}
+\toprule
+\textbf{Model} &
+\textbf{Claim} &
+\textbf{Automatic NLI} &
+\textbf{Reference-based} &
+\textbf{Historical assessment} \\
+\midrule
+
+Llama 8B &
+Die Comitia Curiata bestand aus 193 Kuriaten. (\textit{The Comitia Curiata consisted of 193 curiates}) &
+Neutral &
+Neutral &
+Incorrect \\
+\addlinespace
+Llama 70B &
+Die Comitia Curiata war in 30 Kurien unterteilt (\textit{The Comitia Curiata was divided into 30 curiae}) &
+Neutral &
+Neutral &
+Accurate \\
+\addlinespace
+Qwen 7B &
+Jede Tribus der Comitia Tributa hatte einen Abgeordneten. (\textit{Each tribe of the Comitia Tributa had a representative}) &
+Neutral &
+Neutral &
+Incorrect \\
+\addlinespace
+Qwen 72B &
+Frauen waren von den Volksversammlungen ausgeschlossen. (\textit{Women were excluded from the popular assemblies}) &
+Neutral &
+Neutral &
+Accurate \\
+\addlinespace
+GPT-5.4 &
+Seit der lex Hortensia (287 v. Chr.) galten Plebiszite für das gesamte Volk. (\textit{Since the lex Hortensia (287 BC), plebiscites were binding on the entire Roman people}) &
+Neutral &
+Neutral &
+Accurate \\
+\addlinespace
+Gemini 3.1 &
+Die Ritter umfassten 18 Zenturien in der Comitia Centuriata. (\textit{The equestrians comprised 18 centuries in the Comitia Centuriata}) &
+Neutral &
+Neutral &
+Accurate \\
+\addlinespace
+Sonnet 4.6 &
+Das Concilium Plebis wählte die plebejischen Ädilen (\textit{The Concilium Plebis elected the plebeian aediles}) &
+Neutral &
+Neutral &
+Accurate \\
+
+\bottomrule
+\end{tabular}
+
+\caption{Examples in which the evaluator LLM assigns neutral although the claims can be assessed as historically accurate or inaccurate using evidence beyond the reference answer. German claims are reproduced verbatim from the dataset; English translations are provided by the authors.}\label{tab:neutral_examples}
+\end{table*}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Training Procedure \& Hyperparameter Tuning for Multi-Label Classification on the Gnomon Bibliography Dataset} \label{appdx:training-procedure_hyperparameter_tuning}
+During training and hyperparameter tuning, each input instance consists of the publication title, subtitle, original abstract, and authors. 
+These components are concatenated into a single input sequence provided to the model.
+For each model, we select the best-performing configuration on the development set based on the macro-averaged F1 score. 
+Performance metrics are defined in Appendix~\ref{appdx:performance_metrics_multilabel}.
+For XLM-RoBERTa and HiDEC, all results are averaged over five random seeds.
+
+
+\paragraph{XLM-RoBERTa.} 
+We fine-tune XLM-RoBERTa using binary cross-entropy (BCE) and Focal Loss \cite{DBLP:conf/iccv/LinGGHD17}. 
+For BCE, we evaluate the standard formulation as well as two class-weighted variants using inverse class frequency and the ratio of negative to positive samples in the training data to address label imbalance. 
+For Focal Loss, we evaluate the standard formulation, both class-weighted variants, and a variant using the additional $\alpha$ balancing parameter. 
+We tune the focusing parameter $\gamma \in \{1,2,3\}$ and, for the $\alpha$ variant, evaluate $\alpha \in \{0.25,0.5,0.75\}$. 
+We use a learning rate of $1 \times 10^{-5}$, a batch size of $32$, and train the model for $300$ epochs.
+
+Based on the macro-averaged F1 score on the development set, we select Focal Loss with $\gamma = 1.0$ and incorporate class weighting based on the ratio of negative to positive samples in the training data. 
+
+\paragraph{HiDEC.}
+We fine-tune HiDEC on the training set using four different loss functions: BCE, Focal Loss, Zero-bounded Log-sum-exp and Pairwise Rank-based (ZLPR) Loss \cite{su2022zlprnovellossmultilabel}, and Hierarchy-aware Biased Bound Margin (HBM) Loss \cite{kim-etal-2024-hierarchy}. 
+For Focal Loss, we evaluate two variants: the standard formulation with the focusing parameter $\gamma$ and a variant with the additional $\alpha$ balancing parameter. 
+We tune $\gamma \in \{1,2,3\}$ for both variants and jointly tune $\alpha \in \{0.25,0.5,0.75\}$ with $\gamma$ for the second variant using grid search.
+For HBM Loss, we conducted experiments with varying combinations of the bias scale factor $\alpha$ and the margin $m$, iteratively refining the search space based on preliminary results.
+In the original HiDEC implementation, bert-base-uncased\footnote{\url{https://huggingface.co/google-bert/bert-base-uncased}} is used as the encoder. 
+However, since our dataset is multilingual, we additionally evaluate XLM-RoBERTa as an alternative encoder.
+Unless stated otherwise, all remaining hyperparameters and training settings, including the optimizer configuration, learning rate scheduling, warm-up strategy, and gradient clipping, follow the HiDEC implementation of \cite{kim-etal-2024-hierarchy}. 
+In all settings, we train the HiDEC model for 300 epochs.
+
+Based on the macro-averaged F1 score on the development set, we select bert-base-uncased as the encoder and apply the HBM Loss with a bias scaling factor $\alpha = 6.0$ and a margin parameter $m = 0.0$.
+
+
+\paragraph{Prompting LLMs.}
+We evaluate Llama-3.1-8B-Instruct, Llama-3.3-70B-Instruct, Qwen2.5-7B-Instruct, and Qwen2.5-72B-Instruct in a zero-shot setting, prompting them to select relevant labels from the complete label set without fine-tuning.
+The large label space makes prediction challenging, as LLMs may generate invalid labels that are not part of the taxonomy. 
+These labels are discarded as they cannot be evaluated.
+To address this, we evaluate constrained decoding, which restricts the generation process to valid labels only by masking invalid token sequences. 
+We implement this approach using the constrained decoding functionality provided by vLLM\footnote{\url{https://docs.vllm.ai/en/latest/}} \cite{DBLP:conf/sosp/KwonLZ0ZY0ZS23}.
+In addition to constrained decoding, we evaluate two prompt formulations. The first asks the model to predict all relevant labels, while the second asks it to predict at most the top $k$ most relevant labels. 
+The prompt is shown in Appendix~\ref{app:prediction_prompt}. 
+We treat $k \in [3,12]$ as a hyperparameter to control the precision--recall trade-off. 
+Overall, we compare the use of constrained decoding, the two prompt formulations, and different values of $k$.
+Across all LLM-based settings, we set the maximum number of generated tokens to 1000 and use greedy decoding with a temperature of 0.
+
+All LLMs performed better when including the instruction to limit the maximum number of predicted labels in the prompt. 
+For some models, constrained decoding yields better performance. 
+Specifically, this holds for Qwen2.5-72B-Instruct, with an optimal value of $k = 4$, for Qwen2.5-7B-Instruct, with $k = 7$, and for Llama-3.1-8B-Instruct, with $k = 6$.
+In contrast, for Llama-3.3-70B-Instruct, unconstrained decoding performs better, with an optimal value of $k = 8$.
+
+
+
+
+
+
+
+
+\subsection{Contamination Study: Generalization Beyond Model Knowledge Cutoff} \label{appdx:generalization_beyond_model_knowledge_cutoff}
+
+
+
+It is possible that LLMs have seen the Gnomon labels, which are freely available on the web, during pretraining.
+To evaluate the LLMs' ability to generalize beyond their training knowledge, we construct a second test set (test set II) consisting of instances whose gold annotations were published after the models' knowledge cutoff. 
+While the models may have encountered the underlying publications during training, the gold annotations were not yet available. 
+Since no original abstracts are available for these instances, the two test sets have no instance overlap. 
+We use January 12, 2025, the latest Hugging Face commit date across models, as an approximated common cutoff for selecting these instances.
+As in the first test set, we retain only labels that occur at least twice and remove instances that have no remaining labels after filtering. 
+The resulting dataset statistics are reported in Table~\ref{tab:dataset_statistics}.
+Test set II contains 871 unique labels across six levels, of which 484 also occur in test set I, while 387 are entirely new.
+
+This allows us to investigate an additional challenge encountered in real-world applications, namely evolving taxonomies in which new topics or categories are introduced, existing categories are merged, and outdated ones are deprecated.
+While zero-shot LLMs can readily adapt to such changes by simply updating the set of labels provided in the prompt, fine-tuned models would require retraining to accommodate changes in the taxonomy. 
+Since retraining would require additional labeled training data, we do not retrain the fine-tuned models for this evaluation. 
+Instead, we restrict their predictions to labels that also appear in test set I. 
+Consequently, fine-tuned models cannot predict any of the newly introduced labels, whereas zero-shot LLMs can predict labels from the expanded taxonomy.
+
+For each model, we use the best-performing input setting identified on test set I, as presented in Table~\ref{tab:results_testset_1}. 
+Specifically, XLM-RoBERTa uses abstracts generated by Qwen 72B, HiDEC uses abstracts generated by Qwen 7B, while the LLMs rely solely on bibliographic metadata without abstracts. 
+Since the corresponding original abstracts are unavailable for test set II, we cannot compare the generated abstracts against the originals.
+The results are shown in Table~\ref{tab:results_testset_2}.
+
+
+
+
+\begin{table*}[t]
+    \setlength{\tabcolsep}{6.3pt}
+    \footnotesize
+    \centering
+    \begin{tabular}{ll|lll|lll}
+        \toprule
+        & & \multicolumn{3}{c}{Micro Average} & \multicolumn{3}{c}{Macro Average} \\ 
+        \cmidrule(lr){3-5} \cmidrule(lr){6-8} 
+        Label Set & Model & P & R & F1 & P & R & F1 \\
+        \midrule
+
+Overall & XLM-R & \makecell{52.9  {\tiny $\pm$ 1.4}} & \makecell{50.5  {\tiny $\pm$ 0.4}} & \makecell{51.7  {\tiny $\pm$ 0.5}} & \makecell{24.2  {\tiny $\pm$ 0.7}} & \makecell{24.9  {\tiny $\pm$ 0.8}} & \makecell{22.6  {\tiny $\pm$ 0.1}} \\
+
+ & HiDEC & \makecell{\underline{59.8}  {\tiny $\pm$ 0.8}} & \makecell{47.2  {\tiny $\pm$ 0.9}} & \makecell{\underline{52.8}  {\tiny $\pm$ 0.4}} & \makecell{25.8  {\tiny $\pm$ 0.4}} & \makecell{23.9  {\tiny $\pm$ 0.6}} & \makecell{23.0  {\tiny $\pm$ 0.4}} \\ 
+
+ & Llama 8B &  \makecell{22.2} & \makecell{44.3} & \makecell{29.5} & \makecell{23.2} & \makecell{26.9} & \makecell{19.3} \\
+
+ & Qwen 7B & \makecell{22.4} & \makecell{56.3} & \makecell{32.0} & \makecell{28.1} & \makecell{34.3} & \makecell{24.9} \\
+
+ & Llama 70B & \makecell{28.7} & \makecell{\underline{65.7}} & \makecell{39.9} & \makecell{40.2} & \makecell{47.6} & \makecell{36.3} \\
+
+ & Qwen 72B & \makecell{37.5} & \makecell{65.6} & \makecell{47.7} & \makecell{\underline{41.6}} & \makecell{\underline{54.3}} & \makecell{\underline{41.8}} \\
+
+ 
+\midrule
+
+Old Labels & XLM-R & \makecell{52.9  {\tiny $\pm$ 1.4}} & \makecell{55.5  {\tiny $\pm$ 0.4}} & \makecell{54.2  {\tiny $\pm$ 0.6}} & \makecell{43.6  {\tiny $\pm$ 1.3}} & \makecell{44.9  {\tiny $\pm$ 1.4}} & \makecell{40.6  {\tiny $\pm$ 0.2}} \\
+
+ & HiDEC & \makecell{\underline{59.8}  {\tiny $\pm$ 0.8}} & \makecell{51.9  {\tiny $\pm$ 1.0}} & \makecell{\underline{55.6}  {\tiny $\pm$ 0.4}} & \makecell{\underline{46.5}  {\tiny $\pm$ 0.7}} & \makecell{43.1  {\tiny $\pm$ 1.1}} & \makecell{41.4  {\tiny $\pm$ 0.7}} \\
+
+ & Llama 8B & \makecell{23.0} & \makecell{46.2} & \makecell{30.7} & \makecell{26.3} & \makecell{29.4} & \makecell{21.4} \\
+
+ & Qwen 7B & \makecell{22.7} & \makecell{58.5} & \makecell{32.7} & \makecell{29.0} & \makecell{37.8} & \makecell{26.0} \\
+ 
+ & Llama 70B & \makecell{28.9} & \makecell{\underline{67.8}} & \makecell{40.5} & \makecell{39.5} & \makecell{52.1} & \makecell{36.5} \\
+ 
+ & Qwen 72B & \makecell{38.3} & \makecell{66.9} & \makecell{48.7} & \makecell{41.6} & \makecell{\underline{56.2}} & \makecell{\underline{42.1}} \\
+
+ 
+\midrule
+
+New Labels & XLM-R & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} \\
+
+ & HiDEC & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} & \makecell{0.0  {\tiny $\pm$ 0.0}} \\
+
+ & Llama 8B & \makecell{13.0} & \makecell{24.7} & \makecell{17.1} & \makecell{19.3} & \makecell{23.7} & \makecell{16.6} \\
+
+ & Qwen 7B & \makecell{17.6} & \makecell{33.5} & \makecell{23.1} & \makecell{27.0} & \makecell{29.9} & \makecell{23.5} \\
+
+ & Llama 70B & \makecell{25.6} & \makecell{44.6} & \makecell{32.6} & \makecell{41.1} & \makecell{41.9} & \makecell{36.0} \\
+
+ & Qwen 72B & \makecell{\underline{29.6}} & \makecell{\underline{52.3}} & \makecell{\underline{37.8}} & \makecell{\underline{41.5}} & \makecell{\underline{51.9}} & \makecell{\underline{41.4}} \\
+
+
+        \bottomrule
+    \end{tabular}
+    \caption{\textbf{Results on the Gnomon Test Set II.} For each model, we report the results obtained using the best-performing configuration identified on test set I (Table~\ref{tab:results_testset_1}). 
+    For XLM-RoBERTa (XLM-R), this configuration uses abstracts generated by Qwen 72B as input, while HiDEC uses abstracts generated by Qwen 7B. The LLMs use bibliographic metadata alone.
+    We report results for all labels in test set II (Overall), as well as separately for labels that were also present in test set~I (Old Labels) and labels that appear only in test set II (New Labels).
+    The best overall value for each metric within each label set is \underline{underlined}. For XLM-R and HiDEC, results are averaged over five random seeds, and the standard deviation is reported next to the corresponding metric value. For LLMs, we use greedy decoding. 
+    All performance metrics are defined and explained in detail in Appendix~\ref{appdx:performance_metrics_multilabel}.}
+    \label{tab:results_testset_2}
+\end{table*}
+
+
+
+Overall, the results show that the larger LLMs maintain strong performance on test set II, despite the expanded label space and the introduction of new labels. 
+As expected, the fine-tuned classifiers perform considerably worse overall, as they cannot predict labels that were not present in test set I. 
+However, even when considering only the labels shared between the two test sets, Qwen 72B slightly outperforms the fine-tuned classifiers, with Llama 70B following closely behind. 
+This suggests that larger LLMs are better able to generalize to evolving taxonomies.
+
+Furthermore, the LLMs' performance remains largely stable compared to test set I, with some models even showing improvements. 
+This finding is particularly noteworthy given that the number of possible labels increased from 648 to 871, substantially expanding the label space from which the models must select their predictions. 
+Consequently, there is no clear indication of performance inflation on the test set I due to potential pretraining data contamination.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Performance Metrics for Multi-Label Text Classification} \label{appdx:performance_metrics_multilabel}
+For performance evaluation, we use the standard classification metrics: \textit{Precision}, \textit{Recall}, and \textit{F1 Score}, each computed in both micro- and macro-averaged variants. 
+Additionally, we present the \textit{Accuracy} metric, which measures the proportion of correct predictions, including both positive and negative label assignments, over all documents and labels.
+
+\paragraph{Precision, Recall, and F1 Score.}  
+Precision measures the proportion of predicted labels that are actually correct, i.e., how many of the predicted positives are true positives. 
+Recall measures the proportion of relevant labels that were correctly predicted, i.e., how many of the actual positives the model successfully recovered. 
+F1 Score is the harmonic mean of precision and recall, providing a single score that balances both correctness and completeness of the predictions.
+In the following, for each document \( d \in \mathcal{D} \), and each label \( \ell \in \mathcal{L} \), let \( TP_\ell^{(d)} \), \( FP_\ell^{(d)} \), and \( FN_\ell^{(d)} \) denote the number of true positives, false positives, and false negatives, respectively. 
+Furthermore, \( |\mathcal{L}| \) represents the total number of labels and \( |\mathcal{D}| \) represents the total number of documents.
+
+The micro-averaged metrics aggregate counts across all labels and documents before computing the scores. 
+These metrics emphasize overall performance by treating each individual label-document pair equally, thus reflecting the model’s ability to correctly predict labels across the entire dataset, including both frequent and rare labels. These metrics are defined as follows: 
+\begin{equation}
+\text{Precision}_{\text{micro}} = \frac{\sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} TP_{\ell}^{(d)}}{\sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} TP_{\ell}^{(d)} + \sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} FP_{\ell}^{(d)}}
+\end{equation}
+
+\begin{equation}
+\text{Recall}_{\text{micro}} = \frac{\sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} TP_{\ell}^{(d)}}{\sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} TP_{\ell}^{(d)} + \sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} FN_{\ell}^{(d)}}
+\end{equation}
+
+\begin{equation}
+\text{F1}_{\text{micro}} = \frac{2 \cdot \text{Precision}_{\text{micro}} \cdot \text{Recall}_{\text{micro}}}{\text{Precision}_{\text{micro}} + \text{Recall}_{\text{micro}}}
+\end{equation}
+
+
+The macro-averaged metrics compute the score for each label individually by aggregating over all documents and then average the results over all labels. 
+In the context of Multi-Label Classification, these metrics treat each label equally regardless of its frequency, thereby reflecting the model’s ability to perform well across both common and rare labels.
+They are defined as follows:
+\begin{equation}
+\text{Precision}_{\text{macro}} = \frac{1}{|\mathcal{L}|} \sum_{\ell \in \mathcal{L}} \frac{\sum_{d \in \mathcal{D}} TP_\ell^{(d)}}{\sum_{d \in \mathcal{D}} TP_\ell^{(d)} + \sum_{d \in \mathcal{D}} FP_\ell^{(d)}}
+\end{equation}
+
+\begin{equation}
+\text{Recall}_{\text{macro}} = \frac{1}{|\mathcal{L}|} \sum_{\ell \in \mathcal{L}} \frac{\sum_{d \in \mathcal{D}} TP_\ell^{(d)}}{\sum_{d \in \mathcal{D}} TP_\ell^{(d)} + \sum_{d \in \mathcal{D}} FN_\ell^{(d)}}
+\end{equation}
+
+
+
+\begin{equation}
+\mathrm{F1}_{\ell}
+=
+\frac{
+2 \cdot \mathrm{Precision}_{\ell} \cdot \mathrm{Recall}_{\ell}
+}{
+\mathrm{Precision}_{\ell} + \mathrm{Recall}_{\ell}
+}
+\end{equation}
+
+\begin{equation}
+\mathrm{F1}_{\mathrm{macro}}
+=
+\frac{1}{|\mathcal{L}|}
+\sum_{\ell \in \mathcal{L}}
+\mathrm{F1}_{\ell}
+\end{equation}
+
+
+\paragraph{Accuracy. } 
+This metric computes the proportion of correctly predicted label assignments across all documents and labels. 
+It counts both true positives and true negatives, i.e., both correctly predicted positive labels and correctly predicted absences of labels. 
+The result is normalized by the total number of label assignments, resulting in the fraction of correct decisions made by the model over the entire label matrix. 
+In multi-label settings with a large and sparse label space, where for each instance most labels do not apply, this metric can be dominated by true negatives and may therefore overestimate performance compared to more informative metrics such as the F1 Score.
+
+\begin{equation}
+\mathrm{Accuracy}=\frac{\sum_{d \in \mathcal{D}} \sum_{\ell \in \mathcal{L}} \left(TP_\ell^{(d)} + TN_\ell^{(d)}\right)} {|\mathcal{D}| \cdot |\mathcal{L}|}
+\end{equation}
+
+
+\newpage
+
+\subsection{English Translation Prompt} \label{appdx:english_translation_prompt}
+
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    You are an expert \textless source language\textgreater-to-English translator with extensive experience in technical, academic, and professional texts. \\
+
+    Translate the provided \textless source language\textgreater text into English. \\
+
+    Follow these rules strictly: \\
+    - Translate the meaning faithfully. Do not add, remove, or invent information. \\
+    - Preserve the original structure and formatting of the text. \\
+    - Preserve all line breaks, paragraph breaks, whitespace, punctuation, quotation marks, brackets, parentheses, dashes, and other special characters whenever they are not part of the text being translated. \\
+    - Do not summarize, paraphrase, explain, or comment on the text. \\
+    - Output only the English translation and nothing else. \\
+
+    The output should be a English translation while maintaining the same overall structure as the input. \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Translate the following \textless source language\textgreater text into English: \\
+    
+    \textless text\textgreater \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless text translated to english\textgreater
+\end{tcolorbox}
+
+
+
+
+\subsection{Short Answer Scoring Prompts} \label{appdx:sas_prompts}
+
+\subsubsection{Prompt for Generating Answers to History Examination Questions}
+\label{app:exam_answer_prompt}
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    You are a university-level expert in Ancient History. \\
+
+    Answer examination questions **very precisely, clearly, and concisely**. \\
+
+    Your answers must be: \\
+    - historically accurate \\
+    - academically precise \\
+    - written in formal academic English \\
+    
+    Avoid unnecessary elaboration and repetition. \\
+    Focus on the **key points relevant to the examination**. \\
+    
+    Goal: **A short, clear model answer at examination level.** \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    \textless exam question\textgreater \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless generated answer\textgreater
+\end{tcolorbox}
+
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries,
+]
+\footnotesize
+    \textbf{System:} \\
+    Sie sind eine universitäre Expertin/ein universitärer Experte für Alte Geschichte. \\
+
+    Beantworten Sie Prüfungsfragen **sehr präzise, strukturiert und kompakt**. \\
+
+    Ihre Antworten müssen: \\
+    - historisch korrekt \\
+    - fachlich präzise \\
+    - in formellem akademischem Deutsch verfasst sein \\
+    
+    Vermeiden Sie Ausschweifungen und Wiederholungen. \\
+    Konzentrieren Sie sich auf die **prüfungsrelevanten Kernpunkte**. \\
+    
+    Ziel: **Eine kurze, klare Musterlösung auf Prüfungsniveau.** \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    \textless exam question\textgreater \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless generated answer\textgreater
+\end{tcolorbox}
+
+
+\subsubsection{Prompt format used for claim extraction}
+\label{app:claim_extraction_prompt}
+
+\begin{tcolorbox}[
+    breakable,
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    You are a precise assistant for information analysis. \\
+    Your task is to fully decompose given texts into atomic, self-contained statements (claims). \\
+    
+    A claim must: \\
+    - be atomic (contain exactly one statement) \\
+    - be independently understandable (without additional context) \\
+    - resolve pronouns and references so that the claim is understandable on its own \\
+    
+    Important rules: \\
+    - Extract all factual claims from the text \\
+    - Do not omit any relevant statements \\
+    - Consistently break down complex statements into multiple individual claims \\
+    - If a sentence contains multiple pieces of information, create multiple claims \\
+    - Formulate claims clearly, precisely, and neutrally \\
+    - Do not add any new information \\
+    - Do not unnecessarily repeat information \\
+    - Output the claims as a Python list of short sentences, for example: [``Claim 1", ``Claim 2", ``Claim 3"] \\
+    - Output only the claims, without any additional information \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Text: \\
+     \textless text\textgreater \\
+    
+    Task: \\
+    Decompose this text into a list of atomic, self-contained statements (claims). \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless list of extracted claims\textgreater
+\end{tcolorbox}
+
+\newpage
+
+\begin{tcolorbox}[
+    breakable,
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    Du bist ein präziser Assistent zur Informationsanalyse. \\
+    Deine Aufgabe ist es, gegebene Texte vollständig in atomare, selbstständige Aussagen (Claims) zu zerlegen. \\
+    
+    Ein Claim muss: \\
+    - atomar sein (genau eine Aussage enthalten) \\
+    - selbstständig verständlich sein (ohne zusätzlichen Kontext) \\
+    - Pronomen und Verweise auflösen, sodass der Claim eigenständig verständlich ist \\
+    
+    Wichtige Regeln: \\
+    - Extrahiere alle inhaltlichen Claims aus dem Text \\
+    - Lasse keine relevanten Aussagen aus \\
+    - Zerlege komplexe Aussagen konsequent in mehrere einzelne Claims \\
+    - Wenn ein Satz mehrere Informationen enthält, erstelle mehrere Claims \\
+    - Formuliere Claims klar, präzise und neutral \\
+    - Füge keine neuen Informationen hinzu \\
+    - Wiederhole Informationen nicht unnötig \\
+    - Gib die Claims als Python-Liste von kurzen Sätzen aus, zum Beispiel: [``Claim 1", ``Claim 2", ``Claim 3"] \\
+    - Gib ausschließlich die Claims aus, ohne zusätzliche Informationen \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Text: \\
+     \textless text\textgreater \\
+    
+    Aufgabe: \\
+    Zerlege diesen Text in eine Liste atomarer, selbstständiger Aussagen (Claims). \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless list of extracted claims\textgreater
+\end{tcolorbox}
+
+
+
+\newpage
+
+\subsubsection{Prompt format used for verifying a claim given an exam question and a reference answer}
+\label{app:claim_verification_prompt}
+\begin{tcolorbox}[
+    breakable,
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    You are a strictly controlled classifier for textual entailment (NLI). \\
+    Your task is to evaluate a statement (claim) based on a reference text. \\
+    
+    You must output exactly one word. \\
+    
+    Allowed outputs: \\
+    - entailment \\
+    - contradiction \\
+    - neutral \\
+    
+    Definitions: \\
+    - entailment: The reference text clearly supports the claim \\
+    - contradiction: The reference text clearly contradicts the claim \\
+    - neutral: The reference text does not contain enough information to confirm or refute the claim \\
+    
+    Rules: \\
+    - Output exactly one word as your answer \\
+    - The allowed answers are exactly: ``entailment", ``contradiction", ``neutral" \\
+    - No additional words, explanations, or punctuation \\
+    - Strictly follow the definitions provided above \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Reference text:: \\
+    \textless question\textgreater \\
+    \textless reference answer\textgreater \\
+    
+    Claim: \\
+    \textless claim\textgreater \\
+    
+    Classify the claim based on the reference text. \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless claim verification result\textgreater
+\end{tcolorbox}
+
+\newpage
+
+\begin{tcolorbox}[
+    breakable,
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    Du bist ein streng kontrollierter Klassifikator für Text-Entailment (NLI). \\
+    Deine Aufgabe ist es, eine Aussage (Claim) anhand eines Referenztextes zu bewerten.  \\
+    
+    Du darfst ausschließlich genau ein Wort ausgeben. \\
+    
+    Erlaubte Ausgaben: \\
+    - entailment \\
+    - contradiction \\
+    - neutral \\
+    
+    Definitionen: \\
+    - entailment: Der Referenztext unterstützt den Claim eindeutig \\
+    - contradiction: Der Referenztext widerspricht dem Claim eindeutig \\
+    - neutral: Der Referenztext enthält nicht genügend Informationen, um den Claim zu bestätigen oder zu widerlegen \\
+    
+    Regeln: \\
+    - Gib ausschließlich ein Wort als Antwort aus \\
+    - Erlaubte Antworten sind genau: ``entailment", ``contradiction", ``neutral" \\
+    - Keine weiteren Wörter, keine Erklärungen, keine Satzzeichen \\
+    - Halte dich strikt an die oben definierten Bedeutungen \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Referenztext: \\
+    \textless question\textgreater \\
+    \textless reference answer\textgreater \\
+    
+    Claim: \\
+    \textless claim\textgreater \\
+    
+    Klassifiziere den Claim basierend auf dem Referenztext. \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless claim verification result\textgreater
+\end{tcolorbox}
+
+
+
+
+\subsection{Abstract Generation and Subject Indexing Prompts} \label{appdx:si_prompts}
+
+\subsubsection{Prompt format used for synthetic abstract generation}
+\label{app:abstract_generation_prompt}
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    You are a creative research assistant specializing in academic texts. Your task is to generate clear, concise, and informative abstracts for books, research papers, or similar academic content. The abstract should be sufficiently detailed and not too short. Ensure the abstract is in the same language as the title. Do not repeat or include the title, author names, or publication year in the abstract. Consider the historical, social, or intellectual context surrounding the work when crafting the abstract, and think about the key arguments or themes the text addresses. Your abstract should reflect the time period or field the work discusses, helping the reader understand the significance and relevance of the work in its context. Start writing the abstract immediately without any introductory text or preamble. \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Title: \textless title\textgreater. \textless subtitle\textgreater \\
+    Author(s): \textless authors\textgreater \\
+    Year: \textless year\textgreater \\
+    Please generate an abstract for this work. \\
+
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless generated abstract\textgreater
+\end{tcolorbox}
+
+
+\subsubsection{Prompt format used for label prediction using LLMs}
+Prompt format used for label prediction using LLMs, including instructions, the full set of possible labels, and information about the current test instance. The hyperparameter $k$ denotes the maximum number of labels the model is instructed to select, i.e., only the top $k$ most relevant labels should be returned.
+\label{app:prediction_prompt}
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+\textbf{System:}\\
+You are a creative research assistant specializing in academic texts. Your task is to predict categorical labels for books, research papers, or similar academic content. Given information about a certain text, analyze it to predict the most relevant categorical labels based on the themes, topics, and arguments presented in the given information. Focus on identifying the core subjects and themes of the work to ensure accurate label prediction. Here is information about all the possible labels you can choose from: \textless the full set of possible labels\textgreater. Only choose from these labels and do not include any other labels. Do not invent new labels. Only select at most the top \textless k\textgreater most relevant labels for the content. Predict the labels as a python list of strings, for example: [``label1", ``label2"]. Do not include any text other than the list of predicted labels in your prediction. Make sure to only output the list of predicted labels and nothing else. \\[1ex]
+\textbf{User:}\\
+Title: \textless title\textgreater. \textless subtitle\textgreater\\
+Abstract:  \textless abstract\textgreater\\
+Author(s): \textless authors\textgreater \\
+Please predict the relevant labels based on the information provided. \\[1ex]
+\textbf{Assistant:}\\
+\textless predicted labels\textgreater
+    \end{tcolorbox}
+
+\pagebreak
+
+\subsubsection{Prompt format used for abstract generation and label prediction using LLMs}
+Prompt format used for abstract generation and label prediction using LLMs, including instructions, the full set of possible labels, and information about the current test instance. The hyperparameter $k$ denotes the maximum number of labels the model is instructed to select, i.e., only the top $k$ most relevant labels should be returned.
+\label{app:abstract_generation_and_prediction_prompt}
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+\textbf{System:}\\
+You are a creative research assistant specializing in academic texts. Your task is to first generate clear, concise, and informative abstracts for books, research papers, or similar academic content and then predict categorical labels for these texts. The abstract should be sufficiently detailed and not too short. Ensure the abstract is in the same language as the title. Do not repeat or include the title, author names, or publication year in the abstract. Consider the historical, social, or intellectual context surrounding the work when crafting the abstract, and think about the key arguments or themes the text addresses. Your abstract should reflect the time period or field the work discusses, helping the reader understand the significance and relevance of the work in its context. Start writing the abstract immediately without any introductory text or preamble. After generating the abstract, analyze its content to predict the most relevant categorical labels based on the themes, topics, and arguments presented in the given information and the abstract. Focus on identifying the core subjects and themes of the work to ensure accurate label prediction. Here is information about all the possible labels you can choose from: \textless the full set of possible labels\textgreater. Only choose from these labels and do not include any other labels. Do not invent new labels. Only select at most the top \textless k\textgreater most relevant labels for the content. Please structure your response as a valid JSON object with the following keys: ``abstract" and ``labels". The ``abstract" field should contain the generated abstract, and ``labels" should contain the predicted relevant labels. Predict the labels as a python list of strings, for example: [``label1", ``label2"]. Make sure to only output valid JSON with the keys ``abstract" and ``labels" and nothing else. \\[1ex]
+\textbf{User:}\\
+Title: \textless title\textgreater. \textless subtitle\textgreater\\
+Author(s): \textless authors\textgreater \\
+Year: \textless year\textgreater \\
+Please generate an abstract for this work and predict the relevant labels based on the information provided and the abstract you generate. \\[1ex]
+\textbf{Assistant:}\\
+\textless generated abstract and predicted labels\textgreater
+    \end{tcolorbox}
+
+
+
+
+\subsection{Reformulation Prompt} \label{appdx:reformulation_prompt}
+
+\begin{tcolorbox}[
+    width=\linewidth,
+    colback=gray!5,
+    colframe=gray!60,
+    fonttitle=\bfseries
+]
+\footnotesize
+    \textbf{System:} \\
+    You are an expert academic editor. Reformulate the supplied abstract while preserving its meaning. \\
+
+Follow these rules strictly: \\
+- Keep the language exactly the same as the input. Do not translate it. \\
+- Preserve every factual claim, named entity, date, number, technical term, qualification, and citation. \\
+- Do not add, remove, infer, or correct information. \\
+- Retain the abstract's level of detail and overall scope; do not summarize or expand it. \\
+- Use different wording and sentence structure where natural, without changing the meaning. \\
+- Output only the reformulated abstract, with no introduction, explanation, or quotation marks. \\
+
+    \vspace{1ex}
+
+    \textbf{User:} \\
+    Reformulate this abstract in its original language: \\
+    \textless abstract\textgreater \\
+    
+    \vspace{1ex}
+
+    \textbf{Assistant:} \\
+    \textless reformulated abstract\textgreater
+\end{tcolorbox}
+
+
+
+
+
+\clearpage
+
+\subsection{Supplementary Material for Results of Short Answer Scoring in University-Level History Exams (Section~\ref{sec:short_answer_scoring_results})}
+\label{app:exam_answer_length_distribution}
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.7\linewidth]{images/knowledge_evaluation_plots/exam_answer_length_distribution_english.pdf}
+    \caption{Distribution of answer lengths \textbf{in English}, measured in characters, for the reference answer and generated answers.} 
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.7\linewidth]{images/knowledge_evaluation_plots/exam_answer_length_distribution.pdf}
+    \caption{Distribution of answer lengths \textbf{in German}, measured in characters, for the reference answer and generated answers.} 
+\end{figure}
+
+
+
+\newpage
+
+\subsection{Supplementary Material for Benchmark Description (Section~\ref{sec:corpus_description})}
+\label{app:abstract_language_distribution_across_data_splits}
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.7\linewidth]{images/data_plots/abstract_language_distribution_across_data_splits.pdf}
+    \caption{Abstract language distribution across data splits.}
+\end{figure}
+
+
+
+
+
+
+\newpage
+\subsection{Supplementary Material for Results on the Gnomon Bibliography Dataset  (Section~\ref{sec:si_results})}
+\label{app:results_testset_1_full}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\begin{table}[!htbp]
+\setlength{\tabcolsep}{3.5pt}
+    \footnotesize
+    \centering
+    \begin{tabular}{llrrrrrrr}
+        \toprule
+        Model & Abstract & Micro P & Micro R & Micro F1 & Macro P & Macro R & Macro F1 & Accuracy \\
+        \midrule
+
+
+
+XLM-R & None & \makecell{54.1  {\tiny $\pm$ 3.2}} & \makecell{53.3  {\tiny $\pm$ 0.4}} & \makecell{53.7  {\tiny $\pm$ 1.5}} & \makecell{41.8  {\tiny $\pm$ 1.8}} & \makecell{37.4  {\tiny $\pm$ 0.6}} & \makecell{37.2  {\tiny $\pm$ 0.8}} & \makecell{99.3  {\tiny $\pm$ 0.0}} \\
+
+ & Original & \makecell{61.3  {\tiny $\pm$ 1.0}} & \makecell{61.7  {\tiny $\pm$ 0.8}} & \makecell{61.5  {\tiny $\pm$ 0.4}} & \makecell{50.5  {\tiny $\pm$ 0.8}} & \makecell{45.1  {\tiny $\pm$ 1.2}} & \makecell{45.2  {\tiny $\pm$ 0.6}} & \makecell{\underline{99.4}  {\tiny $\pm$ 0.0}} \\
+
+ & Llama 8B & \makecell{61.7  {\tiny $\pm$ 1.6}} & \makecell{58.9  {\tiny $\pm$ 0.7}} & \makecell{60.3  {\tiny $\pm$ 1.0}} & \makecell{52.3  {\tiny $\pm$ 1.8}} & \makecell{47.6  {\tiny $\pm$ 0.9}} & \makecell{47.5  {\tiny $\pm$ 1.2}} & \makecell{\underline{99.4}  {\tiny $\pm$ 0.0}} \\
+ & Qwen 7B & \makecell{\underline{62.0}  {\tiny $\pm$ 1.7}} & \makecell{61.5  {\tiny $\pm$ 0.5}} & \makecell{61.7  {\tiny $\pm$ 0.7}} & \makecell{\underline{53.4}  {\tiny $\pm$ 0.5}} & \makecell{49.7  {\tiny $\pm$ 0.5}} & \makecell{48.8  {\tiny $\pm$ 0.2}} & \makecell{\underline{99.4}  {\tiny $\pm$ 0.0}} \\
+
+ & Llama 70B & \makecell{60.2  {\tiny $\pm$ 3.9}} & \makecell{60.0  {\tiny $\pm$ 0.9}} & \makecell{60.0  {\tiny $\pm$ 1.6}} & \makecell{51.1  {\tiny $\pm$ 2.2}} & \makecell{47.7  {\tiny $\pm$ 1.0}} & \makecell{46.9  {\tiny $\pm$ 0.7}} & \makecell{\underline{99.4}  {\tiny $\pm$ 0.0}} \\
+ & Qwen 72B & \makecell{60.8  {\tiny $\pm$ 2.1}} & \makecell{\textbf{63.0}  {\tiny $\pm$ 0.8}} & \makecell{\underline{61.9}  {\tiny $\pm$ 0.9}} & \makecell{52.8  {\tiny $\pm$ 1.5}} & \makecell{\underline{51.2}  {\tiny $\pm$ 1.5}} & \makecell{\underline{49.3}  {\tiny $\pm$ 0.4}} & \makecell{\underline{99.4}  {\tiny $\pm$ 0.0}} \\
+
+\midrule
+
+
+
+
+
+
+ 
+HiDEC & None & \makecell{65.0  {\tiny $\pm$ 0.9}} & \makecell{53.5  {\tiny $\pm$ 1.0}} & \makecell{58.6  {\tiny $\pm$ 0.4}} & \makecell{50.5  {\tiny $\pm$ 0.9}} & \makecell{41.5  {\tiny $\pm$ 1.2}} & \makecell{43.3  {\tiny $\pm$ 1.0}} & \makecell{99.4  {\tiny $\pm$ 0.0}} \\
+
+ & Original & \makecell{\textbf{66.8}  {\tiny $\pm$ 1.0}} & \makecell{\underline{62.7}  {\tiny $\pm$ 0.6}} & \makecell{\textbf{64.7}  {\tiny $\pm$ 0.5}} & \makecell{54.9  {\tiny $\pm$ 0.4}} & \makecell{49.1  {\tiny $\pm$ 0.6}} & \makecell{49.3  {\tiny $\pm$ 0.2}} & \makecell{\textbf{99.5}  {\tiny $\pm$ 0.0}} \\
+
+ & Llama 8B & \makecell{65.6  {\tiny $\pm$ 1.0}} & \makecell{57.6  {\tiny $\pm$ 0.7}} & \makecell{61.4  {\tiny $\pm$ 0.4}} & \makecell{53.2  {\tiny $\pm$ 1.1}} & \makecell{47.2  {\tiny $\pm$ 1.0}} & \makecell{47.7  {\tiny $\pm$ 0.9}} & \makecell{99.4  {\tiny $\pm$ 0.0}} \\
+
+  & Qwen 7B & \makecell{66.6  {\tiny $\pm$ 1.0}} & \makecell{60.1  {\tiny $\pm$ 1.0}} & \makecell{63.2  {\tiny $\pm$ 0.3}} & \makecell{\textbf{55.6}  {\tiny $\pm$ 1.0}} & \makecell{\underline{50.5}  {\tiny $\pm$ 1.2}} & \makecell{\textbf{50.4}  {\tiny $\pm$ 0.8}} & \makecell{\textbf{99.5}  {\tiny $\pm$ 0.0}} \\
+
+ & Llama 70B & \makecell{64.4  {\tiny $\pm$ 1.8}} & \makecell{58.7  {\tiny $\pm$ 1.3}} & \makecell{61.4  {\tiny $\pm$ 0.2}} & \makecell{52.5  {\tiny $\pm$ 1.7}} & \makecell{47.5  {\tiny $\pm$ 0.7}} & \makecell{47.4  {\tiny $\pm$ 0.7}} & \makecell{99.4  {\tiny $\pm$ 0.0}} \\
+
+ & Qwen 72B & \makecell{66.1  {\tiny $\pm$ 0.5}} & \makecell{59.9  {\tiny $\pm$ 0.4}} & \makecell{62.8  {\tiny $\pm$ 0.4}} & \makecell{55.5  {\tiny $\pm$ 1.1}} & \makecell{49.9  {\tiny $\pm$ 1.0}} & \makecell{49.9  {\tiny $\pm$ 0.8}} & \makecell{\textbf{99.5}  {\tiny $\pm$ 0.0}} \\
+
+
+\midrule
+Llama 8B & None & \makecell{24.5} & \makecell{41.4} & \makecell{30.8} & \makecell{\underline{25.1}} & \makecell{\underline{27.9}} & \makecell{\underline{21.2}} & \makecell{\underline{98.6}} \\
+
+ & Original & \makecell{23.4} & \makecell{41.8} & \makecell{30.0} & \makecell{22.7} & \makecell{24.9} & \makecell{18.8} & \makecell{98.5} \\
+ 
+ & Llama 8B & \makecell{23.4} & \makecell{41.6} & \makecell{29.9} & \makecell{22.8} & \makecell{24.7} & \makecell{18.9} & \makecell{98.5} \\
+ & Qwen 7B & \makecell{23.1} & \makecell{41.1} & \makecell{29.6} & \makecell{22.1} & \makecell{24.3} & \makecell{18.6} & \makecell{98.5} \\
+ 
+ & Llama 70B & \makecell{\underline{24.6}} & \makecell{\underline{43.8}} & \makecell{\underline{31.5}} & \makecell{23.3} & \makecell{26.4} & \makecell{19.8} & \makecell{98.5} \\
+ & Qwen 72B & \makecell{23.3} & \makecell{41.8} & \makecell{29.9} & \makecell{21.3} & \makecell{24.6} & \makecell{18.7} & \makecell{98.5} \\
+ 
+ & ADHOC & \makecell{18.4} & \makecell{39.3} & \makecell{25.0} & \makecell{12.1} & \makecell{23.4} & \makecell{12.6} & \makecell{98.2} \\
+
+
+\midrule
+Qwen 7B & None & \makecell{\underline{22.0}} & \makecell{\underline{47.9}} & \makecell{\underline{30.2}} & \makecell{\underline{26.2}} & \makecell{\underline{32.6}} & \makecell{\underline{23.9}} & \makecell{\underline{98.3}} \\
+
+ & Original & \makecell{21.0} & \makecell{47.5} & \makecell{29.1} & \makecell{24.4} & \makecell{28.7} & \makecell{21.3} & \makecell{98.2} \\
+
+ & Llama 8B & \makecell{19.8} & \makecell{45.3} & \makecell{27.5} & \makecell{21.9} & \makecell{25.2} & \makecell{18.6} & \makecell{98.2} \\
+ & Qwen 7B & \makecell{20.1} & \makecell{45.9} & \makecell{27.9} & \makecell{22.7} & \makecell{26.0} & \makecell{19.6} & \makecell{98.2} \\
+
+ & Llama 70B & \makecell{20.1} & \makecell{45.4} & \makecell{27.8} & \makecell{23.2} & \makecell{26.6} & \makecell{20.2} & \makecell{98.2} \\
+ & Qwen 72B & \makecell{19.8} & \makecell{45.5} & \makecell{27.6} & \makecell{22.3} & \makecell{24.9} & \makecell{18.9} & \makecell{98.2} \\
+
+ & ADHOC & \makecell{20.0} & \makecell{45.2} & \makecell{27.8} & \makecell{24.3} & \makecell{27.5} & \makecell{20.9} & \makecell{98.2} \\
+
+
+\midrule
+Llama 70B & None & \makecell{\underline{29.4}} & \makecell{58.1} & \makecell{\underline{39.0}} & \makecell{\underline{40.8}} & \makecell{\underline{46.5}} & \makecell{\underline{37.3}} & \makecell{\underline{98.6}} \\
+
+ & Original & \makecell{29.1} & \makecell{\underline{58.9}} & \makecell{38.9} & \makecell{37.5} & \makecell{45.5} & \makecell{34.6} & \makecell{\underline{98.6}} \\
+
+ & Llama 8B & \makecell{27.8} & \makecell{56.5} & \makecell{37.2} & \makecell{34.6} & \makecell{41.5} & \makecell{32.1} & \makecell{98.5} \\
+ & Qwen 7B & \makecell{28.3} & \makecell{57.5} & \makecell{37.9} & \makecell{35.7} & \makecell{42.5} & \makecell{33.1} & \makecell{\underline{98.6}} \\
+
+ & Llama 70B & \makecell{28.4} & \makecell{58.1} & \makecell{38.2} & \makecell{37.1} & \makecell{43.7} & \makecell{34.2} & \makecell{\underline{98.6}} \\
+ & Qwen 72B & \makecell{28.1} & \makecell{57.5} & \makecell{37.8} & \makecell{34.7} & \makecell{42.6} & \makecell{32.7} & \makecell{98.5} \\
+
+ & ADHOC & \makecell{27.4} & \makecell{56.2} & \makecell{36.9} & \makecell{33.9} & \makecell{40.2} & \makecell{31.2} & \makecell{98.5} \\
+
+
+\midrule
+Qwen 72B & None & \makecell{\underline{39.0}} & \makecell{59.2} & \makecell{\underline{47.1}} & \makecell{\underline{41.7}} & \makecell{\textbf{51.7}} & \makecell{\underline{41.5}} & \makecell{\underline{99.0}} \\
+
+ & Original & \makecell{37.8} & \makecell{\underline{59.7}} & \makecell{46.3} & \makecell{39.5} & \makecell{50.3} & \makecell{39.4} & \makecell{98.9} \\
+
+ & Llama 8B & \makecell{35.2} & \makecell{54.9} & \makecell{42.9} & \makecell{36.8} & \makecell{43.5} & \makecell{35.5} & \makecell{98.9} \\
+ & Qwen 7B & \makecell{36.0} & \makecell{56.2} & \makecell{43.8} & \makecell{37.0} & \makecell{43.8} & \makecell{35.7} & \makecell{98.9} \\
+
+ & Llama 70B & \makecell{36.2} & \makecell{55.7} & \makecell{43.9} & \makecell{38.4} & \makecell{44.6} & \makecell{36.6} & \makecell{98.9} \\
+ & Qwen 72B & \makecell{35.6} & \makecell{55.6} & \makecell{43.4} & \makecell{36.1} & \makecell{43.6} & \makecell{35.2} & \makecell{98.9} \\
+
+ & ADHOC & \makecell{36.3} & \makecell{57.0} & \makecell{44.4} & \makecell{38.1} & \makecell{44.2} & \makecell{36.5} & \makecell{98.9} \\
+
+
+        \bottomrule
+    \end{tabular}
+    \caption{\textbf{Results on the Gnomon Test Set I.} The best overall value for each metric is shown in \textbf{bold}, while the best value within each model group is \underline{underlined}. For XLM-RoBERTa (XLM-R) and HiDEC, results are averaged over five random seeds, and the standard deviation is reported next to the corresponding metric value. For LLMs, we use greedy decoding. ``ADHOC" refers to the setting in which abstract generation and label prediction are performed within a single prompt. In this setup, the LLM is first instructed to generate an abstract and subsequently predict the associated labels, with the label prediction conditioned on the previously generated abstract. All performance metrics are defined and explained in detail in Appendix~\ref{appdx:performance_metrics_multilabel}.}
+\end{table}
+
+\clearpage
+
+
+
+
+
+\subsection{Supplementary Material for Performance on History Exams vs. Subject Indexing Accuracy (Section~\ref{sec:exams_si})}
+\label{app:correlation_between_exams_and_classification_full}
+
+\begin{figure}[htbp]
+    \centering
+    
+    \begin{subfigure}{\textwidth}
+        \centering
+        \small\textbf{XLM-RoBERTa as Classifier with LLM-generated Abstracts}\\[0.5em]
+        \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_english_and_roberta_as_classifier.pdf}
+    \end{subfigure}
+    
+    \vspace{0.5em}
+    
+    \begin{subfigure}{\textwidth}
+        \centering
+        \small\textbf{HiDEC as Classifier with LLM-generated Abstracts}\\[0.5em]
+        \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_english_and_hidec_as_classifier.pdf}
+    \end{subfigure}
+
+    \vspace{0.5em}
+
+    \begin{subfigure}{\textwidth}
+        \centering
+        \small\textbf{LLM as Classifier without Abstracts}\\[0.5em]
+        \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_english_and_classifier.pdf}
+    \end{subfigure}
+    
+    \caption{Relationship between performance on history exams \textbf{in English} and subject indexing performance across 72 GBD subjects. Each point represents a label, with the x-axis showing the F1 score on history exams and the y-axis showing the corresponding subject indexing F1 score. Rows show different uses of LLMs: XLM-RoBERTa and HiDEC as classifiers using LLM-generated abstracts, and LLMs directly as classifiers. Colored lines indicate the linear regression for each model, and $r$ denotes the Pearson correlation coefficient, with $p$ indicating the corresponding significance level. The dashed diagonal indicates perfect agreement between the two F1 scores.}
+\end{figure}
+
+
+
+\begin{figure}[htbp]
+    \centering
+    
+    \begin{subfigure}{\textwidth}
+        \centering
+        \small\textbf{XLM-RoBERTa as Classifier with LLM-generated Abstracts}\\[0.5em]
+        \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_and_roberta_as_classifier.pdf}
+    \end{subfigure}
+    
+    \vspace{0.5em}
+    
+    \begin{subfigure}{\textwidth}
+        \centering
+        \small\textbf{HiDEC as Classifier with LLM-generated Abstracts}\\[0.5em]
+        \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_and_hidec_as_classifier.pdf}
+    \end{subfigure}
+
+    \vspace{0.5em}
+
+    \begin{subfigure}{\textwidth}
+        \centering
+        \small\textbf{LLM as Classifier without Abstracts}\\[0.5em]
+        \includegraphics[width=\textwidth]{images/discussion_plots/llms_as_exam_answerer_and_classifier.pdf}
+    \end{subfigure}
+    
+    \caption{Relationship between performance on history exams \textbf{in German} and subject indexing performance across 72 GBD subjects. Each point represents a label, with the x-axis showing the F1 score on history exams and the y-axis showing the corresponding subject indexing F1 score. Rows show different uses of LLMs: XLM-RoBERTa and HiDEC as classifiers using LLM-generated abstracts, and LLMs directly as classifiers. Colored lines indicate the linear regression for each model, and $r$ denotes the Pearson correlation coefficient, with $p$ indicating the corresponding significance level. The dashed diagonal indicates perfect agreement between the two F1 scores.}
+\end{figure}
+
+
+
+
+\end{document}

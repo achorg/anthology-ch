@@ -1,0 +1,520 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+
+\documentclass[final]{anthology-ch}        % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{todonotes}
+% ADD your own packages using \usepackage{}
+\usepackage{multirow, tcolorbox}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tcolorbox}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{Greimas at Scale: Evaluating LLMs for Actantial Role Classification}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Haimo Stiemer}[
+  orcid=0000-0002-4407-2415
+]
+
+\author[2]{Thennal DK}[
+  orcid=0000-0002-2847-8714
+]
+\author[2]{Hans Ole Hatzel}[
+  orcid=0000-0002-4586-7260
+]
+
+\author[2]{Chris Biemann}[
+  orcid=0000-0002-8449-9624
+]
+\author[1]{Evelyn Gius}[
+  orcid=0000-0001-8888-8419
+]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Institute of Linguistics and Literary Studies, Technical University of Darmstadt, Darmstadt, Germany}
+\affiliation{2}{Department of Informatics, University of Hamburg, Hamburg, Germany}
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{actantial model; narrative role classification; large language models; agentivity; German fairy tales}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2299}
+\pageend{2312}
+\paperorder{118}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/69AwoKhLsTFZ}
+\customhead{}  
+\setlength{\parindent}{0pt}
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Greimas’ actantial model, which describes narrative structure through six relational roles of actants, has been influential in literary studies and beyond, but its computational operationalization remains largely unexplored. We develop and evaluate an LLM-based approach to entity extraction and actantial role classification in German fairy tales. The best-performing models achieve human-level agreement on matched entities, with a role F\textsubscript{1} of up to 0.802 and Krippendorff’s $\alpha$ of up to 0.674, although performance varies across roles and texts and entity identification remains challenging. Using event-level annotations from the \textit{Characters in Action} framework (ChiA), we show that actantial function and agentivity capture distinct dimensions of character organization: characters assigned the Subject role are not necessarily the most agentive, but tend to be persistently involved in narrative events. Finally, qualitative analysis suggests that classification is more reliable when protagonist focus, explicit goal structure, and global actantial function align.
+\end{abstract}
+
+\section{Introduction} 
+Characters are central to narrative texts, and computational approaches have developed a range of methods for identifying characters and modeling their prominence and interactions \cite{bamman2014bayesian,krug2019detecting,labatut2019extraction}. Such approaches capture who appears and how characters are connected, but provide limited insight into their narrative functions. Textual prominence need not correspond to functional importance, motivating models that move beyond presence and local interaction.
+
+A classical model that addresses the narrative functions of characters is Algirdas Julien Greimas' actantial model \cite{greimas1987}. Rather than classifying characters by fixed types, it represents characters and other entities through their relational functions within the organization of narrative action. Despite its long-standing influence in narrative theory, Greimas’ actantial model has received comparatively little attention in computational narrative analysis, with only a small number of studies attempting to extract its actantial roles automatically. The automatic identification of its six roles in literary narratives, in particular, remains largely unexplored. This limited computational uptake may reflect the model’s interpretive nature: actantial roles depend on entities’ functions within the narrative as a whole rather than on local textual cues, making automatic operationalization challenging. Recent advances in large language models (LLMs) enable context-sensitive classification without task-specific training data.
+
+In this paper, we investigate the computational operationalization of Greimas' actantial model in a corpus of German fairy tales. We assess the reliability of human annotations and evaluate several LLMs for automated entity extraction and actantial role classification. We then relate actantial roles to event-based annotations of character agentivity from the Characters in Action (ChiA) framework
+\cite{stiemer2026chia} and examine whether naming the central goal-pursuing character in a story's title is associated with classification performance.
+\section{The Actantial Model and its Operationalization}
+\subsection{Greimas' Actantial Model}
+Greimas’ actantial model conceptualizes narrative structure in terms of abstract functional roles rather than individual characters. An actant denotes a structural position within the plot that may be occupied by a character or, in some cases, by a non-character entity. The model distinguishes six actantial roles: \textsc{Subject}, \textsc{Object}, \textsc{Sender}, \textsc{Receiver}, \textsc{Helper} and \textsc{Opponent}. These are organized along three relational axes: the Subject–Object axis of desire, the Sender–Receiver axis of communication, and the Helper–Opponent axis of conflict. %The roles describe entities’ relations to the central plot rather than fixed character types.
+Whereas Propp analyzes sequences of narrative functions \cite{propp1968morphology}, Greimas captures global relational roles, enabling comparison with ChiA's event-level agency.
+The \textsc{Subject} is the entity that pursues a goal or desired value, represented by the \textsc{Object}. The \textsc{Sender} initiates or motivates this pursuit, while the \textsc{Receiver} is the entity that ultimately benefits from or realizes the \textsc{Object}. \textsc{Helper} and \textsc{Opponent} describe forces that respectively support or obstruct the \textsc{Subject} in achieving its goal. Because the roles are relational, entities may occupy multiple roles, while roles may be shared or remain unfilled. Figure~\ref{fig:redridinghood} illustrates the model with \textit{Little Red Riding Hood} (Brothers Grimm, 1857), assigning the mother, grandmother, hunter, and wolf the \textsc{Sender}, \textsc{Receiver}, \textsc{Helper}, and \textsc{Opponent} roles.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/figure_1.png}
+    \caption{\small Actantial model of \textit{Little Red Riding Hood} based on the 1857 German edition of the Brothers Grimm.}
+    \label{fig:redridinghood}
+\end{figure}
+\subsection{Operationalizing Actantial Roles}
+For computational classification, we operationalize the model through a set of constraints intended to reduce interpretive ambiguity. All actantial roles except the \textsc{Object} are restricted to characters, whereas the \textsc{Object} may also be a non-character or abstract entity. Classification is based on the narrative as a whole rather than on isolated episodes: only functions that are persistent and relevant to the central plot are considered. For \textsc{Helper} and \textsc{Opponent}, intentionality serves as the primary criterion, distinguishing characters that aim to support or obstruct the \textsc{Subject}. In cases of conflicting or changing intentions, effectiveness provides an additional criterion by assessing whether a character’s actions predominantly facilitate or hinder the \textsc{Subject’s} pursuit of the \textsc{Object}.
+\section{Related Work}
+Since its introduction by Greimas in 1966 \cite{greimas1966semantique}, the actantial model has primarily been applied as a qualitative framework for structural and semiotic narrative analysis. Adaptations range from Ubersfeld's influential application of the model to dramatic texts \cite{ubersfeld1999reading} to actantial analyses of autobiographical and other non-fictional narratives \cite{wang2005actantial}. Such applications predominantly rely on interpretative reconstructions of actantial configurations in individual texts or comparatively small sets of narratives rather than on operationalizations designed for systematic large-scale classification.
+
+Computational approaches have only more recently begun to operationalize Greimas-inspired representations of narrative structure at scale. Shahsavari et al. \cite{shahsavari2020} model narratives as networks of actants and their relationships, automatically extracting relevant entities and relational structures from large collections of online discourse and literary book reviews. This approach draws explicitly on Greimas, but uses the notion of the actant primarily to represent narratively relevant entities and their relations rather than assigning the six functional roles of Subject, Object, Sender, Receiver, Helper, and Opponent. More recently, Elfes \cite{elfes2025mapping} has operationalized the full actantial model by using a large language model to extract all six roles from news articles and incorporating the resulting actantial configurations into narrative-structured text embeddings. This line of work demonstrates the potential of the actantial model for large-scale computational narrative analysis, while systematic evaluation of the extraction and classification of its individual roles remains comparatively limited.
+\section{Dataset}
+\subsection{Actantial Role Classifications}
+The corpus comprises 28 nineteenth-century German-language fairy tales totaling 53,021 tokens, predominantly by the Brothers Grimm (16 texts) and Ludwig Bechstein (11), complemented by one tale by Wilhelm Hauff. Fairy tales provide a suitable test domain because their comparatively compact plots foreground goal-directed action, conflict, and functional character relations. We selected texts between 479 and 3,977 tokens to enable whole-narrative manual classification.
+
+The classification was carried out independently by two student research assistants in German Studies. Both received the same, currently unpublished annotation guidelines. Prior to the annotation of the corpus, they independently classified four additional fairy tales that were not included in the dataset; these pilot annotations were subsequently discussed with the study lead in order to clarify the application of the guidelines and establish a shared understanding of the classification procedure. For the corpus itself, the annotators then worked independently. Following the procedure outlined above, the results were recorded in tabular form, with one or more actantial roles assigned to narratively relevant entities. After the independent classification, descriptions of \textsc{Object} actants were harmonized only where both annotators referred to the same textual aspect but used different formulations; the underlying classification decisions and all other role assignments remained unchanged at this stage. The study lead subsequently established the gold standard by comparing both classifications, re-examining the texts, and adjudicating disagreements based on the guidelines and narrative context. We provide additional details in Appendix \ref{appdx:actantial_dataset}.
+
+\subsection{ChiA Annotations}
+For ten of the 28 corpus texts, we also annotated character participation using the Characters in Action (ChiA) framework \cite{stiemer2026chia}. These annotations were also produced by student research assistants following the published ChiA guidelines. In contrast to the actantial model, which assigns functional roles on the level of the narrative as a whole, ChiA captures character participation at the level of individual events. Building on EvENT-based minimal clause units, it distinguishes four forms of participation: \texttt{<agentive>}, \texttt{<low\_agentive>}, \texttt{<passive>}, and \texttt{<no\_participation>}. The ChiA annotations therefore provide a complementary event-level measure of character agency that allows us to examine whether and how global actantial roles are reflected in local patterns of participation.
+
+\section{Evaluation}
+\label{sec:evaluation}
+We evaluate two tasks: entity extraction and actantial role classification. Both inter-annotator agreement and model performance are assessed using the same evaluation framework, with the gold standard serving as the reference for model evaluation.
+
+\subsection{Entity Extraction}
+We formulate this as the task of identifying and extracting the relevant entities from the text, with F\textsubscript{1} score as the primary metric. We manually aligned corresponding entities across human annotators to compute agreement directly. For model evaluation, we lack gold-level entity alignments and therefore use a secondary LLM, specifically GPT-5.4 Mini (\texttt{openai/gpt-5.4-mini}), prompted to map entity pairs based on name, character status, and action summaries. We verify the efficacy of this alignment method against the human-annotated alignments in Appendix \ref{appdx:entity_alignment}. Unmatched entities are considered either false positives (entity does not exist in ground truth) or false negatives (entity exists in ground truth but not in predictions).
+
+% we also have an alternate pairing scheme that's fully automatic that uses string similarity, we can switch to that if we want to avoid the LLM in evaluation
+
+\subsection{Actantial Role Classification}
+This task is formulated as multi-label classification, assigning to each entity the appropriate actantial roles. For evaluation, we use two settings that differ in how unmatched entities are handled: 1) \textit{Matched}, where unmatched entities are ignored, and 2) \textit{All Entities}, where unmatched entities are treated as an empty set of roles. 
+
+Our primary metric is the inter-rater reliability measure Krippendorff's $\alpha$, utilizing the MASI distance metric \cite{passonneauMeasuringAgreementSetvalued2006} to account for partial role overlaps. We also report the per-role F\textsubscript{1} scores for a more granular view, as well as their average as the macro F\textsubscript{1}.
+
+\subsection{Inter-Annotator Agreement}
+
+\begin{table}[ht]
+\centering
+% \small % Uncomment if the table spills into the margins
+\begin{tabular}{@{} l ccc c cccccc @{}}
+\toprule
+\multirow{2}{*}{\textbf{Setting}} & \multicolumn{3}{c}{\textbf{Overall Metrics}} & & \multicolumn{6}{c}{\textbf{Role-wise F\textsubscript{1} Scores}} \\
+\cmidrule{2-4} \cmidrule{6-11}
+& Entity F\textsubscript{1} & Role F\textsubscript{1} & $\alpha$ & & \textsc{Sub.} & \textsc{Obj.} & \textsc{Sen.} & \textsc{Rec.} & \textsc{Hel.} & \textsc{Opp.} \\
+\midrule
+Matched & \multirow{2}{*}{0.707} & 0.784 & 0.682 & & 0.857 & 1.000 & 0.640 & 0.723 & 0.684 & 0.800 \\
+All Entities & & 0.581 & 0.291 & & 0.750 & 0.679  & 0.400 & 0.607 & 0.448 & 0.600 \\
+\bottomrule
+\end{tabular}
+\caption{Inter-rater evaluation metrics for our annotations. We present overall metrics as well as per-role F\textsubscript{1} scores for each of the six actantial roles.}
+\label{tab:irr_metrics}
+\end{table}
+
+\autoref{tab:irr_metrics} compiles the inter-annotator evaluation metrics. Entity extraction reaches F\textsubscript{1} = 0.707. In the Matched setting, role F\textsubscript{1} is 0.784 and Krippendorff’s $\alpha$ = 0.682, dropping to 0.581 and 0.291, respectively, under \textit{All Entities}. While these scores are generally considered low in terms of inter-annotator agreement, we note that the \textit{All Entities} setting penalizes errors in both entity extraction and role assignment. The \textsc{Subject} role has notably the highest agreement, with an F\textsubscript{1} score of 0.750 in the \textit{All Entities} setting. \textsc{Receiver} and \textsc{Opponent} have moderate agreement at 0.607 and 0.600 respectively. Disagreement is highest for the \textsc{Sender} and \textsc{Helper} roles, with F\textsubscript{1} scores of 0.400 and 0.448, respectively. 
+
+The \textsc{Object} role occupies a unique case, with an F\textsubscript{1} score of 1.000 in the \textit{Matched} setting and 0.679 in the \textit{All Entities} setting. This indicates that while  annotators always agree on whether a given entity occupies the \textsc{Object} role, they often disagree on which entities to extract \textit{as} the \textsc{Object}.
+
+\section{Automation}
+\label{sec:automation}
+
+Utilizing our annotated corpus, we evaluate several large language models (LLMs) for automated annotation of Greimas' actantial roles. We evaluate across both proprietary and open-weight models, testing zero-shot and few-shot prompting, as well as multi-turn conversational setups. We primarily focus on evaluation against the gold annotation set, but the results for evaluations against the other annotators are available in Appendix \ref{appdx:all_annotator_evals}, and all prompts used are available in Appendix \ref{appdx:llm_automation}.
+
+\subsection{Setup}
+We choose the following models to evaluate in all settings: GPT-5.5 (\texttt{openai/gpt-5.5}) as a frontier model, GLM-5.2 (\texttt{z-ai/glm-5.2}) as an open-weight alternative, and Gemma 3 27B (\texttt{google/gemma-3-27b-it}) as a relatively lightweight baseline. The primary setting is zero-shot, with a prompt that instructs the model to extract entities and assign actantial roles, utilizing structured output to enforce our schema format. We also test few-shot learning as well as multi-step extraction, where the entity extraction and role classification are performed in two separate steps. The two examples are taken directly from the human-annotated data, and are excluded from the evaluation set in all experiments.
+
+
+\subsection{Results}
+\label{sec:automation:results}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{} l l l ccc @{}}
+\toprule
+\textbf{Model} & \textbf{Setup} & \textbf{Setting} & \textbf{Entity F\textsubscript{1}} & \textbf{Role F\textsubscript{1}} & \textbf{$\alpha$} \\
+\midrule
+\multirow{6}{*}{Gemma 3} & \multirow{2}{*}{Zero-shot} & Matched      & \multirow{2}{*}{0.533} & 0.634 & 0.429 \\
+                          &                      & All Entities &                      & 0.391 & 0.022 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \multirow{2}{*}{0.566} & 0.670 & 0.445 \\
+                          &                      & All Entities &                      & 0.417 & 0.053 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Multi-step} & Matched      & \multirow{2}{*}{0.583} & 0.682 & 0.501 \\
+                          &                      & All Entities &                      & 0.431 & 0.086 \\
+\midrule
+\multirow{6}{*}{GLM-5.2}  & \multirow{2}{*}{Zero-shot} & Matched      & \multirow{2}{*}{0.724} & 0.795 & \textbf{0.674} \\
+                          &                      & All Entities &                      & \textbf{0.633} & 0.303 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \multirow{2}{*}{\textbf{0.734}} & 0.773 & 0.650 \\
+                          &                      & All Entities &                      & 0.605 & 0.304 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Multi-step} & Matched      & \multirow{2}{*}{0.726} & 0.797 & 0.666 \\
+                          &                      & All Entities &                      & 0.613 & \textbf{0.306} \\
+\midrule
+\multirow{6}{*}{GPT-5.5}  & \multirow{2}{*}{Zero-shot} & Matched      & \multirow{2}{*}{0.655} & \textbf{0.802} & 0.664 \\
+                          &                      & All Entities &                      & 0.582 & 0.226 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \multirow{2}{*}{0.628} & 0.759 & 0.638 \\
+                          &                      & All Entities &                      & 0.531 & 0.188 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Multi-step} & Matched      & \multirow{2}{*}{0.632} & 0.785 & 0.652 \\
+                          &                      & All Entities &                      & 0.533 & 0.200 \\
+\bottomrule
+\end{tabular}
+\caption{Evaluation results across different metric settings, models, and prompt setups. Includes zero-shot, few-shot, and multi-step prompting. The best score across all models and prompt setups for each metric setting is bolded.}
+\label{tab:automation_overall_metrics}
+\end{table}
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{} l l l cccccc @{}}
+\toprule
+\multirow{2}{*}{\textbf{Model}} & \multirow{2}{*}{\textbf{Setup}} & \multirow{2}{*}{\textbf{Setting}} & \multicolumn{6}{c}{\textbf{Role-wise F\textsubscript{1} Scores}} \\
+\cmidrule{4-9}
+& & & \textsc{Sub.} & \textsc{Obj.} & \textsc{Sen.} & \textsc{Rec.} & \textsc{Hel.} & \textsc{Opp.} \\
+\midrule
+\multirow{6}{*}{Gemma 3} & \multirow{2}{*}{Zero-shot} & Matched      & 0.815 & 0.400 & 0.444 & 0.711 & 0.739 & 0.694 \\
+                          &                      & All Entities & 0.638 & 0.140 & 0.258 & 0.562 & 0.350 & 0.395 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Few-shot} & Matched      & 0.755 & 0.706 & \textbf{0.629} & 0.561 & 0.743 & 0.629 \\
+                          &                      & All Entities & 0.645 & 0.226 & 0.431 & 0.464 & 0.361 & 0.373 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Multi-step} & Matched      & 0.808 & 0.667 & 0.467 & 0.560 & 0.769 & 0.821 \\
+                          &                      & All Entities & 0.679 & 0.235 & 0.292 & 0.431 & 0.417 & 0.533 \\
+\midrule
+\multirow{6}{*}{GLM-5.2}  & \multirow{2}{*}{Zero-shot} & Matched      & \textbf{0.873} & 0.774 & 0.545 & \textbf{0.895} & 0.828 & 0.857 \\
+                          &                      & All Entities & 0.842 & 0.533 & \textbf{0.490} & \textbf{0.872} & 0.505 & 0.558 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Few-shot} & Matched      & 0.815 & \textbf{0.900} & 0.524 & 0.788 & 0.754 & 0.857 \\
+                          &                      & All Entities & 0.786 & \textbf{0.632} & 0.431 & 0.703 & 0.523 & 0.558 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Multi-step} & Matched      & 0.840 & 0.774 & 0.579 & 0.818 & 0.881 & 0.889 \\
+                          &                      & All Entities & 0.750 & 0.421 & 0.468 & 0.740 & \textbf{0.667} & \textbf{0.635} \\
+\midrule
+\multirow{6}{*}{GPT-5.5}  & \multirow{2}{*}{Zero-shot} & Matched      & 0.857 & 0.769 & 0.593 & 0.886 & 0.771 & \textbf{0.936} \\
+                          &                      & All Entities & \textbf{0.857} & 0.545 & 0.432 & 0.703 & 0.465 & 0.489 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Few-shot} & Matched      & 0.808 & 0.757 & 0.511 & 0.847 & 0.750 & 0.880 \\
+                          &                      & All Entities & 0.750 & 0.509 & 0.333 & 0.667 & 0.404 & 0.524 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Multi-step} & Matched      & 0.792 & 0.720 & 0.542 & 0.875 & \textbf{0.915} & 0.870 \\
+                          &                      & All Entities & 0.679 & 0.300 & 0.394 & 0.714 & 0.593 & 0.520 \\
+\bottomrule
+\end{tabular}
+\caption{Per-role F\textsubscript{1} scores across different metric settings, models, and prompt setups, specifically zero-shot, few-shot, and multi-step prompting. The best score across all models and prompt setups for each metric setting is bolded.}
+\label{tab:automation_role_f1}
+\end{table}
+
+
+\autoref{tab:automation_overall_metrics} shows only minor differences between prompting setups for the larger models, while Gemma 3 27B noticeably improves with few-shot and multi-step prompting. The GLM-5.2 model generally provides the best performance across most metrics and settings; for instance, in the zero-shot \textit{Matched} setup, it scores an entity F\textsubscript{1} of 0.724, role F\textsubscript{1} of 0.795, and $\alpha$ of 0.674, comparable to the human inter-rater agreement in \autoref{tab:irr_metrics} with scores of 0.707, 0.784, and 0.682 respectively.
+
+GPT-5.5 performs comparably well in role classification, with a zero-shot \textit{Matched} role F\textsubscript{1} of 0.802 and $\alpha$ of 0.664. However, it is hampered by lower performance in entity extraction, with an entity F\textsubscript{1} of 0.655 and correspondingly lower scores in the \textit{All Entities} setting in comparison with GLM-5.2. The smaller Gemma 3 27B model performs worse than the larger models in both entity extraction and role classification, achieving an entity F\textsubscript{1} of 0.583, a \textit{Matched} role F\textsubscript{1} of 0.682, and $\alpha$ of 0.501 under multi-step prompting.
+
+\autoref{tab:automation_role_f1} additionally provides the role-wise F\textsubscript{1} scores for all models and settings. %The relative score differences between roles are generally consistent with the results from inter-annotator evaluation: models perform the best in extracting and identifying the \textsc{Subject}, with \textit{All Entities} F\textsubscript{1} scores as high as $81.5$, while the \textsc{Sender} role in particular is the most challenging, with the best-performing model and setup achieving only a $46.8$. 
+As in human annotation, the \textsc{Subject} is classified most reliably (All Entities F\textsubscript{1} up to 0.857), while \textsc{Sender} remains challenging (best F\textsubscript{1} = 0.490). Lower human agreement for \textsc{Sender} and \textsc{Helper} indicates that these roles are difficult to assign consistently, calling for caution when interpreting deviations from the adjudicated gold standard.
+The mismatch between the two settings for the \textsc{Object} role that we observed in inter-annotator evaluation also reappears here; few-shot GLM-5.2 achieves 0.900 in the \textit{Matched} setting but only scores 0.632 in the \textit{All Entities} setting. %The discrepancy indicates that identifying and extracting the correct \textsc{Object} entity is likely the most error-prone task for our tested methods.
+
+\section{Actantial Roles and Character Agency}
+How does the global narrative function of a character in the actantial model relate to its locally realized agency on the textual surface? To address this question, we compare the gold-standard actantial role classifications with the ChiA annotations created for ten of the corpus texts. While the actantial model assigns functions at the level of the narrative as a whole, ChiA captures event-level character participation and the degree of agency realized in individual events.
+
+For comparison, we aggregate the ChiA categories \texttt{agentive} (A), \texttt{low\_agentive} (L), and \texttt{passive} (P) for each character. We examine both the absolute frequency of event participation (A + L + P) and the relative shares of the three categories, calculated as proportions of the total number of participations. This allows us to distinguish how frequently characters participate in narrated events from the degree of agency reflected in their participation profiles.
+%For comparison, we aggregate the ChiA categories \texttt{<agentive>} ($A$), \texttt{<low\_agentive>} ($L$), and \texttt{<passive>} ($P$) into an Agency Index, assigning them theoretically motivated weights of +1 for controlled or intentionally initiated action, +0.5 for limited or non-controlled participation, and --1 for passive involvement, respectively. The weighting translates the ordinal distinction between the three participation types into a continuous scale and is intended as a heuristic measure rather than an empirically derived one:
+%\begin{equation*}
+    %\text{Agency Index} = \frac{A + 0.5L - P}{A + L + P}
+%\end{equation*}\
+%The index ranges from --1 to +1 and captures the distribution of participation types rather than their frequency.
+
+Most notably, subjecthood and agency are not equivalent. Across the ten tales, the \textsc{Subject} has the highest share of agentive participation among actantially classified characters in only two cases, with a tie in one additional tale. In the remaining seven tales, at least one other character exhibits a higher share. In \textit{Iron Hans}, for example, the eponymous character occupies the \textsc{Subject} role and has an agentive share of 53.8\%, while several other characters show higher values, including the hunter (66.7\%) and the king's daughter (58.3\%). This illustrates that structural centrality in the actantial model does not necessarily correspond to a high degree of event-level agency.
+
+A similar pattern appears on the conflict axis. In five of the eight tales containing an \textsc{Opponent}, the \textsc{Opponent} has a higher share of agentive participation than the \textsc{Subject}. This is consistent with the \textsc{Opponent}'s function of intentionally obstructing the \textsc{Subject}'s pursuit. In \textit{Das Märchen vom Ritter Blaubart} (\textit{The Tale of Knight Bluebeard}), Blaubart's wife occupies the \textsc{Subject} position, while Blaubart functions as the \textsc{Opponent}. Nevertheless, Blaubart has an agentive share of 43.9\%, compared with only 21.9\% for his wife. The comparison therefore suggests that actantial role and event-level agency capture related, but distinct dimensions of character function.
+
+Interestingly, subjecthood appears more clearly in the frequency of event participation than in the share of agentive participation. In seven of the ten tales, the \textsc{Subject} has the highest number of agency-relevant event participations among actantially classified characters, and in the remaining three it ranks second. Thus, while the \textsc{Subject} has the highest share of agentive participation in only two of ten tales (with one additional tie), it is among the two most frequently involved actantial characters in all ten. This suggests that subjecthood is reflected less in consistently high event-level agency than in persistent involvement in the narrative's events.
+
+%Taken together, these findings suggest that actantial roles and event-level agency capture complementary aspects of character function: the former describes a character's persistent structural relation to the plot, while the latter captures how agency is locally realized across individual events.
+\section{Qualitative Analysis of Classification Performance}
+A text-wise comparison of classification performance reveals substantial variation across the corpus. Averaged across all nine model and prompting configurations, the three best-performing tales are \textit{Des Märchens Geburt} (\textit{The Birth of the Fairy Tale}, F\textsubscript{1} = 0.749), \textit{Der goldene Vogel} (\textit{The Golden Bird}, F\textsubscript{1} = 0.724), and \textit{Der arme Junge im Grab} (\textit{The Poor Boy in the Grave}, F\textsubscript{1} = 0.682). At the opposite end of the spectrum, \textit{Der Eisenhans} (\textit{Iron Hans}, F\textsubscript{1} = 0.109), \textit{Die Boten des Todes} (\textit{The Messengers of Death}, F\textsubscript{1} = 0.144), and \textit{Hans im Glück} (\textit{Hans in Luck}, F\textsubscript{1} = 0.381) yield markedly lower scores. This spread suggests strong text-specific effects, but not a simple relationship with narrative complexity. %Despite its elaborate quest structure, changing goals, and multiple actantial assignments, \textit{The Golden Bird} scores highest, whereas the structurally simpler \textit{Iron Hans} proves exceptionally difficult. %Performance therefore appears to depend less on sheer complexity than on how clearly the global actantial configuration aligns with surface-level cues such as protagonist focus, explicit goals, and character interactions.
+
+This becomes particularly apparent when comparing \textit{The Golden Bird} and \textit{Iron Hans}. In the former, the explicit quest structure, the protagonist's goal-directed actions, and the actantial configuration largely reinforce one another. In \textit{Iron Hans}, by contrast, Iron Hans occupies the \textsc{Subject} position in the gold standard, while much of the narrated action follows the king's son, his trials, and his successive pursuits; Iron Hans's function as \textsc{Subject} only becomes fully apparent retrospectively through the revelation of his release from enchantment at the end of the tale. A related form of divergence occurs in \textit{Hans in Luck}, where changing local goals repeatedly overshadow the overarching goal of returning home. One plausible additional cue would be the prominence of the \textsc{Subject} in the title, but this hypothesis is not supported by the data: the 13 tales whose gold-standard \textsc{Subject} is referred to in the title achieve an average F\textsubscript{1} of 0.537, virtually identical to the remaining 13 tales (F\textsubscript{1} = 0.528). \textit{Iron Hans} again provides the clearest counterexample, since the gold-standard \textsc{Subject} is explicitly title-giving despite the tale having the lowest average F\textsubscript{1} in the corpus. %Rather than title prominence itself, the convergence of several signals like title prominence, protagonist focus, explicit goal structure, and global actantial function appear to be relevant for classification. The difficult cases suggest that LLM-based classification becomes less reliable when these signals diverge.
+These findings highlight a tension between Greimas’ underlying actantial structure and its discursive realization: classification appears more reliable when protagonist focus and explicit goals align with the global actantial configuration. Whether this reflects the recovery of an independent deep structure or a reliance on discourse-level cues remains an open question.
+\section{Conclusion}
+This study demonstrates that Greimas' actantial model can be systematically operationalized for computational analysis. On entities matched between the gold standard and model output, LLM-based  actantial role classification achieves performances comparable to human inter-annotator agreement. 
+The remaining results qualify this finding in two important respects. First, the individual actantial roles differ markedly in their computational accessibility: \textsc{Subject} is comparatively stable, whereas \textsc{Sender} remains difficult, and \textsc{Object} classification is particularly sensitive to the identification of the appropriate entity or goal representation. The clear performance drop in the \textit{All Entities} setting further indicates that errors in entity identification remain a central bottleneck for end-to-end automation.
+
+%Beyond automation performance, the comparison with the ChiA annotations highlights that actantial function and event-level agency capture distinct dimensions of character organization. Subjecthood is not associated with consistently high agency, but rather with persistent involvement in the narrative's events. 
+
+The ChiA comparison reveals a distinction between structural function and event-level agency: across the ten tales, Subjects consistently rank among the most frequently involved actantial characters, but rarely exhibit the highest share of agentive participation.
+Finally, the text-wise analysis suggests that classification difficulty cannot be explained by narrative complexity or title prominence alone. Instead, classification appears to become more reliable when protagonist focus, explicit goal structure, and global actantial function converge, and less reliable when these signals diverge. Future work should test whether these patterns persist in larger and generically more diverse corpora.
+\printbibliography
+
+\bigskip
+{\large\textbf{AI Usage Declaration}}
+
+The authors acknowledge the use of ChatGPT 5.6 to support text rephrasing and shortening and the conversion of data into LaTeX code.
+
+\section*{Acknowledgments}
+This work was supported by the DFG through the project 434552206 as part of the priority program ``Computational Literary Studies'' (SPP 2207).
+
+% You can include an appendix using the following command
+\appendix
+
+\section{Actantial Role Dataset}
+\label{appdx:actantial_dataset}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{Annotator} & \textbf{Entities} & \textsc{Sub.} & \textsc{Obj.} & \textsc{Sen.} & \textsc{Rec.} & \textsc{Hel.} & \textsc{Opp.} \\
+\midrule
+Annotator 1 & 129 & 30 & 30 & 28 & 31 & 31 & 23 \\
+Annotator 2 & 108 & 28 & 28 & 13 & 27 & 29 & 18 \\
+Gold & 133 & 30 & 30 & 22 & 43 & 37 & 27 \\
+\bottomrule
+\end{tabular}
+\caption{Per-annotator number of entities annotated and the number of total annotations for each role.}
+\label{tab:annotation_support}
+\end{table}
+
+We provide the number of entities annotated and the class support of each role for our annotated dataset in \autoref{tab:annotation_support}.
+
+\section{Entity Alignment}
+\label{appdx:entity_alignment}
+
+\begin{figure}[ht]
+\centering
+
+% System Prompt Box
+\begin{tcolorbox}[colback=white,colframe=black!75!white,colbacktitle=black!75!white,width=1.0\textwidth,title=System Prompt]
+You are an entity alignment system, matching entities between two sets. Entities may be characters, objects, or concepts. Only match two entities when they refer to the same thing. Return only valid JSON.
+\end{tcolorbox}
+
+\vspace{1em} % Adds a small gap between the two boxes
+
+% User Prompt Box
+\begin{tcolorbox}[colback=white,colframe=black!75!white,colbacktitle=black!75!white,width=1.0\textwidth,title=User Prompt]
+Match identical entities between Set 1 and Set 2. When providing matches, return them as pairs of names (exactly as they appear in the sets):\\
+Set 1:\\
+Name: \texttt{e1.name}, Action Summary: \texttt{e1.action\_summary}, Is Character: \texttt{e1.is\_char}
+Name: \texttt{e2.name}, Action Summary: \texttt{e2.action\_summary}, Is Character: \texttt{e2.is\_char}
+\vdots
+
+Set 2:\\
+Name: \texttt{e1.name}, Action Summary: \texttt{e1.action\_summary}, Is Character: \texttt{e1.is\_char}
+Name: \texttt{e2.name}, Action Summary: \texttt{e2.action\_summary}, Is Character: \texttt{e2.is\_char}
+\vdots
+
+\end{tcolorbox}
+
+\caption{Prompts for LLM-based entity matching between two sets of extracted entities.}
+\label{prompt:entity_alignment}
+\end{figure}
+
+To align sets of entities for actantial role evaluation, we test two different automated entity alignment methods: 
+\begin{enumerate}
+    \item \textbf{String similarity matching:} We utilize the Ratcliff-Obershelp string-matching algorithm to assign a similarity score to all pairs between the two sets of entities. We discard all pairs below a threshold of 0.5, and then maximize overall similarity across the matched set using the Hungarian assignment algorithm.
+    \item \textbf{LLM-based matching:} A secondary LLM, in our case GPT-5.4 Mini (\texttt{openai/gpt-5.4-mini}), acts as an alignment judge, mapping entity pairs based on name, character status, and action summaries. The full prompt is provided in \autoref{prompt:entity_alignment}.
+\end{enumerate}
+
+We test against the manually-annotated entity alignments between the human annotated entities, with F\textsubscript{1} score as the metric. String similarity matching scores 0.755, while LLM-based matching performs much better at 0.898. Therefore, we utilize LLM-based matching for all evaluations.
+
+
+
+\section{LLM Automation}
+\label{appdx:llm_automation}
+
+We utilize the official OpenAI API for the GPT-5 models, and the OpenRouter API for all other models, with default parameters in either case. We provide the prompts for single-step actantial model extraction in \autoref{prompt:Zero-shot_singlestep}, and the prompts for multi-step extraction in \autoref{prompt:multi_step}.
+
+\section{Evaluation Against All Annotators} 
+\label{appdx:all_annotator_evals}
+
+In addition to the evaluations against the gold set, we evaluate all models and setups against the other two annotators, treating each as the ground truth. \autoref{tab:automation_overall_metrics_avg} compiles the average of the metrics across both annotators, weighted by the number of texts annotated by each. \autoref{tab:automation_role_f1_avg} similarly provides the role-wise F\textsubscript{1} scores averaged across annotators. General trends that we noted in \autoref{sec:automation:results} persist, though the overall performance is markedly lower. We do not consider this surprising, as inter-annotator disagreement will also impact the evaluation of model performance.
+
+
+
+
+\begin{figure}[ht]
+\centering
+
+% Single-Step System Prompt Box
+\begin{tcolorbox}[colback=white,colframe=black!75!white,colbacktitle=black!75!white,width=1.0\textwidth,title=System Prompt]
+You are an expert in narrative semiotics. Given a story, your task is to analyze it using \textbf{Greimas' actantial model}, identifying the key actant roles based on plot structure. The six actants are defined as:
+
+\begin{itemize}
+    \item \textbf{Subject}: Who is the main character pursuing a goal or desire?
+    \item \textbf{Object}: What is the goal of that pursuit? (May be a person, object, state, or abstract value like love or justice.)
+    \item \textbf{Sender}: Who motivates or initiates the subject’s desire or goal (e.g., through commands, revelations, norms)?
+    \item \textbf{Receiver}: Who ultimately benefits from the object being attained (often the subject, but not always)?
+    \item \textbf{Helper}: Which characters support the subject's quest intentionally and effectively?
+    \item \textbf{Opponent}: Which characters hinder the subject’s progress intentionally and effectively (Mutually distinct from helper)?
+\end{itemize}
+
+Generally, there is always (but only one) subject and object, corresponding to the overarching conflict of the story, but there may be multiple or none of the others. Start by identifying the subject and the object. All actants other than the Object has to be named characters, not concepts. A single character can be multiple actants.
+
+When given a story, generate a list of characters, each character's actantial roles, whether the character is an actual character or a concept/object, and a brief character action summary (e.g. "Character A is initially confronted with problem X. She tries to achieve Y, is initially supported by character B, but ultimately comes into conflict with her. In the end, character A achieves her goal Y."). The output language should match the original text language. All entities should be classified into at least one actant. Keep the entity names concise. Only include entities that are core to narrative of the story, try to minimize spurious entities.
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=white,colframe=black!75!white,colbacktitle=black!75!white,width=1.0\textwidth,title=User Prompt]
+Analyze the following text using Greimas' actantial model:\\
+\\
+\texttt{\{story\}}\\
+\\
+Please provide a list of characters with their actantial roles and a brief summary of their actions.\\
+\end{tcolorbox}
+
+
+\caption{Prompt for single-step actantial entity and role extraction. The user prompt and the formatted response with the two chosen human-annotated examples are used as the context for few-shot learning.}
+\label{prompt:Zero-shot_singlestep}
+\end{figure}
+
+
+
+\begin{figure}[ht]
+\centering
+
+% Multi-Step System Prompt Box
+\begin{tcolorbox}[colback=white,colframe=black!75!white,colbacktitle=black!75!white,width=1.0\textwidth,title={System Prompt}]
+You are an expert in narrative analysis. Given a story, your task is to extract the core entities (characters, concepts, or objects) that drive the plot. 
+
+For each entity, provide its name, a brief action summary (e.g. "Character A is initially confronted with problem X..."), and a boolean indicating if it is an actual character or a concept/object. Keep entity names concise. Only include entities that are core to the narrative of the story, try to minimize spurious entities.
+\end{tcolorbox}
+
+\vspace{1em} % Adds a small gap between the boxes
+
+% Multi-Step User Prompt Box
+\begin{tcolorbox}[colback=white,colframe=black!75!white,colbacktitle=black!75!white,width=1.0\textwidth,title={User Prompt}]
+Now, analyze the story using Greimas' actantial model, identifying the key actant roles for the entities you just extracted based on plot structure. The six actants are defined as:
+
+\begin{itemize}
+    \item \textbf{Subject}: Who is the main character pursuing a goal or desire?
+    \item \textbf{Object}: What is the goal of that pursuit? (May be a person, object, state, or abstract value like love or justice.)
+    \item \textbf{Sender}: Who motivates or initiates the subject’s desire or goal?
+    \item \textbf{Receiver}: Who ultimately benefits from the object being attained?
+    \item \textbf{Helper}: Which characters support the subject's quest intentionally and effectively?
+    \item \textbf{Opponent}: Which characters hinder the subject’s progress intentionally and effectively?
+\end{itemize}
+
+Generally, there is always (but only one) subject and object, corresponding to the overarching conflict of the story. All actants other than the Object have to be named characters, not concepts. A single character can be multiple actants. 
+
+Generate the final list of characters, mapping the roles to each entity. The output language should match the original text language. All entities should be classified into at least one actant.
+\end{tcolorbox}
+
+\caption{Prompt for multi-step actantial model extraction, with separate steps for entity and role extraction.}
+\label{prompt:multi_step}
+\end{figure}
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{} l l l ccc @{}}
+\toprule
+\textbf{Model} & \textbf{Setup} & \textbf{Setting} & \textbf{Entity F\textsubscript{1}} & \textbf{Role F\textsubscript{1}} & \textbf{$\alpha$} \\
+\midrule
+\multirow{6}{*}{Gemma 3} & \multirow{2}{*}{Zero-shot} & Matched      & \multirow{2}{*}{0.565} & 0.544 & 0.358 \\
+                          &                      & All Entities &                      & 0.366 & 0.025 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \multirow{2}{*}{0.587} & 0.579 & 0.387 \\
+                          &                      & All Entities &                      & 0.385 & 0.048 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Multi-step} & Matched      & \multirow{2}{*}{0.627} & 0.605 & 0.430 \\
+                          &                      & All Entities &                      & 0.411 & 0.100 \\
+\midrule
+\multirow{6}{*}{GLM-5.2}  & \multirow{2}{*}{Zero-shot} & Matched      & \multirow{2}{*}{0.652} & 0.649 & 0.462 \\
+                          &                      & All Entities &                      & 0.463 & 0.126 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \multirow{2}{*}{0.659} & 0.685 & 0.523 \\
+                          &                      & All Entities &                      & \textbf{0.502} & 0.166 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Multi-step} & Matched      & \multirow{2}{*}{\textbf{0.676}} & 0.671 & 0.513 \\
+                          &                      & All Entities &                      & 0.493 & \textbf{0.180} \\
+\midrule
+\multirow{6}{*}{GPT-5.5}  & \multirow{2}{*}{Zero-shot} & Matched      & \multirow{2}{*}{0.568} & \textbf{0.730} & 0.533 \\
+                          &                      & All Entities &                      & 0.449 & 0.085 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \multirow{2}{*}{0.610} & 0.724 & \textbf{0.557} \\
+                          &                      & All Entities &                      & 0.489 & 0.136 \\
+\cmidrule{2-6}
+                          & \multirow{2}{*}{Multi-step} & Matched      & \multirow{2}{*}{0.631} & 0.688 & 0.505 \\
+                          &                      & All Entities &                      & 0.473 & 0.137 \\
+\bottomrule
+\end{tabular}
+\caption{Evaluation results averaged across the non-gold annotators. Includes zero-shot, few-shot, and multi-step prompting. The best score across all models and prompt setups for each metric setting is bolded.}
+\label{tab:automation_overall_metrics_avg}
+\end{table}
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{} l l l cccccc @{}}
+\toprule
+\multirow{2}{*}{\textbf{Model}} & \multirow{2}{*}{\textbf{Setup}} & \multirow{2}{*}{\textbf{Setting}} & \multicolumn{6}{c}{\textbf{Role-wise F\textsubscript{1} Scores}} \\
+\cmidrule{4-9}
+& & & \textsc{Sub.} & \textsc{Obj.} & \textsc{Sen.} & \textsc{Rec.} & \textsc{Hel.} & \textsc{Opp.} \\
+\midrule
+\multirow{6}{*}{Gemma 3} & \multirow{2}{*}{Zero-shot} & Matched      & 0.685 & 0.188 & 0.574 & 0.572 & 0.684 & 0.561 \\
+                          &                      & All Entities & 0.580 & 0.055 & 0.379 & 0.432 & 0.424 & 0.324 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Few-shot} & Matched      & 0.666 & 0.456 & \textbf{0.642} & 0.416 & 0.696 & 0.596 \\
+                          &                      & All Entities & 0.541 & 0.089 & \textbf{0.456} & 0.341 & 0.461 & 0.420 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Multi-step} & Matched      & 0.714 & 0.648 & 0.551 & 0.471 & 0.631 & 0.613 \\
+                          &                      & All Entities & 0.684 & 0.181 & 0.349 & 0.414 & 0.424 & 0.414 \\
+\midrule
+\multirow{6}{*}{GLM-5.2}  & \multirow{2}{*}{Zero-shot} & Matched      & 0.703 & 0.681 & 0.414 & \textbf{0.775} & 0.629 & 0.691 \\
+                          &                      & All Entities & 0.649 & \textbf{0.277} & 0.351 & \textbf{0.683} & 0.395 & 0.425 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Few-shot} & Matched      & 0.759 & 0.719 & 0.561 & 0.716 & 0.686 & 0.672 \\
+                          &                      & All Entities & 0.753 & 0.267 & 0.439 & \textbf{0.683} & 0.465 & 0.409 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Multi-step} & Matched      & 0.701 & 0.723 & 0.581 & 0.705 & 0.632 & 0.685 \\
+                          &                      & All Entities & 0.649 & 0.256 & \textbf{0.456} & 0.624 & \textbf{0.483} & \textbf{0.489} \\
+\midrule
+\multirow{6}{*}{GPT-5.5}  & \multirow{2}{*}{Zero-shot} & Matched      & 0.756 & \textbf{0.783} & 0.619 & 0.741 & 0.728 & \textbf{0.754} \\
+                          &                      & All Entities & 0.682 & \textbf{0.277} & 0.408 & 0.505 & 0.412 & 0.408 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Few-shot} & Matched      & \textbf{0.807} & 0.723 & 0.622 & 0.726 & \textbf{0.730} & 0.735 \\
+                          &                      & All Entities & \textbf{0.786} & \textbf{0.277} & 0.447 & 0.536 & 0.443 & 0.445 \\
+\cmidrule{2-9}
+                          & \multirow{2}{*}{Multi-step} & Matched      & 0.700 & 0.664 & 0.603 & 0.734 & 0.707 & 0.719 \\
+                          &                      & All Entities & 0.665 & 0.206 & 0.432 & 0.590 & 0.478 & 0.469 \\
+\bottomrule
+\end{tabular}
+\caption{Per-role F\textsubscript{1} scores averaged across the non-gold annotators. Includes zero-shot, few-shot, and multi-step prompting. The best score across all models and prompt setups for each metric setting is bolded.}
+\label{tab:automation_role_f1_avg}
+\end{table}
+
+
+\end{document}

@@ -1,0 +1,674 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+%\documentclass{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\usetikzlibrary{babel}
+\pgfplotsset{compat=1.18}
+\usepackage{tikz}
+\usepackage{tablefootnote}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{fancyvrb}
+\fvset{fontsize=\scriptsize, xleftmargin=0pt}
+% ADD your own packages using \usepackage{}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+
+\title{From Prompting to Adaptation: Resource-Aware HTR with MLLMs}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Jannis Klähn}[
+  orcid=0009-0005-2156-3034
+]
+
+\author[1]{Manuel Burghardt}[
+  orcid=0000-0003-1354-9089
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by definining an empty ID.
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Computational Humanities Group,  University Leipzig, Leipzig, Germany}
+
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{handwritten text recognition (HTR), multimodal language models (MLLMs), vision language models (VLMs), parameter-efficient fine-tuning, low-rank adaptation (LoRA)}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{319}
+\pageend{338}
+\paperorder{14}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/Ulhp5Xm8PTa2}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+%TC:ignore
+\begin{abstract}
+
+Handwritten text recognition (HTR) has advanced considerably in recent years, but high recognition quality often still depends on models trained or fine-tuned on collection-specific ground truth. Multimodal large language models (MLLMs) challenge this established workflow by enabling transcription without prior training. At the same time, recent parameter-efficient fine-tuning methods offer new possibilities for adapting them with comparatively little annotated data. This shifts the practical focus toward the amount of adaptation needed to achieve useful HTR performance and the associated requirements in terms of annotated data and computational resources. We investigate this trade-off using open MLLMs from the Gemma and Qwen families, comparing zero- and few-shot inference with LoRA and QLoRA adaptation under limited annotation budgets. Across three heterogeneous HTR datasets covering German, Italian, and Norwegian material, prompting alone substantially benefits from a small number of examples but remains error-prone. Parameter-efficient adaptation yields much stronger results, with considerable gains already from a few hundred annotated examples and further improvements with additional data. QLoRA in particular enables larger models to achieve strong recognition quality within consumer-grade memory constraints, although inference remains considerably slower than with specialized HTR models. Our results show that resource-aware HTR is not a choice between general-purpose MLLMs and fully trained specialist systems, but a trade-off between recognition quality, annotation effort, and computational requirements.
+\end{abstract}
+%TC:endignore
+
+
+\section{Introduction}
+
+
+Handwritten text recognition (HTR) is used to transcribe handwritten documents, which make up a substantial part of the humanities’ source material.
+Considerable advances in recent years have made even complex historical manuscripts accessible to automatic transcription, and modern HTR architectures can achieve high recognition quality across a range of document types and periods 
+\cite{hodel_general_2021, li_trocr_2023, PyLaia,neto_htsr-pollen_2026}.
+However, strong performance typically depends on models that have been trained or fine-tuned on material similar to the target collection  \cite{romein_assessing_2025}. 
+Producing the necessary ground-truth transcriptions is expensive, while models adapted to a particular script, language, or collection do not necessarily transfer equally well to other materials \cite{stroebel2023}. The evaluation of an expert model on comparable data does not necessarily guarantee a similar outcome when applied to one's own data, especially when dealing with highly domain-specific data from research projects. Even without individual fine-tuning, a comprehensive evaluation on the target data is still vital. The availability of annotated data therefore remains an important constraint on the application of HTR to new collections.
+
+Recent multimodal large language models (MLLMs) potentially change this situation. 
+By combining general visual and linguistic capabilities and huge amounts of training data in the pretraining, these models can recognize handwritten text without prior fine-tuning on the target collection, making zero-shot transcription possible even where no collection-specific ground truth is available. 
+Initial evaluations demonstrate considerable potential for HTR, although performance continues to vary substantially across models and materials 
+\cite{tarride_improving_2024, crosilla_benchmarking_2025}.
+MLLMs therefore introduce an alternative to the established workflow in which ground truth must first be produced in order to train or fine-tune a specialized recognition model. 
+At the same time, they broaden the range of possible approaches: a pretrained MLLM can be used directly or provided with a small number of examples through few-shot prompting.
+While proprietary services provide easy access to highly performative MLLMs, this may not be a viable option in research contexts involving sensitive data or where the use of paid services is inappropriate, while locally deployable models offer several advantages for research applications \cite{yin_cm1_2026, humphries_unlocking_2025}. 
+They provide greater control over data processing, which can be particularly important for sensitive historical collections, and allow researchers to reproduce inference settings and adapt models to their own material. 
+However, local deployment makes computational requirements an immediate practical concern, because model size, memory consumption, and inference speed determine which models can realistically be used on available hardware.
+
+Smaller and medium-sized models are therefore particularly relevant for research environments in which HTR should remain feasible on consumer-grade hardware. 
+Focusing on such models also aligns with recent discussions of ecologically responsible computing in the Digital Humanities. 
+The DH Climate Coalition's guidelines on maximal computing\footnote{Available online as part of the „Digital Humanities Climate Coalition Toolkit“: \url{https://sas-dhrh.github.io/dhcc-toolkit/toolkit/maximal-computing.html}}, for example, recommend using smaller models where they are sufficient and avoiding unnecessary training, explicitly highlighting prompting and parameter-efficient adaptation as alternatives to more computationally expensive training procedures.
+These considerations suggest that HTR with MLLMs should not be understood as a choice between using a pretrained expert model or training a new one, but rather as a continuum of different adaptation and usage strategies. 
+
+At one end, zero-shot inference requires neither collection-specific annotations nor training and relies entirely on a model’s capabilities acquired during pretraining, while few-shot prompting introduces a small number of annotated examples as contextual information without modifying the model itself. 
+
+Where sufficient ground truth data is available, pre-trained models can be adapted to target data through conventional full fine-tuning. However, this requires a considerable amount of annotated data and resources, making  fine-tuning of MLLMs impractical. 
+Alternatively, Low-Rank Adaptation (LoRA) \cite{hu_lora_2021} and its quantized variant QLoRA \cite{dettmers_qlora_2023} provide parameter-efficient forms of adaptation that update only a comparatively small set of parameters. This strategy enables MLLMs to be adapted to the target domain at just a fraction of the computational costs. First approaches indicated the viability of using LoRA-fine-tuning of MLLMs for HTR-related tasks \cite{chung_fine-tuning_2026,yin_cm1_2026,vafaie_end--end_2025}. 
+
+These approaches form a continuum, from fine-tuning-free  inference to parameter-efficient adaptation, raising some practical questions: How much adaptation is necessary to obtain useful HTR performance, and how do the different strategies trade off recognition quality, annotation requirements, and computational resources?
+
+In this study, we explore how small and medium-sized pretrained MLLMs from the Gemma and Qwen families can be used for HTR under different levels of adaptation. 
+Starting from zero-shot and few-shot inference, we examine how performance changes when models are adapted through parameter-efficient fine-tuning using increasing amounts of annotated data (from 100 to up to 1,000 examples). 
+We further investigate the effects of quantization on performance and memory requirements and compare these approaches with the specialized transformer-based HTR model TrOCR \cite{li_trocr_2023}, which serves as the baseline for a classical fine-tuning approach.
+
+We evaluate these configurations on three heterogeneous datasets representing substantially different HTR settings. 
+Our first dataset consists of image regions containing handwritten newspaper metadata in German from the 1990s. 
+Unlike conventional line-based benchmarks, these data contain short, semantically constrained field values, occasional mixtures of print and handwriting, and heterogeneous text regions. 
+To assess whether the observed patterns generalize beyond this material, we repeat the evaluation on two established line-based HTR datasets: LAM \cite{cascianelli_lam_2022}, comprising eighteenth-century Italian handwriting, and NorHand \cite{uchida_comprehensive_2022}, comprising Norwegian handwriting from around 1880. 
+Together, these datasets allow us to compare adaptation strategies across differences in language, historical period, document type, and recognition setting.
+
+Rather than proposing another HTR architecture, this study provides a systematic evaluation of how existing pretrained models can be deployed and adapted for HTR under different resource constraints. 
+Alongside recognition accuracy, we consider model size, quantization, VRAM requirements, and inference speed in order to make the computational costs of the different configurations explicit.
+Our aim is thus not to identify a single universally best model nor find the best training configuration, but to characterize the trade-offs between recognition quality, annotation requirements, and computational resources. 
+By evaluating these trade-offs across heterogeneous HTR settings, we seek to provide practical guidance for selecting an appropriate adaptation strategy depending on the resources available.
+
+\section{Related Work}
+Handwritten text recognition is a well-established research field that has advanced considerably in recent years. 
+Medieval manuscripts and early modern documents are a particular focus of line-based HTR research, as their linguistic and layout-related complexity makes them especially challenging recognition tasks \cite{romein_assessing_2025, imbert_domain_2026, mayr_data-efficient_2025}. 
+Modern-language HTR benchmarks have become increasingly well handled by current systems, while even challenging medieval collections can achieve high recognition quality once models are fine-tuned on the target material. \cite{hodel_general_2021, uchida_best_2022, li_htr-vt_2025}. 
+Specialized HTR architectures can achieve high recognition quality, although their performance is often domain-dependent, and models trained or fine-tuned on the target material typically outperform general models \cite{romein_assessing_2025, tarride_improving_2024}. 
+Optimized HTR base models like PyLaia \cite{PyLaia,tarride_improving_2024} or  TrOCR \cite{li_trocr_2023} achieve strong results when fine-tuned on target data \cite{cascianelli_lam_2022}, while ongoing architectural advances further reduce error rates on established benchmarks \cite{li_htr-vt_2025, ren_doa-vit_2025}.
+
+Despite recent advances in MLLMs, end-to-end recognition of handwritten text from entire pages remains challenging without task-specific training \cite{crosilla_benchmarking_2025,yin_cm1_2026,vafaie_end--end_2025}. 
+Beyond zero-shot inference, recent work has increasingly explored techniques for adapting MLLMs to domain-specific data, particularly parameter-efficient fine-tuning methods such as Low-Rank Adaptation (LoRA) \cite{hu_lora_2021} and Quantized Low-Rank Adaptation (QLoRA) \cite{dettmers_qlora_2023}. These approaches substantially reduce the resources required for fine-tuning, making it feasible to adapt local MLLMs on hardware otherwise primarily suited for inference.
+
+For end-to-end information extraction from full document pages using archival index metadata as ground truth, \textcite{yin_cm1_2026} recently showed that QLoRA can perform competitively with fully fine-tuned transformer models when only limited training data are available.
+A practical limitation of full-page information extraction with MLLMs is the available input resolution. 
+To fit within the model's visual token budget, page images are typically downscaled, leaving individual handwritten characters represented by only a few pixels while still requiring substantial computational resources.
+
+By contrast, the segmentation of document pages into regions and individual text lines is a well-established task.
+Detection architectures adapted to document pages \cite{deng_yolo_2024} and historical newspapers \cite{schultze_chronicling_2024}, combined with segmentation models specialized for handwritten text lines \cite{xiang_handwritten_2026}, can efficiently and reliably extract relevant regions from collections with recurring layouts. 
+Separating segmentation from recognition introduces the risk of error propagation, which end-to-end approaches are designed to avoid.
+This approach allows each extracted region to be processed at its native resolution while keeping the input to the recognition model small.
+The costly annotation of ground-truth data remains a major bottleneck in many research projects, making boosted approaches or annotation-sparse setups a vital research topic. 
+Approaches to working with limited annotated data are correspondingly diverse, addressing data scarcity through different strategies.
+Some approaches adapt existing recognizers using only a sparse number of labelled lines or train transformer architectures on small datasets \cite{aradillas_boosting_2021, barrere_training_2024, mayr_data-efficient_2025,kohut_practical_2026}, while others address data scarcity through handwritten text generation, synthetic rendering, pseudo-labelled progressive learning, or unsupervised adaptation to unlabelled target material \cite{neto_htsr-pollen_2026, yin_self-htr_2026, souibgui_few_2022,chung_fine-tuning_2026}.
+These methods shift rather than eliminate the need for training data, since approaches based on similar or synthetic material still depend on the availability of sufficient source data and may remain specific to particular languages and scripts \cite{imbert_domain_2026}.
+By contrast, \textcite{kohut_practical_2026} demonstrate that, for specialized OCR/HTR models, as few as 16 annotated lines can already lead to substantial performance improvements. 
+
+What remains less explored is how different ways of using and adapting MLLMs compare for HTR as an isolated task when both annotated data and computational resources are limited. We address this by systematically evaluating the trade-offs between recognition quality, annotation requirements, and computational resources across model sizes and approaches ranging from direct inference to parameter-efficient adaptation.
+
+\section{Methods}\label{methods_short}
+Our experimental design compares MLLMs across different model sizes, inference and adaptation strategies, and computational requirements. Section~\ref{evaluation-parameters} introduces the evaluation metrics for recognition quality and the considerations for measuring the consumption of computational resources. As we target the relative differences between model sizes and inference approaches, we do not perform in-depth hyper-parameter optimization. For productive use, this should be carried out per configuration. 
+Section~\ref{datasets} describes the three HTR datasets, followed by the selection of MLLMs and the specialized HTR baseline in Section~\ref{model-selection}. Sections~\ref{zeroshot} and~\ref{lora} describe the two main experimental settings: zero- and few-shot inference, including the effects of quantization, and parameter-efficient fine-tuning with LoRA and QLoRA, respectively.\footnote{All inference and training scripts, as well as the NMC dataset, are available at \url{https://github.com/JK67FARE/htr_qlora}}
+
+To ensure comparability across configurations, all MLLM and fine-tuning experiments were conducted using Hugging Face Transformers, providing a common environment for inference, quantization, and parameter-efficient fine-tuning. Quantization was implemented with bitsandbytes using 4-bit NF4. All experiments were conducted on NVIDIA RTX 6000 GPUs with 48 GB of VRAM, using a single GPU whenever possible.  
+
+\subsection{Parameters of Evaluation}
+\label{evaluation-parameters}
+
+We evaluate the different configurations along two dimensions: HTR quality and computational resource requirements. 
+
+\paragraph{HTR quality}
+A variety of metrics are used to evaluate handwriting recognition, the most common of which is the character error rate (CER). However, due to a lack of precision in the definition of what constitutes a word in the NMC dataset, the word error rate is not used as a metric. We adopt the standard definition of CER, which is as follows, with:
+
+\[
+    \mathrm{CER} = \frac{\sum_{i=1}^{N} d_{\mathrm{lev}}\!\left(\hat{y}_i,\, y_i\right)}
+                        {\sum_{i=1}^{N} \lvert y_i \rvert}
+\]
+
+\noindent where $N$ is the number of samples, $y_i$ the reference transcription, $\hat{y}i$ the predicted transcription, $d_{\mathrm{lev}}$ the Levenshtein distance, and $\lvert y_i \rvert$ the length of the reference transcription. Aggregating errors and reference lengths across the complete test set prevents short text segments from having a disproportionate influence on the overall score. We do not report word error rate (WER), as the short and heterogeneous text segments in the NMC dataset do not always allow words to be defined consistently.
+
+Following \textcite{romein_assessing_2025}, we additionally calculate a normalized CER that considers only alphanumeric characters, ignores capitalization, and removes whitespace before comparison. We refer to this metric as CER ALN. Comparing CER ALN with the strict CER helps distinguish errors in the recognition of letters and numbers from differences related to punctuation, capitalization, and spacing.
+Unlike \textcite{crosilla_benchmarking_2025,vafaie_end--end_2025}, we do not truncate model outputs based on the length of the reference transcription, as this would require information about the ground truth during prediction. Instead, we set a conservative maximum output length and manually inspected the predictions for repetitive output. We found no systematic repetition that would substantially distort the reported CER values.
+Finally, we report the acceptance rate (Acc), defined as the proportion of test samples for which the predicted transcription exactly matches the reference. While CER measures the overall number of character-level errors, Acc indicates how frequently a model produces a completely correct transcription. Considering both metrics therefore provides information about how errors are distributed across the test set.
+
+\paragraph{Computational resources}
+In addition to recognition quality, we measure the computational requirements of each model configuration. We use 24 GB of VRAM as a reference point for current consumer-grade GPU hardware and report the VRAM required during inference for each configuration. Models exceeding this reference point at 16-bit precision are nevertheless included to provide a direct comparison with their quantized variants.
+To examine the effect of quantization on both recognition quality and resource requirements, models are evaluated at 16-bit precision and, where applicable, with 4-bit NF4 quantization. We additionally report inference speed (items/s) as the average number of items processed per second. Together, VRAM usage and inference speed provide complementary measures of whether a given model configuration is practically feasible under limited computational resources.
+
+\subsection{Datasets}
+\label{datasets}
+We evaluate on three datasets selected to vary in language, period, and writer composition to examine whether similar patterns emerge across heterogeneous HTR settings. For each dataset, published results from state-of-the-art specialist HTR systems trained with full supervision are available and provide an external point of reference. In addition, the datasets share broadly similar image resolutions, which keeps the number of visual tokens per input, and thus the inference cost, within a comparable range across datasets. The composition of the datasets is summarized in Table~\ref{tab:datasets}.\\
+%TC:ignore
+\begin{table}[h]
+    \centering
+        \begin{tabular}{r|r|r|c|c}
+    Dataset& Training  & Test&Language & Period \\
+    \hline
+    Newspaper Metadata Crop &1,000  &1,000    &German &Modern \\
+    LAM \cite{cascianelli_lam_2022}      &19,830  &3,523 &Italian  &18th Century \\
+    NorHandV3 \cite{tarride_improving_2024}&224,173&1,573&Norwegian&19th Century
+    \end{tabular}
+    \caption{Overview of the selected datasets}
+    \label{tab:datasets}
+\end{table}
+%TC:endignore
+\paragraph{Newspaper Metadata Crops (NMC)}
+The first dataset originates from a research project working with a copyright-protected German language press clipping collection from the 1990s. The collection contains handwritten metadata added by multiple annotators, including information required to assign individual clippings to their respective newspapers. As part of the project, these metadata were transcribed and subsequently used to create the NMC dataset examined in this study. The images had already been cropped in a previous processing step and are available only in pre-binarized form.
+
+Unlike the two line-based HTR datasets described below, NMC consists of heterogeneous image regions with several characteristics that complicate recognition. Text orientation can vary, including rotations of 90 degrees, and individual crops may contain multiple lines. In addition, approximately 6--7\% of the images combine printed and handwritten text, for example when printed newspaper names were supplemented with handwritten information. Scan quality also varies considerably, and some entries contain overwritten characters or numbers that can be difficult to interpret even for human annotators. Figure~\ref{fig:examples_drops} illustrates this variation.
+%TC:ignore
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=\textwidth]{images/examples_crops.png}
+    \caption{Examples from the newspaper metadata crops set.}
+    \label{fig:examples_drops}
+\end{figure}
+%TC:endignore
+Given the heterogeneity of the material and the relatively small amount of annotated data, we use equally sized training and test sets. 
+This provides a sufficiently large evaluation set to capture less frequent cases and reduces the influence of individual outliers on the reported metrics. 
+The ground-truth transcriptions combine manual annotation with expert-corrected model predictions.
+
+\paragraph{Ludovico Antonio Muratori (LAM)}
+In contrast to the NMC dataset, the Ludovico Antonio Muratori (LAM) dataset \cite{cascianelli_lam_2022} consists of historical Italian handwriting from a single author dating from 1690 to 1750. This dataset, which is commonly used for line-based HTR, is one of the largest collections of handwritten data available. Recent studies have shown that transformer-based approaches can achieve decent results with a CER under 4\%, demonstrating the solubility of this dataset \cite{li_htr-vt_2025,cascianelli_lam_2022}.
+
+\paragraph{NorHand}
+Finally, we selected the NorHand dataset \cite{uchida_comprehensive_2022}, a line-based HTR dataset derived from diary entries written in literary Norwegian. The dataset covers the period from 1840 to 1920 and includes handwriting from a diverse range of female authors. 
+We are testing Version V3\footnote{\url{https://huggingface.co/Teklia/pylaia-norhand-v3}}, which, despite containing 224,173 elements in the training set, achieved a comparatively high CER of around 7\% in recent studies \cite{tarride_improving_2024}.
+
+
+\subsection{Model Selection}
+\label{model-selection}
+
+The landscape of MLLMs evolves rapidly, with new model families and variants released at short intervals. Rather than aiming for an exhaustive comparison of currently available models, our selection is designed to examine how HTR performance and resource requirements vary across model scales. We selected Qwen3.5 and Gemma 4, the two most-downloaded MLLM families on Hugging Face at the time of model selection in August 2026. For each family, we include three variants covering different parameter scales, from approximately 4--5B to 27--31B parameters. This allows us to examine the effect of model size while comparing models within the same families. Table~\ref{tab:models} provides an overview of the selected models.
+%TC:ignore
+\begin{table}[!h]
+    \centering
+    \begin{tabular}{l|r|r}
+    \toprule
+    Model & Parameters& Size\\
+    \midrule
+    \multicolumn{2}{l}{\textit{Vision--language models}}\\
+    Gemma~4 E2B-it\tablefootnote{\url{https://huggingface.co/google/gemma-4-E2B-it}} &5.1\,B&very small\\
+    Gemma~4 E4B-it\tablefootnote{\url{https://huggingface.co/google/gemma-4-E4B-it}} & 8.0\,B&small\\
+    Gemma~4 31B-it\tablefootnote{\url{https://huggingface.co/google/gemma-4-31B-it}} & 30.7\,B&mid\\
+    Qwen3.5-4B\tablefootnote{\url{https://huggingface.co/Qwen/Qwen3.5-4B}} & 4\,B&very small\\
+    Qwen3.5-9B\tablefootnote{\url{https://huggingface.co/Qwen/Qwen3.5-9B}} & 9\,B&small\\
+    Qwen3.5-27B\tablefootnote{\url{https://huggingface.co/Qwen/Qwen3.5-27B}} & 27\,B&mid\\
+    \midrule
+    \multicolumn{2}{l}{\textit{Specialist baselines}}\\
+    TrOCR-base-handwritten\tablefootnote{\url{https://huggingface.co/microsoft/trocr-base-handwritten}} & 334\,M&very small\\
+    TrOCR-large-handwritten\tablefootnote{\url{https://huggingface.co/microsoft/trocr-large-handwritten}} & 558\,M&very small\\
+    \bottomrule
+    \end{tabular}
+    \caption{Overview of the models included in the experiments.}
+    \label{tab:models}
+\end{table}\\
+%TC:endignore
+As a representative specialist HTR baseline, we use TrOCR \cite{li_trocr_2023}, including both its base (334M parameters) and large (558M parameters) handwritten-text variants. As TrOCR is compatible with Hugging Face Transformers, we obtain comparable values for inference costs and speeds in all experiments, making it a suitable representative of expert HTR models.  
+
+
+\subsection{Zero- and Few-Shot Inference}
+\label{zeroshot}
+
+We evaluate all MLLMs in both zero-shot and few-shot settings. In the zero-shot setting, models receive only the target image and the transcription prompt. For few-shot inference, five image-transcription pairs drawn from the training data are included in the prompt as examples. To account for variation from the selection, example sampling is repeated with three fixed seeds for reproducibility, and results are averaged across runs.
+Quantization is a common technique for reducing the memory footprint of large models at inference time. Model weights are stored in a lower-precision data type, which substantially lowers memory requirements and typically incurs only limited loss in accuracy \cite{dettmers_qlora_2023}. This makes larger models usable in resource-constrained environments. Both settings are evaluated at 16-bit precision and with 4-bit NF4 quantization, allowing us to assess whether this holds for HTR and how quantization affects recognition quality and computational requirements.
+
+For prompt design, we follow \textcite{crosilla_benchmarking_2025}, with only minor modifications for the NMC dataset to account for its mixture of handwritten and printed text. The prompts used can be found in Appendix \ref{app:prompts}.
+Previous work indicated that prompt design affects zero-shot HTR performance, though this impact is considered modest \cite{vafaie_end--end_2025}. 
+Therefore, systematically optimizing prompts is outside the scope of this study.
+To keep the inference configuration consistent and reproducible across models, we use greedy decoding with a temperature of 0 and disable reasoning capabilities where applicable, following common configurations in previous MLLM-based HTR experiments \cite{crosilla_benchmarking_2025,vafaie_end--end_2025,yin_cm1_2026}.
+
+
+\subsection{Parameter-Efficient Fine-tuning with LoRA and QLoRA}
+\label{lora}
+Low-rank adaptation (LoRA) \cite{hu_lora_2021} is an alternative to full fine-tuning. The pretrained weights remain frozen, and small trainable low-rank matrices are added to selected layers, so that only a small fraction of the parameters is updated. This substantially reduces memory requirements during training while typically achieving results comparable to full fine-tuning \cite{huttner_low-rank_2025}. The rank $r$ controls the size of these matrices and $\alpha$ scales their contribution, together controlling the strength of the adaptation. QLoRA \cite{dettmers_qlora_2023} additionally holds the frozen base weights in 4-bit precision, making it possible to adapt larger models on a single GPU.
+We adapt two families of vision-language models: Qwen3.5 and Gemma-4-it with a variety of sizes, ranging from 4B to 31B, using both LoRA \cite{hu_lora_2021} and its quantized variant QLoRA \cite{dettmers_qlora_2023}. 
+Low-rank adapters with rank $r = 16$ and scaling factor $\alpha = 32$ are injected into the attention and feed-forward projections of the language decoder, while the vision encoder remains frozen, following Google's documentation for fine-tuning Gemma-4 with Hugging Face for vision tasks and adjusting the procedure for Qwen3.5.\footnote{\url{https://ai.google.dev/gemma/docs/core/huggingface_vision_finetune_qlora}}
+Freezing the vision encoder is a conservative choice by design, as it restricts adaptation to the language component rather than modifying the component most directly involved in processing the visual input.
+The resulting improvements therefore reflect what can be achieved by adapting the language decoder alone.
+Under QLoRA, the base weights are held in a 4-bit NF4 representation with double quantization, while only the adapters are updated in \texttt{bfloat16}.
+
+We train with a peak learning rate of $2\times10^{-4}$ under a cosine schedule, using a batch size of $1$ with gradient accumulation over $4$ steps.
+All runs are limited to a maximum of 1,000 training samples and $3$ epochs. All adaptation runs use a single fixed seed, so that while inference is deterministic, the reported values still reflect one draw of adapter initialization and data ordering.
+The main adaptation runs except for the mid-sized models in the LoRA setup require up to 20~GB of VRAM, keeping them within the 24~GB reference point for current consumer-grade graphics cards introduced in Section~\ref{methods_short}.
+Configurations exceeding this limit are run on two NVIDIA A6000 GPUs.
+At inference time, the adapters are applied without merging them back into the base weights, so that recognition quality is measured directly on the trained configuration rather than on a subsequently merged or re-quantized derivative.
+Prompting follows the zero-shot protocol of Section~\ref{zeroshot} without modification.
+
+On the NMC data we additionally measure how performance scales with the amount of  available training data.
+Adapted models are trained on nested subsets of $n \in \{100, 250, 500, 1000\}$ items, drawn so that each smaller subset is fully contained in the next larger one.
+Nesting ensures that changes along the resulting learning curve reflect the addition of training material rather than changes in sample composition, avoiding the confounding effects of independently redrawn subsets.
+Checkpoints are selected on a held-out validation set of 200 manually annotated items that is disjoint from all training and test subsets.
+
+To distinguish the effects of model size from those of quantization, we evaluate all model variants for NMC with both LoRA and QLoRA.
+This is particularly relevant for Qwen~3.5-27B and Gemma-4-31B-it, for which conventional LoRA exceeds the consumer-hardware envelope described above, whereas QLoRA substantially reduces its memory requirements.
+The mid-size LoRA configuration was therefore run on two A6000 GPUs.
+As a specialist reference, we fine-tune TrOCR-base-handwritten and TrOCR-large-handwritten \cite{li_trocr_2023}, pretrained on IAM \cite{marti_iam-database_2002}, on the identical NMC subsets and validation protocol. 
+To extend this low-resource comparison, we additionally fine-tune both TrOCR models on LAM and NorHand, each with a seeded sample of 1,000 training lines and a seeded validation set of 200 lines, matching the largest NMC subset. For TrOCR, training is extended to a maximum of $100$ epochs with checkpoint selection based on the validation set as well, a peak learning rate of $2\times10^{-5}$ and a batch size of $8$ to represent a conventional fine-tuning setup for a specialized HTR model.
+In contrast to the vision-language models, both TrOCR variants are fine-tuned in full.
+Although \textcite{huttner_low-rank_2025} report low-rank adaptation of TrOCR as competitive with full fine-tuning, we grant the specialist baseline the stronger setting so the comparison does not favour the MLLMs by construction.
+\section{Results and Discussion}
+The following sections present the results for each of the three datasets separately. For each dataset, we compare recognition quality across model configurations and relate these results to their computational requirements.
+
+\subsection{Model Performances on the NMC dataset}
+
+\paragraph{Zero-shot and few-shot} For the NMC data, model size is generally associated with lower character error rates, although this relationship is not consistent across all models (Table~\ref{tab:handwriting_1000}). 
+The differences between model sizes are most pronounced in the zero-shot setting and narrow considerably when five examples are provided. 
+Within the Qwen model family, for example, zero-shot CER decreases from 29.19\% for the 4B model to 24.89\% for the 27B model. 
+The Gemma models show a less consistent pattern, with the smaller Gemma-4-E2B-it outperforming Gemma-4-E4B-it in the zero-shot setting. 
+Across comparable model sizes, the Qwen models generally outperform their Gemma counterparts. 
+Few-shot prompting substantially improves recognition across all models and reduces the importance of model size: Qwen3.5-9B, for instance, reaches a CER of 13.05\%, slightly outperforming the considerably larger Gemma-4-31B-it at 14.09\%.
+%TC:ignore
+\begin{table}[!h]
+    \centering
+    \small
+    \begin{tabular}{llcccccc}
+    \toprule
+    Model & Mode & CER & CER ALN & Acc& Acc ALN& VRAM & Items/s \\
+    \midrule
+    gemma-4-E2B-it & ZS & 35.85\% & 34.32\% & 5.04\% & 10.09\% & 9.76 & 0.94 \\
+    gemma-4-E2B-it & ZS NF4 & 35.36\% & 34.67\% & 5.84\% & 10.68\% & 6.45 & 0.76 \\
+    gemma-4-E2B-it & 5-Shot & 24.42\% & 23.75\% & 11.52\% & 22.06\% & 11.16 & 0.80 \\
+    gemma-4-E2B-it & 5-Shot NF4 & 20.92\% & 20.70\% & 13.55\% & 27.89\% & 7.35 & 0.68 \\
+    gemma-4-E2B-it & LoRA & 4.90\% & 2.89\% & 50.05\% & 79.92\% & 12.28 & 0.78 \\
+    gemma-4-E2B-it & QLoRA & 5.15\% & 3.09\% & 48.65\% & 81.42\% & 8.94 & 0.55 \\
+    \hline
+    gemma-4-E4B-it & ZS & 40.03\% & 36.22\% & 5.89\% & 12.12\% & 15.11 & 0.70 \\
+    gemma-4-E4B-it & ZS NF4 & 41.85\% & 39.96\% & 5.64\% & 10.58\% & 8.87 & 0.56 \\
+    gemma-4-E4B-it & 5-Shot & 23.14\% & 20.96\% & 16.22\% & 34.32\% & 16.68 & 0.59 \\
+    gemma-4-E4B-it & 5-Shot NF4 & 21.99\% & 20.82\% & 13.16\% & 34.82\% & 9.82 & 0.52 \\
+    gemma-4-E4B-it & LoRA & 4.71\% & 2.98\% & \cellcolor[HTML]{fadcd1}\textbf{53.85\%} & 82.12\% & 19.20& 0.64 \\
+    gemma-4-E4B-it & QLoRA & 4.92\% & 2.85\% & 50.75\% & 81.62\% & 12.92 & 0.41 \\
+    \hline
+    gemma-4-31B-it & ZS & 22.41\% & 21.23\% & 13.50\% & 35.76\% & 59.03 & 0.39 \\
+    gemma-4-31B-it & ZS NF4 & 25.67\% & 24.84\% & 10.88\% & 30.96\% & 17.99 & 0.41 \\
+    gemma-4-31B-it & 5-Shot & 14.09\% & 12.28\% & 29.57\% & 65.63\% & 61.55 & 0.21 \\
+    gemma-4-31B-it & 5-Shot NF4 & 15.82\% & 14.94\% & 32.54\% & 64.29\% & 19.71 & 0.24 \\
+    gemma-4-31B-it & LoRA & 4.33\% & 2.36\% & 51.05\% & 83.62\% & 68.40 & 0.35 \\
+    gemma-4-31B-it & QLoRA & 5.73\% & 3.62\% & 50.35\% & 83.02\% & 26.63 & 0.30 \\
+    \hline\hline
+    Qwen3.5-4B & ZS & 29.19\% & 30.84\% & 8.11\% & 14.99\% & 8.85 & 1.01 \\
+    Qwen3.5-4B & ZS NF4 & 29.28\% & 31.33\% & 8.11\% & 13.06\% & \cellcolor[HTML]{fadcd1}\textbf{3.31} & 0.81 \\
+    Qwen3.5-4B & 5-Shot & 16.45\% & 16.03\% & 25.87\% & 50.30\% & 9.62 & 0.82 \\
+    Qwen3.5-4B & 5-Shot NF4 & 16.44\% & 16.45\% & 20.67\% & 41.44\% & 3.70 & 0.86 \\
+    Qwen3.5-4B & LoRA & 4.25\% & 2.38\% & 52.85\% & \cellcolor[HTML]{fadcd1}\textbf{84.42\%} & 9.07 & 0.99 \\
+    Qwen3.5-4B & QLoRA & 4.84\% & 3.35\% & 52.25\% & 82.92\% & 3.54 & 0.69 \\
+    \hline
+    Qwen3.5-9B & ZS & 27.60\% & 28.46\% & 10.15\% & 19.85\% & 17.95 & 0.88 \\
+    Qwen3.5-9B & ZS NF4 & 28.09\% & 29.04\% & 9.30\% & 19.58\% & 7.76 & 0.82 \\
+    Qwen3.5-9B & 5-Shot & 13.05\% & 12.40\% & 32.08\% & 55.95\% & 18.83 & 0.81 \\
+    Qwen3.5-9B & 5-Shot NF4 & 14.85\% & 14.59\% & 29.97\% & 54.40\% & 7.85 & 0.80 \\
+    Qwen3.5-9B & LoRA & 4.34\% & 2.56\% & 52.65\% & 83.92\% & 18.32 & 0.96 \\
+    Qwen3.5-9B & QLoRA & 4.68\% & 2.98\% & 53.45\% & 83.02\% & 7.97 & 0.66 \\
+    \hline
+    Qwen3.5-27B & ZS & 24.89\% & 25.90\% & 14.05\% & 24.28\% & 51.63 & 0.49 \\
+    Qwen3.5-27B & ZS NF4 & 24.64\% & 26.09\% & 11.57\% & 23.15\% & 17.36 & 0.43 \\
+    Qwen3.5-27B & 5-Shot & 10.45\% & 9.54\% & 36.30\% & 63.25\% & 53.02 & 0.40 \\
+    Qwen3.5-27B & 5-Shot NF4 & 11.68\% & 10.83\% & 32.64\% & 63.20\% & 17.69 & 0.37 \\
+    Qwen3.5-27B & LoRA & 4.16\% & \cellcolor[HTML]{fadcd1}\textbf{2.08\%} & 51.25\% & 83.32\% & 52.90 & 0.42 \\
+    Qwen3.5-27B & QLoRA & \cellcolor[HTML]{fadcd1}\textbf{4.15\%} & 2.19\% & 51.25\% & 83.72\% & 19.79 & 0.33 \\
+    \hline\hline
+    trocr-base-ht & FT & 14.97\% & 14.31\% & 36.76\% & 63.34\% & 5.19 & \cellcolor[HTML]{fadcd1}\textbf{16.49} \\
+    trocr-large-ht & FT & 9.63\% & 7.75\% & 34.97\% & 67.33\% & 8.56 & 11.97 \\
+    \bottomrule
+    \end{tabular}
+
+    \caption{Results on NMC test set with 1000 Elements. All trained models got the same train set with 1000 images. Sorted by CER-score. VRAM represents allocated VRAM in GB. For the fine-tuned TrOCR, a batch size of 8 was used, else batch size was 1}
+    \label{tab:handwriting_1000}
+\end{table}\\
+%TC:endignore
+Quantization here only has a minor effect on recognition quality while substantially reducing VRAM requirements, although it is associated with slightly lower throughput in our experiments. 
+This slowdown reflects the experimental setup rather than an inherent property of quantization: the bitsandbytes NF4 implementation in Hugging Face Transformers dequantizes the weights to the compute precision during the forward pass and is primarily designed for memory-efficient training rather than optimized inference. 
+Dedicated inference frameworks provide quantization formats and kernels that operate more efficiently on low-precision weights, for which a smaller throughput penalty can be expected. Our results therefore primarily demonstrate that, in this setting, 4-bit quantization provides substantial memory savings with little effect on recognition quality.
+
+Regarding the differences between zero-shot and few-shot inference, the results are quite remarkable, with CER being halved in many cases without substantially affecting cost. 
+Five images are enough to minimize the performance differences between the best zero-shot model (Gemma-4-31B-it) and the weakest few-shot model, which differ by only two percentage points, but both are still unsuitable for practical use. With only five images, the least resource-intensive  few shot model in the configuration (Qwen3.5-4B NF4) reaches a CER of 16.44\%, performing about six percentage points better than the best zero-shot result of 22.41\% while VRAM usage also drops from 59.03 GB to 3.70 GB.  The improvement from zero-shot to few-shot inference is substantial, with CER almost halved for several models at little additional computational cost. 
+Memory consumption increases only minimally, while inference speed decreases slightly. Although few-shot inference delivers significantly better results, none of the prompt-based setups achieves satisfactory transcription quality below 10\% CER.
+
+
+At the upper end, Qwen3.5-27B improves from a zero-shot CER of 24.89\% to 5-shot CER of 10.45\%. 
+VRAM requirements increase only moderately, although inference speed decreases slightly. 
+Despite these considerable improvements, however, none of the prompt-based configurations achieves a CER below 10\%, indicating that prompting alone remains insufficient for high-quality transcription of the NMC data.
+
+\paragraph{LoRA and QLoRA} 
+LoRA and QLoRA produce substantially lower error rates than both the prompt-based configurations and the TrOCR baselines. With 1,000 training images, nearly all adapted MLLM configurations achieve CER values below 5\%, compared with 9.63\% for the best TrOCR model and 10.45\% for the best few-shot configuration. 
+As both LoRA and QLoRA were applied to all six models, this pattern is consistent across model families and sizes, suggesting that the improvement is primarily associated with parameter-efficient adaptation rather than a particular model.
+The advantage changes considerably, however, when computational efficiency is considered. 
+TrOCR-large processes 11.97 items per second, compared with 0.99 items per second for Qwen3.5-4B with LoRA and 0.33 for Qwen3.5-27B with QLoRA. 
+Thus, while the adapted MLLMs approximately halve the CER of TrOCR-large, the specialist model provides substantially higher throughput. Despite being originally trained on line-based input only, TrOCR showed no systematic errors when transcribing multi-line or rotated images after fine-tuning, demonstrating a successful domain adaptation.
+QLoRA, in turn, achieves recognition quality comparable to LoRA while substantially reducing the memory requirements of  all models: Qwen3.5-27B for example reaches 4.16\% CER with LoRA and 4.15\% with QLoRA, while VRAM usage decreases from 59.20 to 19.79~GB. However, not all models show the same robustness, especially Gemma-4-31B-it showed an increase of the CER of 1.4 percentage points, while the variations between the other models remain within one decimal place. 
+This brings the 27B QLoRA model within our 24~GB reference point at virtually no loss in recognition quality, although inference remains slow at 0.33 items per second. Remarkably, the Qwen3.5-4B LoRA model also delivers excellent performance, boasting the highest ALN acceptance rate of 84.42\% and a CER just 0.1\% behind the optimal value.  This implies that, unlike in prompt-based runs, model size plays a smaller role in LoRA. Moreover, it is over twice as fast as the 27B model and requires less than half the VRAM. Therefore, the Qwen3.5-4B model is a strong alternative, requiring markedly fewer resources.
+The adapted models also reach CER ALN values between 2.08\% and 3.62\%, indicating that a considerable share of the remaining errors concerns non-alphanumeric elements such as punctuation, capitalization, and spacing. The best configuration, Qwen3.5-27B with QLoRA, achieves 4.15\% CER and 2.19\% CER ALN, together with an alphanumerical acceptance rate of 83.72\%. 
+
+\paragraph{Observations}
+For the NMC use case, zero-shot inference proves largely unsuitable even with larger models, combining relatively high error rates with substantial computational requirements and low throughput. 
+Providing only five examples considerably improves recognition quality and reduces the differences between model sizes, but still does not achieve the performance of models adapted to the target material. 
+With 1,000 training examples, all LoRA and QLoRA configurations achieve CER  ALN values below 4\% after only three epochs of training and a training time ranging from only 36 minutes for Qwen3.5 4B LoRA to 166 minutes for Gemma-4-31B-it QLoRA. 
+The main computational drawback of the adapted MLLMs is therefore not the adaptation itself, but their low inference throughput, which remains more than an order of magnitude below that of the specialist TrOCR baseline. 
+This limitation should, however, be interpreted in the context of our inference setup: the adapters were evaluated without merging and using Hugging Face Transformers rather than a dedicated serving engine, leaving room for substantially more efficient deployment.
+
+
+\paragraph{Training size as a parameter}
+To investigate how recognition performance changes with the amount of available training data, we repeat the adaptation experiments with increasing training set sizes of $n \in \{100, 250, 500, 1000\}$ for Qwen3.5-27B with QLoRA, Gemma-4-E4B-it with LoRA, and both TrOCR variants. The resulting learning curves are shown in Figure~\ref{fig:cer-curve}.
+%TC:ignore
+\begin{figure}[!h]
+  \centering
+      \definecolor{htrSurface}{HTML}{FCFCFB}
+    \definecolor{htrMuted}{HTML}{000000}
+    \definecolor{htrGrid}{HTML}{E1E0D9}
+    \definecolor{htrAxis}{HTML}{C3C2B7}
+    \definecolor{htrS0}{HTML}{1BAF7A}
+    \definecolor{htrS1}{HTML}{2A78D6}
+    \definecolor{htrS2}{HTML}{4A3AA7}
+    \definecolor{htrS3}{HTML}{EB6834}
+    \begin{tikzpicture}[
+      ptlabel/.style={anchor=west, xshift=5pt, font=\scriptsize,
+                      text=htrMuted, align=left, inner sep=1pt},
+      leader/.style={draw=htrAxis, line width=0.3pt}
+    ]
+    \begin{axis}[
+      width=0.76\linewidth,
+      height=0.50\linewidth,
+      axis lines=left,
+      axis line style={draw=htrAxis, line width=0.4pt},
+      tick style={draw=htrAxis, line width=0.4pt},
+      every tick label/.append style={color=htrMuted, font=\footnotesize},
+      label style={color=htrMuted, font=\small},
+      title style={color=black, font=\small, align=left},
+      grid=major,
+      grid style={draw=htrGrid, line width=0.4pt},
+      clip=false,
+      xmin=84.7458, xmax=1180,
+      ymin=0.02, ymax=0.32,
+      xlabel={Training images  (log scale)},
+      ylabel={CER},
+      xmode=log,
+      minor xtick={},
+      log ticks with fixed point,
+      ymode=log,
+      minor ytick={},
+      xtick={100,250,500,1000},
+      xticklabels={100,250,500,1000},
+      ytick={0.05,0.10,0.15,0.20,0.25,0.30},
+      yticklabels={5\%,10\%,15\%,20\%,25\%,30\%},
+      legend columns=2,
+      legend style={at={(0.5,-0.20)}, anchor=north, draw=none, fill=none, font=\footnotesize, text=htrMuted, column sep=1.4em},
+      legend cell align=left
+    ]
+    \addplot[color=htrS1, line width=0.7pt, mark=*, mark size=2.20pt, mark options={fill=htrS1, draw=htrSurface, line width=0.5pt}] coordinates {(100,0.066507029) (250,0.051444462) (500,0.044029044) (1000,0.040630311)};
+    \addlegendentry{Qwen3.5-27B \textperiodcentered{} QLoRA}
+    \addplot[color=htrS3, line width=0.7pt, mark=square*, mark size=2.20pt, mark options={fill=htrS3, draw=htrSurface, line width=0.5pt}] coordinates {(100,0.090916113) (250,0.07241619) (500,0.055808744) (1000,0.047080179)};
+    \addlegendentry{gemma-4-E4B-it \textperiodcentered{} LoRA}
+    \addplot[color=htrS0, line width=0.7pt, mark=triangle*, mark size=2.20pt, mark options={fill=htrS0, draw=htrSurface, line width=0.5pt}] coordinates {(100,0.16970493) (250,0.12440136) (500,0.10427931) (1000,0.096323189)};
+    \addlegendentry{trocr-large-handwritten \textperiodcentered{} full fine-tune}
+    \addplot[color=htrS2, line width=0.7pt, mark=diamond*, mark size=2.20pt, mark options={fill=htrS2, draw=htrSurface, line width=0.5pt}] coordinates {(100,0.29433802) (250,0.23103661) (500,0.18217982) (1000,0.14973737)};
+    \addlegendentry{trocr-base-handwritten \textperiodcentered{} full fine-tune}
+    % leaders for the two labels that had to be nudged apart
+    \draw[leader] (axis cs:1000,0.040630311) -- ++(5pt,-5pt);
+    \draw[leader] (axis cs:1000,0.047080179) -- ++(5pt,5pt);
+    \node[ptlabel, yshift=-5pt] at (axis cs:1000,0.040630311) {Qwen3.5-27B};
+    \node[ptlabel, yshift=5pt]  at (axis cs:1000,0.047080179) {gemma-4-E4B-it};
+    \node[ptlabel]              at (axis cs:1000,0.096323189) {trocr-large-handwritten};
+    \node[ptlabel]              at (axis cs:1000,0.14973737)  {trocr-base-handwritten};
+    \end{axis}
+    \end{tikzpicture}%
+  \caption{Data-efficiency curve at $n = 100/250/500/1000$ on NMC.}
+  \label{fig:cer-curve}
+\end{figure}
+%TC:endignore
+The results show that parameter-efficient adaptation of the MLLMs already yields strong improvements with comparatively little training data. 
+With only 100 training examples, both adapted MLLMs achieve CER values below 10\%, whereas both fully fine-tuned TrOCR variants remain considerably above this level. 
+Qwen3.5-27B with QLoRA performs particularly well, reaching a CER of approximately 5\% with only 250 training examples. Additional training data continue to improve performance, but with diminishing returns: the difference between 500 and 1,000 examples is comparatively small for both adapted MLLMs. 
+
+The TrOCR models also improve consistently as more training data become available, but remain substantially behind the adapted MLLMs across all four training set sizes. 
+Overall, the learning curves suggest that a low three-digit number of annotated examples can already be sufficient for effective parameter-efficient adaptation on NMC. 
+While 1,000 examples yield the best results and are therefore used for the main comparison above, much of the performance gain is already achieved with considerably smaller annotation budgets.
+
+
+\subsection{Model Performances on the LAM and NorHand Datasets}
+To examine whether the main patterns observed on NMC also emerge on different HTR data, we conduct a reduced set of experiments on the LAM and NorHand datasets. 
+Rather than replicating the full experimental setup, we focus on selected zero-shot, few-shot, LoRA, and QLoRA configurations as points of comparison and to assess broader tendencies across datasets limiting the available training data to 1,000 items as well. 
+
+\paragraph{Observations for LAM}
+Table~\ref{tab:LAM} presents the results for LAM, which largely reflect
+the patterns observed on NMC, although individual configurations differ
+in their relative performance.
+%TC:ignore
+\begin{table}[!h]
+    \centering
+    \small
+    \begin{tabular}{llcccccc}
+    \toprule
+    Model & Mode & CER & CER ALN & Acc& Acc ALN & VRAM & Items/s \\
+    \midrule
+    gemma-4-E2B-it & ZS & 27.87\% & 26.98\% & 3.78\% & 6.50\% & 9.77 & 1.13 \\
+    gemma-4-E2B-it & 5-Shot & 20.65\% & 20.88\% & 5.14\% & 8.43\% & 11.41 & 0.86 \\
+    \hline
+    gemma-4-E4B-it & ZS & 32.69\% & 30.71\% & 4.14\% & 6.90\% & 15.09 & 0.84 \\
+    gemma-4-E4B-it & 5-Shot & 18.53\% & 18.55\% & 6.87\% & 10.79\% & 16.78 & 0.67 \\
+    gemma-4-E4B-it & LoRA & 6.62\% & 6.66\% & 32.27\% & 40.25\% & 16.45 & 0.81 \\
+    \hline
+    gemma-4-31B-it & ZS & 30.91\% & 16.95\% & 12.26\% & 19.10\% & 59.56 & 0.43 \\
+    gemma-4-31B-it & 5-Shot & 12.19\% & 11.68\% & 13.54\% & 21.03\% & 62.13 & 0.24 \\
+    \hline\hline
+    Qwen3.5-4B & ZS & 51.60\% & 46.78\% & 4.40\% & 7.18\% & 8.66 & 1.04 \\
+    Qwen3.5-4B & 5-Shot & 22.06\% & 22.67\% & 7.10\% & 10.36\% & 9.01 & 1.21 \\
+    Qwen3.5-4B & LoRA & 7.22\% & 4.55\% & 45.33\% & 55.12\% & 8.77 & 1.29 \\
+    \hline
+    Qwen3.5-9B & ZS & 47.98\% & 34.96\% & 8.23\% & 13.62\% & 17.73 & 0.99 \\
+    Qwen3.5-9B & 5-Shot & 32.15\% & 24.44\% & 11.55\% & 16.49\% & 18.19 & 0.98 \\
+    \hline
+    Qwen3.5-27B & ZS & 23.84\% & 23.09\% & 11.35\% & 16.72\% & 51.40 & 0.59 \\
+    Qwen3.5-27B & 5-Shot & 16.25\% & 16.55\% & 14.53\% & 21.23\% & 51.91 & 0.50 \\
+    Qwen3.5-27B & QLoRA & 3.61\% & \cellcolor[HTML]{fadcd1}\textbf{3.44\%} & \cellcolor[HTML]{fadcd1}\textbf{52.68\%} & \cellcolor[HTML]{fadcd1}\textbf{62.42\%} & 17.56 & 0.47 \\
+    \hline\hline
+    trocr-base-ht & FT & 8.11\% & 8.27\% & 28.55\% & 35.06\% & \cellcolor[HTML]{fadcd1}\textbf{3.77} & \cellcolor[HTML]{fadcd1}\textbf{16.77} \\
+    trocr-large-ht & FT & 6.78\% & 6.87\% & 31.71\% & 38.60\% & 6.25 & 5.97 \\
+    \hline\hline
+    TrOCR\cite{cascianelli_lam_2022}&Full FT&3.6\%&--&--&--&--&--\\
+    HTR-VT\cite{li_htr-vt_2025}&Full FT&\cellcolor[HTML]{fadcd1}\textbf{2.8\%}&--&--&--&--&--\\
+    \bottomrule
+    \end{tabular}
+    \caption{Results on the LAM dataset. For the modes FT (fine-tuning), LoRA, and QLoRA, all models were trained on the same seeded subset of 1,000 training samples and 200 validation samples}
+    \label{tab:LAM}
+\end{table}
+%TC:endignore
+For the historical Italian LAM dataset, the differences between model sizes and families are less consistent than for NMC. 
+Nevertheless, the broader pattern remains similar: zero-shot inference produces high error rates across all models, while providing five examples leads to substantial improvements. 
+The strongest few-shot configuration, Gemma-4-31B-it, reduces CER to 12.19\%, compared with 23.84\% for the best zero-shot configuration.
+Parameter-efficient adaptation again produces the strongest results, although the difference between the two adapted MLLMs is considerably larger than on NMC. 
+The small Qwen3.5-4B with LoRA also achieves a remarkable CER of 7.22\% and CER ALN of 4.55\%, whereas Qwen3.5-27B with QLoRA achieves 3.61\%. 
+The latter is therefore close to the reported fully fine-tuned TrOCR result of 3.6\% reported by \textcite{cascianelli_lam_2022}, despite being adapted on only 1,000 LAM training samples. Trained on the same 1,000 samples, our TrOCR fine-tunes reach CER of 8.11\% and 6.78\% outperforming all prompt-based configurations but remaining behind both adapted MLLMs.
+HTR-VT \cite{li_htr-vt_2025} still reports the lowest CER of 2.8\%, but was trained on the complete LAM training set rather than a 1,000-sample subset. 
+For the adapted models, CER and CER ALN are nearly identical, suggesting that their remaining errors on LAM are predominantly alphanumeric rather than being caused by punctuation, capitalization, or spacing.
+The longer text sequences in LAM are also reflected in substantially lower acceptance rates than on NMC, as an exact match becomes less likely with increasing sequence length. This was also reflected in the maximum token length for all models.
+Nevertheless, Qwen3.5-27B with QLoRA achieves an Acc of 52.68\% and an alphanumeric Acc of 62.42\%. The comparison is also noteworthy from a resource perspective. 
+\textcite{li_htr-vt_2025} reports a training time of 16.3 hours for HTR-VT using the IAM database \cite{marti_iam-database_2002}), with a batch size of 64. This involved approximately 6,500 training samples, which is a third of the amount used for the LAM training data. 
+By comparison, QLoRA adaptation of Qwen3.5-27B on the same 1,000 LAM samples required approximately 70 minutes over three epochs, whereas the TrOCR runs took between 60 and 180 minutes depending on model size, with 100 epochs. 
+This comparison should be interpreted cautiously because the architectures, hardware, training
+regimes, and number of training samples differ, but it demonstrates that competitive recognition quality can be reached with a substantially smaller collection-specific annotation budget.
+As on NMC, this comes at the cost of low inference throughput, with Qwen3.5-27B processing only 0.47 items per second. For this dataset as well, the smaller models using LoRA are a promising alternative, distinguished primarily by their significantly higher speed and lower computational costs at, however, slightly higher error rates.
+
+\paragraph{Observations for NorHand}
+Table~\ref{tab:NorHand} presents the results for the NorHand dataset, which show broadly similar tendencies, although error rates are substantially higher across all MLLM configurations. 
+Zero-shot inference performs poorly, with CER values ranging from 37.24\% for Gemma-4-E2B-it to 70.70\% for Gemma-4-31B-it. 
+Few-shot prompting again leads to considerable improvements, with the best configuration reaching 23.39\% CER. 
+As on the other datasets, parameter-efficient adaptation produces the strongest MLLM results: Qwen3.5-4B with LoRA reaches 13.98\% CER, while Qwen3.5-27B with QLoRA further reduces the error rate to 11.72\%. Our TrOCR fine-tunes trained on the same 1,000 samples reach CERs of 19.67\% and 22.60\%, outperforming all prompt-based configurations, in the case of TrOCR-base only narrowly, but remaining well behind both adapted MLLMs.
+The fine-tuned PyLaia model from \textcite{tarride_improving_2024} achieves a considerably lower CER of 6.36\%, but the results are not directly comparable in terms of data requirements. 
+The PyLaia model was trained on more than 224,000 NorHand v3 training lines, and the reported 6.36\% CER additionally incorporates a 6-gram character language model trained on the NorHand training text; without language-model decoding, its CER is 7.52\%. 
+By comparison, our tested QLoRA configuration is adapted on only 1,000 training examples and a total training time of under two hours. 
+The NorHand and LAM results therefore suggest that specialized HTR systems retain an advantage in absolute recognition quality when large amounts of collection-specific training data are available, while also demonstrating that parameter-efficient adaptation of a general-purpose MLLM can achieve comparatively strong performance from a much smaller annotation budget.
+
+%TC:ignore
+\begin{table}[!h]
+    \centering
+    \small
+    \begin{tabular}{llcccccc}
+    \toprule
+    Model & Mode & CER & CER ALN & Acc& Acc ALN & VRAM & Items/s \\
+    \midrule
+    gemma-4-E2B-it & ZS & 37.24\% & 36.76\% & 4.67\% & 7.04\% & 9.76 & 1.25 \\
+    gemma-4-E2B-it & 5-Shot & 33.13\% & 33.84\% & 6.62\% & 9.75\% & 11.23 & 1.01 \\
+    \hline
+    gemma-4-E4B-it & ZS & 55.27\% & 38.18\% & 5.25\% & 8.26\% & 15.08 & 0.83 \\
+    gemma-4-E4B-it & 5-Shot & 27.82\% & 28.37\% & 7.85\% & 12.25\% & 16.66 & 0.75 \\
+    gemma-4-E4B-it & LoRA & 18.06\% & 18.70\% & 14.72\% & 19.59\% & 16.45 & 0.83 \\
+    \hline
+    gemma-4-31B-it & ZS & 70.70\% & 39.28\% & 14.02\% & 18.95\% & 59.58 & 0.38 \\
+    gemma-4-31B-it & 5-Shot & 23.39\% & 20.70\% & 16.86\% & 24.11\% & 61.69 & 0.25 \\
+    \hline\hline
+    Qwen3.5-4B & ZS & 47.52\% & 47.64\% & 5.63\% & 7.62\% & 8.89& 1.24 \\
+    Qwen3.5-4B & 5-Shot & 33.13\% & 33.35\% & 8.54\% & 11.44\% & 10.14 & 1.17 \\
+    Qwen3.5-4B & LoRA & 13.98\% & 14.90\% & 20.68\% & 25.54\% & 9.00 & 1.43 \\
+    \hline
+    Qwen3.5-9B & ZS & 52.89\% & 48.52\% & 8.83\% & 11.46\% & 18.00 & 1.14 \\
+    Qwen3.5-9B & 5-Shot & 30.76\% & 30.01\% & 13.19\% & 17.73\% & 19.45 & 0.95 \\
+    \hline
+    Qwen3.5-27B & ZS & 44.32\% & 42.69\% & 10.37\% & 13.44\% & 51.64 & 0.57 \\
+    Qwen3.5-27B & 5-Shot & 26.33\% & 27.61\% & 13.21\% & 18.10\% & 53.72 & 0.45 \\
+    Qwen3.5-27B & QLoRA & 11.72\% & \cellcolor[HTML]{fadcd1}\textbf{12.51\%} & \cellcolor[HTML]{fadcd1}\textbf{29.07\%} & \cellcolor[HTML]{fadcd1}\textbf{34.31\%} & 18.11 & 0.35 \\
+    \hline\hline
+    trocr-base-ht & FT & 22.60\% & 23.57\% & 6.08\% & 8.96\% & \cellcolor[HTML]{fadcd1}\textbf{3.77} & \cellcolor[HTML]{fadcd1}\textbf{16.86} \\
+    trocr-large-ht & FT & 19.67\% & 20.45\% & 7.93\% & 10.95\% & 6.25 & 12.37 \\
+    \hline\hline
+    PyLaia+LM\cite{tarride_improving_2024}&Full FT&\cellcolor[HTML]{fadcd1}\textbf{6.36\%}&--&--&--&--&--\\
+    \bottomrule
+    \end{tabular}
+    \caption{Results of NorHand V3. For the modes FT (fine-tuning), LoRA, and QLoRA, all models were trained on the same seeded subset of 1,000 training samples and 200 validation samples}
+    \label{tab:NorHand}
+\end{table}
+%TC:endignore
+\section{Conclusion}
+
+Our experiments have shown that MLLMs significantly improve handwriting recognition even with just a few data points. 
+Meanwhile, the purely prompt-based, inference approach incurs a disproportionate computational cost and exhibits a linear relationship between model size and prediction quality.  
+In contrast, due to their efficient adaptation, LoRA and QLoRA require only a fraction of the epochs needed for classical fine-tuning, resulting in very short training times while achieving comparable results.
+Across the three datasets, parameter-efficient fine-tuning consistently outperformed prompt-based inference. Under identical annotation budgets, the best adapted MLLMs outperformed the fine-tuned TrOCR baselines on all datasets, whereas specialist architectures trained on far larger corpora with optimized hyper-parameters still achieved the lowest error rates.
+In some cases, it also significantly reduces strong fluctuations in performance across different model sizes. 
+Even a small number of training elements led to very convincing results. 
+On all datasets, small Qwen3.5-4B-LoRA models achieved competitive results, and sometimes outperformed larger variants, which is consistent with the findings of \textcite{vafaie_end--end_2025}, that the biggest model is not always the best choice.  
+However, larger models can demonstrate their strengths in more complex application scenarios or when only limited training data is available, although they require more resources and are significantly slower. 
+With QLoRA, even medium-sized models can be optimized for specific handwriting styles without requiring immense hardware resources.
+
+We conclude that parameter-efficient fine-tuning can represent a sweet spot when training data is limited or hardware accessibility is constrained. 
+Especially for small HTR projects, it offers an exciting option between proprietary solutions and in-house development. 
+Low-rank adaptation with local MLLMs makes it possible to optimize a model’s capabilities for one’s own data without compromising reproducibility or data integrity. 
+Further work should explore these findings by investigating LoRA hyperparameters, as \textcite{huttner_low-rank_2025} tested for TrOCR. 
+The slow inference speed can also be improved through optimized workflows and alternate inference engines \cite{vafaie_end--end_2025}. 
+Furthermore, combining MLLMs with approaches involving synthetic data or other data-efficient methods like data augmentation can make even better use of limited training data for low-rank adaptation as indicated by \textcite{chung_fine-tuning_2026}.
+
+Overall, it can be concluded that parameter-efficiently fine-tuned MLLMs should not necessarily be viewed as a replacement for existing sophisticated approaches, but rather as a bridge technology in situations where good initial results are needed with minimal effort, such as for assisted annotation of handwriting or in smaller collections. 
+%TC:ignore
+\section*{Disclosure on the use of AI assistance}
+AI-based writing tools were used in the preparation of this manuscript, primarily for translation into English, stylistic refinement, and improvements in clarity and coherence. In some instances, low-novelty text fragments were generated to support standard formulations and structural transitions. All content was critically reviewed, substantially revised where necessary, and finalized by the authors, who take full responsibility for the accuracy, integrity, and originality of the work.
+The authors made use of AI-based coding assistance during the implementation of the experimental pipeline, covering data preparation, training and evaluation scripts as well as figure generation. All generated code was inspected, tested and adapted by the authors.
+%TC:endignore
+%Section~\ref{sec:intro_details}.
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+\clearpage
+% You can include an appendix using the following command
+\appendix
+
+\section{Appendix}
+\label{app:prompts}
+
+\paragraph{System prompt, following \textcite{crosilla_benchmarking_2025}}
+
+\begin{Verbatim}
+You are an AI assistant specialized in transcribing handwritten text from images. Please follow these \
+guidelines:\
+(1) Examine the image carefully and identify all handwritten text.\
+(2) Transcribe ONLY the handwritten text. Ignore any printed or machine-generated text \
+in the image.\
+(3) Maintain the original structure of the handwritten text, including line breaks and \
+paragraphs.\
+(4) Do not attempt to correct spelling or grammar in the handwritten text. Transcribe it \
+exactly as written.\
+(5) Do not describe the image or its contents.\
+(6) Do not introduce or contextualize the transcription.\
+Remember, your goal is to provide an accurate transcription of ONLY the handwritten portions of the \
+text, preserving its original form as much as possible.
+\end{Verbatim}
+
+\paragraph{System prompt for NMC}
+\begin{Verbatim}
+You are an AI assistant specialized in transcribing handwritten text from images. Please follow these
+guidelines:\
+
+(1) Examine the image carefully and identify all handwritten text \
+plus additional printed text that belongs to the handwritten content.\
+(2) Transcribe ONLY the handwritten text and corresponding printed text. \
+Ignore any additional printed or machine-generated text
+in the image.\
+(3) Maintain the original structure of the text, including line breaks and
+paragraphs.\
+(4) Do not attempt to correct spelling or grammar in the text. Transcribe it
+exactly as written.\
+(5) Do not describe the image or its contents.\
+(6) Do not introduce or contextualize the transcription.\
+
+Remember, your goal is to provide an accurate transcription \
+of ONLY the handwritten and corresponding printed portions of the
+text, preserving its original form as much as possible.
+\end{Verbatim}
+
+\paragraph{User prompt all datasets}
+\small
+\begin{Verbatim}[fontsize=\scriptsize, xleftmargin=0pt]
+Please transcribe the handwritten text in this image as accurately as possible, respecting line breaks.\
+Every response should start with 'Transcription:', followed only by the transcription
+\end{Verbatim}
+
+
+\end{document}

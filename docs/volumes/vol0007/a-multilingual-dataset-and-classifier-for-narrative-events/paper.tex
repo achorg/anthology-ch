@@ -1,0 +1,643 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+\documentclass[final]{anthology-ch} % for the final version
+\usepackage[nopatch=footnote]{microtype}
+\usepackage{linguex,todonotes}
+\newcommand{\ev}[2]{[#1]\textsubscript{\texttt{#2}}}
+
+\title{A Multilingual Dataset and Classifier for Narrative Events}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Noa Visser Solissa}[
+  orcid=0000-0000-0000-0000
+]
+
+\author[2]{Zitta Arlivia}[
+  orcid= 0009-0006-3817-5414
+]
+
+% While we encourage including ORCID-IDs for all authors, you can
+% include authors that do not have one by defining an empty ID.
+\author[3]{Emma Dolci}[
+  orcid=0009-0003-9547-7417
+]
+
+\author[4]{Benedetta Ferrian}[
+  orcid=0009-0005-0781-3834
+]
+
+\author[5]{Hurrotul Firdausiyah}[
+  orcid=0009-0004-6894-4523
+]
+
+\author[1]{Andreas van Cranenburgh}[
+  orcid=0000-0002-4545-1548
+]
+
+\author[1]{Federico Pianzola}[
+  orcid=0000-0001-6634-121X
+]
+
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Center for Language and Cognition, University of Groningen, Groningen, The Netherlands}
+\affiliation{2}{Independent researcher}
+\affiliation{3}{Department of Foreign Languages and Literatures, University of Verona, Verona, Italy}
+\affiliation{4}{Department of Cultures and Civilizations, University of Verona, Verona, Italy}
+
+\affiliation{5}{Department of English Language Education, Universitas Sunan Gresik, Gresik, Indonesia}
+
+% Provide one or more keywords or key phrases separated by commas
+% using the following command
+\keywords[eng]{narrative event detection, computational narratology, multilingual language models, human-annotated corpus}  % FIXME: more keywords
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{1552}
+\pageend{1570}
+\paperorder{76}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/NHMzmgq1fNbQ}
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+\ExecuteBibliographyOptions{maxbibnames=99}
+
+\begin{document}
+
+% tell texcount not to include the following in the word count:
+%TC:ignore
+\maketitle
+
+\begin{abstract}
+We present a multilingual (Dutch, Indonesian, Italian) dataset of human-annotated narrative events in fanfiction. We annotate four classes, defined in previous work to represent the order in which events are presented: \texttt{non-event}, \texttt{stative}, \texttt{process}, or \texttt{change of state}. We show how these annotations can be used to analyze narrativity in text, and to compare narrativity between official translations and the original work. We report experiments fine-tuning XLM-R and mmBERT on this task, as well as experiments on monolingual BERT-based models for all three languages. Results show that cross-lingual models, trained on multiple languages, outperform models trained on one language only (average F1 score of 0.68). The models accurately detect the span boundaries of the narrative events, but struggle more with identifying the event classes, with the class \texttt{change of state} in particular being hard to classify.
+\end{abstract}
+%TC:endignore
+
+\section{Introduction} 
+Events are the minimal constitutive units of a narrative. The information gaps created by the ordering and disordering of causal and chronological links between events in a text are what make stories engaging to a reader and create narrative tension \cite{sternberg, baroni}. This research focuses on the detection of narrative events in fiction in three different languages: Dutch, Indonesian, and Italian, modeling the events in the order the reader learns about them \cite{genette1980narrative, scheffel2013narrative}. This paper presents the results of an initial application of our narrative event detection framework. 
+
+Event detection is one of the first steps of narrative analysis for both Natural Language Processing (NLP) and Computational Literary Studies (CLS). However, despite this centrality in much research, there is no general consensus on the definition and actualization of ``event" between and within different disciplines \cite{vissersolissa2025event, caselli2023investigating}. 
+
+Our goal is to analyze the \textit{syuzhet} --- the order in which events are presented \cite{tomashevsky1965thematics, scheffel2013narrative} --- using a broadly applicable framework that can be used in both CLS and NLP. We follow \textcite{huhn2013event} and \textcite{gius2022towards} in defining an event as ``any change of state explicitly or implicitly represented in a text”. Accordingly, we also distinguish between four different types of narrative events: \texttt{non-event}, \texttt{stative event}, \texttt{process event} and \texttt{change of state}, since ``[b]eing a state as well as being a process in time are typically considered prerequisites for changes of state" \cite{gius2022towards}.  
+
+They are defined as follows:
+\begin{enumerate}
+    \item \textbf{Changes of state} are changes in the physical or mental states of animate or inanimate entities: e.g., `As Gregor Samsa awoke one morning from uneasy dreams' presents the change from being asleep to being awake;
+    \item \textbf{Process} events are actions or happenings that do not result in a change of state, such as moving, thinking, feeling: e.g., `he found himself transformed in his bed into a gigantic insect' presents the process of discovering a transformation, not about the transformation itself;
+    \item \textbf{Stative} events are physical and mental states of animate or inanimate objects: e.g., `His room lay quiet within its four familiar walls;'
+    \item \textbf{Non-events} are not facts actually happening in the narrated world, such as general statements, questions or hypothetical situations: e.g., `She would have closed the door to the apartment.'
+\end{enumerate}
+
+The event types are ranked by level of narrativity, enabling the assignment of different narrativity scores to each event, and thus the computational modeling of a story's narrative progression. 
+
+As these event categories were developed for German prose, \textcite{vissersolissa2025event} adapted the categories to other languages, and added the secondary annotation of presentation modes. Section \ref{sec:framework} discusses several examples illustrating our adaptations.
+
+This study is a reinvestigation \cite{schoch2023} of the work of \textcite{vauth2021automated}, sharing the same goal of computationally modeling narrativity-based event representations. Our approach differs, since we are working with data in different languages and are using other computational methods. The end goal is, however, identical, using narrative event detection to analyze narrativity in fiction. 
+
+
+
+In this article, we make the following contributions:\footnote{All data and code used in this research can be found at 
+  \url{https://github.com/GOLEM-lab/GOLEM-events-CHR2027}
+  } 
+\begin{itemize}
+    \item Introduce human-annotated corpora of fiction in Dutch, Indonesian, and Italian.
+    \item Show how the narrative event framework and corpora can be used to analyze and compare narrativity between literary translations and the original text. 
+    \item Present results of \texttt{mmBERT} and \texttt{XLM-RoBERTa} fine-tuned on the event segmentation and the event-type detection tasks, both trained on each language and crosslingually. 
+\end{itemize}
+
+We will first discuss related work, followed by an introduction of our narrative event framework. We will then introduce the data and method used in the event classification task. Then the results of the event classification task will be discussed. As a last evaluation, we will discuss a case study of an excerpt of \textit{The Metamorphosis}, showing how the narrative event framework can be used to analyze differences between literary translations and how our models trained on fanfiction can be applied to other genres of fiction. Last, a general discussion of our research will be given, as well as the limitations. 
+
+    
+\section{Related work}
+\textcite{vauth2021automated} used the guidelines by \textcite{vauth2021richtlinien} to detect events in German prose. Using a two-step process, they reached a 0.71 F1 score on detecting the correct span, and a 0.78 F1 score on detecting the event label. In the first step, a candidate event is selected by a rule-based preprocessor, and then an ELECTRA model pre-trained on German data is used. Since the rule-based preprocessor relies on a German parse tree, and German grammatical rules, this automation of event detection is not directly applicable to our multilingual corpus. 
+
+Other CLS research on literary events uses different definitions of events. \textcite{sims2019literary} analyze narrative plot defining events as actually happening in the story world. Following \textcite{vendler1957verbs}, they only consider activities, achievements, accomplishments, and changes of state as events. A BiLSTM trained on featurized model with BERT embeddings and additional tokens (lemma, part of speech tag, context, syntax, WordNet synset, hyponymy information, and bare plurals as subjects) gets the highest F1 score of 73.9. 
+
+\textcite{pannach2023orpheus} analyzes events in folktales using the hylistic theory \cite{zgoll2020myths}. A folktale is seen as a sequence of hylemes, individual statements containing events and states in chronological order. Hylemes are abstracted from the syuzhet and rephrased in a standardized form, therefore they are not suitable for our goal of analyzing events as they are presented to the reader. 
+
+Based on Genette's narrative discourse framework, \textcite{piper2024using} use large language models (LLMs) to analyze narrative discourse, including eventfulness and event sequences. They prompt LLMs to estimate the presence of predefined features, using a three-point scale. They test six different models, and the results show a high variance in F1 score between these models. However, the annotations made by human annotators also show a high variance. The results show that LLMs are promising tools to analyze narrative discourse, but their approach requires the pre-segmentation of the text, thus excluding event segmentation from the task. 
+
+Event detection in NLP focuses on the relationship between actors (who), location (where), and time of occurrence (when). However, the exact definition of these relationships can differ greatly between projects, as different, incompatible frameworks are used, making it difficult to compare research and build on existing corpora, even within domains \cite{caselli2023investigating, vissersolissa2025event}. For example, \textcite{huang2024narration} and \textcite{vossen2021narratology} both focus on news narratives, but Huang and Usbeck define events as the smallest unit that causes a change of state, whereas Vossen et al.\ model plot structure using the ECB+ framework, which models events as a combination of four components: (1) an event action component, (2) an event time slot, (3) an event location component, and (4) a participant component. 
+
+\section{Framework}
+\label{sec:framework}
+As we are interested in the way in which a reader learns about the events in a text, we are focusing on the relationship between the events in the fictional world (i.e., the \textit{what} of narration) and their representation by the text (i.e., the \textit{how} of narration), following \textcite{gius2022towards}. However, we made adjustments to their framework in order to make it applicable to multiple languages \cite{vissersolissa2025event}. The framework was developed for and tested on Bahasa Indonesia, Dutch, English, Italian, Korean, Mandarin Chinese, and Spanish. 
+We first tested the guidelines by \textcite{vauth2021richtlinien} on English texts. Based on our discussions concerning the sample texts, we added edge cases to the guidelines. Then, for each language at least two annotators were instructed and trained. During the annotation process, we had two meetings to discuss language-specific challenges and issues.\footnote{For our annotation and curation guidelines, see \url{https://github.com/GOLEM-lab/GOLEM-events-CHR2027}} 
+
+The main adjustment made is that our event labels are based on the main verb of a sentence, instead of the finite verb as \textcite{vauth2021richtlinien} propose. This was necessary for various reasons: (i) Chinese and Indonesian have tenseless verbs, and it is also possible to form sentences without any verb at all; 
+(ii) in Chinese and Korean, multiple verbs can be placed in a sequence to form serial-verb constructions, without a clearly distinguishable finite verb (in these cases, the annotators focus on the main action or happening in a sentence); 
+(iii) in all our target languages, verbs are sometimes omitted, we therefore decided that events can also be annotated based on implied verbs, if the implied verb is clear beyond doubt. In cases where multiple verbs could potentially be implied, and possibly be annotated with different labels, the phrase would not be annotated. 
+Other adjustments concerned language-specific difficulties in the application of the guidelines. %For example, in Korean, verbs can be used as the subject, resulting in a more passive manner of expressing an event, which makes it more difficult to distinguish between \texttt{stative} and \texttt{process}.  
+
+The four examples below show edge cases in different languages. Example \ref{ex:made him deeply} is a \texttt{change of state} as the character's emotional state becomes melancholic for a prolonged period. Short emotional responses, such as being startled, are instead a \texttt{process}.
+In example \ref{ex:he was lying}, two events occur in one sentence. The first event is a \texttt{process}, with the main verb `era steso' (\textit{he was lying}), since it describes what he is doing. The second event, `duro come una corazza' (\textit{as hard as armor}), does not contain a main verb. The implied verb is \textit{was}, since the state of his back is described. Thus, this is a \texttt{stative} event. 
+Last, our corpora contain a lot of dialogue. Dialogue can be used to communicate to readers what is happening, or what has happened in the past, but also to give insight into the thoughts and feelings of characters. In example \ref{ex:you need}, a father tells his son that he needs to make friends. As this is a wish of the father, and not something that is actually happening in the text, this is a \texttt{non-event}. 
+In contrast, in example \ref{ex:it is a book}, the first two events in the sentence are \texttt{stative} despite being part of a dialogue, as they refer to established facts in the narrated world, and not to an opinion of the speaker. The last event in the example is a \texttt{non-event}, as it is a question and thus not referring to a fact.
+Not every part of dialogue is annotated; sounds and names, for instance, are not. For example, the two lines ``Dad?" and ``Hmm?" are a conversation in which a character calls their father and the response is a sound, but since there are no clearly-implied main verbs in these phrases, neither should be annotated. 
+
+
+
+\begin{enumerate}
+
+  \item\texttt{Change of state} (Italian): \text{[lo \textbf{rese} profondamente melanconico.]} \\ Translation:
+\text{[\textbf{made} him deeply melancholic.]}\label{ex:made him deeply}
+
+   \item \texttt{Process} (Italian):  \text{[\textbf{Era steso} sul dorso,]}$_1$ \text{[duro come una corazza]}$_2$\texttt{process}$_1$ + \texttt{stative}$_2$ \\ Translation: \text{[\textit{He \textbf{was lying} on his back,}]}$_1$ \text{[\textit{as hard as armor}]}$_2$\label{ex:he was lying}
+    
+    \item \texttt{Stative} (Dutch): \text{[“Het \textbf{is} een boek over mij]}$_1$ \text{[\textbf{vermomd} als een boek over jou,]}$_2$ \text{[\textbf{snap} je?”]}$_3$
+\texttt{stative}$_1$+\texttt{stative}$_2$+\texttt{non}$_3$ \\
+Translation: \text{[“It \textbf{is} a book about me]}$_1$ \text{[\textbf{disguised} as a book about you,]}$_2$ \text{[\textbf{get} it?”]}$_3$\label{ex:it is a book}
+
+    \item \texttt{Non-event} (English): \text{[``You \textbf{need} to make friends, Ryeowook ah,”]}$_1$ \text{[he \textbf{had said} over the dinner table]}$_2$ \texttt{non-event}$_1$ + \texttt{process}$_2$.\label{ex:you need}
+    
+\end{enumerate}
+
+
+
+
+\section{Event classification}
+For the event classification we fine-tuned BERT models, both multilingual models and language-specific models. We used three different corpora, one for each language. 
+
+\subsection{Data}
+We used three corpora, Dutch, Italian, and Indonesian, each consisting of around 100,000 words. 
+The corpora contain full-text fanfiction short stories, ranging from 200 to 13,000 words. 
+Fanfiction is fiction written by amateurs based on characters within a certain fandom. 
+The works were selected from a variety of fandoms, include popular and less popular works, 
+and different types of narration (first-person, dialogue, etc.) \cite{van-cranenburgh-etal-2026-golemcoref}. 
+
+The Dutch and Indonesian corpora have been annotated by two annotators, the Italian corpus by three. 
+Each corpus has been curated by curators (different from the annotators) to create a gold standard based on the curation guidelines. 
+All annotators and curators are native speakers of the language of the corpus they worked on. Both the annotators and the curators were trained on their respective tasks. 
+During the annotation and curation process, there were multiple meetings to discuss difficult cases and language specific issues, 
+both across languages as language specific meetings. 
+
+The pre-curation inter-annotator agreement (IAA) in \autoref{tblcorpusstats} was calculated using the $\gamma$-agreement measure, 
+which considers both the span alignment between annotators as well as the categorization of these spans \cite{mathet2015unified}. 
+The $\gamma$-agreement is 1 for perfect agreement, and < 0 when the IAA is worse than the agreement between random annotations. 
+It was calculated per text. 
+For the overall $\gamma$-agreement per language, we used the length-weighted mean $\gamma$-agreement (see \autoref{tblcorpusstats}). 
+The IAA for each language is high, with the highest IAA of 0.752 for Italian. 
+This shows that the guidelines can be used for multiple languages, leading to consistent annotations. 
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrrr }\toprule
+Language    & \# tokens & \# texts &  IAA ($\gamma$) \\ \midrule
+Dutch       &   119,989 &       26 &           0.704 \\  
+Indonesian  &   132,719 &       41 &           0.696 \\
+Italian     &   114,561 &       34 &           0.752 \\
+\bottomrule\end{tabular}
+\caption{Dataset statistics. The inter-annotator agreement is calculated using the length-weighted mean $\gamma$-agreement, using the per-text $\gamma$-agreement.}\label{tblcorpusstats}
+\end{table}
+
+\autoref{tblcorpuslabels} shows the event distribution across all languages. For all languages, \texttt{process} events occur the most, and \texttt{change of state} the least, and \texttt{non-events} occur more often than \texttt{stative} events. The gap between \texttt{non-events} and \texttt{stative} events differs considerably: 3.4\% for Dutch (27.9\% vs. 24.5\%), 12.2\% for Indonesian, and 26.5\% for Italian. Thus, apart from the most and least frequent classes, the event distribution differs between the corpora.
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrrrr }\toprule
+            &                      &                    &                    & \# \texttt{change}\hspace{1ex}      &                \\
+Language    & \# \texttt{non-event} & \# \texttt{stative} & \# \texttt{process} & \texttt{of state} & total \# events\\ \midrule
+Dutch       & 3,982 (27.9\%) & 3,497 (24.5\%) & 66,231 (43.7\%)&  559 (3.9\%)& 14,269 \\
+Indonesian  & 5,664 (33.3\%)    & 3,586 (21.1\%)      & 6,963 (40.9\%)     & 804 (4.7\%) & 17,017      \\
+Italian     & 5,758 (38.0\%) & 1,748 (11.5\%) & 7,201 (47.5\%) &  459 (3.0\%) & 15,166 \\
+\bottomrule\end{tabular}
+\caption{Distribution of event types per language.}\label{tblcorpuslabels}
+\end{table}
+
+The corpora contain some discontinuous spans (e.g. due to parentheticals), which, due to a technical limitation of the annotation software used (INCEpTION) were annotated as stacked spans. We are still exploring the best solution to train on discontinuous spans. Thus, for this research, the few stacked spans were not included in training and testing, so that the models only saw continuous spans. 
+
+
+
+\subsection{Method}\label{subsec:method}
+
+We used two multilingual BERT models: XLM-RoBERTa (XLM-R) \cite{conneau-etal-2020-unsupervised} and mmBERT \cite{marone2025mmbertmodernmultilingualencoder}. These two models are the strongest massively multilingual encoders on standard benchmarks \cite{marone2025mmbertmodernmultilingualencoder}, with mmBERT also outperforming mDeBERTa on coreference resolution for our corpus \cite{van-cranenburgh-etal-2026-golemcoref}.  
+The models were trained to classify a single token, given as input the whole sentence containing the target token. 
+We designed two different training setups: (i) one specific language only, and (ii) crosslingually, on all three languages simultaneously. 
+All models were trained using cross-validation, specifically \texttt{StratifiedGroupKFold} from \texttt{scikit-learn} \cite{scikit-learn}, using 5 folds. 
+The tokens from one document were all in the same fold, ensuring that data from the same document could not be used for both training and testing. 
+Each fold was trained for 3 epochs. For each language, we also fine-tuned language-specific BERT models: for Italian, ItalianBERT \cite{bayerische_staatsbibliothek_2025} and UmBERTo \cite{umberto}; for Dutch, BERTje \cite{devries2019bertjedutchbertmodel} 
+and RobBERT \cite{robbert}; and for Indonesian, IndoBERT \cite{indobert} and NusaBERT \cite{wongso-etal-2025-nusabert}. 
+
+To enable the models to learn and predict the span boundaries, the event labels were converted to BIO-tags. 
+This entails that each event label would get a prefix, a \texttt{B} if the event label was at the beginning of a span and an \texttt{I} 
+if the event label was inside a span. Words and characters that were not part of a span got an \texttt{O} tag. 
+Thus, a span boundary was defined by the transition of an \texttt{O} tag to a \texttt{B-event}, 
+and a transition of an \texttt{I-event} to a \texttt{B} or \texttt{O} tag. Within these boundaries, 
+each label had the same suffix: the gold standard event label per token.
+
+Thus, the following sentence, consisting of two \texttt{process} events, would be converted into the following two BIO sequences:
+
+\ex.\label{ex:BIO}
+  \a.\label{ex:BIO-BI} \textbf{Indonesian (original):}
+     \ev{Beberapa rekan kerjanya \textbf{mengajaknya} makan}{process}
+     \ev{tapi dia \textbf{menolak} dengan lembut}{process}
+  \b.\label{ex:BIO-Eng} \textbf{English (translation):}
+     \ev{Some of his colleagues \textbf{invited} him to eat}{process}
+     \ev{but he \textbf{declined} gently}{process}
+  \c.\label{ex:BIOtags} \textbf{BIO-sequence:}
+     {[}\texttt{B-process}, \texttt{I-process}, \texttt{I-process}, \texttt{I-process}, \texttt{I-process}{]} \texttt{O}
+     {[}\texttt{B-process}, \texttt{I-process}, \texttt{I-process}, \texttt{I-process}, \texttt{I-process}{]} \texttt{O}
+     
+To learn these span boundary rules, a Conditional Random Field (CRF) layer was added on top of the BERT token classifier. 
+A CRF layer evaluates a sequence at once, giving a higher probability to the correct sequence of tags than to all other possibilities. 
+So, the model learns not only to predict the correct tag for a single token, but also learns which type of tags. Thus, the model learns which transitions of labels are likely and which are not. 
+Each BERT model with CRF layer was trained with a warm-up ratio of 10\% of the training steps. 
+For each fold, the predictions with the highest F1 out of the three epochs were saved. 
+The models were evaluated using \texttt{seqeval}, which was developed to evaluate sequence labeling using BIO tags \cite{nakayama2018seqeval}. 
+Default mode evaluation was used, in which incorrect \texttt{B} and \texttt{I} predictions were treated as positive if the predicted suffix was correct. 
+Each document was used as a test set in exactly one fold. After the cross-validation was completed, all the predicted results were concatenated.  
+
+Despite this CRF layer, the model could still make predictions that did not align with the BIO tag rules. 
+Consider, for example, the incorrect sequence of [\texttt{B-change of state}, \texttt{I-process}, \texttt{I-process}], which has two different event labels within one span. 
+This can occur because the CRF selects each token's label based on its highest local probability. 
+If the probability of one label (e.g., \texttt{change of state}) is locally higher for the \texttt{B}-tagged token than the majority label across the rest of the span (e.g., \texttt{process}), the span ends up with inconsistent labels. 
+As inconsistencies in event labels within a span should be impossible, we corrected such predicted inconsistencies by adjusting all event labels in an inconsistent span to the event label that is connected to the \texttt{B} tag of the span; 
+in our example, this would result in  [\texttt{B-change of state}, \texttt{I-change of state}, \texttt{I-change of state}]. 
+
+
+\section{Classification results}
+
+\subsection{Monolingual training}
+The results of the monolingual training of multilingual models, as well as of each best-performing monolingual model, are shown in \autoref{modelresults}. Italian and Dutch both reach the highest weighted F1 score using mmBERT. Indonesian has the best results with XLM-R. Despite the small differences in F1 score between the models (0.01 for each language), mmBERT has the highest average score across all languages. \autoref{classifresults} shows the F1 scores per class and the overall weighted F1 score of the best model. The results for all tested models can be found in the Appendix (see \autoref{appdx:first}). 
+
+Overall, the multilingual models trained and tested on Dutch score higher than when trained and tested on Indonesian and Italian, both in the weighted average (see \autoref{modelresults}) and per class F1 (see \autoref{classifresults}). The F1 scores of the multilingual models for Italian and Indonesian are similar.
+\autoref{modelresults} also shows the results of the best-performing monolingual models, which are IndoBERT (Indonesian), UmBERTo (Italian) and BERTje (Dutch). None of the monolingual models outperforms mmBERT or XLM-R. 
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrr }\toprule
+Language    & mmBERT & XLM-R  &  monolingual \\ \midrule  
+Dutch       & \underline{0.707}  &  0.697       & 0.677    \\
+Indonesian  & 0.642  &  \underline{0.648}       & 0.565    \\
+Italian     & \underline{0.650}  &  0.639       & 0.577    \\
+\textit{Average} & \underline{0.666}  &  0.661  & 0.606    \\
+\bottomrule\end{tabular}
+\caption{Monolingual training results, showing the weighted F1 scores computed with \texttt{seqeval}. Highest scores in this setup are underlined.}\label{modelresults}
+\end{table}
+
+For all languages, \texttt{change of state} is the most difficult event to classify (see \autoref{classifresults}).  \texttt{Process} is the event class with the highest F1 score. \autoref{tblcorpuslabels} shows that \texttt{change of state} is the class with the fewest examples for each language and \texttt{process} is the class with the most examples. So the high F1 score for \texttt{process} and the low score for \texttt{change of state} could be related to the number of instances seen during training in each class. However, Italian has the highest percentage of \texttt{non-events} (38.0\%) among the three languages and Indonesian has the highest percentage of \texttt{change of state} events (4.7\%) (see \autoref{tblcorpuslabels}), but the F1 score for these categories is still lower than the Dutch F1 score for these categories. The Italian F1 score for \texttt{non-event} is actually the lowest out of all three languages. 
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrrr r}\toprule
+Language    & \texttt{Non-event} & \texttt{Stative} & \texttt{Process}& \texttt{Change of state}& F1 \\ \midrule
+Dutch       & 0.699 & 0.644         & 0.774 & 0.418     & 0.707   \\
+Indonesian  &  0.669 & 0.563        & 0.701 & 0.290     & 0.642   \\
+Italian     & 0.661 & 0.488         & 0.709 & 0.214     & 0.650   \\
+\textit{Average} & 0.676 & 0.565    &  0.728   & 0.307  & 0.666   \\
+\bottomrule\end{tabular}
+\caption{Event classification results (span level) using mmBERT trained per language. F1 scores are computed with \texttt{seqeval}.}\label{classifresults}
+\end{table}
+
+
+To evaluate whether the difficulty of the classification task lies in the event label prediction, or the span boundary detection, we converted all the event labels to one single event class, and calculated the F1 score of that single event class. As \autoref{spanresults} shows, the Dutch mmBERT model has an F1 score of 0.84. The Italian and Indonesian mmBERT models have an F1 score of 0.78, but shows that the model does make more mistakes in span predictions than the Dutch mmBERT, which could explain the lower F1 scores seen in \autoref{modelresults} and \autoref{classifresults}. These results show that BERT models with CRF layers can accurately classify event spans, particularly for Dutch. 
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrrr r}\toprule
+Language    &Precision  & Recall    & F1     \\ \midrule
+Dutch       & 0.830     & 0.849     & 0.840  \\   
+Indonesian  & 0.768     & 0.781     & 0.775  \\
+Italian     & 0.773     & 0.790     & 0.781  \\ \midrule
+\textit{Average}& 0.790 & 0.807     & 0.799  \\
+\bottomrule\end{tabular}
+\caption{Span boundary evaluation on mmBERT per language.}\label{spanresults}
+\end{table}
+
+\subsection{Cross-lingual training}
+\autoref{tab:cross-lingualperlanguage} shows the results of the cross-lingual training split per language. For both models, the average F1 score on all three languages is 0.680, which is the highest average F1 score obtained on our dataset. Both models perform best on Dutch. The mmBERT F1 score on the Dutch corpus, 0.725, is the highest score across all models and languages. The results for Italian and Indonesian are similar, ranging between 0.655 F1 and 0.663 F1 for both models.
+
+\begin{table}[htb]\centering
+\begin{tabular}{lrrrrr}\toprule
+mmBERT          & \texttt{Non-event} & \texttt{Stative}   & \texttt{Process}   & \texttt{Change of state} & F1 \\ \midrule
+Dutch           & \underline{0.721}     & \underline{0.664}     & \underline{0.785}     & \underline{0.466}             & \underline{0.725} \\
+Indonesian      & {0.687}     & {0.574}     & \underline{0.711}     & {0.317}             & {0.655} \\
+Italian         & \underline{0.674}     & {0.503}     & {0.713}     & \underline{0.301}             & {0.661} \\ \midrule
+\textit{Average}& \underline{0.694}     & {0.580}     & {0.736}     & \underline{0.361}             & \underline{0.680}       \\ \midrule
+XLM-R           & \texttt{Non-event} & \texttt{Stative}   & \texttt{Process}   & \texttt{Change of state} & F1 \\ \midrule
+Dutch           & 0.712     & 0.662     & 0.783     & 0.444             & 0.720 \\
+Indonesian      & \underline{0.688}     & \underline{0.581}     & 0.710     & \underline{0.340}             & \underline{0.658} \\
+Italian         & 0.667     & \underline{0.506}     & \underline{0.721}     & 0.300             & \underline{0.663} \\
+\textit{Average}& 0.689     & \underline{0.583}     & \underline{0.738}     & 0.361             & \underline{0.680} \\
+\bottomrule
+\end{tabular}
+\caption{Cross-lingual model results split per language. The models were trained on all three languages. F1 scores are computed with \texttt{seqeval}. Best scores across all experiments are underlined.}\label{tab:cross-lingualperlanguage}
+\end{table}
+
+The span boundary scores per language and average of all languages (see \autoref{multispanresults}) are also higher than the span boundary scores for the models trained on one language (see \autoref{spanresults}), reaching an average F1 score of 0.809 (mmBERT) and 0.810 (XLM-R). The only model performing better than these average scores of the cross-lingual models on span detection, is mmBERT trained on the Dutch corpus only (0.840 F1). 
+
+Thus, all three languages benefit from being trained on multiple languages, since the F1 score for each language is higher for the cross-lingual models and the span detection is more accurate, than the same models trained on one language only or than on the monolingual models (see \autoref{modelresults}).   
+
+ 
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrr}\toprule
+ mmBERT         & Precision & Recall    & F1  \\ \midrule
+ Dutch          & 0.847     & 0.862     & 0.854  \\
+ Indonesian     & 0.781     & 0.789     & 0.785  \\
+ Italian        & 0.785     & 0.792     & 0.788  \\ \midrule
+\textit{Average}& 0.804     & 0.814     & 0.809 \\ \midrule
+ XLM-R          & Precision & Recall    & F1 \\ \midrule
+ Dutch          & 0.840     & 0.866     & 0.853  \\
+ Indonesian     & 0.776     & 0.796     & 0.786  \\
+ Italian        & 0.784     & 0.801     & 0.792  \\ \midrule
+\textit{Average}& 0.800     & 0.821     & 0.810 \\ 
+\bottomrule\end{tabular}
+\caption{Span boundary evaluation on cross-lingual models trained on all three languages. Scores are computed with \texttt{seqeval}.}\label{multispanresults}
+\end{table}
+
+
+
+
+\section{Case study \textit{The Metamorphosis}}\label{sec:case study}
+
+\subsection{Literary translation}
+This framework can also be used to compare the narrativity of a literary text in translation. To show this, we annotated the first $\approx$1,000 words of the published translations of the short story \textit{The Metamorphosis} by Kafka and compared them to the original text. The excerpt starts with Gregor Samsa waking up as an insect and ends with Gregor's family asking why he has not come out of his room yet. In the last sentence, Gregor is grateful for the habit of locking his bedroom door at night. To make the original German annotations \textcite{gius2022towards} directly comparable with our Dutch, Indonesian, and Italian annotation, we applied some label corrections based on our guidelines.
+
+To compute narrativity values for each event, we follow the same method as \textcite{gius2022towards}. After applying cosine-weighted smoothing, we use these values to plot the events of a story in a graph displaying the progression of narrativity. The narrativity values are smoothed in windows of 5\% of the text. The peaks in these narrativity graphs show passages with a high degree of narrativity, as they contain a high number of \texttt{process} and \texttt{change of state} events. The troughs are passages with a higher number of \texttt{non-events}, or text that has not been annotated, such as sounds in dialogue.  
+
+The four different event types have the following narrativity values \cite{gius2022towards}: 
+\begin{itemize}
+    \item \texttt{non-event}: 0
+    \item \texttt{stative}: 2
+    \item \texttt{process}: 5
+    \item \texttt{change of state}: 7
+\end{itemize}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{images/metamorphosis_combined_cosine.pdf}
+\caption{Narrativity graph of the first $\approx$1,000 words of \textit{The Metamorphosis} by Kafka. The arc of the original German text is shown beside the official literary translations in Dutch, Indonesian, and Italian.}\label{fig:cosine-weighted}
+\end{figure}
+
+\autoref{fig:cosine-weighted} shows the narrativity graphs for the original German text, and the Dutch, Indonesian, and Italian official literary translations.
+Since the translations are of differing length, the progression is shown as the percentage position in the text excerpt. All languages roughly follow a similar progression to that of the German text, with peaks and troughs around the same percentage position in the text. Indonesian differs the most from the progression of the German text; the Dutch and Italian narrativity graphs are more similar. 
+
+However, none of the languages follows the German narrativity graph perfectly. Examples \ref{ex:foundchanged} and \ref{ex:momshuffling} show the difference in translation from the original in each language. The two examples show differences in narrative event spans and classes due to translation, but also because of the annotator's and curator's interpretation(s). As the event classes are dependent on the context of the event, distinguishing between different classes can be nuanced. Note that the English literary translation is used as the translation in this section, but that in some cases words or phrases have an extra translation, which is closer to the word use in the language discussed. 
+
+
+\ex.\label{ex:foundchanged}
+  \textit{`One morning, when Gregor Samsa \textbf{woke} from troubled \textbf{dreams}, he \textbf{found} himself transformed in his bed into a horrible vermin.'}
+  \a.\label{ex:change-de} \textbf{German (original):}
+     \ev{Als Gregor Samsa eines Morgens aus unruhigen Träumen \textbf{erwachte}}{change of state}
+     \ev{\textbf{fand} er sich in seinem Bett zu einem  ungeheueren Ungeziefer verwandelt}{change of state}
+  \b.\label{ex:change-nl} \textbf{Dutch:}
+      \ev{Toen Gregor Samsa op een ochtend uit onrustige dromen \textbf{ontwaakte}}{process}
+      \ev{\textbf{ontdekte} hij}{process}
+      \ev{dat hij in zijn bed in een reusachtig ondier \textbf{was veranderd}}{change of state}
+  \c.\label{ex:change-id} \textbf{Indonesian:}
+      \ev{Ketika pada suatu pagi \textbf{terbangun} dari mimpi buruk}{process}
+      \ev{Gregor Samsa \textbf{mendapati}}{process}
+      \ev{dirinya telah \textbf{berubah} menjadi seekor serangga raksasa yang menjijikkan di ranjangnya}{change of state}
+  \d.\label{ex:change-it} \textbf{Italian:}
+       \ev{Quando Gregor Samsa una mattina nel suo letto si \textbf{svegliò} da sogni inquieti}{change of state}
+    \ev{si \textbf{ritrovò} trasformato in un immane insetto.}{change of state}
+
+    
+
+\ex.\label{ex:momshuffling}
+  \textit{`The change in Gregor's voice probably \textbf{could not} be noticed outside
+  through the wooden door, as his mother \textbf{was satisfied} with this explanation
+  and \textbf{shuffled away}.'}
+  \a.\label{ex:mom-de} \textbf{German (original):}
+     \ev{Infolge der Holztür \textbf{war} die Veränderung in Gregors Stimme draußen wohl
+     nicht zu merken}{non-event}
+     \ev{denn die Mutter \textbf{beruhigte} sich mit dieser Erklärung}{change of state}
+     \ev{und \textbf{schlürfte davon}.}{process}
+  \b.\label{ex:mom-nl} \textbf{Dutch:}
+     \ev{Door de houten deur heen \textbf{was} de verandering in Gregors stem aan de
+     andere kant waarschijnlijk niet te merken}{non-event}
+     \ev{want zijn moeder \textbf{was} door deze verklaring gerustgesteld}{process}
+     \ev{en \textbf{slofte weg}}{process}
+  \c.\label{ex:mom-id} \textbf{Indonesian:}
+     \ev{Perubahan suara Gregor mungkin tidak \textbf{terdengar} dari balik pintu kayu
+     kamarnya}{non-event}
+     \ev{karena ibunya puas dengan penjelasan itu}{stative}
+     \ev{dan \textbf{beranjak pergi}.}{process}
+  \d.\label{ex:mom-it} \textbf{Italian:}
+     \ev{\textbf{Era} evidente che attraverso la porta di legno, fuori non ci si accorse
+     che la voce di Gregor era mutata}{non-event}
+     \ev{perché la madre \textbf{parve} tranquillizzata dalla risposta}{change of state}
+     \ev{e si \textbf{allontanò} ciabattando.}{change of state}
+
+Example \ref{ex:foundchanged} is the first sentence of \textit{The Metamorphosis}. The German and Italian event sequences are both \texttt{change of state} - \texttt{change of state}, consisting of the same events. The Dutch and Indonesian translations both have three events: \texttt{process} - \texttt{process} - \texttt{change of state}. The first \texttt{process} event is the same event span as the first \texttt{change of state} in German and Italian. The construction in all languages is equivalent, and thus we attribute the difference in event class to the annotator's and curator's interpretation, rather than to the translation (see \autoref{sec:limitations}).
+
+The second \texttt{change of state} in German is split into two events (\texttt{process} and \texttt{change of state}) in Dutch and Indonesian. In German and Italian the main verbs `fand' and `ritrovò' (\textit{found}) in combination with the participles `verwandelt' and `trasformato' (\textit{transformed}) can express both the process of discovering and what is discovered, whereas for both Dutch and Indonesian having two separate events is the preferred choice by the translator to preserve the meaning of the sentence and have a natural flow. The split is due to one event needed to express Gregor's discovery, and one event needed to express what is discovered. 
+
+Although Dutch and German are closely related languages, the sequence of events differs in example \ref{ex:momshuffling}: \texttt{non-event} - \texttt{change of state} - \texttt{process} in German, but \texttt{non-event} - \texttt{process} - \texttt{process} in Dutch. The original \texttt{change of state} span `denn die Mutter beruhigte sich mit dieser Erklärung' (\textit{for the mother calmed down at this explanation}) corresponds to a \texttt{process} in Dutch, where the reflexive verb \textit{beruhigte sich} (\textit{calmed down}) is translated as the passive \textit{was gerustgesteld} (\textit{was reassured}). Whereas the German verb emphasizes the transition in the mother's emotional state, the Dutch passive backgrounds this transition and instead presents the mother as being in a reassured state. However, the context makes clear that a \texttt{process} is described, as the reassurance is a direct reaction to Gregor's explanation and is immediately followed by the mother shuffling away. The Dutch example \ref{ex:mom-nl} is actually a borderline case following the annotation guidelines. 
+
+In example \autoref{ex:mom-id}, the event sequence is \texttt{non-event} - \texttt{stative} - \texttt{process}: the middle span is a \texttt{stative} rather than a \texttt{change of state}. In `karena ibunya puas dengan penjelasan itu' (\textit{because his mother was satisfied with that explanation}), the mother is described by the adjective `puas' (\textit{satisfied}), without a verb, as Indonesian does not require one in this construction. The span therefore describes the emotional state of the mother rather than a change of her emotional state, and is thus labeled as \texttt{stative}. The change could have been expressed with a verb, for example `menjadi tenang' (\textit{became calm}), but the translation only presents its result. 
+
+Last, the Italian example \autoref{ex:mom-de} is \texttt{non-event} - \texttt{change of state} - \texttt{change of state}. The final span, `e si allontanò ciabattando', translates as \textit{and moved away, shuffling}. Here, the main verb `si allontanò' (\textit{moved away}) expresses the direction of the movement, whereas the manner is expressed by the gerund `ciabattando' (\textit{shuffling}). The main verb encodes a transition from being at the door to being away, also suggested by the fact that the verb is a derivation of the adjective 'lontano,' which means \textit{far away}, thus emphasizing the distance in space. As a result, the span is labeled as a \texttt{change of state}. In the German original `und schlürfte davon,' the direction is only expressed by the particle `davon' \textit{away}, while the main verb `schlürfte' (\textit{shuffled}) encodes the manner of movement, resulting in a \texttt{process}.
+
+
+This sample of \textit{The Metamorphosis} shows that narrativity can be represented differently across languages in literary translation. This framework can be used to analyze how close translations stay to the original work, and to what extent a text is differently presented to readers. The consequences for the analysis of plot progression and reader response are still unexplored. 
+
+
+
+
+\subsection{Evaluation on \textit{The Metamorphosis}}
+
+As a final evaluation of possible transfer learning, the cross-lingual models were also tested on the manually annotated excerpts of \textit{The Metamorphosis}. This text was not seen during training, and thus is an example of how the model performs on unseen text, and with an attested literary quality not found in the training data.
+
+Since the results for the cross-lingual models are similar, both cross-lingual mmBERT and XLM-R were used to detect narrative events in \textit{The Metamorphosis} excerpts for each language. For this evaluation, the models were trained one last time over all the fanfiction data, so without a held-out set. Then, the models were tested on all three excerpts from \textit{The Metamorphosis}. 
+
+Overall, the results for mmBERT are higher than for XLM-R, however XLM-R outperforms mmBERT for Indonesian. \texttt{Non-events} are the easiest to detect for all translations. Since mmBERT has the best results overall, for brevity, this section will discuss the mmBERT results only. For a discussion of the XLM-R results, see \autoref{app:subsec:metamorphosis} of the Appendix.
+
+\autoref{tab:mmBERTmetamorphosisresults} indicates that cross-lingual mmBERT trained on fanfiction can be used to detect narrative events in literary excerpts. The F1 score for Dutch is 0.707, close to the 0.725 F1 score for the same model evaluated on fanfiction (see \autoref{tab:cross-lingualperlanguage}). For Indonesian the F1 score for cross-lingual mmBERT when evaluated on \textit{The Metamorphosis} excerpt is higher (0.699 F1 socre) than for the evaluation on the fanfiction corpus (0.655 F1 score). The F1 score for Italian on \textit{The Metamorphosis} excerpt (0.576 F1 score) is about 0.09 lower than for the evaluation on the Italian fanfiction corpus (0.661 F1 score). 
+
+Since the excerpt is $\approx$1,000 words and concerns one literary text, it is not possible to draw general conclusions on the performance of narrative event detection models trained on fanfiction applied to literary fiction. Furthermore, the low occurrence of \texttt{changes of state} in the excerpt makes it impossible to evaluate the performance of this class. However, the results in \autoref{tab:mmBERTmetamorphosisresults} show that this first evaluation of fanfiction-trained models on literature is encouraging, and that the application of the models discussed in this paper is not strictly limited to fanfiction corpora.
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrrr r}\toprule
+mmBERT    & Non-event & Stative & Process & Change of state   & F1 \\
+\midrule
+Dutch       & 0.759 & 0.643 & 0.713 & 0.000          & 0.707    \\
+Support     & 55 & 28 & 62 & 1       &  146 \\
+\midrule
+Indonesian       & 0.868 & 0.543 & 0.656 & 0.400          & 0.699    \\
+Support     & 68 & 48 & 67 & 5       &  188 \\
+\midrule
+Italian       & 0.691 & 0.308 & 0.584 & 0.222          & 0.576    \\
+Support     & 63 & 23 & 63 & 5       &  154 \\
+\bottomrule\end{tabular}
+
+
+\caption{Event classification results (span level) on an excerpt of \textit{The Metamorphosis} using mmBERT cross-lingual for each language. F1 scores are computed with \texttt{seqeval}.}\label{tab:mmBERTmetamorphosisresults}
+\end{table}
+
+\section{Discussion}
+We have shown that our event detection framework can successfully be applied to Dutch, Indonesian, and Italian corpora, and can be used to train BERT-based models to classify narrative events. We have also showcased how to apply the framework to plot the narrativity arcs of a text and compare literary translations. Cross-lingual models, trained on all three languages, obtain the best results on the event detection task across all languages, consistent with previous work on the same data for a different task \cite{van-cranenburgh-etal-2026-golemcoref}. We have shown that a rule-based approach to detect the spans, like \textcite{vauth2021automated} used, is not necessary for successful span detection. As we trained the models on event segmentation and event classification in one task, and \textcite{vauth2021automated} trained two separate models for this, our results are not directly comparable.   
+
+The best results are obtained on the Dutch corpus, both on models fine-tuned on and tested on the Dutch corpus only (F1 score 0.707 on mmBERT) as well as on a cross-lingual model trained on all three languages (average F1 score 0.725 on mmBERT). 
+The Italian and Indonesian corpora have similar results, with a difference in F1 score ranging from approximately 0.005 - 0.010 on the event detection task for monolingual and cross-lingual mmBERT and XLM-R. The difference for the span boundary detection is 0.003-0.006 F1 score. The Indonesian corpus consistently performs lower than Italian, except for XLM-R trained on one language only. XLM-R monolingual achieves 0.639 F1 score for Italian, and 0.648 F1 score for Indonesian. 
+The differences between the Indonesian and Italian performance in comparison to the Dutch results are greater, ranging from approximately 0.060-0.100 F1 score for the event detection task. On the span boundary evaluation, the difference is approximately 0.065. 
+
+The high performance on the Dutch corpus could be related to multiple language-related issues. For Indonesian, the lower performance in comparison to Dutch could be related to a greater variety in language use in our corpus. As over 700 local languages and dialects are spoken in Indonesia, local languages are often mixed with colloquial Indonesian. This often occurs in conversation and on social media, leading to challenges in NLP tasks \cite{aji-etal-2022-one}. However, the worst-performing model for Indonesian is NusaBERT, which was specifically developed for and trained on the multilingual and multicultural Indonesian landscape, so it is also possible that the mixed usage of languages influences the BERT performance more than the under-representation of local languages in NLP  \cite{wongso-etal-2025-nusabert}. Further research is needed to investigate whether the known challenges in NLP tasks affect narrative event detection as well, or whether linguistic factors, such as Indonesian being a tenseless language, influence the results. This could be done, for example, by comparing the performance on the Indonesian corpus to the performance of a high-resource tenseless language, such as Mandarin Chinese. Further research on non-Western languages also enables investigating a possible bias of our framework and guidelines towards Western languages.
+
+For Italian, the lower performance than Dutch could be related to the exclusion of discontinuous spans in the fine-tuning of the BERT models. Italian is the language with the highest number of discontinuous spans in our dataset. Despite the high IAA, showing that the framework can consistently be applied to the Italian corpus by humans, the models do not surpass an F1 score of 0.663. In future research, models could be trained on discontinuous spans as well, to see whether the results for the Italian corpus will improve.  
+
+Given the consistently high F1 scores for span boundary detection, the main source of error in narrative event detection lies in classifying the event labels correctly across all languages rather than in identifying their boundaries. \texttt{Change of state} is the worst-performing class across all models. This could be related to the number of instances seen during training. For both cross-lingual models, the \texttt{change of state} F1 score per corpus is higher in comparison to mmBERT and XLM-R models trained on one language only. As the cross-lingual models were trained on all three languages, more \texttt{change of state} instances were seen during training. As a result, the largest gains from cross-lingual training are seen for \texttt{change of state}, especially for Italian (+0.087 for mmBERT, +0.213 for XLM-R) and Dutch (+0.048 and +0.120). 
+
+
+Another explanation could be that a \texttt{change of state} is a difficult concept for a BERT model. To determine whether an event leads to a long-lasting change in an entity, context is needed. The events were identified within one sentence, so the models did not receive any context beyond that sentence. It could be that to accurately classify \texttt{changes of state}, models need more context than one sentence. In future research, extra context could be given. Additionally, other models, such as LLMs, could be used to detect  \texttt{changes of state}, to further investigate whether the difficulty in classification is related to the context comprehension of a model. Since \textcite{bamman2024OnCW} have shown that LLMs often do not outperform fine-tuned BERT models in many narrative-related tasks, LLMs could instead be used to correct or enhance BERT results.
+
+
+
+\section{Limitations}\label{sec:limitations}
+
+Several limitations should be considered in our research. First, despite the narrative events being annotated by at least two annotators, and the careful curation done to create the gold standard, errors could occur due to the subjectivity of the task. Furthermore, cultural influences could lead to differences in human narrative event detection. Our annotation guidelines were originally tested on English, before adjustments were made as a result of the discussions with our annotators. Our curation guidelines were originally tested on Dutch, English, and Italian. So, the annotation and curation guidelines could contain a bias towards Western languages, despite being used by human annotators on Korean, Mandarin Chinese, and Indonesian. A potential bias could make the narrative event detection task more difficult for non-Western languages such as Indonesian. However, the 0.696 inter-annotator $\gamma$-agreement shows that narrative event detection based on our guidelines leads to consistent human annotations, and thus, our framework can be successfully used by human annotators. 
+
+Second, the corpus size per language is limited, since our dataset was human annotated and curated. As our results suggest, the number of samples seen during training affects the performance of each event class. In particular, \texttt{change of state} occurrences are rare. This makes it more difficult to evaluate the difference in performance between classes, specifically on \textit{The Metamorphosis} excerpts that contain only one \texttt{change of state} for Dutch and five for Indonesian and Italian. 
+
+Lastly, the BERT-based models trained on fanfiction on published literature were only tested on one unseen excerpt of \textit{The Metamorphosis} of about 1,000 words. As the corpora which the models were trained on consist of fiction written by amateurs, not edited by a publisher, the texts can contain typos and grammatical errors, which are not seen in published literature. 
+
+\section{Acknowledgments}
+We are grateful to the anonymous reviewers for helpful suggestions.
+This work is supported by the ERC grant GOLEM (101040938), funded by the European Union. Views and opinions expressed are, however, those of the authors only and do not necessarily reflect those of the European Union or the European Research Council. Neither the European Union nor the granting authority can be held responsible for them.
+
+% tell texcount not to include the following in the word count:
+%TC:ignore
+\printbibliography
+
+\clearpage
+\appendix
+\section{Appendix}\label{appdx:first}
+\begin{table}[htbp]\centering
+    \begin{tabular}{lrrrrr}
+    \toprule
+         Language   & \texttt{Non-event} &\texttt{Stative}& \texttt{Process}   & \texttt{Change of state} & F1 \\
+         \midrule
+        Dutch       & 0.701     & 0.638 & 0.761     & 0.324             & 0.697 \\
+        Indonesian  & 0.680     & 0.566 & 0.706     & 0.303             & 0.648 \\       
+        Italian     & 0.654     & 0.470 & 0.704     & 0.087             & 0.639 \\ \midrule
+    \textit{Average}& 0.683     & 0.558 & 0.724     & 0.238             & 0.661 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Event classification results (span level) using XLM-R, trained per language. F1 scores are computed with \texttt{seqeval}}\label{tab:xlmRres}
+\end{table}
+
+\begin{table}[htbp]\centering
+    \begin{tabular}{lrrrr}
+    \toprule    
+    Language    & Precision & Recall& F1  \\
+    \midrule
+    Dutch       & 0.828     & 0.857 & 0.842  \\
+    Indonesian  & 0.769     & 0.785 & 0.777  \\
+    Italian     & 0.767     & 0.788 & 0.777  \\ \midrule
+\textit{Average}& 0.788     & 0.810 & 0.799\\
+    \bottomrule
+    \end{tabular}
+    \caption{Span boundary evaluation on XLM-R per language. Scores are computed with \texttt{seqeval}}\label{tab:xlmRspans}
+\end{table}
+
+\begin{table}[htbp]\centering
+\begin{tabular}{lrrrrr}\toprule
+IndoBERT & \texttt{Non-event} & \texttt{Stative} & \texttt{Process} & \texttt{Change of state}& F1 \\ \midrule
+precision & 0.593 & 0.497 & 0.602 & 0.340 & 0.565 \\
+recall & 0.596 & 0.493 & 0.626 & 0.195  & 0.568 \\
+f1-score & 0.595 & 0.495 & 0.614 & 0.248 & 0.565 \\ 
+\midrule
+ NusaBERT & \texttt{Non-event} & \texttt{Stative} & \texttt{Process} & \texttt{Change of state}& F1 \\ \midrule
+precision & 0.339 & 0.239 & 0.282 & 0.074 & 0.282 \\
+recall & 0.289 & 0.199 & 0.240 & 0.007 & 0.237 \\
+f1-score & 0.312 & 0.217 & 0.259 & 0.014 & 0.256 \\
+\bottomrule \end{tabular}
+\caption{Results monolingual Indonesian IndoBERT}\label{tab:resindoBERT}
+\end{table}
+
+
+
+\begin{table}[htbp]\centering
+\begin{tabular}{lrrrrrrr}\toprule
+ItalianBERT & \texttt{Non-event} & \texttt{Stative} & \texttt{Process} & \texttt{Change of state}& F1 \\ \midrule
+precision & 0.578 & 0.404 & 0.617 & 0.214 & 0.565 \\
+recall & 0.579 & 0.394 & 0.642 & 0.007  & 0.570 \\
+f1-score & 0.578 & 0.399 & 0.629 & 0.013  & 0.565 \\ \midrule
+UmBERTo & \texttt{Non-event} & \texttt{Stative} & \texttt{Process} & \texttt{Change of state}& F1 \\ \midrule
+precision & 0.550 & 0.450 & 0.626 & 0.000 & 0.558 \\
+recall & 0.626 & 0.244 & 0.724 & 0.000  & 0.609 \\
+f1-score & 0.585 & 0.316 & 0.671 & 0.000  & 0.577 \\
+\bottomrule\end{tabular}
+\caption{Results monolingual Italian models: ItalianBERT and UmBERTo}\label{tab:resitalianbert}
+\end{table}
+
+
+\begin{table}[htbp]\centering
+\begin{tabular}{lrrrrr}\toprule
+ BERTje & \texttt{Non-event} & \texttt{Stative} & \texttt{Process} & \texttt{Change of state}& F1 \\ \midrule
+precision & 0.666 & 0.601 & 0.724 & 0.471 & 0.668 \\
+recall & 0.703 & 0.636 & 0.747 & 0.275 & 0.689 \\
+f1-score & 0.684 & 0.618 & 0.735 & 0.347 & 0.677 \\ \midrule
+RobBERT & \texttt{Non-event} & \texttt{Stative} & \texttt{Process} & \texttt{Change of state}& F1 \\ \midrule
+precision & 0.546 & 0.504 & 0.605 & 0.390 & 0.556 \\
+recall & 0.576 & 0.533 & 0.620 & 0.277 & 0.573 \\
+f1-score & 0.561 & 0.518 & 0.613 & 0.324 & 0.563 \\
+\bottomrule\end{tabular}
+\caption{Results monolingual Dutch models: BERTje and RobBERT}\label{tab:my_label}
+\end{table}
+
+\begin{table}[htbp]\centering
+\begin{tabular}{lrrr}\toprule
+Indonesian & Precision & Recall & F1  \\ \midrule
+IndoBERT & 0.678 & 0.676 & 0.677  \\ 
+NusaBERT & 0.348 & 0.283 & 0.312  \\ \midrule
+Italian & Precision & Recall & F1  \\ \midrule
+ItalianBERT & 0.693 & 0.685 & 0.689  \\
+UmBERTo & 0.728 & 0.760 & 0.743  \\ \midrule
+Dutch & Precision & Recall & F1  \\ \midrule
+BERTje & 0.804 & 0.826 & 0.815  \\
+RobBERT & 0.657 & 0.675 & 0.666  \\
+\bottomrule\end{tabular}
+\caption{Span boundaries for monolingual  models}\label{tab:spanmonolingual}
+\end{table}
+
+\clearpage
+\subsection{\textit{The Metamorphosis: }Comparison mmBERT and XLM-R}\label{app:subsec:metamorphosis}
+
+As can be seen in \autoref{tab:mmBERTXLMRmetamorphosisresults}, mmBERT performs best on Dutch, followed by Indonesian and Italian, whereas XLM-R performs best on Indonesian, followed by Dutch and Italian. Indonesian obtains the highest results for XLM-R (0.717 F1), and Dutch for mmBERT (0.707 F1). The difference between these languages is small (0.040 for XLM-R and 0.008 for mmBERT). mmBERT obtains higher results on \texttt{non-event} for Indonesian and Italian. XLM-R outperforms mmBERT on \texttt{stative} and \texttt{process} on Indonesian, whereas it does not attain the results of mmBERT on Dutch and Italian. Due to these high F1 scores for \texttt{stative} and \texttt{process}, XLM-R obtains the highest overall F1 score (0.717 F1) for the Indonesian translation of \textit{The Metamorphosis}. The second highest F1 score (0.707 F1) is achieved by mmBERT on Dutch. 
+
+Italian has the lowest performance for both mmBERT and XLM-R. \texttt{Non-event} is the only class that exceeds 0.5 F1 for both models, and \texttt{process} only does so for mmBERT (0.584). In contrast with Dutch and Indonesian, the lowest-scoring class for XLM-R is not \texttt{change of state} but \texttt{stative}. XLM-R scores lower than mmBERT on all classes except for \texttt{change of state}. So, mmBERT outperforms XLM-R on Italian. 
+
+Scores for change of state should be interpreted with caution, as the Dutch translation only contains one \texttt{change of state} and the other contains five. In particular, thus, despite that Dutch has the lowest F1 score for \texttt{change of state}, these results are not representative of the overall performance of the model on Dutch for this class. 
+
+Thus, cross-lingual mmBERT is most successful in detecting narrative events on an unseen excerpt of \textit{The Metamorphosis} in Dutch and Italian, and cross-lingual XLM-R in Indonesian. The performance differs greatly across languages however.
+
+
+
+\begin{table}[ht!]\centering
+\begin{tabular}{l rrrr r}\toprule
+mmBERT    & Non-event & Stative & Process & Change of state   & F1 \\
+\midrule
+Dutch       & 0.759 & 0.643 & 0.713 & 0.000          & 0.707    \\
+Support     & 55 & 28 & 62 & 1       &  146 \\
+\midrule
+Indonesian       & 0.868 & 0.543 & 0.656 & 0.400          & 0.699    \\
+Support     & 68 & 48 & 67 & 5       &  188 \\
+\midrule
+Italian       & 0.691 & 0.308 & 0.584 & 0.222          & 0.576    \\
+Support     & 63 & 23 & 63 & 5       &  154 \\
+\midrule
+XLM-R    & Non-event & Stative & Process & Change of state   & F1 \\
+\midrule
+Dutch       & 0.774 & 0.627 & 0.642 & 0.000          & 0.677    \\
+Support     & 55 & 28 & 62 & 1       &  146 \\
+\midrule
+Indonesian       & 0.800 & 0.667 & 0.687 & 0.286          & \underline{0.717}    \\
+Support     & 68 & 48 & 67 & 5       &  188 \\
+\midrule
+Italian       & 0.672 & 0.250 & 0.465 & 0.444          & 0.508    \\
+Support     & 63 & 23 & 63 & 5       &  154 \\
+\bottomrule\end{tabular}
+\caption{Event classification results (span level) on an excerpt of \textit{The Metamorphosis} using the mmBERT and XLM-R cross-lingual for each language. F1 scores are computed with \texttt{seqeval}.}\label{tab:mmBERTXLMRmetamorphosisresults}
+\end{table}
+
+
+
+%TC:endignore
+\end{document}
