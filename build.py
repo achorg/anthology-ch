@@ -305,6 +305,7 @@ def create_paper_pages():
             affiliations=paper_affs,
             pdf_path=doi_file + ".pdf",
             bib_path=doi_file + ".bib",
+            bibtex=bibtex_entry(paper, vol, [a["name"] for a in paper_authors]),
             doi=paper["doi"],
             date=vol["pubdate"],
             kwords_eng=paper["keywords_eng"],
@@ -378,6 +379,25 @@ def create_front_pages():
     ok("docs/volumes/index.html")
 
 
+def bibtex_entry(paper, vol, authors):
+    doi_file = paper["doi"].replace("/", "@")
+    editors = " and ".join(
+        e.removeprefix("and ").strip()
+        for e in vol["conferenceeditors"].split(", ")
+        if e.strip()
+    )
+    return f"""@incollection{{{doi_file},
+  title = {{{paper["title"]}}},
+  author = {{{" and ".join(authors)}}},
+  year = {{{paper["pubyear"]}}},
+  booktitle = {{{vol["conferencename"]}}},
+  publisher = {{Anthology of Computers and the Humanities}},
+  pages = {{{paper["pagestart"]}--{paper["pageend"]}}},
+  editor = {{{editors}}},
+  doi = {{{paper["doi"]}}}
+}}"""
+
+
 def create_bibtex():
     section("Generating BibTeX files")
 
@@ -390,21 +410,7 @@ def create_bibtex():
         doi_file = paper["doi"].replace("/", "@")
         authors = df_author.filter(c.slug == paper["slug"])["name"].unique(maintain_order=True).to_list()
 
-        editors = " and ".join(
-            e.removeprefix("and ").strip()
-            for e in vol["conferenceeditors"].split(", ")
-            if e.strip()
-        )
-        bib = f"""@incollection{{{doi_file},
-  title = {{{paper["title"]}}},
-  author = {{{" and ".join(authors)}}},
-  year = {{{paper["pubyear"]}}},
-  booktitle = {{{vol["conferencename"]}}},
-  publisher = {{Anthology of Computers and the Humanities}},
-  pages = {{{paper["pagestart"]}--{paper["pageend"]}}},
-  editor = {{{editors}}},
-  doi = {{{paper["doi"]}}}
-}}"""
+        bib = bibtex_entry(paper, vol, authors)
 
         (Path(paper["directory"]) / f"{doi_file}.bib").write_text(bib)
         ok(f"{paper['vol_slug']} / {paper['slug']}")
