@@ -91,6 +91,17 @@ def _resolve_texorpdfstring(s, which):
         s = s[end:]
 
 
+def _strip_footnotes(s):
+    """Drop footnotes: they belong in the PDF, not in the HTML abstract."""
+    s = re.sub(r"\s*\\footnotemark\b(\[[^\]]*\])?", "", s)
+    out = ""
+    while m := re.search(r"\s*\\footnote(text)?\s*(\[[^\]]*\])?\s*(?=\{)", s):
+        _, end = _brace_arg(s, m.end())
+        out += s[:m.start()]
+        s = s[end:]
+    return out + s
+
+
 def _title_source(raw_tex):
     """The raw LaTeX argument of \\title, with comments removed."""
     tex = re.sub(r"(?m)(?<!\\)%.*$", "", raw_tex)
@@ -216,7 +227,7 @@ def create_metadata_table():
             sp = TexSoup(raw_tex, tolerance=1)
 
             abstract_match = re.search(r'\\begin\{abstract\}(.*?)\\end\{abstract\}', raw_tex, re.DOTALL)
-            abstract_latex = abstract_match.group(1).strip() if abstract_match else ""
+            abstract_latex = _strip_footnotes(abstract_match.group(1)).strip() if abstract_match else ""
 
             title_html, title_plain = parse_title(raw_tex)
 
@@ -275,6 +286,8 @@ def create_paper_pages():
     df_volume = pl.read_parquet("db/volume.parquet")
 
     paper_template = TEMPLATE_ENV.get_template("article.html")
+    # Correction notices shown below the abstract: {doi: html}
+    revisions = json.loads(Path("static/revisions.json").read_text())
 
     for paper in df_paper.iter_rows(named=True):
         vol = df_volume.filter(c.vol_slug == paper["vol_slug"]).row(0, named=True)
@@ -330,6 +343,7 @@ def create_paper_pages():
             kwords_eng=paper["keywords_eng"],
             kwords_fra=paper["keywords_fra"],
             content=f'<div class="abs"><span>Abstract</span>{paper["abstract"]}</div>',
+            revision_note=revisions.get(paper["doi"]),
             language=vol["language"],
         )
         (Path(paper["directory"]) / "index.html").write_text(output)
