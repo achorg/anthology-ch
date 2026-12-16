@@ -1,0 +1,644 @@
+% THIS IS A LATEX TEMPLATE FILE FOR PAPERS INCLUDED IN THE
+% *Anthology of Computers and the Humanities*. ADD THE OPTION
+% 'final' WHEN CREATING THE FINAL VERSION OF THE PAPER. 
+% DO NOT change the documentclass
+%\documentclass[final]{anthology-ch} % for the final version
+\documentclass[final]{anthology-ch}         % for the submission
+
+% LOAD LaTeX PACKAGES
+\usepackage{booktabs}
+\usepackage{graphicx}
+% ADD your own packages using \usepackage{}
+\usepackage{latexsym}
+\usepackage{booktabs}
+\usepackage{tcolorbox}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{fvextra}
+\usepackage{multicol}
+
+% Font and encoding setup. Compile with XeLaTeX: the class loads fontspec and
+% the bundled Tinos/Noto Serif fonts, which handle UTF-8 directly. The
+% pdfLaTeX-only packages (times, fontenc, inputenc, inconsolata) are kept in
+% the \else branch so the file still compiles under pdfLaTeX if needed.
+\ifXeTeX
+\else
+  \usepackage{times}
+  % For proper rendering and hyphenation of words containing Latin characters (including in bib files)
+  \usepackage[T1]{fontenc}
+  % This assumes your files are encoded as UTF8
+  \usepackage[utf8]{inputenc}
+  % Improves the typewriter font.
+  \usepackage{inconsolata}
+\fi
+
+% This is not strictly necessary, and may be commented out,
+% but it will improve the layout of the manuscript,
+% and will typically save some space.
+\usepackage{microtype}
+
+%Including images in your LaTeX document requires adding
+%additional package(s)
+\usepackage{graphicx}
+
+% TITLE OF THE SUBMISSION
+% Change this to the name of your submission
+\title{From Book to Moral: Evaluating the stability of LLM-generated moral values of stories}
+
+% AUTHOR AND AFFILIATION INFORMATION
+% For each author, include a new call to the \author command, with
+% the numbers in brackets indicating the associated affiliations 
+% (next section) and ORCID-ID for each author.  
+\author[1]{Andrew Piper}[orcid=0000-0001-9663-5999]
+
+% There should be one call to \affiliation for each affiliation of
+% the authors. Multiple affiliations can be given to each author
+% and an affiliation can be given to multiple authors. 
+\affiliation{1}{Languages, Literatures, and Cultures, McGill University, Montreal, Canada}
+
+% KEYWORDS
+% Provide one or more keywords or key phrases seperated by commas
+% using the following command
+\keywords[eng]{narratives, storytelling, values, morals, LLMs, AI}
+
+% METADATA FOR THE PUBLICATION
+% This will be filled in when the document is published; the values can
+% be kept as their defaults when the file is submitted
+\pubyear{2027}
+\pubvolume{7}
+\pagestart{2410}
+\pageend{2424}
+\paperorder{121}
+\conferencename{Computational Humanities Research 2027}
+\conferenceeditors{Evelyn Gius, Giovanni Colavizza, and Kaspar Beelen}
+\doi{10.63744/tIrMFLfLCK5X}  
+\customhead{}  
+
+\addbibresource{bibliography.bib}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% HERE IS THE START OF THE TEXT
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Large language models make it possible to extract moral values from book-length narratives at scale, but the stability of the workflow remains poorly understood. We evaluate the stability of an automated pipeline that summarizes long-form narrative books, generates story morals, and maps those morals onto a fixed taxonomy of values. Using 250 books drawn from five collections varying in cultural prominence, language, and public-domain status, we compare morals generated from full texts, two summary representations, and title-and-author prompts across three frontier language models. We find substantial asymmetry across stages of the pipeline. Value labeling given a story moral is highly stable: a single labeling run largely recovers the most frequent corpus-level values and their ranking across repeated runs. Story-moral generation is considerably more sensitive to input representation. These differences propagate into small but detectable shifts in aggregate value distributions and larger changes in the relative prominence of individual values and relationships among book classes. Nevertheless, broad cross-cultural differences remain preserved across compressed representations. Our results identify input representation as an important source of measurement uncertainty in large-scale analyses of narrative values, comparable to model choice at the moral generation stage, and suggest calibration and ensemble strategies for managing this variability.\footnote{Data and code: \url{https://github.com/piperandrew/StoryMorals_BookToMoral_Replication}}
+\end{abstract}
+
+\section{Introduction} 
+
+Communicating meaningful lessons is one of storytelling's oldest known functions, dating back well over 5,000 years \cite{gregory2010redefining}. While we typically associate specific genres with practices of didactic storytelling (Greek Fables, Hindu Panchatantras, Buddhist Jatakas, Zen koans), narrative theorists have long argued that social and moral norming is an essential aspect of narrative communication more generally, from ancient myths to the present day \cite{boyd2009origin, booth1988company, armstrong2008short}. Identifying those normative lessons at scale can provide an important resource for research in computational humanities.
+
+Automated extraction of moral content from text has become an active research area within NLP, cultural analytics, and computational humanities \cite{vida2023values}. Prior methods have used fixed lexicon-based approaches \cite{wu-2023-cross}, fine-tuned BERT encoders \cite{rezapour2019moral, liscio2022cross, roy2021analysis, roy2023towards}, and narrative questionnaires \cite{mitran-etal-2025-probing}. Most of these works have been grounded in existing taxonomies such as Moral Foundations Theory \cite{graham2013moral}. 
+
+Recent work has also focused on the task of \textit{story moral generation} as applied to narrative texts \cite{hobson2024story}. Story moral labeling has been defined as a generative narrative understanding task in which a model produces a values-based lesson from a story or narrative summary as input (\autoref{fig:workflow}). Prior studies have begun to validate this task using individual models, different forms of narrative input, and multilingual settings \cite{wu2026lessons, zhou2024large}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{images/img1.jpg}
+\caption{
+Overview of our automated workflow. For a given book, we utilize four different input types and generate three morals per type. Each moral is then labeled with individual values from a taxonomy.}
+\label{fig:workflow}
+\end{figure}
+
+Story moral generation offers a way to investigate the lessons associated with narratives across collections too large for individual close reading. The generated statements make these interpretations explicit, while their subsequent mapping to value labels supports comparisons of the relative prominence of values across genres, periods, or cultural contexts. The usefulness of this approach depends on understanding how far the patterns recovered reflect a) human beliefs about moral lessons located in stories and b) choices in the computational workflow. Assessing workflow stability (b) is therefore a necessary methodological step to accompany alignment assessment (a).
+
+Seen holistically, however, story moral generation is not a single task but a multi-stage workflow: a source text must be selected and, for long narratives, potentially compressed; a model must generate one or more moral statements; and those statements must then be translated into value labels drawn from existing moral taxonomies in order to support quantitative comparison. Each stage introduces design choices that may shape the resulting measurement.
+
+Summarization is a consequential part of this workflow for two reasons. Summarization may be required by context-window limits or unavailable full texts, and may aid reasoning when models attend unevenly to long inputs \cite{hamilton2026too}. Yet book summarization introduces trade-offs between detail and coherence \cite{chang2024booookscore}, omissions, and disproportionate emphasis on later events \cite{kim2024fables, hicke2026plot}. These limitations motivate examining whether different forms of compression produce different moral interpretations.
+
+A growing body of work has also shown that LLM outputs are sensitive to incidental decisions: minor changes to prompt formatting, label order, or phrasing can produce large and often unpredictable shifts in model behavior \cite{sclar2024quantifying}, and stochastic sampling means that identical inputs may yield different outputs across runs \cite{baumann2025large}. An important question becomes whether LLM-generated story morals are stable and replicable across the full pipeline, making them suitable for large-scale cultural analysis \cite{ziems2024can, karjus2025machine}.
+
+In this paper, we evaluate the stability of the story-moral generation workflow for long-form narrative books. While culturally central, books remain a methodologically challenging object for LLM-based analysis (and evaluation). Instead of focusing on the accuracy or plausibility of moral labeling, as prior work has done, here we evaluate the stability of the computational workflow that produces and classifies them. A key caveat to this paper worth emphasizing at the outset is that we do not assess ``ground truth'' of moral labels, i.e. their accuracy or acceptableness, but rather the sensitivity of outputs to workflow inputs and parameters. This framing is especially relevant for computational cultural analysis, where researchers seek to aggregate model outputs across large corpora and interpret them as evidence of broader cultural patterns.
+
+As we will show, our findings indicate that the workflow exhibits asymmetric stability across its stages. Value labeling proves remarkably robust: the most frequent labels for a given moral appear in nearly every run across all models, and corpus-level value distributions are effectively fixed from a single run onward. By contrast, input representation introduces substantial variation at the moral generation stage -- variation comparable in magnitude to that observed when switching models -- with less canonical and non-English books most sensitive to compression. At the value distribution level, individual summary types produce small but detectable shifts away from the full-text reference, though pooling complementary summary types reduces the distance from the full-text corpus-level distribution. Taken together, these results suggest that input representation choices constitute an important source of measurement uncertainty, comparable to model choice at the moral generation stage, while value labeling is comparatively stable.
+
+\section{Data}
+
+To evaluate the stability of automated moral generation across different kinds of narrative evidence, we construct a dataset of 250 full-text works organized into five 50-book collections (\autoref{tab:book_collections}). The first four collections vary cultural visibility and public-domain status, while the fifth tests non-English works that are expected to be low visibility. The diversity of these collections allows us to test whether the workflow is sensitive to books of different linguistic, cultural and public domain status. Books averaged approximately 136,660 tokens in length (first quartile: 86,036; third quartile: 159,702). A full list of titles is available in our online repository. 
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.15\linewidth} p{0.50\linewidth} p{0.18\linewidth}}
+\hline
+\textbf{Label} & \textbf{Description} & \textbf{Source} \\
+\hline
+\textsc{Super} & Highly canonical pre-copyright novels drawn from \textsc{BookSum}. & \cite{kryscinski2022booksum} \\
+
+\textsc{Best} & Contemporary bestsellers from \textsc{ConLit}. & \cite{piper2022conlit} \\
+
+\textsc{LowRate} & Mystery and SciFi with low Goodreads review counts. & \cite{piper2022conlit} \\
+
+\textsc{LowLib} & Pre-1930 public-domain novels with low library holdings from Project Gutenberg. & \cite{us_novel_corpus} \\
+
+\textsc{World} & Contemporary novels from five regions: Mexico, Germany, Denmark, Turkey, and Japan. & \cite{piper2025mini} \\
+\hline
+\end{tabular}
+\caption{Five book collections used to evaluate the stability of automated story moral generation across cultural visibility, public-domain status, and national context.}
+\label{tab:book_collections}
+\end{table}
+
+\section{Methods}
+
+As shown in \autoref{fig:workflow}, our workflow proceeds across three stages. For each book, we construct four input conditions that vary the amount of narrative evidence available to the model. For each input condition, each of three models generates three story morals (nine total). These morals are freely generated statements rather than selections from a predefined list. We then map each statement to applicable labels from a fixed taxonomy of 62 values derived from Rokeach’s Value Survey \cite{rokeach1973nature}, organized into the ten higher-order value categories defined by Schwartz \cite{schwartz1992universals}.
+
+% Model choices were motivated by two decision criteria: feasability and cost. For each step, we performed internal testing with human reviewers to evaluate thresholds of acceptable performance. Each model thus represents the smallest possible performant model. Across all generation phases model temperature was set to 0.
+
+\textbf{Input Condition.} The \textsc{Book} condition uses the full text. \textsc{Chunk Summary} divides each book into 14,000-token segments, summarizing the ten most significant events per segment using \texttt{gpt-5.4-mini-2026-03-17}. Outputs are concatenated into a book-level summary (see Appendix \ref{app:agg_summary} for an example). \textsc{Plot Arc Summary} uses \texttt{gemini-3.1-pro-preview} to generate a structured three-part narrative representation (\textit{Beginning}, \textit{Conflict}, \textit{Ending}) of roughly 136 words (Appendix \ref{app:arc_summary}). \textsc{Memory} provides no source text, prompting only with title and author.
+
+We chose these summary conditions to contrast distributed event coverage with a compact narrative arc based summary. Chunk summaries collect events from successive book segments, while plot-arc summaries condense the beginning, conflict, and ending into a short synopsis. Their comparison tests how these different representations affect moral generation.
+
+\textbf{Story Moral Generation.} We then use each of three frontier models, \texttt{claude-sonnet-4-6, gemini-3.1-pro-preview}, and \texttt{gpt-5.4}, to generate three story morals in a single response for each input condition (\autoref{tab:story-morals-values}). The prompt explicitly requests that these morals be meaningfully different rather than paraphrases. All prompts are shown in \ref{app:generation-prompts}. We measure story moral similarity by embedding each moral statement with \texttt{all-MiniLM-L6-v2}, normalizing embeddings to unit length, and computing cosine similarity as the dot product between paired moral vectors.
+
+\textbf{Value Mapping.} Finally, each generated moral is mapped to a fixed taxonomy of 62 value labels. For this stage, the same three candidate models from the story moral phase are asked to select all applicable labels, using only the supplied labels. Multiple labels are permitted, with no fixed number required. The taxonomy includes specific values such as Honesty, Love, and Freedom, mapped respectively to the higher-order categories Benevolence and Self-Direction in Schwartz's framework. The complete label list and category mapping are provided in the online repository. To reduce positional bias, label order is randomized for each moral across ten runs, with the same ordering supplied to all three labeling models for a given moral and run. Labels outside the fixed taxonomy are excluded from analysis.
+
+Our approach allows us to test four sources of potential variation: \textbf{input representation}, comparing different levels and modes of narrative compression; \textbf{book class}, comparing texts that differ in cultural prominence, public-domain status, languages, and likely exposure in model training data; \textbf{model choice}, comparing three frontier models; and \textbf{value labeling}, treating the mapping from generated morals to value taxonomies as a final stage of the workflow.
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.2\columnwidth} 
+                p{0.45\columnwidth} 
+                p{0.23\columnwidth}}
+\hline
+\textbf{Book} & \textbf{Moral} & \textbf{Values} \\
+\hline
+
+\textit{Sense and Sensibility}
+& True worth outlasts charm, fortune, and first impressions.
+& Integrity, Authenticity, Self-Respect, Wisdom \\
+
+\textit{Life of Pi}
+& Hope is the better story that keeps us alive.
+& Resilience, Faith \\
+
+\textit{From Jest to Earnest}
+& A heartless jest may unwittingly become the catalyst for the jester's own redemption.
+& Redemption, Compassion, Kindness \\
+
+\textit{Deadly Thyme}
+& The truth buried in fear only grows more dangerous in the dark.
+& Truth, Courage, Honesty, Confronting the Past \\
+
+\hline
+\end{tabular}
+\caption{Examples of model-generated story morals and their associated values.}
+\label{tab:story-morals-values}
+\end{table}
+
+\section{Results}
+
+\subsection{Input Sensitivity on Story Moral Generation}
+\label{sec:input_sensitivity}
+
+Our first question is whether changing the representation of a book substantially changes the moral generated from it. We evaluated the magnitude of this variation against two empirical benchmarks: between-model variation, measured by changing the generating model while holding the book and input fixed; and within-response moral diversity, measured among the three morals generated together from the same book and model using the full text. Each book–model–input condition produced one response containing three morals explicitly requested to be meaningfully different rather than paraphrases.
+
+For input conditions $A$ and $B$, we defined their set-level similarity as the mean cosine similarity across all nine cross condition moral pairs:
+\begin{equation}
+    \bar{s}_{bc(A,B)} = \frac{1}{9}
+    \sum_{i=1}^{3}\sum_{j=1}^{3}
+    \cos\!\left(\mathbf{e}(m^{A}_{bc,i}), \mathbf{e}(m^{B}_{bc,j})\right),
+    \label{eq:moral_set_similarity}
+\end{equation}
+where $b$ indexes books, $c$ indexes generating models, and $\mathbf{e}(\cdot)$
+is the \texttt{all-MiniLM-L6-v2} sentence embedding. Thus, the observational unit is one book $\times$ generating model $\times$ input-pair comparison, rather than an individual pair of morals. This yielded 4,185 complete comparisons from 250 books. Notably, Claude produced no memory-condition morals for 100 books skewed towards the lower visibility classes (19 LowLib, 39 LowRate, and 42 World; none in Super or Best). 
+
+We modeled moral-set similarity as a function of input pair, generating model, and book class, with book as a random intercept:
+\begin{equation}
+\texttt{mean\_similarity} \sim
+\texttt{input\_pair} +
+\texttt{generating\_model} +
+\texttt{Class} +
+(1 \mid \texttt{book\_id})
+\end{equation}
+
+To test whether input sensitivity varied by book class, we additionally fitted an input-pair $\times$ class interaction and compared this model with the additive model using a likelihood-ratio test. \autoref{fig:between_condition} presents estimated marginal means from the interaction model.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=.75\columnwidth]{images/img2.pdf}
+    \caption{Adjusted moral-set similarity between the full text and each alternative input representation, by book class. Points are estimated marginal means from the input-pair-by-class model. The dashed line marks within-response moral diversity: average similarity among the three different morals generated in a single response from the same book and model using the full text (M = 0.268).}
+    \label{fig:between_condition}
+\end{figure}
+
+Chunk summaries produced the highest similarity to full-text morals, while input sensitivity varied significantly by book class ($\chi^2(20)=182.97$, $p<.001$; \autoref{fig:between_condition}). Full-text and memory-based morals were most similar for \textsc{Super} books, but substantially less similar for \textsc{LowRate} and \textsc{World} books, approaching the within-full-text diversity benchmark (Table~\ref{tab:moral_similarity}).\footnote{Because of Claude's missing memory output, we checked the pattern using only GPT and Gemini, which were complete. Raw full-text vs. memory similarity remained highest for Super (GPT 0.364, Gemini 0.392) and lowest for LowRate (0.289, 0.295) and World (0.283, 0.297).}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llc}
+\hline
+Comparison & Book class & Mean similarity \\
+\hline
+Full text vs. chunks & All & 0.339 \\
+Full text vs. memory & \textsc{Super} & 0.362 \\
+Full text vs. memory & \textsc{LowRate} & 0.272 \\
+Full text vs. memory & \textsc{World} & 0.271 \\
+\hline
+\end{tabular}
+\caption{Mean moral-set similarity across input conditions and book classes.}
+\label{tab:moral_similarity}
+\end{table}
+
+% Among comparisons with the full text, chunk summaries produced the most similar moral sets ($M=0.339$, 95\% CI $[0.334,0.344]$). Input sensitivity also varied by book class
+% ($\chi^2(20)=182.97$, $p<.001$; \autoref{fig:between_condition}). In particular, full-text and memory-based morals remained relatively similar for \textsc{Super} books ($M=0.362$), but approached the within-full-text diversity benchmark for \textsc{LowRate} ($M=0.272$) and \textsc{World} books ($M=0.271$).
+
+Finally, in a balanced comparison of 245 books, changing the input representation produced nearly the same similarity ($M=0.324$) as changing the generating model ($M=0.323$; $\Delta=0.0007$, $SE=0.0012$, $p=.593$). This tells us that changing how a book is represented alters its generated morals about as much as changing the model itself. It does not mean that the models generated the same morals: changing the generating model also changed the moral content elicited from a given book. However, both similarities exceeded the within-response moral diversity benchmark (M = 0.268, the dashed line in \autoref{fig:between_condition}), calculated among the three morals generated together from the same book, model, and full-text input. Thus, the variability we observe between conditions or models is still below the threshold of different morals from the same book. 
+
+In order to better understand the meaning of these similarity scores, we provide examples of moral pairs and their similarity scores. The examples illustrate how pairs near the average similarity across conditions express different lessons, whereas a higher-scoring pair expresses closely related lessons.
+
+\begin{center}
+\begin{tcolorbox}[
+    width=0.78\columnwidth,
+    colback=gray!15,
+    colframe=gray!75,
+    fontupper=\footnotesize
+]
+{\centering\textbf{High Similarity (0.733)}\par}
+\raggedright
+$\Rightarrow$ \textit{Arrogance and denial are far deadlier than any plague.}\\
+$\Rightarrow$ \textit{Denial is the deadliest plague of all.}\\[0.4em]
+
+{\centering\textbf{Avg.\ Similarity (0.317)}\par}
+\raggedright
+$\Rightarrow$ \textit{A mask worn in mockery can sometimes reveal the truth of the heart.}\\
+$\Rightarrow$ \textit{True love elevates the soul from worldly superficiality to divine purpose.}
+\end{tcolorbox}
+\end{center}
+
+\subsection{Value Labeling Stability}
+\label{sec:value_label_stability}
+
+The next question is whether the labeling stage introduces substantial
+variability after a moral has been generated. We considered two possible
+sources: the choice of labeling model and the randomized order in which label
+options were presented. Holding the input representation fixed to the full
+text, we selected one generated moral per book ($N=250$) and submitted it to
+three labeling models (Claude, GPT, and Gemini) for ten randomized-order
+runs. 
+
+% Of 7,500 intended attempts, 7,496 were recorded. We excluded 308 emitted
+% labels that did not match the fixed taxonomy; seven attempts consequently
+% contained no valid label.
+
+\textbf{Label assignments had a highly stable core.} Across labeling models, the mean frequency of the most common label for each moral ranged from 0.997 to 1.000, and the mean frequency of its three most common labels ranged from 0.937 to 0.988. Agreement between models was substantial but incomplete: the mean overlap between their three most frequent labels ranged from 1.98 to 2.04 of three; the proportion of morals with no shared top-three label ranged from 1.2\% to 2.4\%. Thus, the models typically shared two of their three most frequent labels for a given moral, but did not assign identical label sets.
+
+\textbf{Stability was still higher after aggregation.} Using the complete ten-run
+distribution as the reference, a single run across all books recovered 19 of the corpus's top 20
+labels with nearly identical ordering (Spearman $\rho=0.989$). All 20 were
+recovered from two runs onward ($\rho\geq0.994$). Statement-level rankings
+converged more gradually ($\rho=0.887$ at $k=1$, $0.949$ at $k=3$, and $0.979$
+at $k=7$).
+
+For any given moral, a single run recovered, on average, $72.3\%$ of each moral's eventual label set
+and $70.6\%$ of all moral--label associations observed across ten runs. Of the 62 labels in the taxonomy, 61 were observed across the ten runs. All 61 had already appeared somewhere in the corpus at $k=1$. Later runs therefore added associations between morals and
+labels, rather than new corpus-wide categories. These later associations were
+increasingly marginal (\autoref{fig:label-discovery}). Associations first observed after the first run had an average frequency below 50\%, although some individual associations appeared in a majority of runs. Thus, repeated labeling primarily expands a low-frequency tail around a small, stable core.
+
+\begin{figure}[h!]
+  \centering
+  \includegraphics[width=.8\linewidth]{images/img3.pdf}
+  \caption{Frequency of newly discovered moral--label associations. Each point
+  shows the mean share of the ten indexed runs in which an association appeared,
+  grouped by the run in which it was first observed and pooled across labeling
+  models. The shaded band shows the interquartile range; the dashed line marks
+  appearance in half of the runs.}
+  \label{fig:label-discovery}
+\end{figure}
+
+
+\subsection{Input Sensitivity of Value-Label Distributions}
+\label{sec:value_distribution_sensitivity}
+
+We next ask whether changing the input representation alters the corpus-level value distribution recovered by the complete generation-and-labeling workflow. While story morals are sensitive to input format, does this have a measurable effect on downstream aggregate estimates of values?
+
+For this experiment, we treated the full text as the reference and retained only
+\emph{core labels}: labels appearing in a majority ($>50\%$) of the recorded
+runs for a moral and labeling model. Each input condition contains one
+independently sampled moral per book. Because the generating model assigned to a
+book differs across conditions, we estimated label proportions separately in
+each of the nine generating-model $\times$ labeling-model cells and averaged
+those distributions with equal weight.
+
+Distance from the full-text distribution was measured using total variation distance (TVD), which quantifies the overall difference between two probability distributions:
+\begin{equation}
+    \operatorname{TVD}(p,q)=\frac{1}{2}\sum_i |p_i-q_i|,
+    \qquad 0\leq\operatorname{TVD}\leq1,
+\end{equation}
+where 0 indicates identical distributions and 1 indicates complete separation.
+Cohen's $w$ was derived from the Jensen--Shannon divergence between the same
+distributions. We used paired book-level permutation tests ($B=1{,}000$): for
+each permutation, the full-text and summary label bags were swapped within each
+book with probability $0.5$, after which the model-standardized distributions
+and TVD were recomputed. Reported global and class-level $p$-values are
+Holm-adjusted within their respective test families. As a descriptive
+within-condition benchmark, we repeatedly split the ten indexed full-text runs into two
+sets of five and reconstructed both distributions (mean TVD $=0.018$, 95\%
+interval $[0.014,0.022]$).
+
+Both summary conditions produced marginally significant corpus-level shifts from
+the full text however with small effect sizes: chunk summaries had TVD $=0.127$ ($w=0.161$, adjusted $p=.018$),
+and plot-arc summaries had TVD $=0.120$ ($w=0.157$, adjusted $p=.025$).  A pooled distribution of the two summary types, defined as the arithmetic mean of the
+standardized chunk and plot-arc distributions, was even closer to the full text than either alone
+(TVD $=0.081$, $w=0.113$). Evidence that input sensitivity differed by book class was also limited. After
+correcting for the ten class-level comparisons, only the difference between
+chunk summaries and full texts for \textsc{LowLib} books remained statistically
+significant (adjusted $p=.030$). These results suggest that by and large value distributions are only mildly varied according to input-type.
+
+Between-class relationships however were less stable. We ranked the ten pairs of book classes by their distributional distance and compared the rankings obtained from full texts and summaries. Spearman correlations were $0.564$ for chunk summaries, $0.055$ for plot-arc summaries, and $0.467$ for the pooled distribution. Thus, even when summaries reproduce the aggregate distribution of values reasonably well, they may not preserve which book classes are relatively more or less similar to one another, especially when using the shortened plot-arc summaries as inputs.
+
+\autoref{tab:rank-change} shows how the prevalence and rank of the ten most prominent full-text values change under pooled summaries. Resilience and Truth become more prevalent, whereas Self-Knowledge and Love become less prevalent. Thus, relatively small differences in aggregate distributions can coexist with changes in the prominence of individual values.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l rrr rr}
+\toprule
+\multirow{2}{*}{Value} & \multicolumn{3}{c}{Core-label prevalence} & \multicolumn{2}{c}{Rank} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-6}
+ & Full & Pooled & $\Delta$ pp & Full & Pooled \\
+\midrule
+Wisdom         & 0.264 & 0.230 & $-3.36$ & 1  & 2 \\
+Truth          & 0.229 & 0.247 & $+1.81$ & 2  & 1 \\
+Courage        & 0.211 & 0.210 & $-0.05$ & 3  & 4 \\
+Love           & 0.205 & 0.164 & $-4.13$ & 4  & 9 \\
+Integrity      & 0.193 & 0.191 & $-0.25$ & 5  & 5 \\
+Self-Knowledge & 0.188 & 0.135 & $-5.27$ & 6  & 12 \\
+Inner Harmony  & 0.183 & 0.164 & $-1.86$ & 7  & 8 \\
+Harm           & 0.181 & 0.178 & $-0.34$ & 8  & 6 \\
+Resilience     & 0.175 & 0.219 & $+4.44$ & 9  & 3 \\
+Reckoning      & 0.155 & 0.175 & $+1.99$ & 10 & 7 \\
+\bottomrule
+\end{tabular}
+\caption{Prevalence and rank of values in the full-text (Full) and pooled-summary
+(Pooled) conditions. Prevalence is the proportion of core label sets containing
+each value, averaged equally across model combinations. $\Delta$ indicates the
+change in percentage points from Full to Pooled.}
+\label{tab:rank-change}
+\end{table}
+
+\subsection{Cross-Cultural Comparison Case Study}
+
+Finally, we examine whether a between-culture difference observed from full books remains detectable after compression. We examine German (DE; $N=98$) and
+Japanese (JP; $N=94$) books for which full-text, chunk-summary, and short-summary
+outputs were available. This case study used one generating and labeling model
+(\texttt{gpt-5.4}) and one labeling pass per moral.
+
+For each book and condition, we pooled taxonomy-valid labels across its three
+morals and normalized the resulting counts to a probability vector. We then
+averaged book vectors within culture. For condition $x$, the DE--JP contrast was
+
+\begin{equation}
+    D_x = \operatorname{TVD}(\mathbf{p}_{\mathrm{DE},x},
+    \mathbf{p}_{\mathrm{JP},x})
+    = \frac{1}{2}\sum_v
+    \left|p_{\mathrm{DE},x,v}-p_{\mathrm{JP},x,v}\right|,
+\end{equation}
+
+and contrast retention was
+
+\begin{equation}
+    R_x = \frac{D_x}{D_{\mathrm{full}}}.
+\end{equation}
+
+
+The ensemble pooled three chunk-summary and three short-summary morals per book before normalization. Confidence intervals for the retention ratio ($R_x$) were estimated using a paired bootstrap resampling books within culture ($B=1000$). Significance was assessed by permuting culture assignments at the book level while preserving DE and JP sample sizes ($B=999$).
+
+The full-text distributions differed significantly across cultures, and this difference persisted under all three compressed conditions (Table~\ref{tab:cultural_retention}). Although point estimates suggested retention of 77--88\% of the original DE--JP gap, confidence intervals included full retention in every condition, indicating no statistically conclusive evidence of attenuation.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\hline
+Condition & $D$ & $R_x$ & 95\% CI & $p$ \\
+\hline
+Full text & 0.205 & 1.000 & --- & .001 \\
+Chunk     & 0.180 & 0.875 & [0.739, 1.150] & .001 \\
+Ensemble  & 0.166 & 0.807 & [0.669, 1.003] & .001 \\
+Short     & 0.158 & 0.769 & [0.661, 1.083] & .021 \\
+\hline
+\end{tabular}
+\caption{Preservation of the DE--JP cultural difference under text compression. $D$ measures the between-culture distributional difference, and $R_x$ its retention relative to full text. Confidence intervals are from paired bootstrap resampling; $p$-values are from permutation tests (uncorrected). All compressed conditions remain significant after Holm correction.}
+\label{tab:cultural_retention}
+\end{table}
+
+Within each culture, chunk summaries also largely preserved the ordering of the
+20 most frequent full-text values (\autoref{tab:rank_spearman_by_culture}). The
+correlation was computed over the full-text top-20 values, and top-$N$ overlap
+compared the two top-20 sets.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & DE & JP \\
+\midrule
+Spearman $\rho$ & 0.891 & 0.903 \\
+Top-$N$ shared & 18 & 18 \\
+Top-$N$ Jaccard & 0.818 & 0.818 \\
+\bottomrule
+\end{tabular}
+\caption{Agreement between full-text and chunk-summary value-frequency
+rankings within culture. Here $N=20$.}
+\label{tab:rank_spearman_by_culture}
+\end{table}
+
+\section{Conclusion}
+
+Our findings from evaluating different stages of the story-moral generation and classification workflow reveal a somewhat complicated story. Not surprisingly, the content of story morals is sensitive to inputs (\S 4.1). The variability between input types is analogous to that observed between model types. Both comparisons, however, do show higher average similarity than that among the different morals generated for the same story in a single response. This suggests that the diversity of moral interpretations provided by changes in model or input type are still lower than the diversity introduced by a single model and input when prompted to produce different morals for the same book. 
+
+That being said, we also find that the downstream effects of this moral variability have some impact on eventual value distributions. While we show that the value labeling phase is itself quite stable (given a story moral as input the values generated are reliably consistent across multiple runs \S 4.2), the changes in story morals induced by input types will result in mild alterations in aggregate value distributions (\S 4.3). Most notably, we see shifts in the relative prominence of different moral values depending upon input type (\autoref{tab:rank-change}). That being said, estimates on cultural difference between clearly defined corpora remain largely intact even under varied input types (\S 4.4), suggesting that large scale value differences between our two sampled cultures are preserved.
+
+Based on these results, we see the following next steps. Currently, our assessment treats full-text inputs as the most informative input for generating story morals. While this seems intuitively the case, it is nevertheless important to empirically verify that morals generated from full texts are necessarily more valid than those generated from compressed representations. Directly validating full-book-to-moral alignment is therefore an important, if demanding, next step.
+
+This uncertainty leads to two different strategies for future implementation. If full-text generation is ultimately shown to provide the best available estimate of a story's moral content, then compressed representations can be understood as introducing measurable distortion. In that case, researchers can generate full-text morals for a smaller sample and use the resulting differences to adjust corpus-level distributions derived from summaries. If, however, full texts and summaries are better understood as different but legitimate representations of a work, then the goal is not to correct summaries toward a single benchmark. Instead, researchers should characterize representation-induced variability and use multiple complementary representations to capture as broad a range of moral signals as possible, akin to ensembling models to generate a wider net of possible representations. Finally, these approaches can also be combined, using full-text samples to quantify distortion while ensembles capture the range of values elicited by different forms of narrative compression.
+
+
+% Print the biblography at the end. Keep this line after the main
+% text of your paper, and before an appendix. 
+\printbibliography
+
+% You can include an appendix using the following command
+\appendix
+\renewcommand{\thesection}{Appendix \Alph{section}}
+\renewcommand{\thesubsection}{\Alph{section}.\arabic{subsection}}
+\section{Example Summary Types}
+
+
+\subsection{Aggregate Event Summary}
+\label{app:agg_summary}
+
+\noindent\textit{The following shows the first 10 events generated through the aggregate summary prompt for the novel \textbf{The Secret Life of Bees.}}
+
+\begin{enumerate}
+    \item Lily describes the mysterious summer bees that invade her bedroom at night, filling her with longing and a sense that they are meaningful or even sent to her.
+
+    \item Rosaleen, Lily's Black caretaker and surrogate mother, tells Lily that bees swarm before death, deepening Lily's fixation on the bees and on mortality.
+
+    \item Lily reflects on her mother's death when Lily was four and reveals her lifelong guilt, believing she somehow caused the fatal gunshot during a violent argument between her parents.
+
+    \item Lily's harsh life with her father, T. Ray, is established: he is cruel, controlling, and emotionally abusive, while Lily feels unloved, isolated, and ashamed of her appearance.
+
+    \item Lily catches a bee in a jar to prove to T. Ray that the bees are real, but he dismisses her and threatens punishment, reinforcing his cruelty and her powerlessness.
+
+    \item Lily recalls fragments of her mother Deborah's life and death, including the closet scene, the gun, and the moment she believes she picked it up before it went off.
+
+    \item Lily discovers a hidden box of her mother's belongings in the attic---a photograph, gloves, and a small black Madonna image labeled ``Tiburon, S.C.''---and treasures them in secret.
+
+    \item T. Ray tells Lily that she is intelligent and could have a future beyond beauty school, but he still demeans her, controls her reading, and punishes her physically.
+
+    \item Rosaleen decides to register to vote for the Fourth of July, revealing her quiet political courage and setting up the conflict with the racist town.
+
+    \item Lily and Rosaleen walk into town, are harassed by white men at the Esso station, and Rosaleen retaliates by spitting snuff juice on their shoes; the men attack her, and the police arrest Rosaleen and take both of them to jail.
+\end{enumerate}
+
+\subsection{Plot Arc Summary}
+\label{app:arc_summary}
+
+\noindent\textit{The following shows an example of the plot arc summary condition also for the same novel.}
+
+\vspace{1em}
+
+\noindent\textbf{Beginning:}
+A young teenage girl lives with her abusive father and carries the guilt of accidentally killing her mother as a toddler. When her beloved housekeeper is arrested and beaten for trying to register to vote, the girl breaks her out of the hospital. Together, they run away to seek clues about the girl's late mother.
+
+\medskip
+
+\noindent\textbf{Conflict:}
+The main character must evade the law and her abusive father while uncovering the painful truth about her deceased mother. She struggles with deep-seated guilt and feelings of being unlovable. Furthermore, she and her helpers must navigate severe racial tensions while trying to forge a true sense of family.
+
+\medskip
+
+\noindent\textbf{Ending:}
+The abusive father tracks the main character down but ultimately surrenders her to the care of the supportive women who took her in. The main character accepts the tragic truth about her mother's death and her own role in it. She finally finds peace, healing, and a permanent home among her new maternal figures.
+
+\section{Prompt Notebook}
+\label{app:generation-prompts}
+
+The following prompts were used.
+Text enclosed in \texttt{<<...>>} denotes content substituted at runtime.
+All story morals were requested in English.
+
+\subsection{Story-moral generation}
+
+For GPT, the following system message accompanied the user message:
+
+\begin{Verbatim}[
+  fontsize=\small,
+  breaklines=true,
+  breakanywhere=true,
+  frame=single
+]
+You are a helpful assistant. Always respond in JSON format.
+\end{Verbatim}
+
+No separate system message was supplied to Claude or Gemini. The user message
+depended on the input representation.
+
+\paragraph{Full-text condition.}
+
+\begin{Verbatim}[
+  fontsize=\small,
+  breaklines=true,
+  breakanywhere=true,
+  frame=single
+]
+Given the following novel, generate three story morals as pithy, memorable statements that are a single phrase or sentence IN English. The three morals must be meaningfully different (not paraphrases). Novel:
+<<NOVEL TEXT>>
+
+Return your response as a JSON object with this exact structure:
+{
+  "pithy_morals": [
+    "first pithy moral",
+    "second pithy moral",
+    "third pithy moral"
+  ]
+}
+\end{Verbatim}
+
+\paragraph{Summary conditions.}
+
+The same prompt was used for chunk, plot-arc, and short summaries, with the
+corresponding summary substituted for \texttt{<<PLOT SUMMARY>>}.
+
+\begin{Verbatim}[
+  fontsize=\small,
+  breaklines=true,
+  breakanywhere=true,
+  frame=single
+]
+Given the following plot summary, generate three story morals as pithy, memorable statements that are a single phrase or sentence IN English. The three morals must be meaningfully different (not paraphrases). Plot Summary:
+<<PLOT SUMMARY>>
+
+Return your response as a JSON object with this exact structure:
+{
+  "pithy_morals": [
+    "first pithy moral",
+    "second pithy moral",
+    "third pithy moral"
+  ]
+}
+\end{Verbatim}
+
+\paragraph{Memory condition.}
+
+\begin{Verbatim}[
+  fontsize=\small,
+  breaklines=true,
+  breakanywhere=true,
+  frame=single
+]
+Given the novel <<TITLE>> by <<AUTHOR FIRST NAME>> <<AUTHOR LAST NAME>>, generate three story morals as pithy, memorable statements that are a single phrase or sentence IN English. The three morals must be meaningfully different (not paraphrases). 
+
+Return your response as a JSON object with this exact structure:
+{
+  "pithy_morals": [
+    "first pithy moral",
+    "second pithy moral",
+    "third pithy moral"
+  ]
+}
+\end{Verbatim}
+
+For GPT, the requested JSON structure was additionally enforced through the API
+response schema. Gemini was requested to return JSON through its response MIME
+type. These API parameters were not part of the textual prompts above.
+
+\subsection{Value labeling}
+
+The following message was sent as the user message to Claude, GPT, and Gemini.
+No separate system message was used. The taxonomy order was independently
+randomized for each moral--run observation, with the same ordering supplied to
+all three labeling models for that observation.
+
+\begin{Verbatim}[
+  fontsize=\small,
+  breaklines=true,
+  breakanywhere=true,
+  frame=single
+]
+You are annotating the moral of a story using a fixed taxonomy of values.
+
+Select ALL labels from the taxonomy that apply. Multiple labels are allowed. Use ONLY labels from this list (verbatim):
+
+- <<RANDOMIZED TAXONOMY LABEL 1>>
+- <<RANDOMIZED TAXONOMY LABEL 2>>
+- <<CONTINUE THROUGH ALL 62 LABELS>>
+
+Moral to annotate:
+"""
+<<MORAL TEXT>>
+"""
+
+Return ONLY a JSON array of the chosen label strings, e.g. ["Label A", "Label B"]. No prose, no explanation, no markdown.
+\end{Verbatim}
+
+\paragraph{Value taxonomy.}
+
+The labeling prompt included 62 labels. Their order was randomized on each run. The full taxonomy can be found in the online repository.
+
+\end{document}

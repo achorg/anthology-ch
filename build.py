@@ -120,6 +120,24 @@ def parse_title(raw_tex):
     return title_html, title_plain
 
 
+def clean_orcid(value, name):
+    """Return a bare, valid ORCID iD, or "" (with a warning) if it is not one."""
+    orcid = re.sub(r"^https?://(www\.)?orcid\.org/", "", value.strip()).strip("/")
+    if not orcid:
+        return ""
+    if re.fullmatch(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]", orcid):
+        digits = orcid.replace("-", "")
+        total = 0
+        for d in digits[:15]:
+            total = (total + int(d)) * 2
+        check = (12 - total % 11) % 11
+        if digits[15] == ("X" if check == 10 else str(check)):
+            return orcid
+    print()
+    err(f"invalid ORCID for {name}, left out: {orcid}")
+    return ""
+
+
 def parse_author(node):
     author = {
         "name": None,
@@ -135,11 +153,12 @@ def parse_author(node):
         if isinstance(arg, BraceGroup):
             author["name"] = latex_to_html(value)
         elif isinstance(arg, BracketGroup):
-            pairs = dict(
-                part.split("=", 1)
-                for part in value.split(",")
-                if "=" in part
-            )
+            pairs = {
+                key.strip(): val
+                for key, val in (
+                    part.split("=", 1) for part in value.split(",") if "=" in part
+                )
+            }
             plain = [
                 part.strip()
                 for part in value.split(",")
@@ -149,7 +168,7 @@ def parse_author(node):
             if plain:
                 author["affiliations"] = plain
             if "orcid" in pairs:
-                author["orcid"] = pairs["orcid"].strip()
+                author["orcid"] = clean_orcid(pairs["orcid"], author["name"])
             if "email" in pairs:
                 author["email"] = pairs["email"].strip()
             if "corresponding" in pairs:
