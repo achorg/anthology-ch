@@ -102,6 +102,60 @@ def _strip_footnotes(s):
     return out + s
 
 
+_MACRO_DEF = re.compile(
+    r"\\(?P<cmd>newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator)\*?"
+    r"\s*(?:\{\s*(?P<n1>\\[A-Za-z@]+)\s*\}|(?P<n2>\\[A-Za-z@]+))"
+    r"\s*(?P<opt>(?:\[[^\]]*\]\s*)*)(?=\{)"
+    r"|\\def\s*(?P<n3>\\[A-Za-z@]+)(?P<params>[^{}\\]*)(?=\{)"
+)
+
+
+def _preamble_macros(raw_tex):
+    """Macros an author defines in the preamble: {\\name: definition source}.
+
+    A paper compiles with its whole preamble, but the abstract is converted to
+    HTML on its own, so a macro used there (\\newcommand{\\nPapers}{120}) would
+    otherwise be dropped from the web page. Later definitions win.
+    """
+    tex = re.sub(r"(?m)(?<!\\)%.*$", "", raw_tex)
+    preamble = tex.split("\\begin{document}", 1)[0]
+    macros = {}
+    for m in _MACRO_DEF.finditer(preamble):
+        try:
+            body, _ = _brace_arg(preamble, m.end())
+        except ValueError:
+            continue
+        if m["n3"]:
+            macros[m["n3"]] = f"\\def{m['n3']}{m['params'].strip()}{{{body}}}"
+            continue
+        name = m["n1"] or m["n2"]
+        if m["cmd"] == "DeclareMathOperator":
+            body = f"\\operatorname{{{body}}}"
+        macros[name] = f"\\newcommand{{{name}}}{m['opt'].strip()}{{{body}}}"
+    return macros
+
+
+def _with_macros(latex_str, macros):
+    """Prepend the definitions of the preamble macros that `latex_str` uses.
+
+    pandoc expands them during conversion. Only the macros that are used
+    (directly, or through another macro) are added, so text without author
+    macros is passed through unchanged.
+    """
+    used, todo = [], re.findall(r"\\[A-Za-z@]+", latex_str)
+    while todo:
+        name = todo.pop()
+        if name in macros and name not in used:
+            used.append(name)
+            todo += re.findall(r"\\[A-Za-z@]+", macros[name])
+    if not used:
+        return latex_str
+    defs = "\n".join(d for n, d in macros.items() if n in used)
+    # Colour is revision markup or PDF styling: keep the text, not the colour.
+    defs = re.sub(r"\\(textcolor|color)\s*(\[[^\]]*\])?\s*\{[^{}]*\}", "", defs)
+    return defs + "\n\n" + latex_str
+
+
 def _title_source(raw_tex):
     """The raw LaTeX argument of \\title, with comments removed."""
     tex = re.sub(r"(?m)(?<!\\)%.*$", "", raw_tex)
@@ -147,6 +201,17 @@ def clean_orcid(value, name):
     print()
     err(f"invalid ORCID for {name}, left out: {orcid}")
     return ""
+
+
+def _join_author_options(raw_tex):
+    """Close the gap in \\author{...} [orcid=...].
+
+    LaTeX allows whitespace before the trailing options, but TexSoup 0.3.1
+    stops at it and drops them, ORCID included.
+    """
+    return re.sub(
+        r"(\\author\s*(?:\[[^\]]*\])?\s*\{(?:[^{}]|\{[^{}]*\})*\})\s+(?=\[)", r"\1", raw_tex
+    )
 
 
 def parse_author(node):
@@ -224,10 +289,11 @@ def create_metadata_table():
         #try:
             print(f"  {GRAY}·{RESET}  {paper.parent.parent.name} / {paper.parent.name}", end="", flush=True)
             raw_tex = paper.read_text()
-            sp = TexSoup(raw_tex, tolerance=1)
+            sp = TexSoup(_join_author_options(raw_tex), tolerance=1)
 
             abstract_match = re.search(r'\\begin\{abstract\}(.*?)\\end\{abstract\}', raw_tex, re.DOTALL)
             abstract_latex = _strip_footnotes(abstract_match.group(1)).strip() if abstract_match else ""
+            abstract_latex = _with_macros(abstract_latex, _preamble_macros(raw_tex))
 
             title_html, title_plain = parse_title(raw_tex)
 
